@@ -15,6 +15,7 @@ import { Race } from './race.js';
 import { Police } from './police.js';
 import { Weather, weatherize } from './weather.js';
 import { Ambient, PlaneSound } from './sound.js';
+import { Radio } from './radio.js';
 import { loadSave, writeSave } from './save.js';
 import { Shops, findShopSites } from './shops.js';
 import { Jobs } from './jobs.js';
@@ -101,7 +102,7 @@ async function load(map) {
   const surfaces = [ground.material];
   roads.traverse(o => { if (o.isMesh && o.material?.map && !surfaces.includes(o.material)) surfaces.push(o.material); });
   buildings.traverse(o => { if (o.isMesh && (o.material?.map === tex.roof || o.material?.map === tex.flatRoof) && !surfaces.includes(o.material)) surfaces.push(o.material); });
-  return { data, terrain, colliders, trees, oFull, lamps: roads.userData.lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, molinos, plano };
+  return { base, data, terrain, colliders, trees, oFull, lamps: roads.userData.lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, molinos, plano };
 }
 
 const input = new Input(canvas);
@@ -139,7 +140,7 @@ function waitForMap() {
 }
 const hud = { mode: document.getElementById('mode'), speed: document.getElementById('speed'), hint: document.getElementById('hint'), place: document.getElementById('place') };
 
-waitForMap().then(map => load(map)).then(({ data, terrain, colliders, trees, oFull, lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, molinos, plano }) => {
+waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, trees, oFull, lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, molinos, plano }) => {
   const world = { terrain, colliders, scene, personScale: data.personScale || 1 };
   const player = new Player(world); scene.add(player.mesh);
   if (outer) world.edge = outer.data.half - 250;
@@ -222,6 +223,7 @@ waitForMap().then(map => load(map)).then(({ data, terrain, colliders, trees, oFu
   const police = new Police({ scene, world, net, cars, scale: data.carScale || 1, isMobile, ui: { wanted: document.getElementById('wanted') }, toast, sound, wallet: missions });
   world.onHit = (w, c) => { if (c === driving) police.report('atropello'); };
   const _lisDir = new THREE.Vector3(), _lis = { x: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
+  const radio = new Radio(base, (a, b) => missions.toast(a, b));
   const ambient = new Ambient(engine), planeSound = new PlaneSound(engine);
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
   const interiors = new Interiors({ scene, world, data, center, tex, bellTower });
@@ -327,6 +329,8 @@ waitForMap().then(map => load(map)).then(({ data, terrain, colliders, trees, oFu
     offerUI.accept = offerUI.reject = false;
     if (input.wasPressed('KeyY')) weather.next();
     if (input.wasPressed('KeyT')) dayNight.skip(1);
+    radio.setDriving(!!driving);
+    if (input.wasPressed('KeyR', 'btn:radio')) { if (driving) radio.toggle(); else toast('📻 Radio', 'Súbete a un coche para poner la radio'); }
     if (driving && input.wasPressed('KeyQ', 'btn:gear')) driving.gear = driving.gear === 1 ? 2 : 1;
     world.obstacles = driving ? [...cars, ...walkers] : [...cars, ...walkers, player];
     if (flying) {
@@ -485,8 +489,23 @@ waitForMap().then(map => load(map)).then(({ data, terrain, colliders, trees, oFu
     renderer.render(scene, camera);
   }
   // un fallo en un fotograma no puede parar el juego: se apunta y se sigue con el siguiente
-  let errs = 0;
+  let errs = 0, paused = false;
+  const pauseEl = document.createElement('div'); pauseEl.id = 'paused';
+  pauseEl.innerHTML = `<b>PAUSA</b><span>${input.touch ? 'Toca la pantalla para seguir' : 'P o clic para seguir'}</span>`;
+  document.body.appendChild(pauseEl);
+  const setPause = (p) => {
+    paused = p; pauseEl.classList.toggle('on', p); radio.setPaused(p);
+    if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); clock.getDelta(); }
+  };
+  pauseEl.addEventListener('click', () => setPause(false));
+  pauseEl.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setPause(false); }, { passive: false });
+  const pb = document.getElementById('pausebtn');
+  pb.addEventListener('click', () => setPause(!paused));
+  pb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setPause(!paused); }, { passive: false });
+  addEventListener('visibilitychange', () => { if (document.hidden && !paused) setPause(true); }); // al cambiar de pestaña o de app
   function frame() {
+    if (input.wasPressed('KeyP')) setPause(!paused);
+    if (paused) { input.endFrame(); input.consumeLook(); requestAnimationFrame(frame); return; }
     try { step(); } catch (e) { if (errs++ < 5) console.error(e); try { input.endFrame(); } catch (_) {} }
     requestAnimationFrame(frame);
   }

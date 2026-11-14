@@ -67,10 +67,16 @@ export class Ambient {
   }
   // nota con barrido de frecuencia (curva) y vibrato rápido opcional
   note(out, t, dur, f0, f1, vol, vib = 0, vibHz = 0, type = 'sine') {
+    if (this.soft && type === 'sine' && f0 > 1200) { // canto de pájaro: un armónico flojo y ataque redondo, menos "pitido"
+      const j = 1 + (Math.random() - 0.5) * 0.03; f0 *= j; f1 *= j;
+      const o2 = this.ctx.createOscillator(), g2 = this.ctx.createGain(); o2.frequency.setValueAtTime(f0 * 2, t); o2.frequency.exponentialRampToValueAtTime(f1 * 2, t + dur);
+      g2.gain.setValueAtTime(0, t); g2.gain.linearRampToValueAtTime(vol * 0.12, t + Math.min(0.02, dur / 2)); g2.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o2.connect(g2); g2.connect(out); o2.start(t); o2.stop(t + dur + 0.05);
+    }
     const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type;
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     if (vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = vibHz; lg.gain.value = vib; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.05); }
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.012, dur / 3)); g.gain.setValueAtTime(vol, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(this.soft ? 0.02 : 0.012, dur / 3)); g.gain.setValueAtTime(vol, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05);
   }
   sparrow(out, t) { // gorrión: chip-chip-chip, notas cortas que bajan y suben
@@ -87,14 +93,20 @@ export class Ambient {
     for (let i = 0; i < 3; i++) this.note(out, a + i * 0.035, 0.03, 3800 + Math.random() * 600, 3400, 0.01);
     return a - t + 0.2;
   }
-  goldfinch(out, t) { // jilguero: trino alegre y muy rápido
-    const n = 8 + (Math.random() * 10 | 0); let a = t;
-    for (let i = 0; i < n; i++) { const f = 3000 + Math.random() * 1800, d = 0.03 + Math.random() * 0.05; this.note(out, a, d, f, f * (Math.random() < 0.5 ? 1.2 : 0.8), 0.02, f * 0.02, 30); a += d + 0.012; }
+  motif(out, t, { n = 3, fmin = 2600, fmax = 4200, reps = 3, vol = 0.02, gap = 0.012, dmin = 0.035, dmax = 0.08 }) {
+    const syl = Array.from({ length: n }, () => { const f = fmin + Math.random() * (fmax - fmin); return [f, f * (0.75 + Math.random() * 0.5), dmin + Math.random() * (dmax - dmin)]; });
+    let a = t;
+    for (let r = 0; r < reps; r++) {
+      for (const [f0, f1, d] of syl) { const k = 1 + (Math.random() - 0.5) * 0.04; this.note(out, a, d, f0 * k, f1 * k, vol, f0 * 0.012, 28); a += d + gap; }
+      if (Math.random() < 0.3) syl[Math.random() * n | 0][1] *= 0.9; a += 0.05 + Math.random() * 0.12;
+    }
     return a - t;
   }
+  goldfinch(out, t) { // jilguero: trino alegre y muy rápido
+    return this.motif(out, t, { n: 3 + (Math.random() * 2 | 0), fmin: 2800, fmax: 4300, reps: 2 + (Math.random() * 3 | 0), vol: 0.02 });
+  }
   lark(out, t) { // alondra en el campo: gorjeo largo y continuo, en lo alto
-    let a = t; const end = t + 2 + Math.random() * 2;
-    while (a < end) { const f = 2400 + Math.random() * 1800, d = 0.04 + Math.random() * 0.07; this.note(out, a, d, f, f * (0.85 + Math.random() * 0.3), 0.015, f * 0.02, 30); a += d + 0.008; }
+    let a = t; for (let k = 0; k < 2 + (Math.random() * 3 | 0); k++) a += this.motif(out, a, { n: 4, fmin: 2400, fmax: 3800, reps: 2, vol: 0.012, gap: 0.01 });
     return a - t;
   }
   cuckoo(out, t) { // cuco a lo lejos: cu-cú
@@ -102,13 +114,12 @@ export class Ambient {
     return 3;
   }
   hoopoe(out, t) { // abubilla: up-up-up grave
-    for (let r = 0; r < 2 + (Math.random() * 2 | 0); r++) for (let i = 0; i < 3; i++) { const a = t + r * 1.1 + i * 0.16; this.note(out, a, 0.09, 420, 380, 0.08, 0, 0, 'triangle'); }
+    for (let r = 0; r < 2 + (Math.random() * 2 | 0); r++) for (let i = 0; i < 3; i++) { const a = t + r * 1.1 + i * 0.16; this.note(out, a, 0.1, 440, 400, 0.05); }
     return 3;
   }
   swallow(out, t) { // golondrina: gorjeo rápido y chirriante, con un "trrr" al final; suele pasar volando
-    let a = t; const n = 10 + (Math.random() * 12 | 0);
-    for (let i = 0; i < n; i++) { const f = 2600 + Math.random() * 2000, d = 0.03 + Math.random() * 0.06; this.note(out, a, d, f, f * (0.8 + Math.random() * 0.4), 0.02, f * 0.02, 30); a += d + 0.01 + Math.random() * 0.03; }
-    for (let i = 0; i < 10; i++) this.note(out, a + i * 0.02, 0.014, 3300, 3100, 0.01); // el carraspeo final
+    const a = t + this.motif(out, t, { n: 4, fmin: 2600, fmax: 4000, reps: 2 + (Math.random() * 2 | 0), vol: 0.014, gap: 0.02 });
+    this.hiss(a, 0.18, 0.006, 3600, 3000, out, 4); // el carraspeo final, áspero (ruido), no una ristra de pitidos
     return a - t + 0.3;
   }
   swift(out, t) { // vencejos: chillidos agudos en grupo, a media tarde
@@ -135,7 +146,7 @@ export class Ambient {
     return d + 2;
   }
   nightBird() {
-    const t = this.ctx.currentTime + 0.02, [x, z] = this.around(30, 160), out = this.srcOut(x, z, x, z, 0, 12), r = Math.random(); out.gain.value *= 2.5;
+    const t = this.ctx.currentTime + 0.02, [x, z] = this.around(30, 160), out = this.srcOut(x, z, x, z, 0, 12), r = Math.random(); out.gain.value *= 1.4;
     return r < 0.4 ? this.scops(out, t) : r < 0.65 ? this.tawny(out, t) : r < 0.85 ? this.littleOwl(out, t) : this.nightjar(out, t);
   }
   // animales de la granja y del pueblo, desde donde están
@@ -163,10 +174,10 @@ export class Ambient {
     const out = this.srcOut(x, z), t = this.ctx.currentTime + 0.02, f = 600 + Math.random() * 200; out.gain.value *= 1.5;
     this.note(out, t, 0.6, f, f * 0.7, 0.05, 20, 5, 'sawtooth');
   }
-  chirp(hour = 12, open = false) {
-    const t = this.ctx.currentTime + 0.02, out = this.birdOut(), r = Math.random(); out.gain.value *= 1.6; const far = () => { const [x, z] = this.around(150, 400); return this.srcOut(x, z); };
+  chirp(hour, open) { this.soft = true; try { return this.chirp1(hour, open); } finally { this.soft = false; } }
+  chirp1(hour = 12, open = false) {
+    const t = this.ctx.currentTime + 0.02, out = this.birdOut(), r = Math.random(); out.gain.value *= 0.6; const far = () => { const [x, z] = this.around(150, 400); return this.srcOut(x, z); };
     if (open) return r < 0.4 ? this.lark(out, t) : r < 0.55 ? this.hoopoe(out, t) : r < 0.7 ? this.cuckoo(far(), t) : r < 0.85 ? this.swallow(out, t) : this.goldfinch(out, t);
-    if (hour > 18 && hour < 21.5 && r < 0.15) return this.swift(out, t);
     return r < 0.35 ? this.sparrow(out, t) : r < 0.55 ? this.swallow(out, t) : r < 0.72 ? this.blackbird(out, t) : r < 0.86 ? this.goldfinch(out, t) : r < 0.94 ? this.hoopoe(out, t) : this.cuckoo(far(), t);
   }
   // ladrido: "guau" con la voz que cae de tono, pasada por los formantes de la boca del perro, y algo de aire
@@ -273,7 +284,7 @@ export class Ambient {
     this.t.bird -= dt;
     if (this.t.bird <= 0) {
       const busy = hour > 5.5 && hour < 9.5 ? 1 : hour > 17 && hour < 20.5 ? 0.7 : 0.35;
-      this.t.bird = (0.8 + Math.random() * 4) / busy;
+      this.t.bird = (2 + Math.random() * 6) / busy;
       if (day > 0.4 && rain < 0.3 && wind < 0.4 && !inside) this.t.bird += Math.min(3, this.chirp(hour, open) * 0.5);
       else if (night > 0.6 && rain < 0.3 && !inside && Math.random() < 0.5) this.t.bird += this.nightBird();
     }

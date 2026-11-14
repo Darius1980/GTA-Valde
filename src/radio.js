@@ -1,0 +1,73 @@
+// Radio del coche: emisoras reales en directo (lista de TDTChannels, tools/build_radio.py).
+// R en el ordenador o el botón 📻 en el móvil abre el dial; suena solo mientras vas en coche.
+const GROUPS = [['gen', 'Generalistas'], ['mus', 'Musicales'], ['cyl', 'Castilla y León']];
+
+export class Radio {
+  constructor(base, toast) {
+    this.base = base; this.toast = toast; this.list = null; this.cur = -1; this.on = false; this.paused = false;
+    this.audio = new Audio(); this.audio.preload = 'none'; this.audio.volume = 0.7;
+    this.audio.addEventListener('error', () => this.next());
+    this.audio.addEventListener('playing', () => { this.tries = 0; this.mark(); });
+    try { this.cur = +(localStorage.getItem('valde.radio') ?? -1); } catch (_) {}
+    const st = document.createElement('style');
+    st.textContent = `#radio{position:fixed;z-index:6;right:16px;top:50%;transform:translateY(-50%);width:min(300px,calc(100vw - 32px));max-height:70vh;display:none;flex-direction:column;background:#0a0e14e6;border-radius:14px;box-shadow:0 6px 24px #0008;color:#fff;font:14px system-ui;overflow:hidden}
+#radio.on{display:flex}#radio header{display:flex;align-items:center;gap:8px;padding:10px 12px;font-weight:700;border-bottom:1px solid #ffffff22}
+#radio header span{flex:1}#radio header button{border:0;border-radius:8px;padding:6px 10px;font:600 13px system-ui;cursor:pointer;background:#ffffff22;color:#fff}
+#radio .list{overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:4px 0 8px}
+#radio h4{margin:8px 12px 2px;font:700 11px system-ui;letter-spacing:1px;text-transform:uppercase;color:#f5c542}
+#radio .st{display:block;width:100%;text-align:left;border:0;background:none;color:#fff;font:14px system-ui;padding:7px 12px;cursor:pointer}
+#radio .st:hover{background:#ffffff14}#radio .st.cur{background:#f5c54233;font-weight:700}#radio .st.cur::after{content:" ♪";color:#f5c542}
+#radio small{display:block;padding:6px 12px 10px;opacity:.6;font-size:11px}
+body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-height:60vh}
+#btns [data-btn=radio]{display:none}body.touch.driving #btns [data-btn=radio]{display:flex}`;
+    document.head.appendChild(st);
+    this.el = document.createElement('div'); this.el.id = 'radio';
+    this.el.innerHTML = '<header><span>📻 Radio</span><button class="off">Apagar</button><button class="x">✕</button></header><div class="list">Cargando emisoras…</div><small>Emisoras en directo de tdtchannels.com · R para cerrar</small>';
+    document.body.appendChild(this.el);
+    this.el.querySelector('.off').onclick = e => { e.target.blur(); this.stop(); this.close(); };
+    this.el.querySelector('.x').onclick = e => { e.target.blur(); this.close(); };
+    for (const ev of ['touchstart', 'mousedown']) this.el.addEventListener(ev, e => e.stopPropagation());
+  }
+  async load() {
+    if (this.list) return this.list;
+    try { this.list = await (await fetch(this.base + 'radio.json')).json(); } catch (_) { this.list = []; }
+    const L = this.el.querySelector('.list'); L.innerHTML = '';
+    for (const [g, name] of GROUPS) {
+      const h = document.createElement('h4'); h.textContent = name; L.appendChild(h);
+      this.list.forEach((s, i) => { if (s.g !== g) return; const b = document.createElement('button'); b.className = 'st'; b.textContent = s.n; b.dataset.i = i; b.onclick = () => { b.blur(); this.play(i); }; L.appendChild(b); });
+    }
+    this.mark(); return this.list;
+  }
+  mark() { for (const b of this.el.querySelectorAll('.st')) b.classList.toggle('cur', +b.dataset.i === this.cur && this.on); }
+  get open() { return this.el.classList.contains('on'); }
+  toggle() { if (this.open) this.close(); else { document.exitPointerLock?.(); this.el.classList.add('on'); this.load().then(() => this.el.querySelector('.st.cur')?.scrollIntoView({ block: 'center' })); } }
+  close() { this.el.classList.remove('on'); }
+  async play(i) {
+    await this.load(); const s = this.list[i]; if (!s) return;
+    this.cur = i; this.on = true; this.tries = 0; this.url = 0;
+    try { localStorage.setItem('valde.radio', i); } catch (_) {}
+    this.tune(); this.toast('📻 ' + s.n, 'Sintonizando…'); this.mark();
+  }
+  tune() {
+    const s = this.list?.[this.cur]; if (!s || this.paused || !this.driving) return;
+    this.audio.src = s.u[this.url % s.u.length];
+    this.audio.play().catch(() => {});
+  }
+  // la emisora no responde: se prueba su otra dirección; si ninguna va, se avisa
+  next() {
+    if (!this.on || !this.audio.src) return;
+    const s = this.list?.[this.cur]; if (!s) return;
+    if (++this.tries < s.u.length) { this.url++; this.tune(); return; }
+    this.on = false; this.mark(); this.audio.removeAttribute('src');
+    const framed = window.top !== window.self || /claude\.ai$/.test(location.hostname);
+    this.toast('📻 ' + s.n, framed ? 'Sin señal: dentro de claude.ai la página no deja oír emisoras de fuera' : 'Sin señal ahora mismo, prueba otra emisora');
+  }
+  stop() { this.on = false; this.audio.pause(); this.audio.removeAttribute('src'); this.audio.load(); this.mark(); try { localStorage.setItem('valde.radio', -1); } catch (_) {} }
+  // solo suena dentro del coche; al volver a subir sigue la misma emisora (en directo, no donde se quedó)
+  setDriving(on) {
+    if (on === this.driving) return; this.driving = on;
+    if (!on) { this.close(); this.audio.pause(); this.audio.removeAttribute('src'); }
+    else if (this.cur >= 0) this.load().then(() => { if (this.driving && this.list[this.cur]) { this.on = true; this.tries = 0; this.url = 0; this.tune(); this.mark(); } });
+  }
+  setPaused(p) { this.paused = p; if (p) this.audio.pause(); else if (this.on && this.driving) this.tune(); }
+}

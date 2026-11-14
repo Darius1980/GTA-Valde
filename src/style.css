@@ -125,3 +125,10 @@ body.touch #offer small { display: none; }
 body.touch #offer { top: max(8px, env(safe-area-inset-top)); bottom: auto; font-size: 12px; max-width: min(32vw, 300px); }
 /* indicaciones del HUD: más discretas en el móvil */
 body.touch #hint { font-size: 12px; padding: 3px 7px; max-width: 34vw; white-space: normal; }
+/* pausa */
+#pausebtn { position: fixed; z-index: 5; right: 16px; top: calc(50% + 54px); width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); background: rgba(0,0,0,.4); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+body.touch #pausebtn { top: auto; right: auto; left: calc(50% - 56px); bottom: max(12px, env(safe-area-inset-bottom)); }
+#paused { position: fixed; inset: 0; z-index: 8; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(0,0,0,.55); text-shadow: 0 2px 4px #000; cursor: pointer; }
+#paused.on { display: flex; }
+#paused b { font: 900 clamp(48px, 12vw, 90px)/1 Impact, "Arial Black", sans-serif; letter-spacing: 3px; color: #f5c542; }
+#paused span { font-size: 15px; opacity: .85; }
