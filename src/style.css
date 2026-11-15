@@ -140,3 +140,7 @@ body.touch #pausebtn { top: auto; right: auto; left: calc(50% - 56px); bottom: m
 #paused .zoom { display: flex; gap: 6px; } #paused .zoom button { flex: 1; text-align: center; font-size: 18px; padding: 6px; }
 #paused small { opacity: .6; font-size: 11px; margin-top: auto; }
 body.touch.pad #touch { display: none; } /* con mando no hacen falta los controles táctiles */
+#paused .qual { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+#paused .qual span { width: 100%; font-size: 12px; opacity: .7; }
+#paused .qual button { flex: 1; text-align: center; padding: 6px 2px; font-size: 12px; }
+#paused .qual button.on { background: #f5c542; color: #1a1306; }

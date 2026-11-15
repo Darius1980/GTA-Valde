@@ -31,7 +31,8 @@ const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
 // resolución de dibujo: en móviles y consolas con pantalla grande no se pasa de ~1,4 Mpx (la app a pantalla completa
 // dibujaba a casi 3K y daba tirones); si aun así va lento, se baja sola un poco más
-let prScale = 1;
+let quality = 'auto'; try { quality = localStorage.getItem('valde.quality') || 'auto'; } catch (_) {}
+let prScale = { alta: 1, media: 0.75, baja: 0.55 }[quality] || 1;
 const pixelRatio = () => Math.min(devicePixelRatio, isMobile ? 1.5 : 2, isMobile ? Math.sqrt(1.4e6 / (innerWidth * innerHeight)) : 9) * prScale;
 renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
@@ -298,7 +299,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt);
     // calidad automática: si en 2 s la media baja de ~40 fps, menos resolución (y al final sin sombras)
     perf.t += rawDt; perf.n++;
-    if (perf.t > 2) {
+    if (perf.t > 2 && quality === 'auto') {
       const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
       if (fps < 40 && prScale > 0.6) { prScale = Math.max(0.6, prScale - 0.15); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); }
       else if (fps < 30 && renderer.shadowMap.enabled && prScale <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
@@ -507,6 +508,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const pauseEl = document.createElement('div'); pauseEl.id = 'paused';
   pauseEl.innerHTML = `<canvas id="bigmap"></canvas><div class="pmenu"><b>PAUSA</b>
     <button data-p="go">▶ Seguir</button><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
+    <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="help">Controles</button><button data-p="restart">Empezar en otro pueblo</button><button data-p="exit">Salir del juego</button>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}</small></div>`;
   document.body.appendChild(pauseEl);
@@ -516,6 +518,19 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (p && mapState) bigmap.open(mapState);
     if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); clock.getDelta(); }
   };
+  // calidad: auto se adapta sola; alta, media y baja fijan la resolución (y baja quita las sombras)
+  const setQuality = (q) => {
+    quality = q; try { localStorage.setItem('valde.quality', q); } catch (_) {}
+    prScale = { alta: 1, media: 0.75, baja: 0.55 }[q] || 1; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
+    const sh = q !== 'baja'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+    for (const b of pauseEl.querySelectorAll('[data-q]')) b.classList.toggle('on', b.dataset.q === q);
+    renderer.render(scene, camera);
+  };
+  for (const b of pauseEl.querySelectorAll('[data-q]')) {
+    b.addEventListener('click', () => setQuality(b.dataset.q));
+    b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setQuality(b.dataset.q); }, { passive: false });
+  }
+  setQuality(quality);
   const pAct = (a) => {
     if (a === 'go') setPause(false);
     else if (a === 'in') bigmap.zoomBy(1.6); else if (a === 'out') bigmap.zoomBy(1 / 1.6);
