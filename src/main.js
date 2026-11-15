@@ -7,7 +7,7 @@ import { Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWall
 import { Animals } from './animals.js';
 import { Player } from './player.js';
 import { Car } from './car.js';
-import { Minimap, EngineSound } from './hud.js';
+import { Minimap, EngineSound, BigMap } from './hud.js';
 import { DayNight } from './daynight.js';
 import { RoadNet, Driver, Walker } from './traffic.js';
 import { Missions, deliveryPoints } from './missions.js';
@@ -330,6 +330,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (input.wasPressed('KeyY')) weather.next();
     if (input.wasPressed('KeyT')) dayNight.skip(1);
     radio.setDriving(!!driving);
+    if (driving && input.wasPressed('pad:left', 'pad:right')) radio.step(input.wasPressed('pad:right') ? 1 : -1); // cruceta del mando: emisora anterior / siguiente
     if (input.wasPressed('KeyR', 'btn:radio')) { if (driving) radio.toggle(); else toast('📻 Radio', 'Súbete a un coche para poner la radio'); }
     if (driving && input.wasPressed('KeyQ', 'btn:gear')) driving.gear = driving.gear === 1 ? 2 : 1;
     world.obstacles = driving ? [...cars, ...walkers] : [...cars, ...walkers, player];
@@ -467,7 +468,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     curOffer = offer && !offerUI.declined ? offer : null;
     const oTxt = curOffer ? curOffer.text : '';
     if (offerUI.txt !== oTxt) { offerUI.txt = oTxt; offerEl.classList.toggle('on', !!curOffer); offerEl.querySelector('span').textContent = oTxt; }
-    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, flying ? flying.heading : driving ? driving.heading : player.heading, camState.yaw, cars, driving, { walkers, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...interiors.flags, ...(plane ? [[plane.f.park.x, plane.f.park.z, 'air']] : [])], target: race.target || jobs.target || missions.target, route: race.route || jobs.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : '#f5c542' });
+    const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
+    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...interiors.flags, ...(plane ? [[plane.f.park.x, plane.f.park.z, 'air']] : [])], target: race.target || jobs.target || missions.target, route: race.route || jobs.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : '#f5c542' });
     camera.fov += ((driving ? 60 + Math.min(15, Math.abs(driving.speed) * 0.5) : 60) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving && gearBtn.dataset.g !== String(driving.gear)) { gearBtn.dataset.g = driving.gear; gearBtn.textContent = driving.gear === 1 ? 'C' : 'L'; }
     const modeTxt = flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving ? `${driving.gear === 1 ? 'Corta' : 'Larga'} · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : 'A pie';
@@ -489,21 +491,47 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     renderer.render(scene, camera);
   }
   // un fallo en un fotograma no puede parar el juego: se apunta y se sigue con el siguiente
-  let errs = 0, paused = false;
+  let errs = 0, paused = false, mapState = null;
+  // menú de pausa: mapa grande (se arrastra y se acerca) y opciones
   const pauseEl = document.createElement('div'); pauseEl.id = 'paused';
-  pauseEl.innerHTML = `<b>PAUSA</b><span>${input.touch ? 'Toca la pantalla para seguir' : 'P o clic para seguir'}</span>`;
+  pauseEl.innerHTML = `<canvas id="bigmap"></canvas><div class="pmenu"><b>PAUSA</b>
+    <button data-p="go">▶ Seguir</button><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
+    <button data-p="help">Controles</button><button data-p="restart">Empezar en otro pueblo</button><button data-p="exit">Salir del juego</button>
+    <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}</small></div>`;
   document.body.appendChild(pauseEl);
+  const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
   const setPause = (p) => {
     paused = p; pauseEl.classList.toggle('on', p); radio.setPaused(p);
+    if (p && mapState) bigmap.open(mapState);
     if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); clock.getDelta(); }
   };
-  pauseEl.addEventListener('click', () => setPause(false));
-  pauseEl.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setPause(false); }, { passive: false });
+  const pAct = (a) => {
+    if (a === 'go') setPause(false);
+    else if (a === 'in') bigmap.zoomBy(1.6); else if (a === 'out') bigmap.zoomBy(1 / 1.6);
+    else if (a === 'me') { bigmap.cx = mapState.px; bigmap.cz = mapState.pz; bigmap.draw(); }
+    else if (a === 'help') { setPause(false); document.getElementById('help').classList.add('show'); setTimeout(() => document.getElementById('help').classList.remove('show'), 9000); }
+    else if (a === 'restart') location.reload();
+    else if (a === 'exit') { // en la app de Android se cierra; en el navegador se intenta cerrar la pestaña
+      const app = window.Capacitor?.Plugins?.App; if (app?.exitApp) app.exitApp();
+      else { window.close(); toast('Salir', 'Cierra la pestaña o la ventana del navegador'); }
+    }
+  };
+  for (const b of pauseEl.querySelectorAll('[data-p]')) {
+    b.addEventListener('click', () => pAct(b.dataset.p));
+    b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); pAct(b.dataset.p); }, { passive: false });
+  }
+  for (const ev of ['touchstart', 'touchmove', 'mousedown']) pauseEl.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  // tocar el minimapa abre el menú con el mapa grande
+  minimapEl.style.pointerEvents = 'auto'; minimapEl.style.cursor = 'pointer';
+  minimapEl.addEventListener('click', () => setPause(true));
+  minimapEl.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setPause(true); }, { passive: false });
+  addEventListener('resize', () => { if (paused) { bigmap.resize(); bigmap.draw(); } });
   const pb = document.getElementById('pausebtn');
   pb.addEventListener('click', () => setPause(!paused));
   pb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setPause(!paused); }, { passive: false });
   addEventListener('visibilitychange', () => { if (document.hidden && !paused) setPause(true); }); // al cambiar de pestaña o de app
   function frame() {
+    input.pollPad();
     if (input.wasPressed('KeyP')) setPause(!paused);
     if (paused) { input.endFrame(); input.consumeLook(); requestAnimationFrame(frame); return; }
     try { step(); } catch (e) { if (errs++ < 5) console.error(e); try { input.endFrame(); } catch (_) {} }

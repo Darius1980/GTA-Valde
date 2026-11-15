@@ -164,3 +164,53 @@ export class EngineSound {
     this.nf.frequency.setTargetAtTime(300 + v * 25, t, 0.3);
   }
 }
+
+// Mapa grande del menú de pausa: norte arriba, se arrastra con el dedo o el ratón y se acerca con la rueda, pellizco o los botones
+export class BigMap {
+  constructor(canvas, mini, names) {
+    Object.assign(this, { cv: canvas, mini, names, zoom: 1.2, cx: 0, cz: 0 }); // zoom = píxeles por metro... en escala logarítmica abajo
+    this.g = canvas.getContext('2d');
+    let drag = null, pinch = null;
+    const pt = e => [e.clientX, e.clientY];
+    canvas.addEventListener('pointerdown', e => { drag = pt(e); canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => { if (!drag || pinch) return; const [x, y] = pt(e); this.cx -= (x - drag[0]) / this.k; this.cz -= (y - drag[1]) / this.k; drag = [x, y]; this.draw(); });
+    canvas.addEventListener('pointerup', () => (drag = null)); canvas.addEventListener('pointercancel', () => (drag = null));
+    canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
+    canvas.addEventListener('touchmove', e => {
+      if (e.touches.length !== 2) { pinch = null; return; }
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      if (pinch) this.zoomBy(d / pinch); pinch = d; e.preventDefault();
+    }, { passive: false });
+    canvas.addEventListener('touchend', () => (pinch = null));
+  }
+  get k() { return this.zoom; }
+  zoomBy(f) { this.zoom = Math.max(0.025, Math.min(4, this.zoom * f)); this.draw(); }
+  open(state) { this.s = state; this.cx = state.px; this.cz = state.pz; this.resize(); this.draw(); }
+  resize() {
+    const dpr = Math.min(2, devicePixelRatio), r = this.cv.getBoundingClientRect();
+    this.W = r.width; this.H = r.height; this.cv.width = this.W * dpr; this.cv.height = this.H * dpr; this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  draw() {
+    const g = this.g, W = this.W, H = this.H, k = this.k, s = this.s, m = this.mini; if (!s) return;
+    const X = x => W / 2 + (x - this.cx) * k, Y = z => H / 2 + (z - this.cz) * k;
+    g.fillStyle = '#28301f'; g.fillRect(0, 0, W, H);
+    const img = (im, b) => { if (im) g.drawImage(im, X(b[0]), Y(b[0]), (b[2] - b[0]) * k, (b[2] - b[0]) * k); };
+    if (m.outer) img(m.outer.img, m.outer.b); img(m.img, m.b);
+    g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = Math.max(1, Math.min(3, k * 2));
+    if (k > 0.3) for (const st of m.streets) { g.beginPath(); st.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
+    if (s.route?.length > 1) { g.strokeStyle = '#d64fd8'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(s.px), Y(s.pz)); s.route.forEach(([x, z]) => g.lineTo(X(x), Y(z))); g.stroke(); }
+    for (const f of s.flags || []) { g.fillStyle = FLAG[f[2]] || '#e2403a'; g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.arc(X(f[0]), Y(f[1]), 5, 0, 7); g.fill(); g.stroke(); }
+    if (s.target) { g.fillStyle = s.targetColor || '#f5c542'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(X(s.target[0]), Y(s.target[1]), 8, 0, 7); g.fill(); g.stroke(); }
+    // nombres de los pueblos
+    g.font = '700 13px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const v of this.names || []) { const x = X(v.c[0]), y = Y(v.c[1]); if (x < -80 || x > W + 80 || y < -20 || y > H + 20) continue; if (!v.big && k < 0.08) continue;
+      g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.strokeText(v.name, x, y); g.fillStyle = '#fff'; g.fillText(v.name, x, y); }
+    // jugador
+    g.save(); g.translate(X(s.px), Y(s.pz)); g.rotate(Math.PI - s.heading);
+    g.fillStyle = '#f5c542'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.fill(); g.stroke(); g.restore();
+    // escala
+    const L = [50, 100, 250, 500, 1000, 2000, 5000].find(l => l * k > 70) || 5000;
+    g.fillStyle = '#fff'; g.fillRect(16, H - 22, L * k, 4); g.font = '600 12px system-ui'; g.textAlign = 'left'; g.fillText(L >= 1000 ? `${L / 1000} km` : `${L} m`, 16, H - 34);
+    g.fillText('N ↑', 16, 22);
+  }
+}

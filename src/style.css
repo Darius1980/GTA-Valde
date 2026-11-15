@@ -128,7 +128,15 @@ body.touch #hint { font-size: 12px; padding: 3px 7px; max-width: 34vw; white-spa
 /* pausa */
 #pausebtn { position: fixed; z-index: 5; right: 16px; top: calc(50% + 54px); width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); background: rgba(0,0,0,.4); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
 body.touch #pausebtn { top: auto; right: auto; left: calc(50% - 56px); bottom: max(12px, env(safe-area-inset-bottom)); }
-#paused { position: fixed; inset: 0; z-index: 8; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(0,0,0,.55); text-shadow: 0 2px 4px #000; cursor: pointer; }
-#paused.on { display: flex; }
-#paused b { font: 900 clamp(48px, 12vw, 90px)/1 Impact, "Arial Black", sans-serif; letter-spacing: 3px; color: #f5c542; }
-#paused span { font-size: 15px; opacity: .85; }
+#paused { position: fixed; inset: 0; z-index: 8; display: none; background: #111; }
+#paused.on { display: block; }
+#bigmap { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#paused .pmenu { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(240px, 40vw); display: flex; flex-direction: column; gap: 8px; padding: 14px; background: rgba(10,14,20,.82); border-radius: 14px; overflow-y: auto; box-shadow: 0 6px 24px #0008; }
+#paused .pmenu b { font: 900 clamp(30px, 6vw, 48px)/1 Impact, "Arial Black", sans-serif; letter-spacing: 3px; color: #f5c542; text-align: center; margin-bottom: 4px; }
+#paused .pmenu button { border: 0; border-radius: 10px; padding: 10px 12px; font: 600 15px system-ui; color: #fff; background: rgba(255,255,255,.14); cursor: pointer; text-align: left; }
+#paused .pmenu button:hover { background: rgba(255,255,255,.24); }
+#paused .pmenu button[data-p=go] { background: #47d16c; color: #08220f; font-weight: 800; }
+#paused .pmenu button[data-p=exit] { background: rgba(214,64,58,.75); }
+#paused .zoom { display: flex; gap: 6px; } #paused .zoom button { flex: 1; text-align: center; font-size: 18px; padding: 6px; }
+#paused small { opacity: .6; font-size: 11px; margin-top: auto; }
+body.touch.pad #touch { display: none; } /* con mando no hacen falta los controles táctiles */

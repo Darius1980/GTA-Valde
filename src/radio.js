@@ -1,5 +1,5 @@
 // Radio del coche: emisoras reales en directo (lista de TDTChannels, tools/build_radio.py).
-// R en el ordenador o el botón 📻 en el móvil abre el dial; suena solo mientras vas en coche.
+// R en el ordenador, el botón 📻 de arriba o Y en el mando abren el dial; suena solo mientras vas en coche.
 const GROUPS = [['gen', 'Generalistas'], ['mus', 'Musicales'], ['cyl', 'Castilla y León']];
 
 export class Radio {
@@ -19,11 +19,14 @@ export class Radio {
 #radio .st:hover{background:#ffffff14}#radio .st.cur{background:#f5c54233;font-weight:700}#radio .st.cur::after{content:" ♪";color:#f5c542}
 #radio small{display:block;padding:6px 12px 10px;opacity:.6;font-size:11px}
 body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-height:60vh}
-#btns [data-btn=radio]{display:none}body.touch.driving #btns [data-btn=radio]{display:flex}`;
+#radiob{display:none;font:700 15px/1.2 system-ui;pointer-events:auto;cursor:pointer;background:#00000059;padding:3px 8px;border-radius:12px;margin-bottom:4px}body.driving #radiob{display:inline-block}#radiob.playing{background:#f5c54266}`;
     document.head.appendChild(st);
     this.el = document.createElement('div'); this.el.id = 'radio';
     this.el.innerHTML = '<header><span>📻 Radio</span><button class="off">Apagar</button><button class="x">✕</button></header><div class="list">Cargando emisoras…</div><small>Emisoras en directo de tdtchannels.com · R para cerrar</small>';
     document.body.appendChild(this.el);
+    // botón 📻 arriba, junto al reloj (solo en coche)
+    const rb = document.getElementById('radiob');
+    if (rb) { this.btn = rb; rb.addEventListener('click', () => this.toggle()); rb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); this.toggle(); }, { passive: false }); }
     this.el.querySelector('.off').onclick = e => { e.target.blur(); this.stop(); this.close(); };
     this.el.querySelector('.x').onclick = e => { e.target.blur(); this.close(); };
     for (const ev of ['touchstart', 'mousedown']) this.el.addEventListener(ev, e => e.stopPropagation());
@@ -38,7 +41,7 @@ body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-heig
     }
     this.mark(); return this.list;
   }
-  mark() { for (const b of this.el.querySelectorAll('.st')) b.classList.toggle('cur', +b.dataset.i === this.cur && this.on); }
+  mark() { this.btn?.classList.toggle('playing', this.on); for (const b of this.el.querySelectorAll('.st')) b.classList.toggle('cur', +b.dataset.i === this.cur && this.on); }
   get open() { return this.el.classList.contains('on'); }
   toggle() { if (this.open) this.close(); else { document.exitPointerLock?.(); this.el.classList.add('on'); this.load().then(() => this.el.querySelector('.st.cur')?.scrollIntoView({ block: 'center' })); } }
   close() { this.el.classList.remove('on'); }
@@ -62,6 +65,8 @@ body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-heig
     const framed = window.top !== window.self || /claude\.ai$/.test(location.hostname);
     this.toast('📻 ' + s.n, framed ? 'Sin señal: dentro de claude.ai la página no deja oír emisoras de fuera' : 'Sin señal ahora mismo, prueba otra emisora');
   }
+  // emisora siguiente o anterior (cruceta del mando)
+  async step(d) { await this.load(); const n = this.list.length; if (!n) return; this.play(((this.on ? this.cur : d > 0 ? -1 : 0) + d + n) % n); }
   stop() { this.on = false; this.audio.pause(); this.audio.removeAttribute('src'); this.audio.load(); this.mark(); try { localStorage.setItem('valde.radio', -1); } catch (_) {} }
   // solo suena dentro del coche; al volver a subir sigue la misma emisora (en directo, no donde se quedó)
   setDriving(on) {
