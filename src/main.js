@@ -29,7 +29,11 @@ import { Negocios } from './negocios.js';
 const isMobile = matchMedia('(pointer: coarse)').matches;
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.5 : 2));
+// resolución de dibujo: en móviles y consolas con pantalla grande no se pasa de ~1,4 Mpx (la app a pantalla completa
+// dibujaba a casi 3K y daba tirones); si aun así va lento, se baja sola un poco más
+let prScale = 1;
+const pixelRatio = () => Math.min(devicePixelRatio, isMobile ? 1.5 : 2, isMobile ? Math.sqrt(1.4e6 / (innerWidth * innerHeight)) : 9) * prScale;
+renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
@@ -291,7 +295,14 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const clock = new THREE.Clock();
   const tmp = new THREE.Vector3(); let frameNo = 0;
   function step() {
-    const dt = Math.min(0.05, clock.getDelta());
+    const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt);
+    // calidad automática: si en 2 s la media baja de ~40 fps, menos resolución (y al final sin sombras)
+    perf.t += rawDt; perf.n++;
+    if (perf.t > 2) {
+      const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
+      if (fps < 40 && prScale > 0.6) { prScale = Math.max(0.6, prScale - 0.15); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); }
+      else if (fps < 30 && renderer.shadowMap.enabled && prScale <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+    }
     const look = input.consumeLook();
     camState.yaw -= look.dx * 0.0035; camState.pitch = THREE.MathUtils.clamp(camState.pitch + look.dy * 0.0025, -0.25, 1.2);
 
@@ -491,7 +502,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     renderer.render(scene, camera);
   }
   // un fallo en un fotograma no puede parar el juego: se apunta y se sigue con el siguiente
-  let errs = 0, paused = false, mapState = null;
+  let errs = 0, paused = false, mapState = null; const perf = { t: -3, n: 0 }; // los primeros segundos (carga) no cuentan
   // menú de pausa: mapa grande (se arrastra y se acerca) y opciones
   const pauseEl = document.createElement('div'); pauseEl.id = 'paused';
   pauseEl.innerHTML = `<canvas id="bigmap"></canvas><div class="pmenu"><b>PAUSA</b>
@@ -541,4 +552,4 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); });
