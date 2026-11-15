@@ -15,7 +15,7 @@
 <body>
 <canvas id="game"></canvas>
 
-<div id="loading" style="--cover:url(./portada.jpg)">
+<div id="loading">
   <div class="logo"><span>GTA</span> Valde</div>
   <div class="sub">Mundo abierto a escala real</div>
   <div id="maps" hidden>
@@ -25,6 +25,7 @@
   <div id="lmsg">Cargando…</div>
   <div class="credits">Datos: © OpenStreetMap · Catastro · PNOA y MDT © IGN (CC BY 4.0, scne.es)</div>
 </div>
+<script>try{document.getElementById('loading').style.setProperty('--cover','url("'+new URL('portada.jpg',location.href)+'")')}catch(e){}</script>
 
 <div id="hud">
   <div class="toprow"><div id="radiob" title="Radio (R)">📻</div><div id="wx" title="Cambiar el tiempo (Y)"></div><div id="clock" title="Adelantar una hora (T)"></div></div>

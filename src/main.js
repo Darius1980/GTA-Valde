@@ -28,7 +28,8 @@ import { Negocios } from './negocios.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches;
 // portada de la pantalla de carga (public/portada.jpg)
-document.getElementById('loading')?.style.setProperty('--cover', `url(${import.meta.env.BASE_URL}portada.jpg)`);
+// la portada con dirección completa: una ruta relativa en la variable se resolvería desde la carpeta del CSS (assets/)
+document.getElementById('loading')?.style.setProperty('--cover', `url("${new URL(import.meta.env.BASE_URL + 'portada.jpg', location.href)}")`);
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
 // resolución de dibujo: en móviles y consolas con pantalla grande no se pasa de ~1,4 Mpx (la app a pantalla completa
