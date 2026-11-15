@@ -1,3 +1,7 @@
+// botones del mando por acción (numeración estándar); se pueden cambiar en el menú de pausa
+export const PAD_DEFAULT = { action: 0, jump: 1, gear: 2, radio: 3, run: 4, pause: 9, no: 8, gas: 7, rev: 6 };
+export const PAD_ACTS = [['action', 'Subir / bajar · aceptar'], ['jump', 'Saltar · freno'], ['gas', 'Acelerar'], ['rev', 'Frenar / marcha atrás'], ['run', 'Correr · turbo'], ['gear', 'Marcha corta / larga'], ['radio', 'Radio'], ['pause', 'Pausa'], ['no', 'Rechazar']];
+export const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', '↑', '↓', '←', '→', 'Home'];
 // Entrada unificada: teclado + ratón en ordenador, joystick y botones táctiles en móvil.
 export class Input {
   constructor(dom) {
@@ -25,23 +29,39 @@ export class Input {
     if (this.touch) this.#setupTouch(dom);
     // mando (Bluetooth, USB o los móviles con mando acoplado tipo Backbone/Kishi): se usa directamente, sin mapear
     this.pad = null; this.padPrev = [];
-    addEventListener('gamepadconnected', () => document.body.classList.add('pad'));
+    this.padOn = false; // getGamepads solo se consulta cuando ya se ha visto un mando (en el visor de Android cuesta)
+    addEventListener('gamepadconnected', () => { this.padOn = true; document.body.classList.add('pad'); });
+    this.binds = { ...PAD_DEFAULT };
+    try { Object.assign(this.binds, JSON.parse(localStorage.getItem('valde.pad') || '{}')); } catch (_) {}
+    this.capture = null; // función que recibe el siguiente botón pulsado (para reasignar)
   }
+  setBind(act, i) {
+    for (const k in this.binds) if (this.binds[k] === i) this.binds[k] = this.binds[act]; // se intercambian si el botón ya estaba usado
+    this.binds[act] = i; try { localStorage.setItem('valde.pad', JSON.stringify(this.binds)); } catch (_) {}
+  }
+  resetBinds() { this.binds = { ...PAD_DEFAULT }; try { localStorage.removeItem('valde.pad'); } catch (_) {} }
 
   // lectura del mando una vez por fotograma (distribución estándar: A abajo, B derecha, X izquierda, Y arriba)
   pollPad() {
+    if (!this.padOn) return;
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
     const g = pads.find(p => p.mapping === 'standard') || pads[0];
     if (!g) { if (this.pad) { this.pad = null; document.body.classList.remove('pad'); } return; }
     const dz = v => Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85; // zona muerta del stick
     const B = i => g.buttons[i]?.pressed || false, V = i => g.buttons[i]?.value || 0;
-    const p = this.pad = { lx: dz(g.axes[0] || 0), ly: -dz(g.axes[1] || 0), rx: dz(g.axes[2] || 0), ry: dz(g.axes[3] || 0), rt: V(7), lt: V(6), run: B(4) || B(10), brake: B(1) };
+    // reasignando: el primer botón que se pulse se lo queda la acción elegida
+    if (this.capture) {
+      for (let i = 0; i < g.buttons.length; i++) { const on = B(i); if (on && !this.padPrev[i]) { const f = this.capture; this.capture = null; f(i); } this.padPrev[i] = on; }
+      this.pad = { lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt: 0, run: false, brake: false }; return;
+    }
+    const k = this.binds;
+    const p = this.pad = { lx: dz(g.axes[0] || 0), ly: -dz(g.axes[1] || 0), rx: dz(g.axes[2] || 0), ry: dz(g.axes[3] || 0), rt: V(k.gas), lt: V(k.rev), run: B(k.run) || B(10), brake: B(k.jump) };
     document.body.classList.add('pad');
     // cámara con el stick derecho
     this.look.dx += p.rx * 16; this.look.dy += p.ry * 12;
     // pulsaciones: A acción (subir/bajar, aceptar), B saltar, X marcha, Y radio, Start pausa, Select rechazar, cruceta ◀ ▶ emisora
-    const map = { 0: 'btn:action', 1: 'btn:jump', 2: 'btn:gear', 3: 'btn:radio', 9: 'KeyP', 8: 'KeyN', 14: 'pad:left', 15: 'pad:right', 12: 'pad:up', 13: 'pad:down' };
-    for (const i in map) { const on = B(+i); if (on && !this.padPrev[i]) this.pressed.add(map[i]); this.padPrev[i] = on; }
+    const map = { [k.action]: 'btn:action', [k.jump]: 'btn:jump', [k.gear]: 'btn:gear', [k.radio]: 'btn:radio', [k.pause]: 'KeyP', [k.no]: 'KeyN', 14: 'pad:left', 15: 'pad:right', 12: 'pad:up', 13: 'pad:down' };
+    for (let i = 0; i < g.buttons.length; i++) { const on = B(i); if (on && !this.padPrev[i] && map[i]) this.pressed.add(map[i]); this.padPrev[i] = on; }
   }
 
   #setupTouch(dom) {

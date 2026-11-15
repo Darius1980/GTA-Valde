@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
-import { Input } from './input.js';
+import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
 import { makeTextures } from './textures.js';
 import { Plane, flattenAirfield, buildAirfield, onAirfield } from './plane.js';
 import { Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
@@ -27,6 +27,8 @@ import { Molinos } from './molinos.js';
 import { Negocios } from './negocios.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches;
+// portada de la pantalla de carga (public/portada.jpg)
+document.getElementById('loading')?.style.setProperty('--cover', `url(${import.meta.env.BASE_URL}portada.jpg)`);
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
 // resolución de dibujo: en móviles y consolas con pantalla grande no se pasa de ~1,4 Mpx (la app a pantalla completa
@@ -296,7 +298,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const clock = new THREE.Clock();
   const tmp = new THREE.Vector3(); let frameNo = 0;
   function step() {
-    const rawDt = clock.getDelta(), dt = Math.min(0.05, rawDt);
+    const rawDt = rafDt, dt = Math.min(0.05, rawDt); // tiempo entre fotogramas según la pantalla (más regular que el reloj)
     // calidad automática: si en 2 s la media baja de ~40 fps, menos resolución (y al final sin sombras)
     perf.t += rawDt; perf.n++;
     if (perf.t > 2 && quality === 'auto') {
@@ -480,8 +482,13 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     curOffer = offer && !offerUI.declined ? offer : null;
     const oTxt = curOffer ? curOffer.text : '';
     if (offerUI.txt !== oTxt) { offerUI.txt = oTxt; offerEl.classList.toggle('on', !!curOffer); offerEl.querySelector('span').textContent = oTxt; }
+    if (waypoint && (frameNo & 15) === 0) {
+      const w = waypoint, rt = w.route;
+      if (Math.hypot(w.at[0] - target.x, w.at[1] - target.z) < 25) { waypoint = null; bigmap.way = null; toast('📍 Has llegado', 'Destino alcanzado'); sound('ok'); }
+      else if (rt) { let cut = 0; for (let i = 0; i < Math.min(rt.length, 30); i++) if (Math.hypot(rt[i][0] - target.x, rt[i][1] - target.z) < 30) cut = i; if (cut) rt.splice(0, cut); }
+    }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
-    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...interiors.flags, ...(plane ? [[plane.f.park.x, plane.f.park.z, 'air']] : [])], target: race.target || jobs.target || missions.target, route: race.route || jobs.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : '#f5c542' });
+    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...interiors.flags, ...(plane ? [[plane.f.park.x, plane.f.park.z, 'air']] : [])], target: race.target || jobs.target || missions.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
     camera.fov += ((driving ? 60 + Math.min(15, Math.abs(driving.speed) * 0.5) : 60) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving && gearBtn.dataset.g !== String(driving.gear)) { gearBtn.dataset.g = driving.gear; gearBtn.textContent = driving.gear === 1 ? 'C' : 'L'; }
     const modeTxt = flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving ? `${driving.gear === 1 ? 'Corta' : 'Larga'} · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : 'A pie';
@@ -503,20 +510,29 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     renderer.render(scene, camera);
   }
   // un fallo en un fotograma no puede parar el juego: se apunta y se sigue con el siguiente
-  let errs = 0, paused = false, mapState = null; const perf = { t: -3, n: 0 }; // los primeros segundos (carga) no cuentan
+  let waypoint = null; // destino marcado en el mapa grande: punto morado y ruta por carretera en el minimapa
+  let errs = 0, paused = false, mapState = null, rafDt = 1 / 60, lastTs = 0, fpsToggle = null; const perf = { t: -3, n: 0 }; // los primeros segundos (carga) no cuentan
   // menú de pausa: mapa grande (se arrastra y se acerca) y opciones
   const pauseEl = document.createElement('div'); pauseEl.id = 'paused';
   pauseEl.innerHTML = `<canvas id="bigmap"></canvas><div class="pmenu"><b>PAUSA</b>
     <button data-p="go">▶ Seguir</button><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
+    <button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
     <button data-p="help">Controles</button><button data-p="restart">Empezar en otro pueblo</button><button data-p="exit">Salir del juego</button>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}</small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
+  bigmap.onPick = (x, z) => {
+    const p = mapState; if (!p) return;
+    if (waypoint && Math.hypot(waypoint.at[0] - x, waypoint.at[1] - z) * bigmap.k < 30) { waypoint = null; bigmap.way = null; bigmap.draw(); toast('📍 Destino quitado', ''); return; }
+    const r = region?.route([p.px, p.pz], [x, z]);
+    waypoint = { at: [x, z], route: r && r.length > 1 ? [...r, [x, z]] : null }; bigmap.way = waypoint.at; bigmap.draw();
+    toast('📍 Destino marcado', `${(Math.hypot(x - p.px, z - p.pz) / 1000).toFixed(1).replace('.', ',')} km en línea recta · toca el punto otra vez para quitarlo`);
+  };
   const setPause = (p) => {
     paused = p; pauseEl.classList.toggle('on', p); radio.setPaused(p);
     if (p && mapState) bigmap.open(mapState);
-    if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); clock.getDelta(); }
+    if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); lastTs = 0; }
   };
   // calidad: auto se adapta sola; alta, media y baja fijan la resolución (y baja quita las sombras)
   const setQuality = (q) => {
@@ -531,10 +547,26 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setQuality(b.dataset.q); }, { passive: false });
   }
   setQuality(quality);
+  // reasignar botones del mando: se toca la acción y luego se pulsa el botón que se quiere
+  const bindsEl = pauseEl.querySelector('.binds');
+  const drawBinds = (wait) => {
+    bindsEl.innerHTML = PAD_ACTS.map(([k, n]) => `<button data-b="${k}"><span>${n}</span><em>${wait === k ? 'pulsa…' : PAD_NAMES[input.binds[k]] ?? 'Botón ' + input.binds[k]}</em></button>`).join('') + '<button data-b="reset"><span>Restablecer</span></button>';
+    for (const b of bindsEl.querySelectorAll('[data-b]')) {
+      const go = () => {
+        const k = b.dataset.b;
+        if (k === 'reset') { input.capture = null; input.resetBinds(); drawBinds(); return; }
+        input.capture = (i) => { input.setBind(k, i); drawBinds(); }; drawBinds(k);
+        if (!input.pad) toast('🎮 Mando', 'Conecta el mando y pulsa un botón');
+      };
+      b.addEventListener('click', go); b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); go(); }, { passive: false });
+    }
+  };
   const pAct = (a) => {
     if (a === 'go') setPause(false);
     else if (a === 'in') bigmap.zoomBy(1.6); else if (a === 'out') bigmap.zoomBy(1 / 1.6);
     else if (a === 'me') { bigmap.cx = mapState.px; bigmap.cz = mapState.pz; bigmap.draw(); }
+    else if (a === 'fps') fpsToggle?.();
+    else if (a === 'binds') { bindsEl.classList.toggle('on'); drawBinds(); }
     else if (a === 'help') { setPause(false); document.getElementById('help').classList.add('show'); setTimeout(() => document.getElementById('help').classList.remove('show'), 9000); }
     else if (a === 'restart') location.reload();
     else if (a === 'exit') { // en la app de Android se cierra; en el navegador se intenta cerrar la pestaña
@@ -556,11 +588,25 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   pb.addEventListener('click', () => setPause(!paused));
   pb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setPause(!paused); }, { passive: false });
   addEventListener('visibilitychange', () => { if (document.hidden && !paused) setPause(true); }); // al cambiar de pestaña o de app
-  function frame() {
+  // contador de FPS (se activa en el menú de pausa): fotogramas por segundo, el peor salto y lo que tarda el juego en cada uno
+  const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; document.body.appendChild(fpsEl);
+  const fpsStat = { n: 0, t: 0, worst: 0, js: 0 };
+  let gpu = ''; try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (_) {}
+  const browser = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1]; const sysInfo = `${/; wv\)/.test(navigator.userAgent) || window.Capacitor ? 'App' : 'Navegador'} Chrome ${browser || '?'} · ${String(gpu).replace(/^ANGLE \(|\)$/g, '').slice(0, 60)}`;
+  let showFps = false; try { showFps = localStorage.getItem('valde.fps') === '1'; } catch (_) {}
+  const setFps = (on) => { showFps = on; fpsEl.style.display = on ? 'block' : 'none'; pauseEl.querySelector('[data-p=fps]').textContent = on ? 'Ocultar FPS' : 'Mostrar FPS'; try { localStorage.setItem('valde.fps', on ? '1' : '0'); } catch (_) {} };
+  setFps(showFps); fpsToggle = () => setFps(!showFps);
+  function frame(ts) {
+    if (ts !== undefined) { rafDt = lastTs ? Math.max(0.001, (ts - lastTs) / 1000) : 1 / 60; lastTs = ts; }
     input.pollPad();
     if (input.wasPressed('KeyP')) setPause(!paused);
     if (paused) { input.endFrame(); input.consumeLook(); requestAnimationFrame(frame); return; }
+    const t0 = performance.now();
     try { step(); } catch (e) { if (errs++ < 5) console.error(e); try { input.endFrame(); } catch (_) {} }
+    if (showFps) {
+      const f = fpsStat; f.n++; f.t += rafDt; f.worst = Math.max(f.worst, rafDt); f.js += performance.now() - t0;
+      if (f.t >= 1) { fpsEl.textContent = `${Math.round(f.n / f.t)} fps · peor ${Math.round(f.worst * 1000)} ms · juego ${(f.js / f.n).toFixed(1)} ms · ${renderer.domElement.width}×${renderer.domElement.height}\n${sysInfo}`; f.n = f.t = f.worst = f.js = 0; }
+    }
     requestAnimationFrame(frame);
   }
   window.__game = { region, regionTraffic, plane, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };

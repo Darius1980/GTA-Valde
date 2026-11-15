@@ -172,9 +172,11 @@ export class BigMap {
     this.g = canvas.getContext('2d');
     let drag = null, pinch = null;
     const pt = e => [e.clientX, e.clientY];
-    canvas.addEventListener('pointerdown', e => { drag = pt(e); canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointermove', e => { if (!drag || pinch) return; const [x, y] = pt(e); this.cx -= (x - drag[0]) / this.k; this.cz -= (y - drag[1]) / this.k; drag = [x, y]; this.draw(); });
-    canvas.addEventListener('pointerup', () => (drag = null)); canvas.addEventListener('pointercancel', () => (drag = null));
+    let down = null, moved = false;
+    canvas.addEventListener('pointerdown', e => { drag = pt(e); down = drag; moved = false; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => { if (!drag || pinch) return; const [x, y] = pt(e); if (Math.hypot(x - down[0], y - down[1]) > 8) moved = true; this.cx -= (x - drag[0]) / this.k; this.cz -= (y - drag[1]) / this.k; drag = [x, y]; this.draw(); });
+    // un toque sin arrastrar marca (o quita) el destino
+    canvas.addEventListener('pointerup', e => { drag = null; if (down && !moved && !pinch && this.onPick) { const r = canvas.getBoundingClientRect(); this.onPick(this.cx + (e.clientX - r.left - this.W / 2) / this.k, this.cz + (e.clientY - r.top - this.H / 2) / this.k); } down = null; }); canvas.addEventListener('pointercancel', () => (drag = null));
     canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
     canvas.addEventListener('touchmove', e => {
       if (e.touches.length !== 2) { pinch = null; return; }
@@ -200,6 +202,7 @@ export class BigMap {
     if (k > 0.3) for (const st of m.streets) { g.beginPath(); st.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
     if (s.route?.length > 1) { g.strokeStyle = '#d64fd8'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(s.px), Y(s.pz)); s.route.forEach(([x, z]) => g.lineTo(X(x), Y(z))); g.stroke(); }
     for (const f of s.flags || []) { g.fillStyle = FLAG[f[2]] || '#e2403a'; g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.arc(X(f[0]), Y(f[1]), 5, 0, 7); g.fill(); g.stroke(); }
+    if (this.way) { const x = X(this.way[0]), y = Y(this.way[1]); g.fillStyle = '#d64fd8'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.arc(x, y - 22, 11, Math.PI * 0.8, Math.PI * 2.2); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 22, 4, 0, 7); g.fill(); }
     if (s.target) { g.fillStyle = s.targetColor || '#f5c542'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(X(s.target[0]), Y(s.target[1]), 8, 0, 7); g.fill(); g.stroke(); }
     // nombres de los pueblos
     g.font = '700 13px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';

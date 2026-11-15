@@ -144,3 +144,25 @@ body.touch.pad #touch { display: none; } /* con mando no hacen falta los control
 #paused .qual span { width: 100%; font-size: 12px; opacity: .7; }
 #paused .qual button { flex: 1; text-align: center; padding: 6px 2px; font-size: 12px; }
 #paused .qual button.on { background: #f5c542; color: #1a1306; }
+#fps { position: fixed; z-index: 7; left: 50%; transform: translateX(-50%); top: max(4px, env(safe-area-inset-top)); display: none; font: 600 12px ui-monospace, monospace; color: #7ee08a; background: rgba(0,0,0,.6); padding: 2px 8px; border-radius: 6px; pointer-events: none; }
+/* pantalla de carga con la portada (16:9) a pantalla completa; el selector de pueblo va a la derecha */
+#loading { background: linear-gradient(160deg, rgba(0,0,0,0) 55%, rgba(0,0,0,.7) 85%), var(--cover, none) center 30% / cover no-repeat, #1a0d08; align-items: flex-end; justify-content: flex-end; gap: 8px; padding: 16px max(3vw, 16px) max(30px, env(safe-area-inset-bottom)); }
+#loading .logo, #loading .sub { display: none; }
+#loading #maps.starts { width: min(300px, 31vw); max-height: 36vh; }
+#loading #maps.starts button { padding: 5px 10px; } #loading #maps.starts b { font-size: 15px; }
+#loading .track, #loading #lmsg { width: min(300px, 31vw); text-align: center; text-shadow: 0 1px 3px #000; }
+#loading #lmsg { opacity: .95; font-size: 14px; font-weight: 600; }
+@media (max-aspect-ratio: 1/1) {
+  #loading { background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.8) 60%), var(--cover, none) center top / 100% auto no-repeat, #1a0d08; align-items: center; justify-content: flex-end; }
+  #loading #maps.starts, #loading .track, #loading #lmsg { width: min(380px, 92vw); }
+  #loading #maps.starts { max-height: 46vh; }
+}
+/* minimapa arriba a la derecha; sin botones de pausa ni pantalla completa (se pausa tocando el mapa o con P / Start) */
+#minimap, body.touch #minimap { left: auto; bottom: auto; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); }
+#hud { right: 182px; } body.touch #hud { right: calc(max(12px, env(safe-area-inset-right)) + 122px); }
+#pausebtn, #fs, body.touch #fs { display: none; }
+#fps { white-space: pre-line; }
+#paused .binds { display: none; flex-direction: column; gap: 4px; }
+#paused .binds.on { display: flex; }
+#paused .binds button { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; font-size: 13px; }
+#paused .binds em { font-style: normal; font-weight: 800; color: #f5c542; }

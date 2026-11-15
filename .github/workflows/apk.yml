@@ -1,7 +1,7 @@
 name: Build Android APK
 on:
   push:
-    paths: [.github/workflows/apk.yml, tools/apk/**, tools/icon/**]
+    paths: [.github/workflows/apk.yml, tools/apk/**, tools/icon/**, public/portada.jpg]
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,18 +15,21 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - run: npm ci --ignore-scripts && npx vite build
+      - run: npm ci --ignore-scripts && npx vite build && pip install pillow
       # el juego dentro de una app de Android (Capacitor): todo va dentro, funciona sin internet salvo la radio
       - run: |
           mkdir apk && cd apk && npm init -y >/dev/null
           npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7
           cp -r ../dist www
-          echo '{"appId":"es.valde.gta","appName":"GTA Valde","webDir":"www","android":{"allowMixedContent":true}}' > capacitor.config.json
+          echo '{"appId":"es.valde.gta","appName":"GTA Valde","webDir":"www","loggingBehavior":"none","android":{"allowMixedContent":true,"webContentsDebuggingEnabled":false}}' > capacitor.config.json
           npx cap add android
           cd .. && python3 tools/apk/patch_android.py apk/android && cd apk
           npx cap sync android
-          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon -q
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/gta-valde.apk"
+          # versión "release" (más rápida que la de depuración) firmada siempre con la misma clave, para poder actualizar encima
+          cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon -q
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks "$GITHUB_WORKSPACE/tools/apk/valde.keystore" --ks-pass pass:valde1234 --key-pass pass:valde1234 --ks-key-alias valde --out "$GITHUB_WORKSPACE/gta-valde.apk" aligned.apk
           ls -la "$GITHUB_WORKSPACE/gta-valde.apk"
       - uses: actions/upload-artifact@v4
         with: { name: gta-valde-apk, path: gta-valde.apk }
