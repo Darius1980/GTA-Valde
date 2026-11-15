@@ -127,6 +127,10 @@ const input = new Input(canvas);
     } catch (_) {}
   };
   fs.addEventListener('click', toggle); fs.addEventListener('touchend', toggle);
+  // en el móvil se pone a pantalla completa sola al primer toque (salvo instalada como app, que ya lo está)
+  const isFull = () => document.fullscreenElement || document.webkitFullscreenElement || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  window.__goFull = () => { if (req && !isFull()) req.call(el, { navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); };
+  if (input.touch) for (const ev of ['touchend', 'click']) addEventListener(ev, () => { if (!window.__noAutoFull) window.__goFull(); }, { capture: true, passive: true });
   const upd = () => { fs.textContent = document.fullscreenElement || document.webkitFullscreenElement ? '✕' : '⛶'; };
   document.addEventListener('fullscreenchange', upd); document.addEventListener('webkitfullscreenchange', upd);
 }
@@ -517,7 +521,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   pauseEl.innerHTML = `<canvas id="bigmap"></canvas><div class="pmenu"><b>PAUSA</b>
     <button data-p="go">▶ Seguir</button><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
-    <button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
+    <button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
     <button data-p="help">Controles</button><button data-p="restart">Empezar en otro pueblo</button><button data-p="exit">Salir del juego</button>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}</small></div>`;
   document.body.appendChild(pauseEl);
@@ -566,6 +570,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (a === 'in') bigmap.zoomBy(1.6); else if (a === 'out') bigmap.zoomBy(1 / 1.6);
     else if (a === 'me') { bigmap.cx = mapState.px; bigmap.cz = mapState.pz; bigmap.draw(); }
     else if (a === 'fps') fpsToggle?.();
+    else if (a === 'full') { if (document.fullscreenElement) { window.__noAutoFull = true; document.exitFullscreen?.(); } else { window.__noAutoFull = false; window.__goFull?.(); } }
     else if (a === 'binds') { bindsEl.classList.toggle('on'); drawBinds(); }
     else if (a === 'help') { setPause(false); document.getElementById('help').classList.add('show'); setTimeout(() => document.getElementById('help').classList.remove('show'), 9000); }
     else if (a === 'restart') location.reload();
@@ -612,5 +617,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   window.__game = { region, regionTraffic, plane, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
+
+// en la web publicada (GitHub Pages) se instala como app desde Chrome y guarda los ficheros para cargar rápido
+if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('./sw.js?v=' + __BUILD__).catch(() => {});
 
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); });
