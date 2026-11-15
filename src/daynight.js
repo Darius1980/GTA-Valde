@@ -131,7 +131,7 @@ export class DayNight {
     // luz direccional: sol de día; de noche, la luna si está alta (según su fase)
     if (day > 0.02) {
       this.sun.color.setRGB(1, 0.94 - dusk * 0.25, 0.86 - dusk * 0.45);
-      this.sun.intensity = 2.6 * day;
+      this.sun.intensity = 2.35 * day; // algo menos de sol directo y más luz de cielo: sombras suaves, sin contrastes duros
       this.light = this.sunDir;
     } else {
       const up = mo.elev > 3;
@@ -139,13 +139,15 @@ export class DayNight {
       this.sun.intensity = up ? 0.15 + 0.4 * illum : 0.12;
       this.light = up ? this.moonDir : (this._zen || (this._zen = new THREE.Vector3(-0.3, 0.9, 0.3).normalize()));
     }
-    this.hemi.intensity = 0.45 + 0.45 * day + 0.15 * illum * this.n;
+    this.hemi.intensity = 0.45 + 1.05 * day + 0.15 * illum * this.n;
+    // luz que rebota del suelo (tierra clara de día) para que las fachadas en sombra no queden negras
+    this.hemi.groundColor.setRGB(0.62 - 0.3 * this.n, 0.55 - 0.27 * this.n, 0.44 - 0.2 * this.n);
     this.hemi.color.setRGB(0.75 - 0.27 * this.n, 0.83 - 0.22 * this.n, 0.93 - 0.08 * this.n);
     const fog = this.scene.fog;
     fog.color.copy(DAY_FOG).lerp(DUSK_FOG, dusk * 0.7).lerp(NIGHT_FOG, this.n);
     // con el entorno de 10 km se ve más lejos de día; de noche, como antes
     fog.near = 300 - 160 * this.n; fog.far = this.far = this.viewFar - (this.viewFar - 950) * this.n;
-    this.renderer.toneMappingExposure = 0.9 + 0.05 * this.n;
+    this.renderer.toneMappingExposure = 1.08 - 0.13 * this.n; // de día más claro; de noche igual que antes
 
     // estrellas y luna
     const t = performance.now() / 1000;
