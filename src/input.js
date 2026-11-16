@@ -1,6 +1,6 @@
 // botones del mando por acción (numeración estándar); se pueden cambiar en el menú de pausa
-export const PAD_DEFAULT = { action: 0, jump: 1, gear: 2, radio: 3, run: 4, pause: 9, no: 8, gas: 7, rev: 6 };
-export const PAD_ACTS = [['action', 'Subir / bajar · aceptar'], ['jump', 'Saltar · freno'], ['gas', 'Acelerar'], ['rev', 'Frenar / marcha atrás'], ['run', 'Correr · turbo'], ['gear', 'Marcha corta / larga'], ['radio', 'Radio'], ['pause', 'Pausa'], ['no', 'Rechazar']];
+export const PAD_DEFAULT = { action: 0, jump: 1, gear: 2, radio: 3, run: 4, pause: 9, no: 8, gas: 7, rev: 6, view: 11 };
+export const PAD_ACTS = [['action', 'Subir / bajar · aceptar'], ['jump', 'Saltar · freno'], ['gas', 'Acelerar'], ['rev', 'Frenar / marcha atrás'], ['run', 'Correr · turbo'], ['gear', 'Marcha corta / larga'], ['radio', 'Radio'], ['pause', 'Pausa'], ['no', 'Rechazar'], ['view', 'Vista 1ª / 3ª persona']];
 export const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', '↑', '↓', '←', '→', 'Home'];
 // Entrada unificada: teclado + ratón en ordenador, joystick y botones táctiles en móvil.
 export class Input {
@@ -60,7 +60,7 @@ export class Input {
     // cámara con el stick derecho
     this.look.dx += p.rx * 16; this.look.dy += p.ry * 12;
     // pulsaciones: A acción (subir/bajar, aceptar), B saltar, X marcha, Y radio, Start pausa, Select rechazar, cruceta ◀ ▶ emisora
-    const map = { [k.action]: 'btn:action', [k.jump]: 'btn:jump', [k.gear]: 'btn:gear', [k.radio]: 'btn:radio', [k.pause]: 'KeyP', [k.no]: 'KeyN', 14: 'pad:left', 15: 'pad:right', 12: 'pad:up', 13: 'pad:down' };
+    const map = { [k.action]: 'btn:action', [k.jump]: 'btn:jump', [k.gear]: 'btn:gear', [k.radio]: 'btn:radio', [k.pause]: 'KeyP', [k.no]: 'KeyN', [k.view]: 'btn:view', 14: 'pad:left', 15: 'pad:right', 12: 'pad:up', 13: 'pad:down' };
     for (let i = 0; i < g.buttons.length; i++) { const on = B(i); if (on && !this.padPrev[i] && map[i]) this.pressed.add(map[i]); this.padPrev[i] = on; }
   }
 

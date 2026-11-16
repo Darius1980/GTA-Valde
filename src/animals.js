@@ -1,41 +1,72 @@
 // Animales: gatos y perros por las calles, gallinas junto a las casas de las afueras, un rebaño de ovejas
 // con su pastor en el monte y ciervos que salen al atardecer junto a la carretera.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCharacter, animateCharacter } from './models.js';
 
 const mat = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
 function part(geo, m, x, y, z, parent) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
 
-// cuadrúpedo genérico: cuerpo, cuello, cabeza, cuatro patas articuladas y cola
-function quadruped({ len, h, w, legLen, color, belly, head, neck = 0, tail = 0.3, ears = 'cat', antlers = false }) {
+// junta las piezas de un grupo que comparten material en una sola malla
+function merge(g) {
+  const by = new Map();
+  for (const o of [...g.children]) if (o.isMesh) (by.get(o.material) || by.set(o.material, []).get(o.material)).push(o);
+  for (const [m, list] of by) {
+    if (list.length < 2) continue;
+    const geos = list.map(o => { o.updateMatrix(); const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(o.matrix); return q; });
+    const mg = mergeGeometries(geos); if (!mg) continue;
+    for (const o of list) g.remove(o);
+    const mm = new THREE.Mesh(mg, m); mm.castShadow = true; g.add(mm);
+  }
+}
+const ell = (r, m, x, y, z, sx, sy, sz, parent, seg = 12) => { const o = part(new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.7 | 0)), m, x, y, z, parent); o.scale.set(sx, sy, sz); return o; };
+// pata de dos tramos: muslo grueso que se estrecha, caña fina y pezuña o almohadilla; la rodilla se dobla al andar
+function leg(hip, L, thick, m, foot) {
+  const up = L * 0.52, lo = L - up;
+  const t = part(new THREE.CapsuleGeometry(thick, up - thick, 3, 8), m, 0, -up / 2, 0, hip); t.scale.set(1, 1, 1.25);
+  const knee = new THREE.Group(); knee.position.y = -up; hip.add(knee);
+  part(new THREE.CapsuleGeometry(thick * 0.55, lo - thick * 0.6, 3, 6), m, 0, -lo / 2, 0, knee);
+  ell(thick * 0.75, foot, 0, -lo + thick * 0.3, thick * 0.25, 1, 0.7, 1.4, knee, 8);
+  merge(hip); merge(knee); return knee;
+}
+// cuadrúpedo genérico: tronco con pecho y grupa, cuello, cabeza con hocico, ojos y orejas, patas articuladas y cola
+function quadruped({ len, h, w, legLen, color, belly, face, head, neck = 0, tail = 0.3, ears = 'cat', antlers = false, wool = false }) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const m = mat(color), mb = mat(belly ?? color);
-  const torso = part(new THREE.CapsuleGeometry(h / 2, len - h, 4, 8), m, 0, legLen + h / 2, 0, body); torso.rotation.x = Math.PI / 2; torso.scale.x = w / h;
+  const m = mat(color), mb = mat(belly ?? color), mf = face != null ? mat(face) : m, foot = mat(ears === 'cat' || ears === 'dog' ? 0x2a2420 : 0x1e1a16, 0.6), eyeM = mat(ears === 'cat' ? 0x9acd32 : 0x111111, 0.2);
+  const y0 = legLen + h / 2;
+  const torso = part(new THREE.CapsuleGeometry(h / 2, len - h, 4, 10), m, 0, y0, 0, body); torso.rotation.x = Math.PI / 2; torso.scale.x = w / h;
+  ell(h * 0.56, m, 0, y0 + h * 0.04, len / 2 - h * 0.45, w / h, 1, 1.05, body); // pecho
+  ell(h * 0.52, m, 0, y0 + h * 0.06, -len / 2 + h * 0.45, w / h * 1.02, 1, 1, body); // grupa
+  ell(h * 0.42, mb, 0, y0 - h * 0.22, 0, w / h * 0.95, 0.6, (len - h) / h * 0.9, body); // vientre
+  if (wool) for (let k = 0; k < 9; k++) ell(h * 0.36, m, (k % 3 - 1) * w * 0.3, y0 + h * 0.2 + (k % 2) * h * 0.06, (Math.floor(k / 3) - 1) * len * 0.3, 1, 0.9, 1.1, body, 8);
+  merge(body);
   const neckG = new THREE.Group(); neckG.position.set(0, legLen + h * 0.75, len / 2 - h * 0.2); body.add(neckG);
-  if (neck) { const n = part(new THREE.CapsuleGeometry(h * 0.22, neck, 4, 6), m, 0, neck / 2, 0.05, neckG); n.rotation.x = 0.5; }
+  if (neck) { const n = part(new THREE.CapsuleGeometry(h * (ears === 'deer' ? 0.2 : 0.26), neck, 4, 8), m, 0, neck / 2, 0.05, neckG); n.rotation.x = 0.5; }
   const headG = new THREE.Group(); headG.position.set(0, neck * 0.9, neck * 0.45 + 0.02); neckG.add(headG);
-  part(new THREE.SphereGeometry(head, 10, 8), m, 0, 0, 0, headG).scale.set(0.9, 0.85, 1.1);
-  const snout = part(new THREE.SphereGeometry(head * 0.55, 8, 6), mb, 0, -head * 0.25, head * 0.85, headG); snout.scale.set(0.8, 0.7, 1.2);
-  part(new THREE.SphereGeometry(head * 0.14, 6, 4), mat(0x111111, 0.3), 0, -head * 0.15, head * 1.45, headG); // nariz
+  ell(head, mf, 0, 0, 0, 0.9, 0.88, 1.05, headG, 14); // cráneo
+  ell(head * 0.62, mf, 0, -head * 0.3, head * 0.78, 0.72, 0.62, 1.15, headG); // hocico
+  ell(head * 0.15, mat(0x111111, 0.3), 0, -head * 0.22, head * 1.45, 1.2, 0.8, 0.8, headG, 8); // nariz
   for (const s of [-1, 1]) {
-    part(new THREE.SphereGeometry(head * 0.12, 6, 4), mat(ears === 'cat' ? 0x9acd32 : 0x111111, 0.2), s * head * 0.4, head * 0.25, head * 0.85, headG);
-    const e = part(ears === 'cat' ? new THREE.ConeGeometry(head * 0.35, head * 0.7, 4) : new THREE.SphereGeometry(head * 0.38, 6, 4), m,
-      s * head * 0.55, head * (ears === 'cat' ? 0.85 : ears === 'deer' ? 0.7 : 0.1), -head * 0.1, headG);
-    if (ears === 'dog') { e.scale.set(0.45, 1.2, 0.8); e.position.y = -head * 0.1; e.position.x = s * head * 0.85; }
-    if (ears === 'deer') { e.scale.set(0.5, 1.1, 0.25); e.rotation.z = -s * 0.7; }
+    ell(head * 0.14, eyeM, s * head * 0.42, head * 0.18, head * 0.72, 1, 1, 0.7, headG, 8);
+    ell(head * 0.07, mat(0x050505, 0.2), s * head * 0.45, head * 0.18, head * 0.82, 1, 1, 0.6, headG, 6);
+    const e = part(ears === 'cat' ? new THREE.ConeGeometry(head * 0.33, head * 0.7, 4) : new THREE.SphereGeometry(head * 0.38, 8, 6), ears === 'deer' ? mf : m,
+      s * head * 0.55, head * (ears === 'cat' ? 0.85 : ears === 'deer' ? 0.6 : 0.1), -head * 0.1, headG);
+    if (ears === 'dog') { e.scale.set(0.42, 1.25, 0.75); e.position.y = -head * 0.15; e.position.x = s * head * 0.85; e.rotation.z = s * 0.2; }
+    if (ears === 'deer') { e.scale.set(0.45, 1.15, 0.22); e.rotation.z = -s * (wool ? 1.3 : 0.7); }
     if (antlers) for (let k = 0; k < 3; k++) {
-      const a = part(new THREE.CylinderGeometry(0.015, 0.03, 0.35 - k * 0.07, 4), mat(0x6b5a40), s * (0.06 + k * 0.08), head + 0.15 + k * 0.12, -0.02 - k * 0.04, headG);
+      const a = part(new THREE.CylinderGeometry(0.015, 0.03, 0.35 - k * 0.07, 5), mat(0x6b5a40), s * (0.06 + k * 0.08), head + 0.15 + k * 0.12, -0.02 - k * 0.04, headG);
       a.rotation.z = -s * (0.4 + k * 0.25); a.rotation.x = -0.3;
     }
   }
+  merge(headG);
   const legs = [];
   for (const [x, z] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-    const hip = new THREE.Group(); hip.position.set(x * w * 0.32, legLen, z * (len / 2 - h * 0.35)); body.add(hip);
-    const leg = part(new THREE.CylinderGeometry(legLen * 0.12, legLen * 0.08, legLen, 6), m, 0, -legLen / 2, 0, hip); leg.castShadow = true;
-    legs.push({ hip, front: z > 0, side: x });
+    const hip = new THREE.Group(); hip.position.set(x * w * 0.3, legLen + h * 0.1, z * (len / 2 - h * 0.4)); body.add(hip);
+    const knee = leg(hip, legLen + h * 0.1, Math.max(0.018, legLen * (z > 0 ? 0.11 : 0.13) * (ears === 'deer' && !wool ? 0.7 : 1)), wool ? mf : m, foot);
+    legs.push({ hip, knee, front: z > 0, side: x });
   }
   const tailG = new THREE.Group(); tailG.position.set(0, legLen + h * 0.7, -len / 2 + h * 0.1); body.add(tailG);
-  if (tail) { const t = part(new THREE.CylinderGeometry(0.02, h * 0.1, tail, 5), m, 0, tail / 2, 0, tailG); t.rotation.x = 0; tailG.rotation.x = -0.9; }
+  if (tail) { part(new THREE.CapsuleGeometry(Math.max(0.012, h * 0.07), tail, 3, 6), m, 0, tail / 2, 0, tailG); tailG.rotation.x = -0.9; }
   root.userData = { legs, headG, neckG, tailG, body, phase: Math.random() * 6, legLen };
   return root;
 }
@@ -43,7 +74,7 @@ function quadruped({ len, h, w, legLen, color, belly, head, neck = 0, tail = 0.3
 function animate(a, speed, dt, graze = 0) {
   const u = a.userData; u.phase += dt * (3 + speed * 6 / u.legLen);
   const amp = Math.min(0.7, speed * 0.5);
-  for (const l of u.legs) l.hip.rotation.x = Math.sin(u.phase + (l.front ? 0 : Math.PI) + (l.side > 0 ? Math.PI / 2 : 0)) * amp;
+  for (const l of u.legs) { const q = u.phase + (l.front ? 0 : Math.PI) + (l.side > 0 ? Math.PI / 2 : 0); l.hip.rotation.x = Math.sin(q) * amp; if (l.knee) l.knee.rotation.x = (l.front ? 1 : -1) * Math.max(0, Math.cos(q)) * amp * 0.9; }
   u.tailG.rotation.z = Math.sin(u.phase * 0.7) * 0.4;
   u.neckG.rotation.x += ((graze ? 1.1 : 0) - u.neckG.rotation.x) * Math.min(1, dt * 3);
   u.body.position.y = Math.abs(Math.sin(u.phase)) * amp * 0.03;
@@ -127,7 +158,7 @@ export class Animals {
     if (fold) {
       const [fx, fz] = fold;
       for (let k = 0; k < (isMobile ? 8 : 14); k++) {
-        const mesh = quadruped({ len: 0.95, h: 0.5, w: 0.5, legLen: 0.42, color: k === 3 ? 0x2a2420 : 0xe8e2d2, belly: 0xd8d0bc, head: 0.13, neck: 0.1, tail: 0.12, ears: 'deer' });
+        const mesh = quadruped({ len: 0.95, h: 0.5, w: 0.5, legLen: 0.42, color: k === 3 ? 0x2a2420 : 0xe8e2d2, belly: 0xd8d0bc, face: k === 3 ? 0x1a1612 : 0xd8cfc0, head: 0.13, neck: 0.1, tail: 0.12, ears: 'deer', wool: true });
         mesh.userData.headG.children[0].material = mat(0x3a2f28); // cara oscura
         mesh.scale.setScalar(S); scene.add(mesh);
         const p = new THREE.Vector3(fx + (Math.random() - 0.5) * 14, 0, fz + (Math.random() - 0.5) * 14);

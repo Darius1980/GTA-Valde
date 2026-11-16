@@ -166,3 +166,4 @@ body.touch.pad #touch { display: none; } /* con mando no hacen falta los control
 #paused .binds.on { display: flex; }
 #paused .binds button { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; font-size: 13px; }
 #paused .binds em { font-style: normal; font-weight: 800; color: #f5c542; }
+#viewb { display: inline-block; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }

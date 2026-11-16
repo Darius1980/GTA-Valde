@@ -1,5 +1,6 @@
 // Modelos procedurales: personaje y coche.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const std = (color, rough = 0.8, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
 
@@ -25,38 +26,82 @@ function limb(len, r0, r1, mat) {
   const m = new THREE.Mesh(g, mat); m.castShadow = true; return m;
 }
 
+// junta en una sola malla las piezas de un mismo grupo que comparten material (menos llamadas de dibujo por persona)
+function mergeChildren(g) {
+  const by = new Map();
+  for (const o of [...g.children]) if (o.isMesh && !o.userData.keep) { (by.get(o.material) || by.set(o.material, []).get(o.material)).push(o); }
+  for (const [m, list] of by) {
+    if (list.length < 2) continue;
+    const geos = list.map(o => { o.updateMatrix(); const q = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()); q.applyMatrix4(o.matrix); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; });
+    const mg = mergeGeometries(geos); if (!mg) continue;
+    for (const o of list) g.remove(o);
+    const mm = new THREE.Mesh(mg, m); mm.castShadow = true; mm.receiveShadow = true; g.add(mm);
+  }
+}
+const _cmat = new Map(); // materiales compartidos por color
+const cmat = (c, r) => { const k = c + '/' + r; let m = _cmat.get(k); if (!m) _cmat.set(k, m = std(c, r)); return m; };
+function sph(r, mat, x, y, z, sx = 1, sy = 1, sz = 1, seg = 14) { const o = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.7 | 0)), mat); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; return o; }
+// tronco torneado: cintura estrecha, pecho y hombros anchos (sección ovalada)
+function torsoGeo(w, d) {
+  const P = [[0.0, 0.135], [0.08, 0.15], [0.2, 0.165], [0.34, 0.185], [0.46, 0.19], [0.53, 0.17], [0.58, 0.11], [0.6, 0.06]];
+  const g = new THREE.LatheGeometry(P.map(([y, r]) => new THREE.Vector2(r, y)), 18); g.scale(w, 1, d); return g;
+}
+
+// Persona con algo de volumen: tronco con forma, hombros, cara con mandíbula, orejas, cejas y boca,
+// brazos y piernas más gruesos y manos de verdad. Los grupos articulados (parts) son los mismos que antes.
 export function makeCharacter(opts = {}) {
-  const skin = std(opts.skin ?? 0xc89a7a, 0.7), shirt = std(opts.shirt ?? 0x2f4f6f, 0.9), pants = std(opts.pants ?? 0x2b3140, 0.95);
-  const shoe = std(0x1c1a18, 0.6), hair = std(opts.hair ?? 0x2a1e16, 1);
+  const skin = cmat(opts.skin ?? 0xc89a7a, 0.65), shirt = cmat(opts.shirt ?? 0x2f4f6f, 0.85), pants = cmat(opts.pants ?? 0x2b3140, 0.9);
+  const shoe = cmat(0x1c1a18, 0.55), hair = cmat(opts.hair ?? 0x2a1e16, 0.95), dark = cmat(0x161210, 0.4), white = cmat(0xf2efe8, 0.3), lip = cmat(0x8a4a42, 0.6);
+  const sleeve = shirt, longHair = opts.long ?? Math.random() < 0.35;
   const root = new THREE.Group();
   const hips = new THREE.Group(); hips.position.y = 0.95; root.add(hips);
   const torso = new THREE.Group(); hips.add(torso);
-  torso.add(box(0.36, 0.52, 0.22, shirt, 0, 0.28, 0, 0.07));
-  torso.add(box(0.34, 0.16, 0.2, pants, 0, 0.0, 0, 0.05));
-  const neck = limb(0.12, 0.05, 0.05, skin); neck.position.y = 0.62; neck.rotation.x = Math.PI; torso.add(neck);
-  const head = new THREE.Group(); head.position.y = 0.66; torso.add(head);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 16), skin); skull.scale.set(1, 1.15, 1.05); skull.position.y = 0.12; skull.castShadow = true; head.add(skull);
-  const hairM = new THREE.Mesh(new THREE.SphereGeometry(0.118, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hair); hairM.position.y = 0.14; hairM.scale.set(1, 1.1, 1.08); head.add(hairM);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 6), skin); nose.rotation.x = Math.PI / 2; nose.position.set(0, 0.11, 0.115); head.add(nose);
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), std(0x111111, 0.3)); e.position.set(0.04 * s, 0.14, 0.105); head.add(e); }
+  // pelvis, cinturón y tronco
+  hips.add(box(0.33, 0.2, 0.21, pants, 0, 0.0, 0, 0.08));
+  torso.add(box(0.335, 0.05, 0.215, cmat(0x2a2018, 0.5), 0, 0.1, 0, 0.02));
+  const ch = new THREE.Mesh(torsoGeo(1.05, 0.66), shirt); ch.position.y = 0.06; ch.castShadow = true; torso.add(ch);
+  for (const s of [-1, 1]) torso.add(sph(0.075, shirt, 0.195 * s, 0.53, 0, 1, 0.9, 1)); // hombros
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.018, 6, 14), shirt); collar.rotation.x = Math.PI / 2; collar.position.y = 0.63; torso.add(collar);
+  const neck = limb(0.13, 0.058, 0.052, skin); neck.position.y = 0.73; torso.add(neck);
+  // cabeza
+  const head = new THREE.Group(); head.position.y = 0.68; torso.add(head);
+  head.add(sph(0.108, skin, 0, 0.13, 0, 0.92, 1.1, 1.02, 18)); // cráneo
+  head.add(sph(0.08, skin, 0, 0.065, 0.025, 0.95, 0.8, 1)); // mandíbula
+  for (const s of [-1, 1]) {
+    head.add(sph(0.026, skin, 0.1 * s, 0.12, -0.005, 0.5, 1, 0.8, 8)); // orejas
+    head.add(sph(0.016, white, 0.037 * s, 0.14, 0.094, 1, 0.75, 0.6, 8)); // ojos
+    const ir = sph(0.009, dark, 0.037 * s, 0.14, 0.104, 1, 1, 0.5, 6); ir.userData.keep = false; head.add(ir);
+    const br = box(0.042, 0.009, 0.012, hair, 0.039 * s, 0.168, 0.1, 0); br.rotation.z = -0.12 * s; head.add(br); // cejas
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.055, 6), skin); nose.rotation.x = Math.PI / 2.3; nose.position.set(0, 0.11, 0.11); head.add(nose);
+  head.add(box(0.04, 0.009, 0.01, lip, 0, 0.068, 0.098, 0)); // boca
+  // pelo: casquete y nuca; a veces melena
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.117, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), hair); cap.position.set(0, 0.145, -0.008); cap.scale.set(0.98, 1.05, 1.08); head.add(cap);
+  head.add(sph(0.1, hair, 0, 0.11, -0.04, 1.02, longHair ? 1.5 : 0.95, 0.9));
+  if (longHair) head.add(sph(0.09, hair, 0, 0.0, -0.06, 1.15, 1.2, 0.7));
+  mergeChildren(head); mergeChildren(torso); mergeChildren(hips); head.scale.setScalar(1.1);
 
   const parts = { hips, torso, head };
   for (const s of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(0.22 * s, 0.5, 0); torso.add(sh);
-    const up = limb(0.3, 0.055, 0.05, shirt); sh.add(up);
+    const sh = new THREE.Group(); sh.position.set(0.21 * s, 0.53, 0); torso.add(sh);
+    sh.add(limb(0.3, 0.063, 0.05, sleeve));
     const el = new THREE.Group(); el.position.y = -0.3; sh.add(el);
-    el.add(limb(0.27, 0.045, 0.04, skin));
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), skin); hand.position.y = -0.29; el.add(hand);
-    const hip = new THREE.Group(); hip.position.set(0.1 * s, -0.04, 0); hips.add(hip);
-    hip.add(limb(0.45, 0.08, 0.065, pants));
+    el.add(limb(0.26, 0.05, 0.04, opts.longSleeve ? sleeve : skin));
+    const hand = box(0.075, 0.1, 0.04, skin, 0, -0.3, 0.005, 0.018); el.add(hand);
+    const th = box(0.024, 0.05, 0.024, skin, -0.04 * s, -0.27, 0.02, 0.01); th.rotation.z = 0.5 * s; el.add(th);
+    mergeChildren(el);
+    const hip = new THREE.Group(); hip.position.set(0.095 * s, -0.04, 0); hips.add(hip);
+    hip.add(limb(0.46, 0.09, 0.07, pants));
     const kn = new THREE.Group(); kn.position.y = -0.45; hip.add(kn);
-    kn.add(limb(0.44, 0.06, 0.05, pants));
-    const foot = box(0.1, 0.07, 0.24, shoe, 0, -0.46, 0.05, 0.03); kn.add(foot);
+    kn.add(limb(0.44, 0.068, 0.05, pants));
+    kn.add(box(0.11, 0.085, 0.27, shoe, 0, -0.455, 0.055, 0.04));
+    mergeChildren(kn);
     parts[s < 0 ? 'lShoulder' : 'rShoulder'] = sh; parts[s < 0 ? 'lElbow' : 'rElbow'] = el;
     parts[s < 0 ? 'lHip' : 'rHip'] = hip; parts[s < 0 ? 'lKnee' : 'rKnee'] = kn;
   }
   root.userData.parts = parts;
   root.userData.phase = 0;
+  root.userData.eye = 0.95 + 0.68 + 0.15; // altura de los ojos (sin escalar)
   return root;
 }
 
@@ -172,7 +217,7 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
   // sombra de contacto suave
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.6), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, alphaMap: contactShadow() }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; root.add(sh);
-  root.userData = { ...root.userData, wheels, body, lightMat: light, rearMat: rear, paint, wipers };
+  root.userData = { ...root.userData, wheels, body, lightMat: light, rearMat: rear, paint, wipers, seat: [0.37, belt + 0.33, suv ? -0.2 : -0.3], cab: { belt, top, suv, fz: suv ? 1.25 : 1.2, rz: suv ? 0.55 : 0.35, back: suv ? -1.95 : -1.5 } };
   return root;
 }
 
@@ -235,7 +280,7 @@ export function makeTractor(color = 0x2f7d32) {
   }
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 4.0), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35, depthWrite: false, alphaMap: contactShadow() }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; root.add(sh);
-  root.userData = { wheels, body, lightMat: light, rearMat: rear, paint, wipers: [] };
+  root.userData = { wheels, body, lightMat: light, rearMat: rear, paint, wipers: [], seat: [0, 2.15, -0.75] };
   return root;
 }
 
@@ -269,7 +314,7 @@ export function makeMoto(color = 0xc0392b) {
   rider.visible = false; body.add(rider);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 2.0), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35, depthWrite: false, alphaMap: contactShadow() }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; root.add(sh);
-  root.userData = { wheels, body, lightMat: light, rearMat: rear, paint, wipers: [], rider };
+  root.userData = { wheels, body, lightMat: light, rearMat: rear, paint, wipers: [], rider, seat: [0, 1.5, 0.05] };
   return root;
 }
 
@@ -277,4 +322,43 @@ export function makeVehicle(kind, color) {
   if (kind === 'tractor') return makeTractor(color);
   if (kind === 'moto') return makeMoto(color);
   return makeCar(color, kind);
+}
+
+// Interior del coche para la vista desde dentro: salpicadero con relojes, volante, montantes, techo, puertas y asientos.
+// Se crea solo cuando hace falta; desde fuera no se ve porque los cristales son opacos.
+export function makeCabin(car) {
+  const u = car.userData, c = u.cab; if (!c) return null;
+  const g = new THREE.Group(), plast = std(0x232528, 0.85), soft = std(0x3a3d42, 0.95), liner = std(0xb9b4aa, 0.95), seatM = std(0x2b2d33, 0.9);
+  const { belt, top, fz, rz, back } = c;
+  g.add(box(1.6, 0.24, 0.5, plast, 0, belt - 0.02, fz - 0.28, 0.06)); // salpicadero
+  g.add(box(0.46, 0.1, 0.22, plast, 0.37, belt + 0.12, fz - 0.42, 0.04)); // visera de los relojes
+  const dial = new THREE.MeshBasicMaterial({ color: 0xdfe6ea }), needle = new THREE.MeshBasicMaterial({ color: 0xd8401c });
+  for (const x of [0.29, 0.45]) {
+    const d = new THREE.Mesh(new THREE.CircleGeometry(0.055, 20), plast); d.position.set(x, belt + 0.06, fz - 0.535); d.rotation.y = Math.PI; g.add(d);
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.044, 0.05, 20), dial); r.position.set(x, belt + 0.06, fz - 0.54); r.rotation.y = Math.PI; g.add(r);
+    const n = new THREE.Mesh(new THREE.PlaneGeometry(0.006, 0.04), needle); n.position.set(x, belt + 0.07, fz - 0.541); n.rotation.set(0, Math.PI, 0.7); g.add(n); u['needle' + (x < 0.4 ? 0 : 1)] = n;
+  }
+  // volante
+  const sw = new THREE.Group(); sw.position.set(0.37, belt + 0.02, fz - 0.72); sw.rotation.x = -0.35; g.add(sw);
+  sw.add(new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 8, 28), plast));
+  sw.add(box(0.07, 0.07, 0.05, plast, 0, 0, 0, 0.02)); for (const a of [0, 2.1, -2.1]) { const sp = box(0.025, 0.17, 0.02, plast, 0, 0, 0, 0); sp.position.set(Math.sin(a) * 0.09, -Math.cos(a) * 0.09, 0); sp.rotation.z = a; sw.add(sp); }
+  rodC(g, [0, belt - 0.05, fz - 0.45], [0.37, belt + 0.0, fz - 0.7], 0.025, plast);
+  u.wheelMesh = sw;
+  // montantes del parabrisas, techo y retrovisor
+  for (const sd of [-1, 1]) rodC(g, [0.77 * sd, belt + 0.02, fz - 0.02], [0.72 * sd, top - 0.04, rz + 0.02], 0.045, u.paint);
+  g.add(box(1.5, 0.03, rz - back - 0.1, liner, 0, top - 0.05, (rz + back) / 2, 0.01));
+  g.add(box(0.2, 0.06, 0.02, plast, 0, top - 0.12, rz - 0.06, 0.01));
+  // puertas por dentro y asientos
+  for (const sd of [-1, 1]) {
+    g.add(box(0.04, 0.42, 2.6, soft, 0.8 * sd, belt - 0.2, -0.2, 0.01));
+    g.add(box(0.48, 0.12, 0.5, seatM, 0.37 * sd, belt - 0.42, -0.2, 0.04));
+    const bk = box(0.48, 0.62, 0.12, seatM, 0.37 * sd, belt - 0.05, -0.5, 0.05); bk.rotation.x = -0.18; g.add(bk);
+  }
+  for (const o of g.children) o.castShadow = false;
+  u.body.add(g); u.cabin = g; return g;
+}
+function rodC(g, a, b, r, m) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B);
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 8), m); o.position.copy(A).add(B).multiplyScalar(0.5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); g.add(o); return o;
 }

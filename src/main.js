@@ -16,6 +16,7 @@ import { Police } from './police.js';
 import { Weather, weatherize } from './weather.js';
 import { Ambient, PlaneSound } from './sound.js';
 import { Radio } from './radio.js';
+import { makeCabin } from './models.js';
 import { loadSave, writeSave } from './save.js';
 import { Shops, findShopSites } from './shops.js';
 import { Jobs } from './jobs.js';
@@ -312,7 +313,14 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else if (fps < 30 && renderer.shadowMap.enabled && prScale <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
     }
     const look = input.consumeLook();
-    camState.yaw -= look.dx * 0.0035; camState.pitch = THREE.MathUtils.clamp(camState.pitch + look.dy * 0.0025, -0.25, 1.2);
+    const fpFoot = fp && !driving && !flying;
+    camState.yaw -= look.dx * 0.0035; camState.pitch = THREE.MathUtils.clamp(camState.pitch + look.dy * 0.0025, fpFoot ? -1.3 : -0.25, fpFoot ? 1.3 : 1.2);
+    // vista en primera persona (V, el botón 👁 o el stick derecho pulsado): en coche y avioneta se mira desde el asiento
+    if (input.wasPressed('KeyV', 'btn:view')) setView(!fp);
+    if (fp && (driving || flying)) {
+      fpLook.yaw = THREE.MathUtils.clamp(fpLook.yaw - look.dx * 0.0035, -2.4, 2.4); fpLook.pitch = THREE.MathUtils.clamp(fpLook.pitch - look.dy * 0.0025, -0.9, 0.7);
+      if (Math.abs(look.dx) + Math.abs(look.dy) < 0.5 && Math.abs((driving || flying).speed) > 3) { const k = Math.exp(-dt * 1.5); fpLook.yaw *= k; fpLook.pitch *= k; } // al moverse la mirada vuelve al frente
+    }
 
     // subir/bajar del coche
     // tareas: al llegar a un círculo se ofrece y hay que aceptarla (E / Intro / botón Sí) o rechazarla (N / Esc / No)
@@ -398,6 +406,25 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       tmp.copy(flying.pos).addScaledVector(fw, -15).add(new THREE.Vector3(0, 4.5, 0));
       const gy2 = terrain.height(tmp.x, tmp.z) + 1.5; if (tmp.y < gy2) tmp.y = gy2;
       camera.position.lerp(tmp, 1 - Math.exp(-dt * 6)); camera.lookAt(flying.pos.x + fw.x * 20, flying.pos.y + 2 + fw.y * 20, flying.pos.z + fw.z * 20);
+    }
+    if (!player.inCar) player.mesh.visible = !fp;
+    camera.up.set(0, 1, 0);
+    if (fp) {
+      const veh = flying || driving;
+      if (veh) {
+        const m = veh.mesh, u = m.userData; if (driving && !u.cabin) makeCabin(m);
+        if (u.wheelMesh) u.wheelMesh.rotation.z = -driving.steer * 3; if (u.needle0) u.needle0.rotation.z = 2.2 - Math.min(4.4, Math.abs(driving.speed) * 3.6 / 180 * 4.4);
+        m.updateMatrixWorld(true); const sp = u.seat || [0, 1.4, 0];
+        camera.position.set(sp[0], sp[1], sp[2]); m.localToWorld(camera.position);
+        const cp2 = Math.cos(fpLook.pitch); tmp.set(Math.sin(fpLook.yaw) * cp2, Math.sin(fpLook.pitch), Math.cos(fpLook.yaw) * cp2).transformDirection(m.matrixWorld);
+        camera.up.set(0, 1, 0).transformDirection(m.matrixWorld);
+        camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
+      } else {
+        const cp2 = Math.cos(camState.pitch), eye = (player.mesh.userData.eye || 1.75) * player.scale;
+        tmp.set(-Math.sin(camState.yaw) * cp2, -Math.sin(camState.pitch), -Math.cos(camState.yaw) * cp2);
+        camera.position.set(player.pos.x + tmp.x * 0.12, player.pos.y + eye, player.pos.z + tmp.z * 0.12);
+        camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
+      }
     }
     const fc = window.__game?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.look); }
     sky.position.copy(camera.position); // el cielo va con la cámara (el mapa mide 20 km)
@@ -515,6 +542,16 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     renderer.render(scene, camera);
   }
   // un fallo en un fotograma no puede parar el juego: se apunta y se sigue con el siguiente
+  // primera / tercera persona (se recuerda)
+  let fp = false; try { fp = localStorage.getItem('valde.fp') === '1'; } catch (_) {}
+  const fpLook = { yaw: 0, pitch: 0 };
+  const setView = (on) => {
+    fp = on; fpLook.yaw = fpLook.pitch = 0; camera.near = on ? 0.05 : 0.3; camera.updateProjectionMatrix();
+    if (on && !driving && !flying) camState.pitch = 0; else if (!on) camState.pitch = Math.max(camState.pitch, 0.15);
+    try { localStorage.setItem('valde.fp', on ? '1' : '0'); } catch (_) {}
+    const vb = document.getElementById('viewb'); if (vb) vb.textContent = on ? '🎥' : '👁';
+    const mb = pauseEl?.querySelector?.('[data-p=view]'); if (mb) mb.textContent = on ? '🎥 Vista en tercera persona' : '👁 Vista en primera persona';
+  };
   let waypoint = null; // destino marcado en el mapa grande: punto morado y ruta por carretera en el minimapa
   let errs = 0, paused = false, mapState = null, rafDt = 1 / 60, lastTs = 0, fpsToggle = null; const perf = { t: -3, n: 0 }; // los primeros segundos (carga) no cuentan
   // menú de pausa: mapa grande (se arrastra y se acerca) y opciones
@@ -522,8 +559,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   pauseEl.innerHTML = `<canvas id="bigmap"></canvas><div class="pmenu"><b>PAUSA</b>
     <button data-p="go">▶ Seguir</button><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
-    <button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
-    <button data-p="help">Controles</button><button data-p="restart">Empezar en otro pueblo</button><button data-p="exit">Salir del juego</button>
+    <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
+    <button data-p="help">Controles</button><button data-p="restart">Empezar en otro pueblo</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}</small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
@@ -571,10 +608,15 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (a === 'in') bigmap.zoomBy(1.6); else if (a === 'out') bigmap.zoomBy(1 / 1.6);
     else if (a === 'me') { bigmap.cx = mapState.px; bigmap.cz = mapState.pz; bigmap.draw(); }
     else if (a === 'fps') fpsToggle?.();
+    else if (a === 'view') { setView(!fp); setPause(false); }
     else if (a === 'full') { if (document.fullscreenElement) { window.__noAutoFull = true; document.exitFullscreen?.(); } else { window.__noAutoFull = false; window.__goFull?.(); } }
     else if (a === 'binds') { bindsEl.classList.toggle('on'); drawBinds(); }
     else if (a === 'help') { setPause(false); document.getElementById('help').classList.add('show'); setTimeout(() => document.getElementById('help').classList.remove('show'), 9000); }
     else if (a === 'restart') location.reload();
+    else if (a === 'update') { // borra lo guardado y recarga desde la red
+      toast('🔄 Actualizando', 'Descargando la última versión…');
+      Promise.all([window.caches?.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))), navigator.serviceWorker?.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister())))]).catch(() => {}).finally(() => location.reload());
+    }
     else if (a === 'exit') { // en la app de Android se cierra; en el navegador se intenta cerrar la pestaña
       const app = window.Capacitor?.Plugins?.App; if (app?.exitApp) app.exitApp();
       else { window.close(); toast('Salir', 'Cierra la pestaña o la ventana del navegador'); }
@@ -602,6 +644,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   let showFps = false; try { showFps = localStorage.getItem('valde.fps') === '1'; } catch (_) {}
   const setFps = (on) => { showFps = on; fpsEl.style.display = on ? 'block' : 'none'; pauseEl.querySelector('[data-p=fps]').textContent = on ? 'Ocultar FPS' : 'Mostrar FPS'; try { localStorage.setItem('valde.fps', on ? '1' : '0'); } catch (_) {} };
   setFps(showFps); fpsToggle = () => setFps(!showFps);
+  setView(fp);
+  { const vb = document.getElementById('viewb'); if (vb) { vb.addEventListener('click', () => setView(!fp)); vb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setView(!fp); }, { passive: false }); } }
   function frame(ts) {
     if (ts !== undefined) { rafDt = lastTs ? Math.max(0.001, (ts - lastTs) / 1000) : 1 / 60; lastTs = ts; }
     input.pollPad();
@@ -620,6 +664,6 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 
 // en la web publicada (GitHub Pages) se instala como app desde Chrome y guarda los ficheros para cargar rápido
-if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('./sw.js?v=' + __BUILD__).catch(() => {});
+if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('./sw.js?v=' + __BUILD__, { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
 
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); });
