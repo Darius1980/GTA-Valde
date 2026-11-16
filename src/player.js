@@ -4,7 +4,7 @@ import { makeCharacter, animateCharacter } from './models.js';
 export class Player {
   constructor(world) {
     this.world = world;
-    this.mesh = makeCharacter(); this.scale = world.personScale || 1; this.mesh.scale.setScalar(this.scale);
+    this.mesh = makeCharacter({ long: false }); this.scale = world.personScale || 1; this.mesh.scale.setScalar(this.scale);
     this.pos = new THREE.Vector3(); this.vy = 0; this.heading = 0; this.speed = 0; this.grounded = true;
     this.inCar = null;
   }

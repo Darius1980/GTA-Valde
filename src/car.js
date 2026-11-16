@@ -41,7 +41,7 @@ export class Car {
     m.position.copy(old.position); m.quaternion.copy(old.quaternion);
     const parent = old.parent; for (const c of [...old.children]) if (c.isLight || c.userData.keep) m.add(c);
     if (parent) { parent.remove(old); parent.add(m); }
-    this.mesh = m; this.health = 100; for (const sp of this.smoke) sp.material.opacity = 0;
+    this.mesh = m; this.health = 100; this.wreckT = 0; this.burnt = false; for (const sp of this.smoke) sp.material.opacity = 0;
   }
   // limpiaparabrisas (lluvia/nieve: 0..1)
   wipers(dt, on) {
@@ -85,7 +85,7 @@ export class Car {
         sp.userData.t = i / 10; this.world.scene.add(sp); this.smoke.push(sp);
       }
     }
-    const dark = this.health < 25, hood = new THREE.Vector3(0, 1.0, 1.5).applyMatrix4(this.mesh.matrixWorld);
+    const dark = this.health < 25 || this.burnt, hood = new THREE.Vector3(0, 1.0, 1.5).applyMatrix4(this.mesh.matrixWorld);
     for (const sp of this.smoke) {
       sp.userData.t += dt * 0.6;
       if (sp.userData.t >= 1 || !sp.userData.v) { sp.userData.t %= 1; sp.position.copy(hood); sp.userData.v = new THREE.Vector3((Math.random() - .5) * .4, 1 + Math.random() * .5, (Math.random() - .5) * .4); }

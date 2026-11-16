@@ -142,6 +142,17 @@ export class EngineSound {
     bp.type = 'bandpass'; bp.frequency.value = freq * 5; bp.Q.value = 2; g.gain.value = 0.12;
     s.connect(bp); bp.connect(g); g.connect(out); s.start(t);
   }
+  // explosión: estallido de ruido grave que se apaga despacio, golpe de presión y eco del valle (más flojo y apagado de lejos)
+  boom(dist = 0) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime + 0.01 + dist / 340, vol = Math.min(1, 25 / Math.max(25, dist));
+    const L = ctx.sampleRate * 2.5 | 0, b = ctx.createBuffer(1, L, ctx.sampleRate), d = b.getChannelData(0);
+    let last = 0; for (let i = 0; i < L; i++) { last = last * 0.96 + (Math.random() * 2 - 1) * 0.3; d[i] = last * Math.exp(-i / (ctx.sampleRate * 0.45)); }
+    const s = ctx.createBufferSource(); s.buffer = b; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400 * vol + 250;
+    const g = ctx.createGain(); g.gain.value = 1.6 * vol; s.connect(lp); lp.connect(g); g.connect(ctx.destination); g.connect(this.reverb()); s.start(t);
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.6);
+    og.gain.setValueAtTime(0.9 * vol, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.9); o.connect(og); og.connect(ctx.destination); o.start(t); o.stop(t + 1);
+  }
   blip(kind) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, notes = kind === 'ok' ? [660, 880, 1320] : [440, 330, 220];

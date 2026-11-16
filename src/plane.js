@@ -169,11 +169,11 @@ function makePlane() {
   rod(body, [0.25, 1.0, 2.6], [0.28, 0.98, 1.9], 0.04, gray);
   // cabina por dentro (para la vista del piloto): panel de instrumentos, visera, marcos del parabrisas y asientos
   { const pm = mat(0x4a4e54, 0.8), dial = new THREE.MeshBasicMaterial({ color: 0xe8ecef }), seatM = mat(0x5a4632, 0.9);
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.1), pm); panel.position.set(0, 1.6, 1.45); panel.scale.y = 0.75; body.add(panel);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.32), pm); visor.position.set(0, 1.78, 1.36); body.add(visor);
-    for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.062, 20), dial); r.position.set(0.48 - (i % 3) * 0.13, 1.68 - Math.floor(i / 3) * 0.13, 1.395); r.scale.setScalar(0.85); r.rotation.y = Math.PI; body.add(r); }
-    const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.02, 6, 16, Math.PI), pm); yoke.position.set(0.3, 1.5, 1.15); yoke.rotation.z = Math.PI; body.add(yoke);
-    for (const sd of [-1, 1]) { rod(body, [sd * 0.62, 1.8, 1.42], [sd * 0.55, 2.2, 0.8], 0.03, white); const se = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.1), seatM); se.position.set(sd * 0.3, 1.45, 0.05); se.rotation.x = -0.15; body.add(se); }
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.1), pm); panel.position.set(0, 1.5, 1.5); panel.scale.set(0.85, 0.6, 1); body.add(panel);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.32), pm); visor.position.set(0, 1.64, 1.42); visor.scale.set(0.85, 0.6, 0.6); body.add(visor);
+    for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.062, 20), dial); r.position.set(0.4 - (i % 3) * 0.11, 1.56 - Math.floor(i / 3) * 0.11, 1.445); r.scale.setScalar(0.7); r.rotation.y = Math.PI; body.add(r); }
+    const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.02, 6, 16, Math.PI), pm); yoke.position.set(0.3, 1.38, 1.2); yoke.rotation.z = Math.PI; body.add(yoke);
+    for (const sd of [-1, 1]) { rod(body, [sd * 0.66, 1.66, 1.5], [sd * 0.6, 2.2, 0.85], 0.02, white); const se = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.1), seatM); se.position.set(sd * 0.3, 1.45, 0.05); se.rotation.x = -0.15; body.add(se); }
     rod(body, [0, 2.17, 1.3], [0, 2.17, -0.6], 0.05, white); }
   g.userData = { body, prop, disc, span: SPAN, wingY: WY, seat: [0.3, 2.08, 0.42] };
   return g;

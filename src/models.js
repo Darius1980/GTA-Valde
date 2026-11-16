@@ -217,7 +217,7 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
   // sombra de contacto suave
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.6), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, alphaMap: contactShadow() }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; root.add(sh);
-  root.userData = { ...root.userData, wheels, body, lightMat: light, rearMat: rear, paint, wipers, seat: [0.37, belt + 0.33, suv ? -0.2 : -0.3], cab: { belt, top, suv, fz: suv ? 1.25 : 1.2, rz: suv ? 0.55 : 0.35, back: suv ? -1.95 : -1.5 } };
+  root.userData = { ...root.userData, wheels, body, lightMat: light, rearMat: rear, paint, wipers, seat: [0.37, belt + (suv ? 0.42 : 0.34), suv ? -0.35 : -0.45], cab: { belt, top, suv, fz: suv ? 1.25 : 1.2, rz: suv ? 0.55 : 0.35, back: suv ? -1.95 : -1.5 } };
   return root;
 }
 
@@ -330,19 +330,19 @@ export function makeCabin(car) {
   const u = car.userData, c = u.cab; if (!c) return null;
   const g = new THREE.Group(), plast = std(0x232528, 0.85), soft = std(0x3a3d42, 0.95), liner = std(0xb9b4aa, 0.95), seatM = std(0x2b2d33, 0.9);
   const { belt, top, fz, rz, back } = c;
-  g.add(box(1.6, 0.24, 0.5, plast, 0, belt - 0.02, fz - 0.28, 0.06)); // salpicadero
-  g.add(box(0.46, 0.1, 0.22, plast, 0.37, belt + 0.12, fz - 0.42, 0.04)); // visera de los relojes
+  g.add(box(1.56, 0.08, 0.42, plast, 0, belt + 0.01, fz - 0.24, 0.03)); // salpicadero (bajo, para ver la carretera)
+  g.add(box(0.34, 0.05, 0.12, plast, 0.37, belt + 0.09, fz - 0.4, 0.02)); // visera de los relojes
   const dial = new THREE.MeshBasicMaterial({ color: 0xdfe6ea }), needle = new THREE.MeshBasicMaterial({ color: 0xd8401c });
   for (const x of [0.29, 0.45]) {
-    const d = new THREE.Mesh(new THREE.CircleGeometry(0.055, 20), plast); d.position.set(x, belt + 0.06, fz - 0.535); d.rotation.y = Math.PI; g.add(d);
-    const r = new THREE.Mesh(new THREE.RingGeometry(0.044, 0.05, 20), dial); r.position.set(x, belt + 0.06, fz - 0.54); r.rotation.y = Math.PI; g.add(r);
-    const n = new THREE.Mesh(new THREE.PlaneGeometry(0.006, 0.04), needle); n.position.set(x, belt + 0.07, fz - 0.541); n.rotation.set(0, Math.PI, 0.7); g.add(n); u['needle' + (x < 0.4 ? 0 : 1)] = n;
+    const d = new THREE.Mesh(new THREE.CircleGeometry(0.045, 20), plast); d.position.set(x, belt + 0.07, fz - 0.455); d.rotation.y = Math.PI; g.add(d);
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.036, 0.042, 20), dial); r.position.set(x, belt + 0.07, fz - 0.46); r.rotation.y = Math.PI; g.add(r);
+    const n = new THREE.Mesh(new THREE.PlaneGeometry(0.006, 0.04), needle); n.position.set(x, belt + 0.075, fz - 0.461); n.rotation.set(0, Math.PI, 0.7); g.add(n); u['needle' + (x < 0.4 ? 0 : 1)] = n;
   }
   // volante
-  const sw = new THREE.Group(); sw.position.set(0.37, belt + 0.02, fz - 0.72); sw.rotation.x = -0.35; g.add(sw);
-  sw.add(new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 8, 28), plast));
+  const sw = new THREE.Group(); sw.position.set(0.37, belt - 0.03, fz - 0.72); sw.rotation.x = -0.3; g.add(sw);
+  sw.add(new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.018, 8, 28), plast));
   sw.add(box(0.07, 0.07, 0.05, plast, 0, 0, 0, 0.02)); for (const a of [0, 2.1, -2.1]) { const sp = box(0.025, 0.17, 0.02, plast, 0, 0, 0, 0); sp.position.set(Math.sin(a) * 0.09, -Math.cos(a) * 0.09, 0); sp.rotation.z = a; sw.add(sp); }
-  rodC(g, [0, belt - 0.05, fz - 0.45], [0.37, belt + 0.0, fz - 0.7], 0.025, plast);
+  rodC(g, [0.37, belt - 0.02, fz - 0.45], [0.37, belt - 0.03, fz - 0.7], 0.025, plast);
   u.wheelMesh = sw;
   // montantes del parabrisas, techo y retrovisor
   for (const sd of [-1, 1]) rodC(g, [0.77 * sd, belt + 0.02, fz - 0.02], [0.72 * sd, top - 0.04, rz + 0.02], 0.045, u.paint);

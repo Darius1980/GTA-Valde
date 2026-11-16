@@ -373,6 +373,14 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       // los coches que llegan a un callejón sin salida o al borde del mapa reaparecen lejos del jugador
       if (c.ai?.f?.deadEnd && c.pos.distanceTo(player.inCar ? player.inCar.pos : player.pos) > 90) aiSpawn(c);
     }
+    // coche con avería grave: a los 10 s explota (sale el conductor despedido si sigue dentro)
+    for (const c of cars) {
+      if (!c.wrecked || c.burnt) { c.wreckT = 0; continue; }
+      c.wreckT = (c.wreckT || 0) + dt;
+      if (c === driving && c.wreckT > 0.2 && !c.warned) { c.warned = true; toast('🔥 ¡El motor está ardiendo!', 'Sal del coche ya: va a explotar'); }
+      if (c.wreckT >= 10) explode(c);
+    }
+    updateBlasts(dt);
     const focus = flying ? flying.pos : driving ? driving.pos : player.pos;
     // coches dañados abandonados: a los 5 minutos sin nadie al volante desaparecen y sale uno nuevo
     // (en su sitio si estaba aparcado, o en otra calle si era del tráfico), siempre lejos de la vista
@@ -426,6 +434,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
       }
     }
+    if (shake > 0.01) { camera.position.x += (Math.random() - 0.5) * shake * 0.6; camera.position.y += (Math.random() - 0.5) * shake * 0.6; shake *= Math.exp(-dt * 4); }
     const fc = window.__game?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.look); }
     sky.position.copy(camera.position); // el cielo va con la cámara (el mapa mide 20 km)
 
@@ -520,8 +529,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else if (rt) { let cut = 0; for (let i = 0; i < Math.min(rt.length, 30); i++) if (Math.hypot(rt[i][0] - target.x, rt[i][1] - target.z) < 30) cut = i; if (cut) rt.splice(0, cut); }
     }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
-    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...interiors.flags, ...(plane ? [[plane.f.park.x, plane.f.park.z, 'air']] : [])], target: race.target || jobs.target || missions.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
-    camera.fov += ((driving ? 60 + Math.min(15, Math.abs(driving.speed) * 0.5) : 60) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
+    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...interiors.flags, ...(plane ? [[plane.f.park.x, plane.f.park.z, 'air']] : [])], target: race.target || jobs.target || missions.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
+    camera.fov += (((fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving && gearBtn.dataset.g !== String(driving.gear)) { gearBtn.dataset.g = driving.gear; gearBtn.textContent = driving.gear === 1 ? 'C' : 'L'; }
     const modeTxt = flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving ? `${driving.gear === 1 ? 'Corta' : 'Larga'} · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : 'A pie';
     if (hud.mode.innerHTML !== modeTxt) hud.mode.innerHTML = modeTxt;
@@ -546,12 +555,53 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   let fp = false; try { fp = localStorage.getItem('valde.fp') === '1'; } catch (_) {}
   const fpLook = { yaw: 0, pitch: 0 };
   const setView = (on) => {
-    fp = on; fpLook.yaw = fpLook.pitch = 0; camera.near = on ? 0.05 : 0.3; camera.updateProjectionMatrix();
+    fp = on; fpLook.yaw = fpLook.pitch = 0; camera.near = on ? 0.05 : 0.3; camera.fov = on ? 72 : 60; camera.updateProjectionMatrix();
     if (on && !driving && !flying) camState.pitch = 0; else if (!on) camState.pitch = Math.max(camState.pitch, 0.15);
     try { localStorage.setItem('valde.fp', on ? '1' : '0'); } catch (_) {}
     const vb = document.getElementById('viewb'); if (vb) vb.textContent = on ? '🎥' : '👁';
     const mb = pauseEl?.querySelector?.('[data-p=view]'); if (mb) mb.textContent = on ? '🎥 Vista en tercera persona' : '👁 Vista en primera persona';
   };
+  // explosiones: bola de fuego, destello, humo negro, onda que empuja y daña lo que hay cerca, y el coche queda calcinado
+  const blasts = [], fireTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+    gr.addColorStop(0, '#fffbe0'); gr.addColorStop(0.25, '#ffd24a'); gr.addColorStop(0.55, '#ff6a10'); gr.addColorStop(1, 'rgba(120,20,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  function explode(c) {
+    c.burnt = true; c.speed = 0; c.wreckT = 0;
+    const p = c.pos.clone(); p.y += 0.8 * c.s;
+    const flash = new THREE.PointLight(0xff8a30, 900, 60, 1.6); flash.position.copy(p); scene.add(flash);
+    const parts = [];
+    for (let i = 0; i < 26; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff }));
+      sp.position.copy(p); sp.userData.v = new THREE.Vector3((Math.random() - 0.5) * 9, 2 + Math.random() * 8, (Math.random() - 0.5) * 9); sp.userData.t = -Math.random() * 0.15; scene.add(sp); parts.push(sp);
+    }
+    blasts.push({ flash, parts, t: 0 });
+    // el coche queda negro y sin cristales brillantes
+    c.mesh.traverse(o => { if (o.material && !o.isSprite && !o.isLight) { const m = Array.isArray(o.material) ? o.material : [o.material]; for (const q of m) { if (q.color) q.color.multiplyScalar(0.12); if (q.emissive) q.emissive.set(0); q.roughness = 1; q.metalness = 0; if ('clearcoat' in q) q.clearcoat = 0; } } });
+    c.mesh.position.y += 0.05; c.mesh.rotation.z += (Math.random() - 0.5) * 0.15;
+    // onda expansiva: daña y empuja los coches de alrededor; tira al jugador si está cerca
+    for (const o of cars) if (o !== c) { const d = o.pos.distanceTo(c.pos); if (d < 9) { o.health = Math.max(0, o.health - (9 - d) * 14); o.speed += (Math.random() - 0.5) * 4; } }
+    const me = flying ? flying.pos : driving && driving !== c ? driving.pos : player.pos, dist = me.distanceTo(c.pos);
+    engine.boom(dist);
+    if (driving === c) { // estalla contigo dentro: sales despedido
+      c.driver = false; player.exitCar(c); driving = null; scene.add(headlight);
+      player.pos.set(c.pos.x + Math.cos(c.heading) * 3, c.pos.y, c.pos.z - Math.sin(c.heading) * 3);
+      toast('💥 ¡BOOM!', 'El coche ha explotado contigo dentro. Por los pelos…'); sound('fail');
+    } else if (dist < 12) toast('💥 ¡BOOM!', 'Un coche ha explotado a tu lado');
+    shake = Math.max(shake, Math.max(0, 1 - dist / 60));
+  }
+  let shake = 0;
+  function updateBlasts(dt) {
+    for (let i = blasts.length - 1; i >= 0; i--) {
+      const b = blasts[i]; b.t += dt; b.flash.intensity = 900 * Math.max(0, 1 - b.t / 0.6) * (0.8 + Math.random() * 0.4);
+      for (const sp of b.parts) {
+        const u = sp.userData; u.t += dt; if (u.t < 0) continue;
+        sp.position.addScaledVector(u.v, dt); u.v.multiplyScalar(Math.exp(-dt * 2.2)); u.v.y += dt * 1.5;
+        const k = Math.min(1, u.t / 1.6); sp.scale.setScalar(1.5 + k * 5);
+        sp.material.opacity = Math.max(0, 1 - k); sp.material.color.setRGB(1 - k * 0.6, 1 - k * 0.85, 1 - k * 0.95);
+        if (k > 0.55) sp.material.blending = THREE.NormalBlending;
+      }
+      if (b.t > 2) { scene.remove(b.flash); b.flash.dispose(); for (const sp of b.parts) { scene.remove(sp); sp.material.dispose(); } blasts.splice(i, 1); }
+    }
+  }
   let waypoint = null; // destino marcado en el mapa grande: punto morado y ruta por carretera en el minimapa
   let errs = 0, paused = false, mapState = null, rafDt = 1 / 60, lastTs = 0, fpsToggle = null; const perf = { t: -3, n: 0 }; // los primeros segundos (carga) no cuentan
   // menú de pausa: mapa grande (se arrastra y se acerca) y opciones
