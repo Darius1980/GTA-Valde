@@ -78,24 +78,96 @@ export function buildAirfield(f, terrain, colliders) {
   return g;
 }
 
-// avioneta de ala alta (tipo escuela), unos 8 m de largo; +z es el morro
+// avioneta de ala alta (tipo escuela, como una Cessna), unos 8,5 m de largo y 11 de envergadura; +z es el morro
+// fuselaje torneado con la pintura dibujada en una textura (franjas, ventanillas, matrícula)
+function fuselageTex() {
+  const W = 512, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  // u (horizontal) = vuelta alrededor del fuselaje: 0 abajo, 0,25 lado derecho (-x), 0,5 arriba, 0,75 lado izquierdo; v (vertical) = de la cola (abajo) al morro (arriba)
+  const Z0 = -5.1, Z1 = 3.45, vy = z => H * (1 - (z - Z0) / (Z1 - Z0));
+  x.fillStyle = '#f3f3ee'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#d9dcdf'; x.fillRect(0, 0, W * 0.12, H); x.fillRect(W * 0.88, 0, W * 0.12, H); // panza gris claro
+  x.fillStyle = '#b8241c'; x.fillRect(0, vy(Z1), W, vy(2.55) - vy(Z1)); // capó rojo
+  for (const u of [0.2, 0.8]) { x.fillStyle = '#b8241c'; x.fillRect(W * (u - 0.035), 0, W * 0.07, H); x.fillStyle = '#1f3a66'; x.fillRect(W * (u - 0.035) + (u < 0.5 ? W * 0.07 : -W * 0.018), 0, W * 0.018, H); } // franjas a los lados
+  // parabrisas y ventanillas
+  x.fillStyle = '#1b2735';
+  x.fillRect(W * 0.36, vy(2.05), W * 0.28, vy(1.35) - vy(2.05));
+  for (const [u0, u1] of [[0.28, 0.4], [0.6, 0.72]]) { x.fillRect(W * u0, vy(1.35), W * (u1 - u0), vy(0.45) - vy(1.35)); x.fillRect(W * u0, vy(0.3), W * (u1 - u0), vy(-0.55) - vy(0.3)); }
+  x.fillStyle = '#ffffff55'; x.fillRect(W * 0.42, vy(2.0), W * 0.03, vy(1.4) - vy(2.0));
+  // puerta
+  x.strokeStyle = '#9aa0a6'; x.lineWidth = 3; for (const u of [0.26, 0.74]) { x.beginPath(); x.moveTo(W * u, vy(1.4)); x.lineTo(W * u, vy(0.35)); x.stroke(); }
+  // matrícula a los dos lados de la cola
+  x.fillStyle = '#1f3a66'; x.font = 'bold 54px Arial';
+  for (const [u, r] of [[0.25, Math.PI / 2], [0.75, -Math.PI / 2]]) { x.save(); x.translate(W * u, vy(-2.9)); x.rotate(r); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EC-VAL', 0, 0); x.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function fuselageGeo() {
+  // perfil (radio, z) de la cola al morro, remuestreado a pasos iguales para que la textura no se estire
+  const K = [[-5.1, 0.07], [-4.6, 0.2], [-3.4, 0.34], [-2.0, 0.5], [-0.8, 0.68], [0, 0.74], [1.1, 0.74], [1.9, 0.67], [2.6, 0.58], [3.2, 0.5], [3.45, 0.36]];
+  const pts = [], N = 44;
+  for (let i = 0; i <= N; i++) {
+    const z = K[0][0] + (K[K.length - 1][0] - K[0][0]) * i / N; let k = 0; while (k < K.length - 2 && K[k + 1][0] < z) k++;
+    const t = (z - K[k][0]) / (K[k + 1][0] - K[k][0]), e = t * t * (3 - 2 * t);
+    pts.push(new THREE.Vector2(K[k][1] + (K[k + 1][1] - K[k][1]) * e, z));
+  }
+  const g = new THREE.LatheGeometry(pts, 32); g.rotateX(Math.PI / 2);
+  // sección algo más alta que ancha, techo plano bajo el ala y la cola que sube
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { let X = p.getX(i) * 0.86, Y = p.getY(i) * 1.12; const z = p.getZ(i); if (Y > 0.6) Y = 0.6 + (Y - 0.6) * 0.4; if (z < -0.8) Y += (-0.8 - z) * 0.085; p.setXYZ(i, X, Y, z); }
+  g.computeVertexNormals(); return g;
+}
+// ala de perfil aerodinámico (cuerda c, grueso 14 %) estirada a lo ancho; las puntas algo más estrechas
+function wingGeo(span, c, th = 0.14, taper = 0.7, straight = 0.45) {
+  const sh = new THREE.Shape(), M = 16, top = [], bot = [];
+  for (let i = 0; i <= M; i++) { const x = (1 - Math.cos(Math.PI * i / M)) / 2, y = 5 * th * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1015 * x ** 4); top.push([x * c, y * c]); bot.push([x * c, -y * c * 0.55]); }
+  sh.moveTo(0, 0); for (const [x, y] of top) sh.lineTo(x, y); for (let i = bot.length - 1; i >= 0; i--) sh.lineTo(bot[i][0], bot[i][1]);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: span, steps: 12, bevelEnabled: false });
+  g.rotateY(Math.PI / 2); g.translate(-span / 2, 0, 0); // envergadura a lo largo de x; borde de ataque en z = 0, la cuerda hacia -z
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const ax = Math.abs(p.getX(i)) / (span / 2); if (ax > straight) { const k = 1 - (1 - taper) * (ax - straight) / (1 - straight); const z = p.getZ(i), q = -c * 0.25; p.setZ(i, q + (z - q) * k); p.setY(i, p.getY(i) * k); } }
+  g.computeVertexNormals(); return g;
+}
+function planform(pts, thick) { // superficie plana (estabilizador, deriva) con un poco de bisel
+  const sh = new THREE.Shape(); sh.moveTo(...pts[0]); for (const q of pts.slice(1)) sh.lineTo(...q);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: true, bevelThickness: thick * 0.4, bevelSize: 0.04, bevelSegments: 2 }); g.translate(0, 0, -thick / 2); return g;
+}
+function rod(g, a, b, r, m) { // tubo de a a b
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B);
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 8), m); o.position.copy(A).add(B).multiplyScalar(0.5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); o.castShadow = true; g.add(o); return o;
+}
 function makePlane() {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const white = mat(0xf4f4f0, 0.4, 0.1), red = mat(0xc0261e, 0.45, 0.1), glass = new THREE.MeshStandardMaterial({ color: 0x223040, roughness: 0.1, metalness: 0.6 }), black = mat(0x151515, 0.9), gray = mat(0x777777, 0.4, 0.6);
-  box(body, 1.2, 1.3, 3.2, white, 0, 1.55, 0.7); // cabina
-  box(body, 1.22, 0.75, 1.4, glass, 0, 1.95, 1.15);
-  box(body, 1.0, 0.9, 1.2, white, 0, 1.45, 2.8); // capó
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.6, 12), gray); nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.45, 3.65); body.add(nose);
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.6, 4.2, 10), white); tail.rotation.x = Math.PI / 2; tail.position.set(0, 1.65, -3); tail.castShadow = true; body.add(tail);
-  box(body, 11, 0.14, 1.5, white, 0, 2.3, 0.9); box(body, 11.02, 0.15, 0.3, red, 0, 2.3, 0.2); // ala alta
-  for (const s of [-1, 1]) { const st = box(body, 0.08, 1.2, 0.08, gray, s * 1.6, 1.7, 0.9); st.rotation.z = s * 0.9; }
-  box(body, 3.6, 0.1, 1.0, white, 0, 1.75, -4.7); // estabilizador
-  box(body, 0.1, 1.5, 1.2, red, 0, 2.45, -4.8); // deriva
-  box(body, 1.24, 0.18, 3.3, red, 0, 1.2, 0.6); // franja
-  for (const [x, z] of [[-1, 0.4], [1, 0.4], [0, 2.9]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12), black); w.rotation.z = Math.PI / 2; w.position.set(x, 0.3, z); body.add(w); box(body, 0.08, 0.7, 0.08, gray, x * 0.85, 0.65, z); }
-  const prop = new THREE.Group(); prop.position.set(0, 1.45, 3.75); box(prop, 0.15, 1.9, 0.05, black, 0, 0, 0); body.add(prop);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.95, 20), new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0, depthWrite: false })); disc.position.set(0, 1.45, 3.8); body.add(disc);
-  g.userData = { body, prop, disc };
+  const white = mat(0xf4f4f0, 0.35, 0.05), red = mat(0xb8241c, 0.4, 0.05), black = mat(0x151515, 0.85), gray = mat(0x8a8e92, 0.35, 0.7), dark = mat(0x2a2d30, 0.6, 0.3);
+  const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; body.add(o); return o; };
+  const fus = add(fuselageGeo(), new THREE.MeshStandardMaterial({ map: fuselageTex(), roughness: 0.35, metalness: 0.05 }), 0, 1.55, 0);
+  // ala alta sobre la cabina, con puntas rojas y luces de navegación (roja a la izquierda, verde a la derecha)
+  const SPAN = 11, CH = 1.55, WY = 2.22, WZ = 1.45;
+  add(wingGeo(SPAN, CH), white, 0, WY, WZ);
+  for (const sd of [-1, 1]) {
+    const tip = add(new THREE.SphereGeometry(1, 12, 8), red, sd * SPAN / 2, WY + 0.04, WZ - CH * 0.42); tip.scale.set(0.16, 0.08, CH * 0.38);
+    const nl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: sd > 0 ? 0xff3020 : 0x30ff60 })); nl.position.set(sd * (SPAN / 2 + 0.12), WY + 0.04, WZ - 0.25); body.add(nl);
+    rod(body, [sd * 0.55, 1.0, 0.75], [sd * 2.7, WY - 0.02, WZ - 0.5], 0.05, gray); // montante
+  }
+  // cola: estabilizador horizontal y deriva (roja con franja blanca), barridas hacia atrás
+  const hs = add(planform([[-1.9, 0], [1.9, 0], [1.6, -0.95], [-1.6, -0.95]], 0.06), white, 0, 1.97, -4.1); hs.rotation.x = Math.PI / 2;
+  const fin = add(planform([[0.2, 0], [-1.1, 0], [-1.5, 1.45], [-0.85, 1.45]], 0.07), red, 0, 1.9, -3.7); fin.rotation.y = -Math.PI / 2;
+  const finS = add(planform([[-1.15, 0.2], [-0.02, 0.2], [-0.2, 0.52], [-1.25, 0.52]], 0.08), white, 0, 1.9, -3.7); finS.rotation.y = -Math.PI / 2;
+  // tren fijo: patas de ballesta y ruedas con carenado
+  const pant = (x, y, z, sc = 1) => {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * sc, 0.3 * sc, 0.16, 16), black); w.rotation.z = Math.PI / 2; w.position.set(x, y, z); body.add(w);
+    const f = add(new THREE.SphereGeometry(1, 14, 10), white, x, y + 0.06, z + 0.05); f.scale.set(0.17, 0.3 * sc, 0.62 * sc);
+    const fr = add(new THREE.SphereGeometry(1, 14, 10), red, x, y + 0.06, z + 0.32 * sc); fr.scale.set(0.175, 0.2 * sc, 0.3 * sc);
+  };
+  for (const sd of [-1, 1]) { rod(body, [sd * 0.35, 0.95, 0.35], [sd * 1.22, 0.32, 0.35], 0.055, gray); pant(sd * 1.25, 0.3, 0.35); }
+  rod(body, [0, 0.95, 2.55], [0, 0.3, 2.95], 0.05, gray); pant(0, 0.27, 2.95, 0.9);
+  // morro: cono de la hélice, hélice de dos palas y disco cuando gira rápido; tubo de escape
+  const sp = add(new THREE.ConeGeometry(0.3, 0.55, 16), red, 0, 1.5, 3.7); sp.rotation.x = Math.PI / 2;
+  const prop = new THREE.Group(); prop.position.set(0, 1.5, 3.62);
+  for (const sd of [-1, 1]) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 0.035), dark); bl.position.y = sd * 0.5; bl.rotation.y = sd * 0.25; bl.castShadow = true; prop.add(bl); const tp = new THREE.Mesh(new THREE.BoxGeometry(0.141, 0.12, 0.037), mat(0xf5c542, 0.5)); tp.position.y = sd * 0.92; tp.rotation.y = sd * 0.25; prop.add(tp); }
+  body.add(prop);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.0, 24), new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0, depthWrite: false })); disc.position.set(0, 1.5, 3.66); body.add(disc);
+  rod(body, [0.25, 1.0, 2.6], [0.28, 0.98, 1.9], 0.04, gray);
+  g.userData = { body, prop, disc, span: SPAN, wingY: WY };
   return g;
 }
 
@@ -114,36 +186,69 @@ export class Plane {
   }
   get canExit() { return this.onGround && Math.abs(this.speed) < 3; }
   get altitude() { return this.pos.y - this.world.terrain.height(this.pos.x, this.pos.z); }
-  // controles: arriba/abajo (W/S, joystick) = subir/bajar el morro; izquierda/derecha = girar;
-  // en tierra, arriba acelera y abajo/espacio frena; en el aire, espacio quita gas
+  // mandos de vuelo: el acelerador es una palanca (gatillo derecho, ▲ o Shift la suben; gatillo izquierdo, ▼ o Espacio la bajan
+  // y en tierra frenan). El joystick va como en un avión: tirar hacia atrás sube el morro y empujar lo baja; a los lados gira.
+  #controls(input) {
+    if (!input) return { x: 0, pitch: 0, up: 0, down: 0 };
+    const k = input.keys, b = input.buttons, p = input.pad;
+    let x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + input.move.x + (p?.lx || 0) + (b.right ? 1 : 0) - (b.left ? 1 : 0);
+    let y = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) + input.move.y + (p?.ly || 0);
+    const up = Math.min(1, (b.gas ? 1 : 0) + (p?.rt || 0) + (k.has('ShiftLeft') || k.has('ShiftRight') ? 1 : 0));
+    const down = Math.min(1, (b.rev ? 1 : 0) + (p?.lt || 0) + (k.has('Space') ? 1 : 0) + (p?.brake ? 1 : 0));
+    const c = v => Math.max(-1, Math.min(1, v));
+    return { x: c(x), pitch: -c(y), up, down };
+  }
+  // puntas de las alas, morro y cola en el mundo (para los choques)
+  #points() {
+    const s = this.s, h = this.heading, fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx, cr = Math.cos(this.roll), sr = Math.sin(this.roll), sp = Math.sin(this.pitch);
+    const half = 5.5 * s, wy = 2.25 * s, P = this.pos;
+    return [
+      { x: P.x - rx * half * cr, z: P.z - rz * half * cr, y: P.y + wy + sr * half, wing: 'izquierda' },
+      { x: P.x + rx * half * cr, z: P.z + rz * half * cr, y: P.y + wy - sr * half, wing: 'derecha' },
+      { x: P.x + fx * 3.7 * s, z: P.z + fz * 3.7 * s, y: P.y + 1.5 * s + sp * 3.7 * s },
+      { x: P.x - fx * 4.6 * s, z: P.z - fz * 4.6 * s, y: P.y + 2 * s - sp * 4.6 * s },
+      { x: P.x + (fx * 1.2 - rx * 2.7) * s, z: P.z + (fz * 1.2 - rz * 2.7) * s, y: P.y + wy + sr * 2.7 * s, wing: 'izquierda' },
+      { x: P.x + (fx * 1.2 + rx * 2.7) * s, z: P.z + (fz * 1.2 + rz * 2.7) * s, y: P.y + wy - sr * 2.7 * s, wing: 'derecha' }];
+  }
+  // ¿choca alguna parte con casas, árboles, muros o el suelo? (las casas cuentan hasta 11 m, los árboles hasta 9 y los muros hasta 2,5)
+  #hit(rolling) {
+    const C = this.world.colliders, T = this.world.terrain;
+    for (const q of this.#points()) {
+      const agl = q.y - T.height(q.x, q.z), part = q.wing ? `el ala ${q.wing}` : 'la avioneta';
+      if (!rolling && agl < 0.05 && q.wing) return `Has tocado el suelo con ${part}`;
+      if (agl < 11 && C.nearest(q.x, q.z, rolling ? 0.6 : 1.2, 'building')) return `Has chocado ${part} contra una casa`;
+      if (agl < 9 && C.nearest(q.x, q.z, rolling ? 0.8 : 1.6, 'tree')) return `Has chocado ${part} contra un árbol`;
+      if (agl < 2.5 && C.nearest(q.x, q.z, 0.5, 'wall')) return `Has chocado ${part} contra un muro`;
+    }
+    return null;
+  }
   update(dt, input, toast) {
-    const T = this.world.terrain, a = input ? input.axes() : { x: 0, y: 0 }, brake = input?.brake;
+    const T = this.world.terrain, c = this.#controls(input);
     const VR = 24, STALL = 17, MAXV = 62;
+    // palanca de gas: sube y baja mientras se mantiene; si se suelta se queda donde está
+    this.throttle = THREE.MathUtils.clamp(this.throttle + (c.up * 0.55 - c.down * 0.8) * dt, 0, 1);
     if (this.onGround) {
-      this.throttle += ((a.y > 0 ? 1 : 0) - this.throttle) * Math.min(1, dt * 1.5);
-      this.speed += (this.throttle * 7.5 - 0.004 * this.speed * this.speed - (a.y < 0 || brake ? 9 : 0.6) * Math.sign(this.speed)) * dt;
-      if (Math.abs(this.speed) < 0.15 && !(a.y > 0)) this.speed = 0;
+      const brake = c.down > 0.1 && this.throttle < 0.02;
+      this.speed += (this.throttle * 7.5 - 0.004 * this.speed * this.speed - (brake ? 9 : 0.6) * Math.sign(this.speed)) * dt;
+      if (Math.abs(this.speed) < 0.15 && this.throttle < 0.05) this.speed = 0;
       this.speed = Math.max(-1, this.speed);
-      const turn = a.x * (this.speed < 12 ? 0.7 : 0.25) * Math.min(1, Math.abs(this.speed) / 2 + 0.3);
+      const turn = c.x * (this.speed < 12 ? 0.7 : 0.25) * Math.min(1, Math.abs(this.speed) / 2 + 0.3);
       this.heading -= turn * dt;
-      this.pitch += ((this.speed > VR && a.y > 0 ? 0.16 : 0) - this.pitch) * Math.min(1, dt * 3);
+      this.pitch += ((this.speed > VR * 0.85 && c.pitch > 0.2 ? 0.16 * c.pitch : 0) - this.pitch) * Math.min(1, dt * 3);
       this.roll *= 0.8;
       // fuera del asfalto el campo frena y traquetea
       if (!onAirfield(this.f, this.pos.x, this.pos.z, 2) && this.speed > 6) this.speed -= 4 * dt;
-      if (this.speed > VR && a.y > 0) { this.onGround = false; this.vy = 3; this.throttle = 1; this.airT = 0; toast?.('✈ ¡Despegando!', input?.touch ? 'Joystick: morro y giro · ▼ quita gas, ▲ lo da' : 'W/S: morro · A/D: giro · Espacio quita gas, W lo da'); }
+      if (this.speed > VR && c.pitch > 0.2) { this.onGround = false; this.vy = 3; this.airT = 0; toast?.('✈ ¡Despegando!', this.#help(input)); }
+      else if (this.speed > VR && !this.rotWarn) { this.rotWarn = true; toast?.('✈ Ya tienes velocidad', input?.touch ? 'Tira del joystick hacia atrás para despegar' : 'Tira hacia atrás (S o el stick hacia ti) para despegar'); }
+      if (this.speed < VR - 4) this.rotWarn = false;
       this.pos.x += Math.sin(this.heading) * this.speed * dt; this.pos.z += Math.cos(this.heading) * this.speed * dt;
       this.pos.y = T.height(this.pos.x, this.pos.z) + GEAR; this.vy = this.onGround ? 0 : this.vy;
-      const hit = this.speed > 4 && this.world.colliders.nearest(this.pos.x, this.pos.z, 3 * this.s);
-      if (hit) return this.#crash(toast, 'Te has chocado rodando por tierra');
+      if (Math.abs(this.speed) > 2) { const why = this.#hit(true); if (why) return this.#crash(toast, why); }
     } else {
-      // gas: espacio o el pedal ▼ lo quitan (poco a poco mientras se mantienen), el pedal ▲ o W lo dan
-      const bt = input?.buttons || {}, cut = brake || bt.rev, more = bt.gas || input?.keys?.has('KeyW') || input?.keys?.has('ArrowUp');
-      if (cut) this.throttle = Math.max(0, this.throttle - dt * 0.6); else if (more || this.throttle > 0.999) this.throttle = Math.min(1, this.throttle + dt * 0.5);
-      const py = THREE.MathUtils.clamp(a.y - (bt.gas ? 1 : 0) + (bt.rev ? 1 : 0), -1, 1); // los pedales no mueven el morro
       const stall = this.speed < STALL;
-      const tp = stall ? -0.35 : THREE.MathUtils.clamp(py * 0.38, -0.45, 0.4);
+      const tp = stall ? -0.35 : THREE.MathUtils.clamp(c.pitch * 0.38, -0.45, 0.4);
       this.pitch += (tp - this.pitch) * Math.min(1, dt * 1.6);
-      this.roll += (a.x * 0.65 - this.roll) * Math.min(1, dt * 2);
+      this.roll += (c.x * 0.65 - this.roll) * Math.min(1, dt * 2);
       this.heading -= Math.tan(this.roll) * 9.8 / Math.max(15, this.speed) * dt * 1.4;
       this.speed += (this.throttle * 9 - 0.0028 * this.speed * this.speed - 9.8 * Math.sin(this.pitch)) * dt;
       this.speed = THREE.MathUtils.clamp(this.speed, 5, MAXV);
@@ -167,18 +272,21 @@ export class Plane {
         this.heading += Math.sign(d) * Math.min(Math.abs(d), dt * 0.8); this.roll = -Math.sign(d) * 0.5; // d > 0 gira a la izquierda: ala derecha arriba
         if (!this.edgeWarn) { this.edgeWarn = true; toast?.('Fin del mapa', 'La avioneta da la vuelta hacia Val de Santa María'); }
       } else this.edgeWarn = false;
-      if (this.pos.y - gy < 12 && this.world.colliders.nearest(this.pos.x, this.pos.z, 3, 'building')) return this.#crash(toast, 'Has chocado contra una casa');
-      { const why = this.world.molinos?.hit(this.pos); if (why) return this.#crash(toast, why); }
       this.airT = (this.airT || 0) + dt;
+      if (this.pos.y - gy < 14 && this.airT > 0.5) { const why = this.#hit(false); if (why) return this.#crash(toast, why); }
+      { const why = this.world.molinos?.hit(this.pos); if (why) return this.#crash(toast, why); }
       if (this.pos.y <= gy + GEAR && this.airT < 3) { this.pos.y = gy + GEAR; this.vy = Math.max(this.vy, 1); } // recién despegada: no rebota
       else if (this.pos.y <= gy + GEAR) {
         const soft = this.vy > -6 && Math.abs(this.roll) < 0.4 && this.pitch > -0.3;
         if (!soft) return this.#crash(toast, 'Has bajado muy de golpe: quita gas y baja el morro poco a poco');
-        this.onGround = true; this.pos.y = gy + GEAR; this.vy = 0; this.roll = 0; this.pitch = 0; this.throttle = 0;
-        toast?.('🛬 Aterrizaje', onAirfield(this.f, this.pos.x, this.pos.z) ? '¡Bien hecho! Frena con abajo o espacio' : 'En pleno campo… frena con abajo o espacio');
+        this.onGround = true; this.pos.y = gy + GEAR; this.vy = 0; this.roll = 0; this.pitch = 0;
+        toast?.('🛬 Aterrizaje', (onAirfield(this.f, this.pos.x, this.pos.z) ? '¡Bien hecho! ' : 'En pleno campo… ') + (input?.touch ? 'Quita gas con ▼ y mantenlo para frenar' : 'Quita gas y mantén para frenar (Espacio o gatillo izquierdo)'));
       }
     }
     this.#pose(dt);
+  }
+  #help(input) {
+    return input?.pad ? 'Gatillo derecho da gas, el izquierdo lo quita · stick hacia ti sube el morro' : input?.touch ? '▲ da gas, ▼ lo quita · joystick hacia atrás sube el morro, hacia delante lo baja' : 'Shift da gas, Espacio lo quita · S sube el morro, W lo baja · A/D giran';
   }
   #crash(toast, why) {
     toast?.('💥 Te has estrellado', why + '. La avioneta vuelve al aeródromo.');

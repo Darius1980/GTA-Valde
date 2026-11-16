@@ -348,9 +348,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     offerUI.accept = offerUI.reject = false;
     if (input.wasPressed('KeyY')) weather.next();
     if (input.wasPressed('KeyT')) dayNight.skip(1);
-    radio.setDriving(!!driving);
-    if (driving && input.wasPressed('pad:left', 'pad:right')) radio.step(input.wasPressed('pad:right') ? 1 : -1); // cruceta del mando: emisora anterior / siguiente
-    if (input.wasPressed('KeyR', 'btn:radio')) { if (driving) radio.toggle(); else toast('📻 Radio', 'Súbete a un coche para poner la radio'); }
+    radio.setDriving(!!driving || !!flying); // también suena en la avioneta
+    if ((driving || flying) && input.wasPressed('pad:left', 'pad:right')) radio.step(input.wasPressed('pad:right') ? 1 : -1); // cruceta del mando: emisora anterior / siguiente
+    if (input.wasPressed('KeyR', 'btn:radio')) { if (driving || flying) radio.toggle(); else toast('📻 Radio', 'Súbete a un coche o a la avioneta para poner la radio'); }
     if (driving && input.wasPressed('KeyQ', 'btn:gear')) driving.gear = driving.gear === 1 ? 2 : 1;
     world.obstacles = driving ? [...cars, ...walkers] : [...cars, ...walkers, player];
     if (flying) {
@@ -506,7 +506,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       : interiors.hint || shopHint || jobs.hint
       || (driving && driving.fuel <= 0 ? 'Sin gasolina: bájate y busca otro vehículo' : '')
       || (race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏁 ${race.nearName}` : '')
-      || (flying ? (flying.onGround ? (flying.canExit ? (input.touch ? 'Pulsa 🚪 para bajar · arriba para despegar' : 'E para bajar · W para despegar') : 'Rodando…') : '') : '')
+      || (flying ? (flying.onGround ? (flying.canExit ? (input.touch ? 'Pulsa 🚪 para bajar · ▲ da gas para despegar' : input.pad ? 'Gatillo derecho: gas para despegar' : 'E para bajar · Shift da gas para despegar') : 'Rodando…') : '') : '')
       || (!driving && plane && plane.pos.distanceTo(player.pos) < 6 ? (input.touch ? 'Pulsa 🚪 para subir a la avioneta' : 'E para subir a la avioneta') : '')
       || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
     document.body.classList.toggle('driving', !!driving || !!flying);
