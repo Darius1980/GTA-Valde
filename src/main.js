@@ -346,7 +346,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       }
       else if (!shops.tryBuy(player)) {
         let best = null, bd = 4.5;
-        for (const c of cars) { if (c.racer || c.police || c.forSale) continue; const d = c.pos.distanceTo(player.pos) - 2.2 * (1 - c.s); if (d < bd) { bd = d; best = c; } }
+        for (const c of cars) { if (c.racer || c.police || c.forSale || c.burnt) continue; const d = c.pos.distanceTo(player.pos) - 2.2 * (1 - c.s); if (d < bd) { bd = d; best = c; } }
         if (best) {
           driving = best; best.driver = true; best.ai = null; best.mesh.add(headlight); player.enterCar(best); camState.yaw = best.heading + Math.PI; camState.pitch = 0.18;
           if (best.mesh.userData.rider) best.mesh.userData.rider.visible = true;
@@ -375,10 +375,16 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     // coche con avería grave: a los 10 s explota (sale el conductor despedido si sigue dentro)
     for (const c of cars) {
-      if (!c.wrecked || c.burnt) { c.wreckT = 0; continue; }
+      if (c.burnt) { // calcinado: a los pocos segundos se lo llevan y vuelve nuevo a su sitio del pueblo
+        c.burnT = (c.burnT || 0) + dt;
+        if (c.burnT > 7 && c !== driving) { c.burnT = 0; c.warned = false; if (!c.owned) c.color = palette[Math.random() * palette.length | 0]; c.repair(); c.fuel = 1; c.speed = 0; if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else if (c.aiKind) aiSpawn(c); }
+        continue;
+      }
+      if (!c.wrecked) { c.wreckT = 0; setFire(c, 0); continue; }
       c.wreckT = (c.wreckT || 0) + dt;
-      if (c === driving && c.wreckT > 0.2 && !c.warned) { c.warned = true; toast('🔥 ¡El motor está ardiendo!', 'Sal del coche ya: va a explotar'); }
-      if (c.wreckT >= 10) explode(c);
+      if (c === driving && c.wreckT > 0.2 && !c.warned) { c.warned = true; toast('🔥 ¡El motor está echando humo!', 'Sal del coche: en unos segundos arde y explota'); }
+      if (c.wreckT > 5) { if (c === driving && !c.fireWarn) { c.fireWarn = true; toast('🔥 ¡Fuego!', '¡Sal ya, que explota!'); } setFire(c, Math.min(1, (c.wreckT - 5) / 4), dt); }
+      if (c.wreckT >= 10) { setFire(c, 0); c.fireWarn = false; explode(c); }
     }
     updateBlasts(dt);
     const focus = flying ? flying.pos : driving ? driving.pos : player.pos;
@@ -537,7 +543,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if ((frameNo & 15) === 0) { const w = weather.info.icon; if (wxEl.textContent !== w) wxEl.textContent = w; }
     if ((frameNo & 15) === 0) clockEl.textContent = (dayNight.n > 0.5 ? '🌙 ' : '') + dayNight.clock;
     hud.speed.textContent = flying ? `${Math.round(Math.abs(flying.speed) * 3.6)} km/h` : driving ? `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` : '';
-    const near = !driving && cars.some(c => !c.police && !c.forSale && c.pos.distanceTo(player.pos) < 4.5);
+    const near = !driving && cars.some(c => !c.police && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5);
     hud.hint.textContent = police.bustT > 0.3 ? '🚓 ¡Te están deteniendo! Escapa'
       : interiors.hint || shopHint || jobs.hint
       || (driving && driving.fuel <= 0 ? 'Sin gasolina: bájate y busca otro vehículo' : '')
@@ -589,6 +595,18 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     shake = Math.max(shake, Math.max(0, 1 - dist / 60));
   }
   let shake = 0;
+  // llamas que salen del capó y crecen hasta la explosión
+  function setFire(c, k, dt = 0) {
+    if (!k) { if (c.flames) { for (const f of c.flames) scene.remove(f); c.flames = null; } return; }
+    if (!c.flames) { c.flames = []; for (let i = 0; i < 10; i++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.userData.t = i / 10; scene.add(f); c.flames.push(f); } }
+    c.mesh.updateMatrixWorld(); const hood = new THREE.Vector3(0, 1.05, 1.3).applyMatrix4(c.mesh.matrixWorld);
+    for (const f of c.flames) {
+      const u = f.userData; u.t += dt * (1.6 + Math.random()); if (u.t >= 1) { u.t %= 1; u.ox = (Math.random() - 0.5) * 0.9 * c.s; u.oz = (Math.random() - 0.5) * 1.2 * c.s; }
+      f.position.set(hood.x + (u.ox || 0), hood.y + u.t * (0.6 + 1.6 * k) * c.s, hood.z + (u.oz || 0));
+      f.scale.setScalar((0.35 + 0.9 * k) * (1 - u.t * 0.6) * c.s * 1.5); f.material.opacity = (1 - u.t) * (0.5 + 0.5 * k);
+      f.material.color.setRGB(1, 0.75 - u.t * 0.4, 0.4 - u.t * 0.35);
+    }
+  }
   function updateBlasts(dt) {
     for (let i = blasts.length - 1; i >= 0; i--) {
       const b = blasts[i]; b.t += dt; b.flash.intensity = 900 * Math.max(0, 1 - b.t / 0.6) * (0.8 + Math.random() * 0.4);

@@ -217,7 +217,7 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
   // sombra de contacto suave
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.6), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, alphaMap: contactShadow() }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; root.add(sh);
-  root.userData = { ...root.userData, wheels, body, lightMat: light, rearMat: rear, paint, wipers, seat: [0.37, belt + (suv ? 0.42 : 0.34), suv ? -0.35 : -0.45], cab: { belt, top, suv, fz: suv ? 1.25 : 1.2, rz: suv ? 0.55 : 0.35, back: suv ? -1.95 : -1.5 } };
+  root.userData = { ...root.userData, wheels, body, lightMat: light, rearMat: rear, paint, wipers, seat: [0.37, belt + (suv ? 0.4 : 0.3), suv ? 0.42 : 0.22], cab: { belt, top, suv, fz: suv ? 1.25 : 1.2, rz: suv ? 0.55 : 0.35, back: suv ? -1.95 : -1.5 } };
   return root;
 }
 
@@ -339,13 +339,13 @@ export function makeCabin(car) {
     const n = new THREE.Mesh(new THREE.PlaneGeometry(0.006, 0.04), needle); n.position.set(x, belt + 0.075, fz - 0.461); n.rotation.set(0, Math.PI, 0.7); g.add(n); u['needle' + (x < 0.4 ? 0 : 1)] = n;
   }
   // volante
-  const sw = new THREE.Group(); sw.position.set(0.37, belt - 0.03, fz - 0.72); sw.rotation.x = -0.3; g.add(sw);
+  const sw = new THREE.Group(); sw.position.set(0.37, belt - 0.02, fz - 0.62); sw.rotation.x = -0.3; g.add(sw);
   sw.add(new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.018, 8, 28), plast));
   sw.add(box(0.07, 0.07, 0.05, plast, 0, 0, 0, 0.02)); for (const a of [0, 2.1, -2.1]) { const sp = box(0.025, 0.17, 0.02, plast, 0, 0, 0, 0); sp.position.set(Math.sin(a) * 0.09, -Math.cos(a) * 0.09, 0); sp.rotation.z = a; sw.add(sp); }
-  rodC(g, [0.37, belt - 0.02, fz - 0.45], [0.37, belt - 0.03, fz - 0.7], 0.025, plast);
+  rodC(g, [0.37, belt - 0.02, fz - 0.45], [0.37, belt - 0.02, fz - 0.6], 0.025, plast);
   u.wheelMesh = sw;
   // montantes del parabrisas, techo y retrovisor
-  for (const sd of [-1, 1]) rodC(g, [0.77 * sd, belt + 0.02, fz - 0.02], [0.72 * sd, top - 0.04, rz + 0.02], 0.045, u.paint);
+  for (const sd of [-1, 1]) rodC(g, [0.78 * sd, belt + 0.02, fz - 0.02], [0.74 * sd, top - 0.04, rz + 0.02], 0.028, u.paint);
   g.add(box(1.5, 0.03, rz - back - 0.1, liner, 0, top - 0.05, (rz + back) / 2, 0.01));
   g.add(box(0.2, 0.06, 0.02, plast, 0, top - 0.12, rz - 0.06, 0.01));
   // puertas por dentro y asientos
