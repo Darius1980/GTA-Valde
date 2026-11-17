@@ -174,11 +174,27 @@ export class Ambient {
     const out = this.srcOut(x, z), t = this.ctx.currentTime + 0.02, f = 600 + Math.random() * 200; out.gain.value *= 1.5;
     this.note(out, t, 0.6, f, f * 0.7, 0.05, 20, 5, 'sawtooth');
   }
+  // grabaciones reales (mirlo, alondra, golondrinas): se cargan al empezar a sonar y se reproducen a trozos
+  loadSamples(base) { this.sBase = base + 'sounds/'; }
+  #fetchSamples() {
+    if (this.smp || !this.sBase || !this.ctx) return; this.smp = {};
+    for (const k of ['mirlo', 'alondra', 'golondrinas']) fetch(this.sBase + k + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
+      .then(a => a && this.ctx.decodeAudioData(a)).then(b => { if (b) this.smp[k] = b; }).catch(() => {});
+  }
+  sample(out, t, name) {
+    const b = this.smp?.[name]; if (!b) return 0;
+    const len = Math.min(b.duration, 2 + Math.random() * 4), off = Math.random() * Math.max(0, b.duration - len);
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = 0.95 + Math.random() * 0.1;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.55, t + 0.25); g.gain.setValueAtTime(0.55, t + len - 0.4); g.gain.linearRampToValueAtTime(0, t + len);
+    s.connect(g); g.connect(out); s.start(t, off, len + 0.05); return len;
+  }
   chirp(hour, open) { this.soft = true; try { return this.chirp1(hour, open); } finally { this.soft = false; } }
   chirp1(hour = 12, open = false) {
     const t = this.ctx.currentTime + 0.02, out = this.birdOut(), r = Math.random(); out.gain.value *= 0.6; const far = () => { const [x, z] = this.around(150, 400); return this.srcOut(x, z); };
-    if (open) return r < 0.4 ? this.lark(out, t) : r < 0.55 ? this.hoopoe(out, t) : r < 0.7 ? this.cuckoo(far(), t) : r < 0.85 ? this.swallow(out, t) : this.goldfinch(out, t);
-    return r < 0.35 ? this.sparrow(out, t) : r < 0.55 ? this.swallow(out, t) : r < 0.72 ? this.blackbird(out, t) : r < 0.86 ? this.goldfinch(out, t) : r < 0.94 ? this.hoopoe(out, t) : this.cuckoo(far(), t);
+    this.#fetchSamples(); const S = (n, alt) => this.sample(out, t, n) || alt();
+    // los trinos sintéticos (jilguero, alondra, golondrina) sonaban a pitido: ahora son grabaciones; sin ellas, gorrión o mirlo
+    if (open) return r < 0.45 ? S('alondra', () => this.blackbird(out, t)) : r < 0.6 ? this.hoopoe(out, t) : r < 0.75 ? this.cuckoo(far(), t) : S('golondrinas', () => this.sparrow(out, t));
+    return r < 0.3 ? this.sparrow(out, t) : r < 0.5 ? S('golondrinas', () => this.sparrow(out, t)) : r < 0.8 ? S('mirlo', () => this.blackbird(out, t)) : r < 0.92 ? this.hoopoe(out, t) : this.cuckoo(far(), t);
   }
   // ladrido: "guau" con la voz que cae de tono, pasada por los formantes de la boca del perro, y algo de aire
   barkAt(vol, x, z) {

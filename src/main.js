@@ -237,7 +237,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   world.onHit = (w, c) => { if (c === driving) police.report('atropello'); };
   const _lisDir = new THREE.Vector3(), _lis = { x: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
   const radio = new Radio(base, (a, b) => missions.toast(a, b));
-  const ambient = new Ambient(engine), planeSound = new PlaneSound(engine);
+  const ambient = new Ambient(engine), planeSound = new PlaneSound(engine); ambient.loadSamples(base);
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
   const interiors = new Interiors({ scene, world, data, center, tex, bellTower });
   const offerEl = document.getElementById('offer'), offerUI = { id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
