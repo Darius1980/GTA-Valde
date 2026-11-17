@@ -1,7 +1,7 @@
 // Sonido ambiente sintetizado: pájaros de día, grillos y perros de noche, lluvia, sirena
 // de la Guardia Civil, música de verbena y petardos. Todo con Web Audio, sin ficheros.
 // Darío escuchó todos los sonidos uno a uno (2026-11-17): gallinas, gatos, cárabo, chotacabras, ovejas y perros
-// sintéticos sonaban a pitido. Gatos, ovejas y perros son ahora grabaciones; gallinas, cárabo y chotacabras callan.
+// sintéticos sonaban a pitido. Ahora todos ellos son grabaciones.
 export class Ambient {
   constructor(engine) { this.engine = engine; this.t = { bird: 3, bark: 20, music: 0 }; this.ready = false; }
   init() {
@@ -149,7 +149,7 @@ export class Ambient {
   }
   nightBird() {
     const t = this.ctx.currentTime + 0.02, [x, z] = this.around(30, 160), out = this.srcOut(x, z, x, z, 0, 12), r = Math.random(); out.gain.value *= 1.4;
-    return r < 0.6 ? this.scops(out, t) : this.littleOwl(out, t);
+    return r < 0.4 ? this.scops(out, t) : r < 0.6 ? this.littleOwl(out, t) : r < 0.85 ? (this.rec('carabo', x, z, 1.4) || 1) + 4 : (this.rec('chotacabras', x, z, 1) || 1) + 3;
   }
   // animales de la granja y del pueblo, desde donde están
   cluck(x, z) { // gallina: co-co-co... y a veces el cacareo largo
@@ -180,7 +180,7 @@ export class Ambient {
   loadSamples(base) { this.sBase = base + 'sounds/'; }
   #fetchSamples() {
     if (this.smp || !this.sBase || !this.ctx) return; this.smp = {};
-    for (const k of ['mirlo', 'alondra', 'golondrinas', 'gato', 'oveja', 'perro']) fetch(this.sBase + k + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
+    for (const k of ['mirlo', 'alondra', 'golondrinas', 'gato', 'oveja', 'perro', 'gallina', 'carabo', 'chotacabras']) fetch(this.sBase + k + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
       .then(a => a && this.ctx.decodeAudioData(a)).then(b => { if (b) this.smp[k] = b; }).catch(() => {});
   }
   sample(out, t, name) {
@@ -310,6 +310,8 @@ export class Ambient {
     // animales del pueblo y del campo, cada uno desde su sitio
     if (animals && !inside && this.lis) {
       const L = this.lis, near = (list, r) => list.filter(a => a.mesh.visible && Math.hypot(a.pos.x - L.x, a.pos.z - L.z) < r);
+      this.t.hen = (this.t.hen ?? 3) - dt;
+      if (this.t.hen <= 0) { this.t.hen = 4 + Math.random() * 8; const h = near(animals.hens || [], 90); if (h.length && day > 0.3) { const a = h[Math.random() * h.length | 0]; this.rec('gallina', a.pos.x, a.pos.z, 1.2); } }
       const sh = near(animals.sheep || [], 300);
       this.t.bleat = (this.t.bleat ?? 4) - dt;
       if (this.t.bleat <= 0) { this.t.bleat = 3 + Math.random() * 7; if (sh.length) { const a = sh[Math.random() * sh.length | 0]; this.rec('oveja', a.pos.x, a.pos.z, 1.2); } }
