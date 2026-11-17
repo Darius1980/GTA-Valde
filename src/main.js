@@ -655,7 +655,6 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   };
   for (const b of pauseEl.querySelectorAll('[data-q]')) {
     b.addEventListener('click', () => setQuality(b.dataset.q));
-    b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setQuality(b.dataset.q); }, { passive: false });
   }
   setQuality(quality);
   // reasignar botones del mando: se toca la acción y luego se pulsa el botón que se quiere
@@ -669,7 +668,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         input.capture = (i) => { input.setBind(k, i); drawBinds(); }; drawBinds(k);
         if (!input.pad) toast('🎮 Mando', 'Conecta el mando y pulsa un botón');
       };
-      b.addEventListener('click', go); b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); go(); }, { passive: false });
+      b.addEventListener('click', go);
     }
   };
   const pAct = (a) => {
@@ -693,7 +692,21 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   };
   for (const b of pauseEl.querySelectorAll('[data-p]')) {
     b.addEventListener('click', () => pAct(b.dataset.p));
-    b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); pAct(b.dataset.p); }, { passive: false });
+  }
+  // el menú se arrastra con el dedo desde cualquier sitio (también encima de un botón); un toque sin arrastrar pulsa el botón
+  { const pm = pauseEl.querySelector('.pmenu'); let y0 = 0, s0 = 0, ly = 0, lt = 0, v = 0, moved = false, btn = null, raf = 0;
+    pm.addEventListener('touchstart', e => { const t = e.touches[0]; cancelAnimationFrame(raf); y0 = ly = t.clientY; s0 = pm.scrollTop; lt = performance.now(); v = 0; moved = false; btn = e.target.closest('button'); btn?.classList.add('press'); }, { passive: true });
+    pm.addEventListener('touchmove', e => {
+      const t = e.touches[0], now = performance.now(); e.preventDefault();
+      if (Math.abs(t.clientY - y0) > 8 && !moved) { moved = true; btn?.classList.remove('press'); }
+      if (moved) { pm.scrollTop = s0 - (t.clientY - y0); v = 0.8 * v + 0.2 * (ly - t.clientY) / Math.max(1, now - lt); }
+      ly = t.clientY; lt = now;
+    }, { passive: false });
+    pm.addEventListener('touchend', e => {
+      btn?.classList.remove('press'); e.preventDefault(); // sin el clic que el navegador añadiría después
+      if (!moved) { btn?.click(); return; }
+      const glide = () => { if (Math.abs(v) < 0.02) return; pm.scrollTop += v * 16; v *= 0.94; raf = requestAnimationFrame(glide); }; glide(); // sigue un poco por la inercia
+    }, { passive: false });
   }
   for (const ev of ['touchstart', 'touchmove', 'mousedown']) pauseEl.addEventListener(ev, e => e.stopPropagation(), { passive: true });
   // tocar el minimapa abre el menú con el mapa grande

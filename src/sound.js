@@ -4,7 +4,7 @@ export class Ambient {
   constructor(engine) { this.engine = engine; this.t = { bird: 3, bark: 20, music: 0 }; this.ready = false; }
   init() {
     const ctx = this.engine.ctx; if (!ctx || this.ready) return !!this.ready;
-    this.ctx = ctx; this.ready = true;
+    this.ctx = ctx; this.ready = true; this.#fetchSamples();
     // todo lo de fuera pasa por aquí: dentro del coche se oye bajito y apagado, como con las ventanillas subidas
     this.bus = ctx.createGain(); this.busLP = ctx.createBiquadFilter(); this.busLP.type = 'lowpass'; this.busLP.frequency.value = 20000;
     this.bus.connect(this.busLP); this.busLP.connect(ctx.destination);
@@ -191,10 +191,10 @@ export class Ambient {
   chirp(hour, open) { this.soft = true; try { return this.chirp1(hour, open); } finally { this.soft = false; } }
   chirp1(hour = 12, open = false) {
     const t = this.ctx.currentTime + 0.02, out = this.birdOut(), r = Math.random(); out.gain.value *= 0.6; const far = () => { const [x, z] = this.around(150, 400); return this.srcOut(x, z); };
-    this.#fetchSamples(); const S = (n, alt) => this.sample(out, t, n) || alt();
-    // los trinos sintéticos (jilguero, alondra, golondrina) sonaban a pitido: ahora son grabaciones; sin ellas, gorrión o mirlo
-    if (open) return r < 0.45 ? S('alondra', () => this.blackbird(out, t)) : r < 0.6 ? this.hoopoe(out, t) : r < 0.75 ? this.cuckoo(far(), t) : S('golondrinas', () => this.sparrow(out, t));
-    return r < 0.3 ? this.sparrow(out, t) : r < 0.5 ? S('golondrinas', () => this.sparrow(out, t)) : r < 0.8 ? S('mirlo', () => this.blackbird(out, t)) : r < 0.92 ? this.hoopoe(out, t) : this.cuckoo(far(), t);
+    this.#fetchSamples(); const S = (n) => this.sample(out, t, n) || 1; // sin grabación cargada todavía: silencio, nada de pitidos
+    // los cantos sintéticos (gorrión, jilguero, alondra, golondrina, mirlo) sonaban a pitido: ahora todo son grabaciones
+    if (open) return r < 0.5 ? S('alondra') : r < 0.62 ? this.hoopoe(out, t) : r < 0.75 ? this.cuckoo(far(), t) : S('golondrinas');
+    return r < 0.45 ? S('golondrinas') : r < 0.85 ? S('mirlo') : r < 0.93 ? this.hoopoe(out, t) : this.cuckoo(far(), t);
   }
   // ladrido: "guau" con la voz que cae de tono, pasada por los formantes de la boca del perro, y algo de aire
   barkAt(vol, x, z) {

@@ -134,7 +134,8 @@ body.touch #pausebtn { top: auto; right: auto; left: calc(50% - 56px); bottom: m
 #paused .pmenu { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(240px, 40vw); display: flex; flex-direction: column; gap: 8px; padding: 14px; background: rgba(10,14,20,.82); border-radius: 14px; overflow-y: auto; box-shadow: 0 6px 24px #0008; }
 #paused .pmenu b { font: 900 clamp(30px, 6vw, 48px)/1 Impact, "Arial Black", sans-serif; letter-spacing: 3px; color: #f5c542; text-align: center; margin-bottom: 4px; }
 #paused .pmenu button { border: 0; border-radius: 10px; padding: 10px 12px; font: 600 15px system-ui; color: #fff; background: rgba(255,255,255,.14); cursor: pointer; text-align: left; }
-#paused .pmenu button:hover { background: rgba(255,255,255,.24); }
+#paused .pmenu button:hover, #paused .pmenu button.press { background: rgba(255,255,255,.24); }
+#paused .pmenu { touch-action: none; overscroll-behavior: contain; }
 #paused .pmenu button[data-p=go] { background: #47d16c; color: #08220f; font-weight: 800; }
 #paused .pmenu button[data-p=exit] { background: rgba(214,64,58,.75); }
 #paused .zoom { display: flex; gap: 6px; } #paused .zoom button { flex: 1; text-align: center; font-size: 18px; padding: 6px; }
