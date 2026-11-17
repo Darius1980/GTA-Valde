@@ -1,8 +1,7 @@
 // Sonido ambiente sintetizado: pájaros de día, grillos y perros de noche, lluvia, sirena
 // de la Guardia Civil, música de verbena y petardos. Todo con Web Audio, sin ficheros.
-// Darío pidió quitar todos los animales hechos con osciladores (sonaban a pitidos): solo suenan grabaciones.
-// Poner a true para volver a oír grillos, búhos, gallinas, ovejas, perros y gatos sintéticos.
-const SYNTH = false;
+// Darío escuchó todos los sonidos uno a uno (2026-11-17): gallinas, gatos, cárabo, chotacabras, ovejas y perros
+// sintéticos sonaban a pitido. Gatos, ovejas y perros son ahora grabaciones; gallinas, cárabo y chotacabras callan.
 export class Ambient {
   constructor(engine) { this.engine = engine; this.t = { bird: 3, bark: 20, music: 0 }; this.ready = false; }
   init() {
@@ -150,7 +149,7 @@ export class Ambient {
   }
   nightBird() {
     const t = this.ctx.currentTime + 0.02, [x, z] = this.around(30, 160), out = this.srcOut(x, z, x, z, 0, 12), r = Math.random(); out.gain.value *= 1.4;
-    return r < 0.4 ? this.scops(out, t) : r < 0.65 ? this.tawny(out, t) : r < 0.85 ? this.littleOwl(out, t) : this.nightjar(out, t);
+    return r < 0.6 ? this.scops(out, t) : this.littleOwl(out, t);
   }
   // animales de la granja y del pueblo, desde donde están
   cluck(x, z) { // gallina: co-co-co... y a veces el cacareo largo
@@ -181,7 +180,7 @@ export class Ambient {
   loadSamples(base) { this.sBase = base + 'sounds/'; }
   #fetchSamples() {
     if (this.smp || !this.sBase || !this.ctx) return; this.smp = {};
-    for (const k of ['alondra', 'golondrinas']) fetch(this.sBase + k + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
+    for (const k of ['mirlo', 'alondra', 'golondrinas', 'gato', 'oveja', 'perro']) fetch(this.sBase + k + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
       .then(a => a && this.ctx.decodeAudioData(a)).then(b => { if (b) this.smp[k] = b; }).catch(() => {});
   }
   sample(out, t, name) {
@@ -191,13 +190,14 @@ export class Ambient {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.55, t + 0.25); g.gain.setValueAtTime(0.55, t + len - 0.4); g.gain.linearRampToValueAtTime(0, t + len);
     s.connect(g); g.connect(out); s.start(t, off, len + 0.05); return len;
   }
+  rec(name, x, z, vol = 1) { this.#fetchSamples(); const out = this.srcOut(x, z, x, z, 0, 8); out.gain.value *= vol; return this.sample(out, this.ctx.currentTime + 0.02, name); } // animal grabado, desde su sitio
   chirp(hour, open) { this.soft = true; try { return this.chirp1(hour, open); } finally { this.soft = false; } }
   chirp1(hour = 12, open = false) {
     const t = this.ctx.currentTime + 0.02, out = this.birdOut(), r = Math.random(); out.gain.value *= 0.6; const far = () => { const [x, z] = this.around(150, 400); return this.srcOut(x, z); };
     this.#fetchSamples(); const S = (n) => this.sample(out, t, n) || 1; // sin grabación cargada todavía: silencio, nada de pitidos
-    // los cantos sintéticos (gorrión, jilguero, alondra, golondrina, mirlo) sonaban a pitido: ahora todo son grabaciones
-    if (open) return r < 0.65 ? S('alondra') : S('golondrinas');
-    return r < 0.75 ? S('golondrinas') : S('alondra'); // el mirlo grabado sonaba a "pipipú" sintético: fuera
+    // grabaciones (mirlo, alondra, golondrinas) y algunos cantos sintéticos que Darío dio por buenos
+    if (open) return r < 0.45 ? S('alondra') : r < 0.55 ? this.hoopoe(out, t) : r < 0.65 ? this.cuckoo(far(), t) : r < 0.85 ? S('golondrinas') : this.goldfinch(out, t);
+    return r < 0.2 ? this.sparrow(out, t) : r < 0.45 ? S('golondrinas') : r < 0.75 ? S('mirlo') : r < 0.85 ? this.goldfinch(out, t) : r < 0.93 ? this.hoopoe(out, t) : this.cuckoo(far(), t);
   }
   // ladrido: "guau" con la voz que cae de tono, pasada por los formantes de la boca del perro, y algo de aire
   barkAt(vol, x, z) {
@@ -288,7 +288,7 @@ export class Ambient {
     this.t.crick = (this.t.crick ?? 0) - dt;
     if (this.t.crick <= 0) {
       this.t.crick = 0.25 + Math.random() * 0.5;
-      if (SYNTH && night > 0.5 && rain < 0.2 && !inside) {
+      if (night > 0.5 && rain < 0.2 && !inside) {
         this.crickets = this.crickets || Array.from({ length: 6 }, () => [3900 + Math.random() * 500, ...this.around(4, 40)]);
         const c = this.crickets[Math.random() * 6 | 0]; if (this.spot(c[1], c[2]).d > 60) { const [x, z] = this.around(4, 40); c[1] = x; c[2] = z; } // te alejas: canta otro más cerca
         const f = c[0], out = this.srcOut(c[1], c[2], c[1], c[2], 0, 2), t = now + 0.02; out.gain.value *= 1.2;
@@ -305,24 +305,22 @@ export class Ambient {
       const busy = hour > 5.5 && hour < 9.5 ? 1 : hour > 17 && hour < 20.5 ? 0.7 : 0.35;
       this.t.bird = (2 + Math.random() * 6) / busy;
       if (day > 0.4 && rain < 0.3 && wind < 0.4 && !inside) this.t.bird += Math.min(3, this.chirp(hour, open) * 0.5);
-      else if (SYNTH && night > 0.6 && rain < 0.3 && !inside && Math.random() < 0.5) this.t.bird += this.nightBird();
+      else if (night > 0.6 && rain < 0.3 && !inside && Math.random() < 0.5) this.t.bird += this.nightBird();
     }
     // animales del pueblo y del campo, cada uno desde su sitio
-    if (SYNTH && animals && !inside && this.lis) {
+    if (animals && !inside && this.lis) {
       const L = this.lis, near = (list, r) => list.filter(a => a.mesh.visible && Math.hypot(a.pos.x - L.x, a.pos.z - L.z) < r);
-      this.t.hen = (this.t.hen ?? 3) - dt;
-      if (this.t.hen <= 0) { this.t.hen = 2 + Math.random() * 6; const h = near(animals.hens || [], 90); if (h.length && day > 0.3) { const a = h[Math.random() * h.length | 0]; this.cluck(a.pos.x, a.pos.z); } }
       const sh = near(animals.sheep || [], 300);
       this.t.bleat = (this.t.bleat ?? 4) - dt;
-      if (this.t.bleat <= 0) { this.t.bleat = 3 + Math.random() * 7; if (sh.length) { const a = sh[Math.random() * sh.length | 0]; this.bleat(a.pos.x, a.pos.z); } }
+      if (this.t.bleat <= 0) { this.t.bleat = 3 + Math.random() * 7; if (sh.length) { const a = sh[Math.random() * sh.length | 0]; this.rec('oveja', a.pos.x, a.pos.z, 1.2); } }
       this.t.bell = (this.t.bell ?? 1) - dt;
       if (this.t.bell <= 0) { this.t.bell = 0.6 + Math.random() * 1.8; if (sh.length) { const a = sh[Math.random() * sh.length | 0]; if (a.speed > 0.1 || Math.random() < 0.35) this.cowbell(a.pos.x, a.pos.z); } }
       this.t.dog = (this.t.dog ?? 15) - dt;
-      if (this.t.dog <= 0) { this.t.dog = (night > 0.5 ? 8 : 25) + Math.random() * 25; const d = near((animals.list || []).filter(a => a.kind === 'dog'), 160); if (d.length) { const a = d[Math.random() * d.length | 0]; this.barkAt(0.08, a.pos.x, a.pos.z); } }
+      if (this.t.dog <= 0) { this.t.dog = (night > 0.5 ? 8 : 25) + Math.random() * 25; const d = near((animals.list || []).filter(a => a.kind === 'dog'), 160); if (d.length) { const a = d[Math.random() * d.length | 0]; this.rec('perro', a.pos.x, a.pos.z, 1.5); } }
       this.t.cat = (this.t.cat ?? 30) - dt;
-      if (this.t.cat <= 0) { this.t.cat = 25 + Math.random() * 40; const c = near((animals.list || []).filter(a => a.kind === 'cat'), 100); if (c.length && night > 0.5) { const a = c[Math.random() * c.length | 0]; this.meow(a.pos.x, a.pos.z); } }
+      if (this.t.cat <= 0) { this.t.cat = 25 + Math.random() * 40; const c = near((animals.list || []).filter(a => a.kind === 'cat'), 100); if (c.length && night > 0.5) { const a = c[Math.random() * c.length | 0]; this.rec('gato', a.pos.x, a.pos.z, 1); } }
     }
-    this.t.bark -= dt; if (this.t.bark <= 0) { this.t.bark = 12 + Math.random() * 30; if (SYNTH && night > 0.5 && !inside) { const [x, z] = this.around(120, 450); this.barkAt(0.08, x, z); } } // perros lejanos de otras casas
+    this.t.bark -= dt; if (this.t.bark <= 0) { this.t.bark = 12 + Math.random() * 30; if (night > 0.5 && !inside) { const [x, z] = this.around(120, 450); this.rec('perro', x, z, 2); } } // perros lejanos de otras casas
     // música de verbena en bucle mientras dure la fiesta
     this.musicG.gain.setTargetAtTime(music * music * 0.9, now, 0.4); this.musicLP.frequency.setTargetAtTime(500 + 7000 * music * music, now, 0.4); // de lejos se oye flojo y apagado
     if (music > 0.01) { this.t.music -= dt; if (this.t.music <= 0.2) { this.t.music += this.music(now + Math.max(0, this.t.music)); } } else this.t.music = 0;
