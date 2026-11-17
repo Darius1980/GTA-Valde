@@ -1,5 +1,8 @@
 // Sonido ambiente sintetizado: pájaros de día, grillos y perros de noche, lluvia, sirena
 // de la Guardia Civil, música de verbena y petardos. Todo con Web Audio, sin ficheros.
+// Darío pidió quitar todos los animales hechos con osciladores (sonaban a pitidos): solo suenan grabaciones.
+// Poner a true para volver a oír grillos, búhos, gallinas, ovejas, perros y gatos sintéticos.
+const SYNTH = false;
 export class Ambient {
   constructor(engine) { this.engine = engine; this.t = { bird: 3, bark: 20, music: 0 }; this.ready = false; }
   init() {
@@ -193,8 +196,8 @@ export class Ambient {
     const t = this.ctx.currentTime + 0.02, out = this.birdOut(), r = Math.random(); out.gain.value *= 0.6; const far = () => { const [x, z] = this.around(150, 400); return this.srcOut(x, z); };
     this.#fetchSamples(); const S = (n) => this.sample(out, t, n) || 1; // sin grabación cargada todavía: silencio, nada de pitidos
     // los cantos sintéticos (gorrión, jilguero, alondra, golondrina, mirlo) sonaban a pitido: ahora todo son grabaciones
-    if (open) return r < 0.5 ? S('alondra') : r < 0.62 ? this.hoopoe(out, t) : r < 0.75 ? this.cuckoo(far(), t) : S('golondrinas');
-    return r < 0.45 ? S('golondrinas') : r < 0.85 ? S('mirlo') : r < 0.93 ? this.hoopoe(out, t) : this.cuckoo(far(), t);
+    if (open) return r < 0.65 ? S('alondra') : S('golondrinas');
+    return r < 0.45 ? S('golondrinas') : S('mirlo');
   }
   // ladrido: "guau" con la voz que cae de tono, pasada por los formantes de la boca del perro, y algo de aire
   barkAt(vol, x, z) {
@@ -285,7 +288,7 @@ export class Ambient {
     this.t.crick = (this.t.crick ?? 0) - dt;
     if (this.t.crick <= 0) {
       this.t.crick = 0.25 + Math.random() * 0.5;
-      if (night > 0.5 && rain < 0.2 && !inside) {
+      if (SYNTH && night > 0.5 && rain < 0.2 && !inside) {
         this.crickets = this.crickets || Array.from({ length: 6 }, () => [3900 + Math.random() * 500, ...this.around(4, 40)]);
         const c = this.crickets[Math.random() * 6 | 0]; if (this.spot(c[1], c[2]).d > 60) { const [x, z] = this.around(4, 40); c[1] = x; c[2] = z; } // te alejas: canta otro más cerca
         const f = c[0], out = this.srcOut(c[1], c[2], c[1], c[2], 0, 2), t = now + 0.02; out.gain.value *= 1.2;
@@ -302,10 +305,10 @@ export class Ambient {
       const busy = hour > 5.5 && hour < 9.5 ? 1 : hour > 17 && hour < 20.5 ? 0.7 : 0.35;
       this.t.bird = (2 + Math.random() * 6) / busy;
       if (day > 0.4 && rain < 0.3 && wind < 0.4 && !inside) this.t.bird += Math.min(3, this.chirp(hour, open) * 0.5);
-      else if (night > 0.6 && rain < 0.3 && !inside && Math.random() < 0.5) this.t.bird += this.nightBird();
+      else if (SYNTH && night > 0.6 && rain < 0.3 && !inside && Math.random() < 0.5) this.t.bird += this.nightBird();
     }
     // animales del pueblo y del campo, cada uno desde su sitio
-    if (animals && !inside && this.lis) {
+    if (SYNTH && animals && !inside && this.lis) {
       const L = this.lis, near = (list, r) => list.filter(a => a.mesh.visible && Math.hypot(a.pos.x - L.x, a.pos.z - L.z) < r);
       this.t.hen = (this.t.hen ?? 3) - dt;
       if (this.t.hen <= 0) { this.t.hen = 2 + Math.random() * 6; const h = near(animals.hens || [], 90); if (h.length && day > 0.3) { const a = h[Math.random() * h.length | 0]; this.cluck(a.pos.x, a.pos.z); } }
@@ -319,7 +322,7 @@ export class Ambient {
       this.t.cat = (this.t.cat ?? 30) - dt;
       if (this.t.cat <= 0) { this.t.cat = 25 + Math.random() * 40; const c = near((animals.list || []).filter(a => a.kind === 'cat'), 100); if (c.length && night > 0.5) { const a = c[Math.random() * c.length | 0]; this.meow(a.pos.x, a.pos.z); } }
     }
-    this.t.bark -= dt; if (this.t.bark <= 0) { this.t.bark = 12 + Math.random() * 30; if (night > 0.5 && !inside) { const [x, z] = this.around(120, 450); this.barkAt(0.08, x, z); } } // perros lejanos de otras casas
+    this.t.bark -= dt; if (this.t.bark <= 0) { this.t.bark = 12 + Math.random() * 30; if (SYNTH && night > 0.5 && !inside) { const [x, z] = this.around(120, 450); this.barkAt(0.08, x, z); } } // perros lejanos de otras casas
     // música de verbena en bucle mientras dure la fiesta
     this.musicG.gain.setTargetAtTime(music * music * 0.9, now, 0.4); this.musicLP.frequency.setTargetAtTime(500 + 7000 * music * music, now, 0.4); // de lejos se oye flojo y apagado
     if (music > 0.01) { this.t.music -= dt; if (this.t.music <= 0.2) { this.t.music += this.music(now + Math.max(0, this.t.music)); } } else this.t.music = 0;
