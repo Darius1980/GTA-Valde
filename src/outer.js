@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { buildBuildings, buildRoads, terrainMaterial, crownGeometry, smoothRoads, buildBridges } from './world.js';
 import { weatherize } from './weather.js';
+import { waterMaterial, stillFlow } from './water.js';
 
 const TILE = 2000; // teselas de carreteras, edificios y árboles
 
@@ -57,7 +58,7 @@ export class Outer {
     smoothRoads(data.roads);
     this.group.add(buildBridges(data.roads, terrain, tex, colliders));
     // ---- agua: láminas de embalses y lagunas a la altura de su orilla, y ríos y arroyos como cintas
-    this.waterMat = new THREE.MeshStandardMaterial({ color: 0x35525a, roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -3 });
+    ({ mat: this.waterMat, U: this.waterU } = waterMaterial());
     this.ponds = [];
     const W = data.water || { polys: [], rivers: [] }, pondGeo = [];
     for (const w of W.polys) {
@@ -66,11 +67,11 @@ export class Outer {
       hs.sort((a, b) => a - b); const y = hs[Math.floor(hs.length * 0.1)] + 0.35;
       const shape = new THREE.Shape(w.p.map(q => new THREE.Vector2(q[0], -q[1])));
       for (const hl of w.h || []) shape.holes.push(new THREE.Path(hl.map(q => new THREE.Vector2(q[0], -q[1]))));
-      const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); pondGeo.push(g);
+      const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); pondGeo.push(stillFlow(g));
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of w.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       this.ponds.push({ p: w.p, y, x0, x1, z0, z1 });
     }
-    for (const g of pondGeo) { const m = new THREE.Mesh(g, this.waterMat); m.receiveShadow = true; this.group.add(m); }
+    for (const g of pondGeo) { const m = new THREE.Mesh(g, this.waterMat); m.receiveShadow = true; m.renderOrder = 2; this.group.add(m); }
     for (const r of data.roads) { // cada carretera se trocea por teselas
       let cur = null, curT = null;
       for (let i = 0; i < r.p.length - 1; i++) {
@@ -97,22 +98,23 @@ export class Outer {
   }
   // cauces: cinta de agua siguiendo el fondo del valle
   riverMesh(list) {
-    const pos = [], idx = [];
+    const pos = [], idx = [], flow = [];
     for (const r of list) {
+      const sp = r.w > 6 ? 0.5 : 0.8; // m/s: los arroyos estrechos corren más
       const P = []; for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8)); for (let t = 0; t < k; t++) P.push([a[0] + (b[0] - a[0]) * t / k, a[1] + (b[1] - a[1]) * t / k]); }
       P.push(r.p[r.p.length - 1]);
       const hw = r.w / 2;
       P.forEach((p, i) => {
         const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
         const y = Math.min(this.terrain.ground(p[0] + nx * hw, p[1] + nz * hw), this.terrain.ground(p[0] - nx * hw, p[1] - nz * hw), this.terrain.ground(p[0], p[1])) + 0.25;
-        const o = pos.length / 3; pos.push(p[0] + nx * hw, y, p[1] + nz * hw, p[0] - nx * hw, y, p[1] - nz * hw);
+        const o = pos.length / 3; pos.push(p[0] + nx * hw, y, p[1] + nz * hw, p[0] - nx * hw, y, p[1] - nz * hw); flow.push(dx / L * sp, dz / L * sp, dx / L * sp, dz / L * sp);
         if (i) idx.push(o - 2, o, o - 1, o - 1, o, o + 1);
       });
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2)); g.setIndex(idx); g.computeVertexNormals();
     // la orientación de cada cinta depende del sentido del cauce: normales siempre hacia arriba
     const nr = g.attributes.normal; for (let i = 0; i < nr.count; i++) nr.setXYZ(i, 0, 1, 0);
-    const m = new THREE.Mesh(g, this.riverMat || (this.riverMat = this.waterMat.clone())); this.riverMat.side = THREE.DoubleSide; return m;
+    const m = new THREE.Mesh(g, this.waterMat); m.renderOrder = 2; return m;
   }
   // ¿hay agua aquí? (embalses y lagunas): el coche se frena
   waterAt(x, z) {
@@ -211,6 +213,7 @@ export class Outer {
   }
   // visibilidad por distancia (la niebla tapa lo de más allá) y construcción progresiva
   update(pos, far) {
+    this.waterU.uT.value = performance.now() / 1000 % 3600; this.waterU.uSky.value.copy(this.scene.fog.color);
     const R = far + 150;
     for (const c of this.chunks) {
       const b = c.box, dx = Math.max(b.min.x - pos.x, 0, pos.x - b.max.x), dz = Math.max(b.min.z - pos.z, 0, pos.z - b.max.z);
