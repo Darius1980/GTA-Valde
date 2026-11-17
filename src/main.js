@@ -74,6 +74,10 @@ async function load(map) {
   // entorno lejano (radio de 10 km), si el mapa lo tiene
   const outerP = Promise.all([fetch(base + 'outer.json').then(r => r.ok ? r.json() : null), fetch(base + 'terrain_outer.json').then(r => r.ok ? r.json() : null)]).catch(() => [null, null]);
   const [oFull, oCenter] = await Promise.all([loadTex(data.ortho.full.file), loadTex(data.ortho.center.file)]);
+  // mapa de suelo (tierra/hierba/monte/bosque) sacado de la ortofoto con tools/landcover.py; son datos, no color
+  const loadData = (f) => new Promise(res => tl.load(base + f, t => { t.anisotropy = 4; res(t); }, undefined, () => res(null)));
+  const [lcFull, lcCenter] = await Promise.all([loadData('suelo_full.jpg'), loadData('suelo_center.jpg')]);
+  const lc = lcFull && lcCenter ? { full: lcFull, center: lcCenter } : null;
   const [odata, ohbuf] = await outerP;
   const oOuter = odata && ohbuf ? await loadTex(odata.ortho.file) : null;
   progress(0.6, 'Construyendo el pueblo…');
@@ -87,7 +91,7 @@ async function load(map) {
   smoothRoads(data.roads); // curvas redondeadas
   const center = data.plaza?.start || data.spawn;
   if (plano?.niveles?.length) applyLevels(terrain, plano.niveles); // desniveles y taludes del plano
-  const ground = buildTerrain(meta, terrain, oFull, oCenter, tex, data.style === 'urban' ? null : villageMask(data, center), data.style === 'urban' ? null : groundPaint(plano?.suelo)); scene.add(ground);
+  const ground = buildTerrain(meta, terrain, oFull, oCenter, tex, data.style === 'urban' ? null : villageMask(data, center), data.style === 'urban' ? null : groundPaint(plano?.suelo), lc); scene.add(ground);
   const colliders = new Colliders();
   if (airfield) scene.add(buildAirfield(airfield, terrain, colliders));
   scene.add(buildBridges(data.roads, terrain, tex, colliders)); // antes que las calles: su altura pasa por el tablero

@@ -874,7 +874,7 @@ export class Trees {
 }
 
 // ---------- terreno con ortofoto PNOA + textura de detalle ----------
-export function buildTerrain(meta, terrain, orthoFull, orthoCenter, tex, mask = null, paint = null) {
+export function buildTerrain(meta, terrain, orthoFull, orthoCenter, tex, mask = null, paint = null, lc = null) {
   const n = meta.n, size = (n - 1) * meta.cell;
   const geo = new THREE.PlaneGeometry(size, size, n - 1, n - 1); geo.rotateX(-Math.PI / 2);
   geo.translate(meta.origin[0] + size / 2, 0, meta.origin[1] + size / 2);
@@ -890,7 +890,7 @@ export function buildTerrain(meta, terrain, orthoFull, orthoCenter, tex, mask = 
     geo.setIndex(keep);
   }
   geo.computeVertexNormals();
-  const mat = terrainMaterial(orthoFull, orthoCenter, meta.ortho.full, meta.ortho.center, tex, mask, paint);
+  const mat = terrainMaterial(orthoFull, orthoCenter, meta.ortho.full, meta.ortho.center, tex, mask, paint, null, lc);
   const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
   if (f) {
     const fg = new THREE.PlaneGeometry(f.x1 - f.x0, f.z1 - f.z0, f.nx - 1, f.nz - 1); fg.rotateX(-Math.PI / 2); fg.translate((f.x0 + f.x1) / 2, 0, (f.z0 + f.z1) / 2);
@@ -899,18 +899,19 @@ export function buildTerrain(meta, terrain, orthoFull, orthoCenter, tex, mask = 
   }
   return mesh;
 }
-export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null, paint = null, mid = null) {
+export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null, paint = null, mid = null, lc = null) {
   const mat = new THREE.MeshStandardMaterial({ map: orthoFull, roughness: 1 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.tCenter = mat.userData.tC || (mat.userData.tC = { value: orthoCenter }); sh.uniforms.tDetail = { value: tex.detail };
     sh.uniforms.tMask = { value: mask?.tex || null }; sh.uniforms.maskB = { value: mask?.bounds || new THREE.Vector4(0, 0, 1, 1) }; sh.uniforms.tAsph = { value: tex.asphalt }; sh.uniforms.tConc = { value: tex.concrete }; sh.uniforms.tDirt = { value: tex.dirt }; sh.uniforms.tGrass = { value: tex.grass }; sh.uniforms.tGravel = { value: tex.gravel }; sh.uniforms.tPaint = { value: paint?.tex || null }; sh.uniforms.paintB = { value: paint?.bounds || new THREE.Vector4(0, 0, 1, 1) };
     if (mid) { sh.uniforms.tMid = mid.tex; sh.uniforms.midB = mid.bounds; }
+    if (lc) { sh.uniforms.tLcF = { value: lc.full }; sh.uniforms.tLcC = { value: lc.center }; sh.uniforms.lcCB = { value: new THREE.Vector4(...cb) }; sh.uniforms.tMonte = { value: tex.monte }; sh.uniforms.tBosque = { value: tex.bosque }; }
     sh.uniforms.fullB = { value: new THREE.Vector4(...fb) }; sh.uniforms.centerB = mat.userData.cB || (mat.userData.cB = { value: new THREE.Vector4(...cb) });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vWPos; uniform sampler2D tCenter; uniform sampler2D tDetail; uniform vec4 fullB; uniform vec4 centerB;
-      uniform sampler2D tMask; uniform sampler2D tAsph; uniform sampler2D tConc; uniform sampler2D tDirt; uniform vec4 maskB; uniform sampler2D tGrass; uniform sampler2D tGravel; uniform sampler2D tPaint; uniform vec4 paintB;${mid ? ' uniform sampler2D tMid; uniform vec4 midB;' : ''}`)
+      uniform sampler2D tMask; uniform sampler2D tAsph; uniform sampler2D tConc; uniform sampler2D tDirt; uniform vec4 maskB; uniform sampler2D tGrass; uniform sampler2D tGravel; uniform sampler2D tPaint; uniform vec4 paintB;${lc ? ' uniform sampler2D tLcF; uniform sampler2D tLcC; uniform vec4 lcCB; uniform sampler2D tMonte; uniform sampler2D tBosque;' : ''}${mid ? ' uniform sampler2D tMid; uniform vec4 midB;' : ''}`)
       .replace('#include <map_fragment>', `
       vec2 uvF = vec2((vWPos.x - fullB.x) / (fullB.z - fullB.x), (vWPos.z - fullB.y) / (fullB.w - fullB.y));
       vec4 col = texture2D(map, uvF);
@@ -927,25 +928,37 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
       float d = texture2D(tDetail, vWPos.xz / 3.0).r * 0.6 + texture2D(tDetail, vWPos.xz / 17.0).r * 0.4;
       col.rgb *= mix(1.0, d * 1.9, 0.55);
       col.rgb = pow(col.rgb, vec3(1.08)) * 1.08; // la ortofoto es plana; algo de contraste
+      ${lc ? `// suelo según lo que es cada sitio (sacado de la ortofoto y retocado en el plano): de cerca, texturas de verdad
+      float nearC = 1.0 - smoothstep(110.0, 300.0, distance(vWPos.xz, cameraPosition.xz));
+      if (nearC > 0.0) {
+        vec3 lw = texture2D(tLcF, uvF).rgb;
+        vec2 uvL = vec2((vWPos.x - lcCB.x) / (lcCB.z - lcCB.x), (vWPos.z - lcCB.y) / (lcCB.w - lcCB.y));
+        if (uvL.x > 0.0 && uvL.x < 1.0 && uvL.y > 0.0 && uvL.y < 1.0) { vec2 e2 = min(uvL, 1.0 - uvL); lw = mix(lw, texture2D(tLcC, uvL).rgb, smoothstep(0.0, 0.04, min(e2.x, e2.y))); }
+        vec4 w = vec4(lw, max(0.0, 1.0 - lw.r - lw.g - lw.b)); float gv = 0.0; // tierra, hierba, monte, bosque; grava solo pintada
+        ${paint ? `vec2 uvP = (vWPos.xz - paintB.xy) / paintB.zw;
+        if (uvP.x > 0.0 && uvP.x < 1.0 && uvP.y > 0.0 && uvP.y < 1.0) { // pintado por Darío en el plano: manda sobre lo de la foto
+          vec4 pk = texture2D(tPaint, uvP); vec3 q = pk.rgb; // el lienzo no va premultiplicado
+          float mo = max(0.0, min(q.r, q.g) - q.b), bo = max(0.0, min(q.g, q.b) - q.r);
+          vec4 pw = vec4(max(0.0, q.r - mo), max(0.0, q.g - mo - bo), mo, bo); float pg = max(0.0, q.b - bo);
+          float pa = smoothstep(0.15, 0.6, pk.a); w = mix(w, pw, pa); gv = pg * pa;
+        }` : ''}
+        vec3 tc = (texture2D(tDirt, vWPos.xz / 3.0).rgb * w.x + (texture2D(tGrass, vWPos.xz / 2.5).rgb * 0.6 + texture2D(tGrass, vWPos.xz / 7.3 + 0.37).rgb * 0.4) * w.y + texture2D(tMonte, vWPos.xz / 4.0).rgb * w.z
+                 + texture2D(tBosque, vWPos.xz / 3.0).rgb * w.w + texture2D(tGravel, vWPos.xz / 2.0).rgb * gv) / max(0.001, w.x + w.y + w.z + w.w + gv);
+        // conserva el tono de la foto (la hierba seca sigue amarillenta, el prado de regadío verde)
+        float lo = dot(col.rgb, vec3(0.3, 0.59, 0.11)), lt = dot(tc, vec3(0.3, 0.59, 0.11));
+        vec3 tint = col.rgb / max(lo, 0.02) * lt;
+        vec3 fin = mix(tc, tint, 0.35) * mix(1.0, lo / max(lt, 0.02), 0.35);
+        col.rgb = mix(col.rgb, fin * (0.86 + 0.28 * d), 0.85 * nearC);
+      }` : ''}
       ${mask ? `vec2 uvM = (vWPos.xz - maskB.xy) / maskB.zw;
       if (uvM.x > 0.0 && uvM.x < 1.0 && uvM.y > 0.0 && uvM.y < 1.0) {
         vec4 mk = texture2D(tMask, uvM); float a = smoothstep(0.3, 0.7, mk.a); // alfa: el rojo vale 255 hasta en el borde difuminado y ensanchaba el asfalto
         vec3 asph = mix(texture2D(tConc, vWPos.xz / 4.0).rgb, texture2D(tAsph, vWPos.xz / 4.0).rgb, smoothstep(0.3, 0.7, mk.g / max(mk.r, 0.01))) * (0.92 + 0.16 * d);
-        // fuera de la calle, dentro del pueblo: tierra (la ortofoto de cerca es una mancha)
-        float vf = 1.0 - smoothstep(200.0, 290.0, length(vWPos.xz - maskB.xy - maskB.zw * 0.5));
-        vec3 dirt = texture2D(tDirt, vWPos.xz / 3.0).rgb;
-        col.rgb = mix(col.rgb, mix(col.rgb, dirt, 0.8) * (0.8 + 0.25 * d), 0.95 * vf * (1.0 - a)); // todo lo que no es calle, tierra (lo pidió Darío: el gris de la foto confundía)
-        ${paint ? `vec2 uvP = (vWPos.xz - paintB.xy) / paintB.zw;
-        if (uvP.x > 0.0 && uvP.x < 1.0 && uvP.y > 0.0 && uvP.y < 1.0) { // suelo pintado por Darío en el plano
-          vec4 pk = texture2D(tPaint, uvP); float sw = pk.r + pk.g + pk.b + 0.001;
-          vec3 pc = (texture2D(tDirt, vWPos.xz / 3.0).rgb * pk.r + texture2D(tGrass, vWPos.xz / 2.5).rgb * pk.g + texture2D(tGravel, vWPos.xz / 2.0).rgb * pk.b) / sw;
-          col.rgb = mix(col.rgb, pc * (0.82 + 0.3 * d), smoothstep(0.15, 0.6, pk.a));
-        }` : ''}
         col.rgb = mix(col.rgb, asph, a);
       }` : ''}
       diffuseColor *= col;`);
   };
-  mat.customProgramCacheKey = () => 'terrain' + (mask ? 'm' : '') + (paint ? 'p' : '') + (mid ? 'd' : '');
+  mat.customProgramCacheKey = () => 'terrain' + (mask ? 'm' : '') + (paint ? 'p' : '') + (mid ? 'd' : '') + (lc ? 'l' : '');
   return mat;
 }
 
@@ -1054,7 +1067,7 @@ export function groundPaint(strokes, R = 0, size = 0) {
   if (!size) size = R <= 300 ? 2048 : 4096;
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), s = size / (2 * R);
   g.lineCap = 'round'; g.lineJoin = 'round'; g.filter = 'blur(1px)';
-  const COL = { tierra: '#f00', hierba: '#0f0', grava: '#00f' };
+  const COL = { tierra: '#f00', hierba: '#0f0', grava: '#00f', monte: '#ff0', bosque: '#0ff' }; // el terreno los separa por colores
   for (const st of strokes) {
     const P = pairs(st.xy); if (!P.length) continue;
     g.globalCompositeOperation = st.mat === 'borrar' ? 'destination-out' : 'source-over'; g.strokeStyle = COL[st.mat] || '#000'; g.lineWidth = Math.max(1, 2 * st.r * s);

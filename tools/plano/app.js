@@ -16,7 +16,9 @@ const $ = id => document.getElementById(id), status = t => { $('status').textCon
 const drawing = () => ['wall', 'ruin', 'bld', 'tree', 'untree', 'rock', 'nivel'].includes(mode), area = () => ['bld', 'tree', 'untree', 'rock', 'nivel'].includes(mode);
 // pincel de suelo: cada trazo es un documento { kind: 'suelo', mat, r, xy }; la goma ('borrar') devuelve el suelo de la foto
 let paintMat = 'tierra', stroke = null, hover = null;
-const PAINT = { tierra: [176, 140, 98], hierba: [96, 150, 60], grava: [205, 200, 188] };
+const PAINT = { tierra: [176, 140, 98], hierba: [96, 150, 60], monte: [138, 122, 74], bosque: [47, 90, 42], grava: [205, 200, 188] };
+// el suelo que pone el juego, sacado de la foto (tools/landcover.py), en los mismos colores que el pincel
+const sueloC = new Image(), sueloF = new Image(); let showSuelo = false; sueloC.src = 'suelo_vis_center.jpg'; sueloF.src = 'suelo_vis_full.jpg'; sueloC.onload = sueloF.onload = () => showSuelo && draw();
 const TALUD = { suave: 12, medio: 6, fuerte: 3, muro: 1 }, TALUD_TXT = { suave: 'talud suave', medio: 'talud medio', fuerte: 'talud fuerte', muro: 'corte vertical' };
 const dhTxt = v => v > 0 ? 'Subir ' + v + ' m' : v < 0 ? 'Bajar ' + (-v) + ' m' : 'Aplanar';
 const layer = document.createElement('canvas'), lg = layer.getContext('2d');
@@ -38,6 +40,8 @@ function draw() {
   g.fillStyle = '#3a3a36'; g.fillRect(0, 0, W(), H());
   for (const [im, h] of [[imgFar, FAR], [imgPlano, PLANO], [imgMid, MID]]) if (im.complete && im.naturalWidth) { const [a, b] = toS(-h, -h); g.drawImage(im, a, b, 2 * h * view.s, 2 * h * view.s); }
   if (img.complete && img.naturalWidth) { const [a, b] = toS(off[0], off[1]); g.save(); g.translate(a, b); g.rotate(frot * Math.PI / 180); const L = B * fz * view.s; g.drawImage(img, -L, -L, 2 * L, 2 * L); g.restore(); }
+  if (showSuelo) { g.save(); g.globalAlpha = 0.55; if (sueloF.complete && sueloF.naturalWidth) { const [a, b] = toS(-MID, -MID); g.drawImage(sueloF, a, b, 2 * MID * view.s, 2 * MID * view.s); }
+    if (sueloC.complete && sueloC.naturalWidth) { const [a, b] = toS(off[0], off[1]); g.translate(a, b); g.rotate(frot * Math.PI / 180); const L = B * fz * view.s; g.drawImage(sueloC, -L, -L, 2 * L, 2 * L); } g.restore(); }
   g.lineCap = 'round'; g.lineJoin = 'round';
   drawPaint();
   // desniveles: el talud como banda clara y la zona llena (azul si sube, naranja si baja, gris si se aplana)
@@ -119,7 +123,7 @@ function draw() {
 }
 function setMode(m) {
   mode = m; for (const [id, k] of [['bWall', 'wall'], ['bRuin', 'ruin'], ['bBld', 'bld'], ['bGone', 'gone'], ['bDel', 'del'], ['bPhoto', 'photo'], ['bTree', 'tree'], ['bUntree', 'untree'], ['bUnwall', 'unwall'], ['bRock', 'rock'], ['bShape', 'shape'], ['bPaint', 'paint'], ['bNivel', 'nivel'], ['bMolino', 'molino'], ['bNegocio', 'negocio']]) $(id).setAttribute('aria-pressed', String(k === m));
-  $('nudge').hidden = m !== 'photo'; $('paintBar').hidden = m !== 'paint'; $('nivelBar').hidden = m !== 'nivel'; $('negBar').hidden = m !== 'negocio'; $('toolName').textContent = TOOL[m]; status(HINT[m]); cv.style.cursor = m === 'paint' ? 'none' : 'crosshair';
+  $('nudge').hidden = m !== 'photo'; $('paintBar').hidden = m !== 'paint'; if (m === 'paint' && !showSuelo) { showSuelo = $('showSuelo').checked = true; } $('nivelBar').hidden = m !== 'nivel'; $('negBar').hidden = m !== 'negocio'; $('toolName').textContent = TOOL[m]; status(HINT[m]); cv.style.cursor = m === 'paint' ? 'none' : 'crosshair';
   $('floors').hidden = m !== 'bld'; $('wmat').hidden = m !== 'wall'; $('whigh').hidden = !['wall', 'ruin', 'rock'].includes(m);
   if (!drawing()) cur = []; sel = null; $('confirm').hidden = true; $('edit').hidden = true; $('shapeBar').hidden = true; draw();
 }
@@ -177,6 +181,7 @@ async function saveStroke(st) {
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerleave', () => { hover = null; if (mode === 'paint') draw(); });
 $('showGame').onchange = e => { showGame = e.target.checked; draw(); };
+$('showSuelo').onchange = e => { showSuelo = e.target.checked; draw(); };
 $('bSave').onclick = async () => {
   if (!col || cur.length < (area() ? 3 : 2)) return;
   const doc = { kind: { ruin: 'ruin', bld: 'building', tree: 'grove', untree: 'clear', rock: 'rocks', nivel: 'nivel' }[mode] || 'wall', xy: cur.flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), at: Date.now() };

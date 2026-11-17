@@ -208,6 +208,10 @@ export function makeTextures(renderer) {
     g.fillStyle = '#5f7f34'; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 9000; i++) { const v = (r() - .5) * 50, x = r() * 256, y = r() * 256; g.strokeStyle = `rgba(${90 + v | 0},${130 + v | 0},${55 + v * 0.6 | 0},0.6)`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 3, y - 2 - r() * 4); g.stroke(); }
     for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(150,140,80,0.12)'; g.beginPath(); g.arc(r() * 256, r() * 256, 6 + r() * 20, 0, 7); g.fill(); }
+    for (let i = 0; i < 160; i++) { // matas de hierba más alta y oscura, y calvas secas: que no se vea lisa
+      const x = r() * 256, y = r() * 256, dark = r() < 0.7, R0 = 2 + r() * 6;
+      for (let k = 0; k < 22; k++) { const a = r() * 6.283, d = r() * R0, v = (r() - .5) * 20; g.strokeStyle = dark ? `rgba(${55 + v | 0},${92 + v | 0},${35 + v | 0},0.7)` : `rgba(${165 + v | 0},${160 + v | 0},${95 + v | 0},0.55)`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d); g.lineTo(x + Math.cos(a) * d + (r() - .5) * 3, y + Math.sin(a) * d - 3 - r() * 4); g.stroke(); }
+    }
     out.grass = tex(c);
   }
   // Grava (pincel del plano)
@@ -216,6 +220,31 @@ export function makeTextures(renderer) {
     g.fillStyle = '#a9a397'; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 3500; i++) { const v = 120 + r() * 110 | 0, w = 1.5 + r() * 3.5; g.fillStyle = `rgb(${v},${v - 4 | 0},${v - 12 | 0})`; g.beginPath(); g.ellipse(r() * 256, r() * 256, w, w * (0.6 + r() * 0.4), r() * 3, 0, 7); g.fill(); g.fillStyle = 'rgba(40,35,30,0.25)'; }
     out.gravel = tex(c);
+  }
+  // Monte: brezo y escobas bajas sobre tierra seca, matas oscuras sueltas
+  {
+    const [c, g] = canvas(256, 256); const r = rng(37);
+    g.fillStyle = '#6f6a4c'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2500; i++) { const v = (r() - .5) * 40; g.fillStyle = `rgba(${150 + v | 0},${125 + v | 0},${90 + v | 0},0.45)`; g.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3); }
+    for (let i = 0; i < 70; i++) { // matas
+      const x = r() * 256, y = r() * 256, R0 = 5 + r() * 12;
+      for (let k = 0; k < 40; k++) { const a = r() * 6.283, d = r() * R0, v = (r() - .5) * 30; g.fillStyle = `rgba(${55 + v | 0},${68 + v | 0},${42 + v | 0},0.55)`; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.5 + r() * 2.5, 0, 7); g.fill(); }
+      for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(150,90,140,0.35)`; g.fillRect(x + (r() - .5) * R0, y + (r() - .5) * R0, 1.5, 1.5); } // flor de brezo
+    }
+    for (let i = 0; i < 4000; i++) { const v = (r() - .5) * 40, x = r() * 256, y = r() * 256; g.strokeStyle = `rgba(${140 + v | 0},${130 + v | 0},${80 + v | 0},0.5)`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 3, y - 2 - r() * 3); g.stroke(); }
+    out.monte = tex(c);
+  }
+  // Bosque: hojarasca y pinocha a la sombra, con musgo
+  {
+    const [c, g] = canvas(256, 256); const r = rng(41);
+    g.fillStyle = '#4b4430'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(70,90,40,0.25)'; g.beginPath(); g.arc(r() * 256, r() * 256, 8 + r() * 24, 0, 7); g.fill(); } // musgo
+    for (let i = 0; i < 2600; i++) { // hojas secas
+      const v = (r() - .5) * 50, x = r() * 256, y = r() * 256, w = 1.5 + r() * 3;
+      g.fillStyle = `rgba(${120 + v | 0},${88 + v | 0},${50 + v * 0.5 | 0},0.6)`; g.beginPath(); g.ellipse(x, y, w, w * 0.55, r() * 3.14, 0, 7); g.fill();
+    }
+    for (let i = 0; i < 2500; i++) { const v = (r() - .5) * 30, x = r() * 256, y = r() * 256, a = r() * 3.14; g.strokeStyle = `rgba(${105 + v | 0},${80 + v | 0},${50 + v | 0},0.55)`; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); g.stroke(); } // pinocha y ramitas
+    out.bosque = tex(c);
   }
   // Detalle de suelo (se multiplica sobre la ortofoto de cerca)
   {
