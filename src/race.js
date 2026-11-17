@@ -167,7 +167,7 @@ export class Race {
   }
   begin(car, circuit, trial = false) {
     this.circuit = circuit; this.path = circuit.path; this.trial = trial; this.SP = circuit.sp || 45;
-    this.state = 'countdown'; this.t = 3.5; this.car = car; for (const c of this.circuits) { c.marker.visible = false; c.trial.visible = false; }
+    this.state = 'countdown'; this.t = 3.5; this.car = car; this.away = 0; this.away10 = false; for (const c of this.circuits) { c.marker.visible = false; c.trial.visible = false; }
     // parrilla: el jugador delante a la derecha, tres rivales
     const lanes = [-0.9, 0.9];
     const place = (c, s, lane) => { const p = this.path.at(s, lane), q = this.path.at(s + 3, lane); c.pos.x = p.x; c.pos.z = p.z; c.heading = Math.atan2(q.x - p.x, q.z - p.z); c.speed = 0; };
@@ -219,7 +219,14 @@ export class Race {
         A.damage(rel, 0, A.ai.s < B.ai.s ? 1.8 : -1.8); B.damage(rel, 0, A.ai.s < B.ai.s ? -1.8 : 1.8);
       }
     }
-    if (driving !== this.car) return this.end('Has abandonado la carrera', 'Bájate del coche y pierdes', false);
+    // fuera del coche: 20 s para volver a subir antes de perder la carrera
+    if (driving !== this.car) {
+      if (this.car.burnt) return this.end('Carrera perdida', 'Tu coche ha explotado', false);
+      if (!this.away) this.toast?.('🏁 ¡Vuelve al coche!', 'Tienes 20 segundos para subirte otra vez o pierdes la carrera');
+      this.away = (this.away || 0) + dt;
+      if (this.away > 10 && !this.away10) { this.away10 = true; this.toast?.('🏁 ¡Quedan 10 segundos!', 'Súbete al coche de la carrera'); }
+      if (this.away > 20) return this.end('Has abandonado la carrera', 'No has vuelto al coche a tiempo', false);
+    } else { this.away = 0; this.away10 = false; }
     if (Math.hypot(pos.x - this.cp.position.x, pos.z - this.cp.position.z) < 9) {
       this.next++; this.sound?.('ok');
       if (this.next > this.ncp) {

@@ -104,15 +104,76 @@ export class Region {
 // Fuera del pueblo principal (que ya tiene su tráfico) se recolocan al cambiar de zona, siempre lejos de la vista.
 const LOCAL = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'service', 'secondary', 'trunk']);
 const OPEN = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'unclassified']);
+// distancia de (x, z) al tramo cercano de una ruta (los primeros n puntos, que ya se van recortando al avanzar)
+export function distToRoute(rt, x, z, n = 40) {
+  let best = Infinity;
+  for (let i = 1; i < Math.min(rt.length, n); i++) {
+    const [ax, az] = rt[i - 1], [bx, bz] = rt[i], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1e-9;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return rt.length === 1 ? Math.hypot(x - rt[0][0], z - rt[0][1]) : best;
+}
+// si te sales de la ruta más de 45 m, se vuelve a calcular desde donde estás (como mucho cada 3 s)
+export function rerouteIfOff(holder, key, region, x, z, dest, toast) {
+  const rt = holder[key]; if (!rt || !region) return;
+  const now = performance.now(); if (now - (holder._rr || 0) < 3000) return;
+  if (distToRoute(rt, x, z) < 45) return;
+  holder._rr = now;
+  const r = region.route([x, z], dest); if (!r || r.length < 2) return;
+  holder[key] = [...r, dest]; toast?.('🔄 Recalculando ruta', 'Te has salido del camino: nueva ruta en el mapa');
+}
+
 export class RegionTraffic {
-  constructor({ region, outerRoads, inner, makeCar, count }) {
+  constructor({ region, outerRoads, inner, makeCar, count, parked = 0 }) {
     Object.assign(this, { region, roads: outerRoads, inner, makeCar });
     this.cars = []; this.area = null; this.nets = new Map();
     for (let i = 0; i < count; i++) {
       const c = makeCar(i); c.aiKind = 'region'; c.aiRespawn = () => this.spawn(c, this.focus || c.pos); this.sleep(c); this.cars.push(c);
     }
+    // coches aparcados en los otros pueblos: al acercarte a uno se colocan junto a la acera de sus calles
+    this.parked = [];
+    for (let i = 0; i < parked; i++) { const c = makeCar(count + i); c.aiKind = 'parked'; c.aiRespawn = () => this.repark(c); this.sleep(c); this.parked.push(c); }
   }
-  sleep(c) { c.ai = null; c.speed = 0; c.place(1e5 + Math.random() * 1e3, 1e5, 0); c.mesh.visible = false; c.asleep = true; }
+  // sitios de aparcamiento de un pueblo: cada 11 m a lo largo de sus calles, a un lado u otro, junto al bordillo
+  parkSpots(area) {
+    const net = this.net(area); if (!net) return [];
+    const ok = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'service']), out = [];
+    for (const r of net.roads) {
+      if (!ok.has(r.k)) continue;
+      for (let i = 1; i < r.p.length; i++) {
+        const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], L = Math.hypot(bx - ax, bz - az); if (L < 6) continue;
+        const ux = (bx - ax) / L, uz = (bz - az) / L, off = (r.w || 5) / 2 + 0.95;
+        for (let d = 4; d < L - 4; d += 11) {
+          const sd = Math.random() < 0.5 ? 1 : -1, x = ax + ux * d - uz * off * sd, z = az + uz * d + ux * off * sd;
+          if (Math.hypot(x - area[0], z - area[1]) < area[2] * 0.75) out.push([x, z, Math.atan2(ux, uz) + (Math.random() < 0.5 ? Math.PI : 0)]);
+        }
+      }
+    }
+    for (let i = out.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [out[i], out[j]] = [out[j], out[i]]; }
+    return out;
+  }
+  repark(c) {
+    const f = this.focus || c.pos, spots = this.area && this.area[3] ? this.parkSpots(this.area) : [];
+    const s = spots.find(p => Math.hypot(p[0] - f.x, p[1] - f.z) > 60 && !this.parked.some(o => o !== c && !o.asleep && Math.hypot(o.pos.x - p[0], o.pos.z - p[1]) < 9));
+    if (!s) return this.sleep(c);
+    c.place(s[0], s[1], s[2]); c.mesh.visible = true; c.asleep = false; c.speed = 0; c.parkedIn = this.area.join(',');
+  }
+  updateParked(focus, driving) {
+    const key = this.area && this.area[3] ? this.area.join(',') : null;
+    let spots = null, used = [];
+    for (const c of this.parked) {
+      if (c === driving || c.driver) continue;
+      const d = Math.hypot(c.pos.x - focus.x, c.pos.z - focus.z);
+      if (!key) { if (!c.asleep && d > 700) this.sleep(c); continue; }
+      if (c.parkedIn === key && !c.asleep) { used.push([c.pos.x, c.pos.z]); continue; }
+      if (!c.asleep && d < 150) continue; // a la vista: no se mueve
+      spots ??= this.parkSpots(this.area);
+      const s = spots.find(p => Math.hypot(p[0] - focus.x, p[1] - focus.z) > 60 && !used.some(u => Math.hypot(u[0] - p[0], u[1] - p[1]) < 9));
+      if (!s) { this.sleep(c); continue; }
+      used.push([s[0], s[1]]); c.place(s[0], s[1], s[2]); c.mesh.visible = true; c.asleep = false; c.speed = 0; c.parkedIn = key;
+    }
+  }
+  sleep(c) { c.ai = null; c.speed = 0; c.place(1e5 + Math.random() * 1e3, 1e5, 0); c.mesh.visible = false; c.asleep = true; c.parkedIn = null; }
   net(area) {
     const k = area.join(','); if (this.nets.has(k)) return this.nets.get(k);
     const [cx, cz, R] = area, kinds = area[3] ? LOCAL : OPEN;
@@ -148,6 +209,7 @@ export class RegionTraffic {
     if ((this._t = (this._t || 0) + 1) % 30) return;
     const a = this.pickArea(focus), same = a && this.area && a.join(',') === this.area.join(',');
     if (!same) this.area = a;
+    if (!same || (this._t % 300) === 0) this.updateParked(focus, driving);
     for (const c of this.cars) {
       if (c === driving || c.driver) continue;
       if (!c.ai && !c.asleep) continue; // el jugador lo ha dejado aparcado: se queda donde está

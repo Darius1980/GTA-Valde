@@ -1,0 +1,29 @@
+name: Fetch sounds
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: "Lines 'name.mp3 URL' separated by spaces: name1 url1 name2 url2 ..."
+        required: true
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref }}" }
+      # sonidos generados (el proxy del entorno de trabajo no deja descargarlos)
+      - env: { FILES: "${{ inputs.files }}" }
+        run: |
+          mkdir -p public/world/valde/sounds
+          set -- $FILES
+          while [ $# -ge 2 ]; do curl -sSfL --retry 3 "$2" -o "public/world/valde/sounds/$1"; shift 2; done
+          ls -la public/world/valde/sounds
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/world/valde/sounds
+          git commit -m "data: sonidos de pájaros [skip ci]" || exit 0
+          git pull --rebase
+          git push

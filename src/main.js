@@ -23,7 +23,7 @@ import { Jobs } from './jobs.js';
 import { Plaza } from './fiesta.js';
 import { Interiors } from './interiors.js';
 import { Outer } from './outer.js';
-import { Region, RegionTraffic } from './region.js';
+import { Region, RegionTraffic, rerouteIfOff } from './region.js';
 import { Molinos } from './molinos.js';
 import { Negocios } from './negocios.js';
 
@@ -185,7 +185,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // red de carreteras de toda la comarca y tráfico en los otros pueblos y carreteras
   const region = outer ? new Region({ roads: data.roads, outerRoads: outer.data.roads, places: outer.places, center: data.plaza?.start || data.spawn, title: data.title }) : null;
   const regionTraffic = region ? new RegionTraffic({
-    region, outerRoads: outer.data.roads, inner: 1500, count: isMobile ? 4 : 7,
+    region, outerRoads: outer.data.roads, inner: 1500, count: isMobile ? 4 : 7, parked: isMobile ? 8 : 14,
     makeCar: (i) => { const c = new Car(world, aiColors[(i + 2) % aiColors.length], i % 4 === 3 ? 'suv' : 'sedan', data.carScale || 1); scene.add(c.mesh); cars.push(c); return c; },
   }) : null;
   // vecinos paseando
@@ -533,6 +533,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const w = waypoint, rt = w.route;
       if (Math.hypot(w.at[0] - target.x, w.at[1] - target.z) < 25) { waypoint = null; bigmap.way = null; toast('📍 Has llegado', 'Destino alcanzado'); sound('ok'); }
       else if (rt) { let cut = 0; for (let i = 0; i < Math.min(rt.length, 30); i++) if (Math.hypot(rt[i][0] - target.x, rt[i][1] - target.z) < 30) cut = i; if (cut) rt.splice(0, cut); }
+      if (waypoint && !flying) rerouteIfOff(waypoint, 'route', region, target.x, target.z, w.at, toast);
     }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
     if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...interiors.flags, ...(plane ? [[plane.f.park.x, plane.f.park.z, 'air']] : [])], target: race.target || jobs.target || missions.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });

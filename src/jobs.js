@@ -1,4 +1,5 @@
 // Trabajos además del pan: la leche de la granja, el correo y el taxi.
+import { rerouteIfOff } from './region.js';
 import * as THREE from 'three';
 import { beam } from './missions.js';
 import { makeCharacter, animateCharacter } from './models.js';
@@ -152,7 +153,15 @@ export class Jobs {
       if (this._h0 === undefined) this._h0 = driving.health;
       if (driving.health < this._h0 - 2) { this.hits++; this._h0 = driving.health; if (d.id === 'leche') this.toast('🥛 ¡Cuidado!', 'Se ha derramado algo de leche: -10 €'); if (d.id === 'taxi') this.toast('🚕 ¡Ay!', 'Al pasajero no le ha gustado el golpe'); if (d.id === 'neg') this.toast('📦 ¡Cuidado!', 'Se ha roto algo del pedido: -5 €'); }
     }
-    if (d.needsCar && !driving) { this.fail(d.id === 'taxi' ? 'El pasajero se ha bajado enfadado' : d.id === 'neg' ? 'Has dejado el pedido tirado' : 'Has dejado la leche tirada'); return; }
+    // fuera del coche del trabajo: 20 s para volver a subir antes de que se cancele
+    if (d.needsCar && driving && !this.jobCar) this.jobCar = driving;
+    if (d.needsCar && (!driving || (this.jobCar && driving !== this.jobCar))) {
+      const why = d.id === 'taxi' ? 'El pasajero se ha bajado enfadado' : d.id === 'neg' ? 'Has dejado el pedido tirado' : 'Has dejado la leche tirada';
+      if (this.jobCar?.burnt) { this.fail(why); return; }
+      if (!this.away) this.toast(`${d.icon} ¡Vuelve al coche!`, 'Tienes 20 segundos para subirte otra vez');
+      this.away = (this.away || 0) + dt;
+      if (this.away > 20) { this.fail(why); return; }
+    } else this.away = 0;
     if (Math.hypot(pos.x - this.dropM.userData.at[0], pos.z - this.dropM.userData.at[1]) < 3.6 && (!driving || Math.abs(driving.speed) < 4)) {
       let pay;
       if (d.id === 'leche') pay = Math.max(15, 70 + Math.round(Math.max(0, this.time)) - this.hits * 10);
@@ -170,10 +179,11 @@ export class Jobs {
       const rt = this.route; let cut = 0;
       for (let i = 0; i < Math.min(rt.length, 30); i++) if (Math.hypot(rt[i][0] - pos.x, rt[i][1] - pos.z) < 30) cut = i;
       if (cut) rt.splice(0, cut);
+      if (this.destName) rerouteIfOff(this, 'route', this.region, pos.x, pos.z, this.dropM.userData.at, this.toast);
     }
     const left = this.destName ? ` a ${this.destName} · ${(Math.hypot(this.dropM.userData.at[0] - pos.x, this.dropM.userData.at[1] - pos.z) / 1000).toFixed(1)} km` : '';
     const label = d.id === 'correo' ? `✉️ Carta ${5 - this.left}/4` : `${d.icon} ${d.id === 'taxi' ? 'Lleva al pasajero' + left : d.id === 'neg' ? 'Lleva el pedido' + left : 'A la cooperativa'}`;
-    const txt = `${label} · <b class="${this.time < 10 ? 'late' : ''}">${Math.max(0, Math.ceil(this.time))} s</b>`;
+    const txt = `${label} · <b class="${this.time < 10 ? 'late' : ''}">${Math.max(0, Math.ceil(this.time))} s</b>` + (this.away ? ` · <b class="late">🚗 vuelve: ${Math.ceil(20 - this.away)} s</b>` : '');
     if (this.ui.mission.innerHTML !== txt) this.ui.mission.innerHTML = txt;
   }
   // el pasajero se va andando tras bajarse
@@ -186,7 +196,7 @@ export class Jobs {
   }
   fail(msg) { this.toast('Trabajo fallido', msg); this.sound?.('fail'); this.finish(); }
   finish() {
-    const d = this.job; this.state = 'idle'; this.dropM.visible = false; this.route = null; this.destName = null; this.cool = 5; this._h0 = undefined; this.ui.mission.innerHTML = '';
+    const d = this.job; this.jobCar = null; this.away = 0; this.state = 'idle'; this.dropM.visible = false; this.route = null; this.destName = null; this.cool = 5; this._h0 = undefined; this.ui.mission.innerHTML = '';
     if (d.id === 'taxi') { d.at = null; this.taxiT = 8; }
     this.job = null;
   }
