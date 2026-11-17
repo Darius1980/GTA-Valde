@@ -181,7 +181,7 @@ export class Ambient {
   loadSamples(base) { this.sBase = base + 'sounds/'; }
   #fetchSamples() {
     if (this.smp || !this.sBase || !this.ctx) return; this.smp = {};
-    for (const k of ['mirlo', 'alondra', 'golondrinas']) fetch(this.sBase + k + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
+    for (const k of ['alondra', 'golondrinas']) fetch(this.sBase + k + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
       .then(a => a && this.ctx.decodeAudioData(a)).then(b => { if (b) this.smp[k] = b; }).catch(() => {});
   }
   sample(out, t, name) {
@@ -197,7 +197,7 @@ export class Ambient {
     this.#fetchSamples(); const S = (n) => this.sample(out, t, n) || 1; // sin grabación cargada todavía: silencio, nada de pitidos
     // los cantos sintéticos (gorrión, jilguero, alondra, golondrina, mirlo) sonaban a pitido: ahora todo son grabaciones
     if (open) return r < 0.65 ? S('alondra') : S('golondrinas');
-    return r < 0.45 ? S('golondrinas') : S('mirlo');
+    return r < 0.75 ? S('golondrinas') : S('alondra'); // el mirlo grabado sonaba a "pipipú" sintético: fuera
   }
   // ladrido: "guau" con la voz que cae de tono, pasada por los formantes de la boca del perro, y algo de aire
   barkAt(vol, x, z) {
