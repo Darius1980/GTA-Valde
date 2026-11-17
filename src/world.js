@@ -901,7 +901,7 @@ export function buildTerrain(meta, terrain, orthoFull, orthoCenter, tex, mask = 
 }
 export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null, paint = null, mid = null, lc = null) {
   const mat = new THREE.MeshStandardMaterial({ map: orthoFull, roughness: 1 });
-  mat.onBeforeCompile = (sh) => {
+  mat.onBeforeCompile = (sh) => { mat.userData.sh = sh;
     sh.uniforms.tCenter = mat.userData.tC || (mat.userData.tC = { value: orthoCenter }); sh.uniforms.tDetail = { value: tex.detail };
     sh.uniforms.tMask = { value: mask?.tex || null }; sh.uniforms.maskB = { value: mask?.bounds || new THREE.Vector4(0, 0, 1, 1) }; sh.uniforms.tAsph = { value: tex.asphalt }; sh.uniforms.tConc = { value: tex.concrete }; sh.uniforms.tDirt = { value: tex.dirt }; sh.uniforms.tGrass = { value: tex.grass }; sh.uniforms.tGravel = { value: tex.gravel }; sh.uniforms.tPaint = { value: paint?.tex || null }; sh.uniforms.paintB = { value: paint?.bounds || new THREE.Vector4(0, 0, 1, 1) };
     if (mid) { sh.uniforms.tMid = mid.tex; sh.uniforms.midB = mid.bounds; }
