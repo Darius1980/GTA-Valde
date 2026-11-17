@@ -20,8 +20,11 @@ export class Outer {
       const cv = document.createElement('canvas'); cv.width = cv.height = 2048;
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
       this.mid = { cv, g: cv.getContext('2d'), tex: { value: t }, bounds: { value: new THREE.Vector4(9e5, 9e5, 9e5 + 1, 9e5 + 1) }, key: null, imgs: new Map() };
+      // y el mapa de suelo de esas mismas teselas (tierra/hierba/monte/bosque, tools/landcover.py), en otro lienzo igual
+      if (data.mid.suelo) { const c2 = document.createElement('canvas'); c2.width = c2.height = 1024; const t2 = new THREE.CanvasTexture(c2); t2.anisotropy = 4; this.mid.lc = { cv: c2, g: c2.getContext('2d'), tex: { value: t2 } }; }
     }
-    const mat = terrainMaterial(ortho, ortho, data.ortho.bounds, [9e5, 9e5, 9e5 + 1, 9e5 + 1], tex, null, null, this.mid);
+    this.lc = this.mid?.lc ? { full: this.mid.lc.tex, fullB: this.mid.bounds, center: { value: null }, centerB: { value: new THREE.Vector4(9e5, 9e5, 9e5 + 1, 9e5 + 1) } } : null;
+    const mat = terrainMaterial(ortho, ortho, data.ortho.bounds, [9e5, 9e5, 9e5 + 1, 9e5 + 1], tex, null, null, this.mid, this.lc);
     this.terrainMat = mat; this.surfaces.push(mat);
     this.chunks = [];
     const H = (i, j) => h[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
@@ -132,6 +135,9 @@ export class Outer {
       const u = this.terrainMat.userData; if (!u.tC) { t.dispose(); this.curDetail = null; return; } // aún sin compilar: se reintenta
       const old = this.curDetail && u.tC.value; u.tC.value = t; u.cB.value.set(...best.bounds);
       if (old && old !== this.ortho) old.dispose(); this.curDetail = best;
+      if (this.lc && best.suelo) new THREE.TextureLoader().load(this.base + best.suelo, s => { // su mapa de suelo, con los mismos límites
+        if (this.curDetail !== best) { s.dispose(); return; } s.anisotropy = 4; this.lc.center.value?.dispose(); this.lc.center.value = s; this.lc.centerB.value.set(...best.bounds);
+      });
     }, undefined, () => { this.loadingDetail = false; this.curDetail = best; });
   }
   // mosaico de ortofoto media: se recompone al acercarse a otra esquina de la rejilla de 2 km
@@ -145,16 +151,18 @@ export class Outer {
       const i = ci + a, j = cj + b;
       want.push([i, j, i >= 0 && j >= 0 && i < d.n && j < d.n ? this.base + d.file.replace('{i}', i).replace('{j}', j) : null]);
     }
+    if (M.lc) for (const w of want.slice(0, 4)) want.push([w[0], w[1], w[2] && this.base + d.suelo.replace('{i}', w[0]).replace('{j}', w[1])]);
     const load = (url) => {
       if (!url) return Promise.resolve(null);
       if (M.imgs.has(url)) return M.imgs.get(url);
       const p = new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
-      M.imgs.set(url, p); if (M.imgs.size > 12) M.imgs.delete(M.imgs.keys().next().value);
+      M.imgs.set(url, p); if (M.imgs.size > 24) M.imgs.delete(M.imgs.keys().next().value);
       return p;
     };
     Promise.all(want.map(w => load(w[2]))).then(ims => {
       M.busy = false; const g = M.g; g.clearRect(0, 0, 2048, 2048);
-      ims.forEach((im, k) => { if (im) g.drawImage(im, (k % 2) * 1024, (k >> 1) * 1024, 1024, 1024); });
+      ims.slice(0, 4).forEach((im, k) => { if (im) g.drawImage(im, (k % 2) * 1024, (k >> 1) * 1024, 1024, 1024); });
+      if (M.lc) { const h = M.lc.g; h.clearRect(0, 0, 1024, 1024); ims.slice(4).forEach((im, k) => { if (im) h.drawImage(im, (k % 2) * 512, (k >> 1) * 512, 512, 512); }); M.lc.tex.value.needsUpdate = true; }
       const x0 = d.x0 + (ci - 1) * T, z0 = d.z0 + (cj - 1) * T;
       M.bounds.value.set(x0, z0 + 2 * T, x0 + 2 * T, z0); M.tex.value.needsUpdate = true; M.key = key; // fila de arriba = norte (z menor), como las demás
     });

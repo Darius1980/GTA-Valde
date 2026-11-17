@@ -36,6 +36,26 @@ def classify(img, px_m):
     for k in range(4): w4[..., k] = blur(w4[..., k], max(0.6, 0.8 / px_m))
     return w4 / (w4.sum(-1, keepdims=True) + 1e-6)
 
+def outer(D):
+    """La comarca: cada tesela de la ortofoto media (2 km) y el centro de cada pueblo; apunta los mapas en outer.json."""
+    import os
+    O = json.load(open(D + 'outer.json'))
+    m = O.get('mid')
+    if m:
+        for i in range(m['n']):
+            for j in range(m['n']):
+                f = D + m['file'].format(i=i, j=j)
+                if not os.path.exists(f): continue
+                w = classify(Image.open(f), m['tile'] / Image.open(f).size[0])
+                Image.fromarray((w[..., :3] * 255 + 0.5).clip(0, 255).astype(np.uint8)).resize((512, 512), Image.BILINEAR).save(D + f'suelo_m_{i}_{j}.jpg', quality=88, subsampling=0)
+        m['suelo'] = 'suelo_m_{i}_{j}.jpg'
+    for d in O.get('detail', []):
+        b = d['bounds']; img = Image.open(D + d['file']); w = classify(img, (b[2] - b[0]) / img.size[0])
+        d['suelo'] = d['file'].replace('ortho_w_', 'suelo_w_')
+        Image.fromarray((w[..., :3] * 255 + 0.5).clip(0, 255).astype(np.uint8)).resize((1024, 1024), Image.BILINEAR).save(D + d['suelo'], quality=88, subsampling=0)
+    json.dump(O, open(D + 'outer.json', 'w'), separators=(',', ':'))
+    print('comarca:', m and m['n'] ** 2, 'teselas y', len(O.get('detail', [])), 'pueblos')
+
 if __name__ == '__main__':
     m = sys.argv[1] if len(sys.argv) > 1 else 'valde'; D = f'public/world/{m}/'
     W = json.load(open(D + 'world.json'))
@@ -48,3 +68,4 @@ if __name__ == '__main__':
             cols = np.array([[176, 140, 98], [96, 150, 60], [138, 122, 74], [47, 90, 42]], np.float32)
             Image.fromarray((w @ cols).clip(0, 255).astype(np.uint8)).save(f"{sys.argv[2]}/suelo_vis_{key}.jpg", quality=80)
         print(name, size, 'px', round((b[2] - b[0]) / size, 2), 'm/px · tierra/hierba/monte/bosque', w.reshape(-1, 4).mean(0).round(3))
+    if __import__('os').path.exists(D + 'outer.json'): outer(D)

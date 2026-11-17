@@ -905,13 +905,15 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
     sh.uniforms.tCenter = mat.userData.tC || (mat.userData.tC = { value: orthoCenter }); sh.uniforms.tDetail = { value: tex.detail };
     sh.uniforms.tMask = { value: mask?.tex || null }; sh.uniforms.maskB = { value: mask?.bounds || new THREE.Vector4(0, 0, 1, 1) }; sh.uniforms.tAsph = { value: tex.asphalt }; sh.uniforms.tConc = { value: tex.concrete }; sh.uniforms.tDirt = { value: tex.dirt }; sh.uniforms.tGrass = { value: tex.grass }; sh.uniforms.tGravel = { value: tex.gravel }; sh.uniforms.tPaint = { value: paint?.tex || null }; sh.uniforms.paintB = { value: paint?.bounds || new THREE.Vector4(0, 0, 1, 1) };
     if (mid) { sh.uniforms.tMid = mid.tex; sh.uniforms.midB = mid.bounds; }
-    if (lc) { sh.uniforms.tLcF = { value: lc.full }; sh.uniforms.tLcC = { value: lc.center }; sh.uniforms.lcCB = { value: new THREE.Vector4(...cb) }; sh.uniforms.tMonte = { value: tex.monte }; sh.uniforms.tBosque = { value: tex.bosque }; }
+    if (lc) { // mapa de suelo: el grande y el de detalle, cada uno con sus límites (en la comarca cambian al moverse)
+      sh.uniforms.tLcF = lc.full.isTexture ? { value: lc.full } : lc.full; sh.uniforms.tLcC = lc.center.isTexture ? { value: lc.center } : lc.center;
+      sh.uniforms.lcFB = lc.fullB || { value: new THREE.Vector4(...fb) }; sh.uniforms.lcCB = lc.centerB || { value: new THREE.Vector4(...cb) }; sh.uniforms.tMonte = { value: tex.monte }; sh.uniforms.tBosque = { value: tex.bosque }; }
     sh.uniforms.fullB = { value: new THREE.Vector4(...fb) }; sh.uniforms.centerB = mat.userData.cB || (mat.userData.cB = { value: new THREE.Vector4(...cb) });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vWPos; uniform sampler2D tCenter; uniform sampler2D tDetail; uniform vec4 fullB; uniform vec4 centerB;
-      uniform sampler2D tMask; uniform sampler2D tAsph; uniform sampler2D tConc; uniform sampler2D tDirt; uniform vec4 maskB; uniform sampler2D tGrass; uniform sampler2D tGravel; uniform sampler2D tPaint; uniform vec4 paintB;${lc ? ' uniform sampler2D tLcF; uniform sampler2D tLcC; uniform vec4 lcCB; uniform sampler2D tMonte; uniform sampler2D tBosque;' : ''}${mid ? ' uniform sampler2D tMid; uniform vec4 midB;' : ''}`)
+      uniform sampler2D tMask; uniform sampler2D tAsph; uniform sampler2D tConc; uniform sampler2D tDirt; uniform vec4 maskB; uniform sampler2D tGrass; uniform sampler2D tGravel; uniform sampler2D tPaint; uniform vec4 paintB;${lc ? ' uniform sampler2D tLcF; uniform sampler2D tLcC; uniform vec4 lcFB; uniform vec4 lcCB; uniform sampler2D tMonte; uniform sampler2D tBosque;' : ''}${mid ? ' uniform sampler2D tMid; uniform vec4 midB;' : ''}`)
       .replace('#include <map_fragment>', `
       vec2 uvF = vec2((vWPos.x - fullB.x) / (fullB.z - fullB.x), (vWPos.z - fullB.y) / (fullB.w - fullB.y));
       vec4 col = texture2D(map, uvF);
@@ -931,9 +933,12 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
       ${lc ? `// suelo según lo que es cada sitio (sacado de la ortofoto y retocado en el plano): de cerca, texturas de verdad
       float nearC = 1.0 - smoothstep(110.0, 300.0, distance(vWPos.xz, cameraPosition.xz));
       if (nearC > 0.0) {
-        vec3 lw = texture2D(tLcF, uvF).rgb;
+        vec2 uvLF = vec2((vWPos.x - lcFB.x) / (lcFB.z - lcFB.x), (vWPos.z - lcFB.y) / (lcFB.w - lcFB.y));
+        vec4 lf = texture2D(tLcF, uvLF); vec3 lw = lf.rgb; // alfa 0: aún sin cargar (mosaico de la comarca)
+        if (uvLF.x < 0.0 || uvLF.x > 1.0 || uvLF.y < 0.0 || uvLF.y > 1.0) lf.a = 0.0;
         vec2 uvL = vec2((vWPos.x - lcCB.x) / (lcCB.z - lcCB.x), (vWPos.z - lcCB.y) / (lcCB.w - lcCB.y));
-        if (uvL.x > 0.0 && uvL.x < 1.0 && uvL.y > 0.0 && uvL.y < 1.0) { vec2 e2 = min(uvL, 1.0 - uvL); lw = mix(lw, texture2D(tLcC, uvL).rgb, smoothstep(0.0, 0.04, min(e2.x, e2.y))); }
+        if (uvL.x > 0.0 && uvL.x < 1.0 && uvL.y > 0.0 && uvL.y < 1.0) { vec2 e2 = min(uvL, 1.0 - uvL); float kc = smoothstep(0.0, 0.04, min(e2.x, e2.y)); lw = mix(lw, texture2D(tLcC, uvL).rgb, kc); lf.a = max(lf.a, kc); }
+        nearC *= step(0.5, lf.a);
         vec4 w = vec4(lw, max(0.0, 1.0 - lw.r - lw.g - lw.b)); float gv = 0.0; // tierra, hierba, monte, bosque; grava solo pintada
         ${paint ? `vec2 uvP = (vWPos.xz - paintB.xy) / paintB.zw;
         if (uvP.x > 0.0 && uvP.x < 1.0 && uvP.y > 0.0 && uvP.y < 1.0) { // pintado por Darío en el plano: manda sobre lo de la foto
