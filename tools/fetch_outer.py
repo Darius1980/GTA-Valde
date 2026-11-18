@@ -66,6 +66,9 @@ qw = (f"[out:json][timeout:600];(way({bb})[natural=water];relation({bb})[natural
       f"relation({bb})[waterway=riverbank];way({bb})[landuse=reservoir];relation({bb})[landuse=reservoir];"
       f"way({bb})[waterway~\"^(river|stream|canal)$\"];);out body;>;out skel qt;")
 if not have("water.json"): overpass(qw, "water.json")
+# ferrocarril (la línea de alta velocidad a Galicia), con puentes, viaductos y túneles
+qr = (f"[out:json][timeout:600];(way({bb})[railway~\"^(rail|construction)$\"];);out body;>;out skel qt;")
+if not have("rail.json"): overpass(qr, "rail.json")
 
 # --- MDT 25 m
 for cov in ([] if have("mdt.tif") else ["Elevacion25830_25", "Elevacion25830_5"]):
