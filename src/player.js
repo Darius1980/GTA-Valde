@@ -13,6 +13,7 @@ export class Player {
     const a = input.axes();
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
     let mx = fx * a.y + rx * a.x, mz = fz * a.y + rz * a.x;
+    if (this.fling) { mx = mz = 0; } // por los aires: no se controla
     const mag = Math.min(1, Math.hypot(mx, mz));
     const target = mag > 0.05 ? (input.run ? 5.5 : 1.6) * mag : 0;
     this.speed += (target - this.speed) * Math.min(1, dt * 8);
@@ -21,6 +22,12 @@ export class Player {
       this.heading += d * Math.min(1, dt * 12);
     }
     this.pos.x += Math.sin(this.heading) * this.speed * dt; this.pos.z += Math.cos(this.heading) * this.speed * dt;
+    const F = this.fling;
+    if (F) { // arrollado: vuela, da vueltas y rueda por el suelo hasta pararse
+      F.t += dt; this.pos.x += F.vx * dt; this.pos.z += F.vz * dt;
+      const k = this.grounded ? Math.exp(-dt * 5) : Math.exp(-dt * 0.3); F.vx *= k; F.vz *= k; F.spin *= this.grounded ? Math.exp(-dt * 4) : 1; F.rot += F.spin * dt;
+      if (this.grounded && F.t > 0.5 && Math.hypot(F.vx, F.vz) < 0.6) { this.fling = null; this.mesh.rotation.x = this.mesh.rotation.z = 0; }
+    }
     colliders.resolve(this.pos, 0.35);
     for (const c of cars) c.pushOut(this.pos, 0.35);
 
@@ -32,7 +39,15 @@ export class Player {
     else this.grounded = false;
 
     this.mesh.position.copy(this.pos); this.mesh.rotation.y = this.heading;
+    if (this.fling) { this.mesh.rotation.x = this.fling.rot; this.mesh.position.y += 0.4 * this.scale * Math.abs(Math.sin(this.fling.rot)); } // girando sobre sí mismo
+    else if (this.mesh.rotation.x) this.mesh.rotation.x = 0;
     animateCharacter(this.mesh, this.speed / this.scale, dt, !this.grounded);
+  }
+  // el tren te lanza: hacia donde va y hacia fuera de la vía, hacia arriba
+  launch(dirX, dirZ, sideX, sideZ) {
+    const v = 20 + Math.random() * 6, sv = 8 + Math.random() * 4;
+    this.fling = { vx: dirX * v + sideX * sv, vz: dirZ * v + sideZ * sv, t: 0, rot: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 4) };
+    this.vy = 10 + Math.random() * 3; this.grounded = false; this.pos.y += 0.3; this.speed = 0; this.heading = Math.atan2(dirX, dirZ);
   }
   enterCar(car) { this.inCar = car; this.mesh.visible = false; }
   exitCar(car) {

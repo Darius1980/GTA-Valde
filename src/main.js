@@ -521,11 +521,13 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     ambient.update(dt, { lis: _lis, animals, cabin: driving || flying ? 1 : 0, day: 1 - dayNight.n, night: dayNight.n, rain: interiors.inside ? 0 : weather.cur.rain, wind: interiors.inside ? 0 : Math.max(weather.cur.snow, weather.cur.fog * 0.5), siren: police.siren, music: plaza.musicLevel, inside: !!interiors.inside , hour: dayNight.hour, open: !!outer && Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 500 && !(region?.villageAt(target.x, target.z, 450)), edge: Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 250 });
     if (rail) { // el AVE: sale cada dos horas en cada sentido
       rail.update(dt, dayNight.hour, target, dayNight.n); trainSound.update(rail, driving || flying ? 1 : 0);
-      if (rail.hit && !flying) {
+      railHitCd -= dt;
+      if (rail.hit && !flying && railHitCd <= 0) {
+        railHitCd = 3; // un solo golpe: luego ya vas por los aires
         const h = rail.hit, side = Math.sign((target.x - h.x) * Math.cos(h.h) - (target.z - h.z) * Math.sin(h.h)) || 1;
         const px = h.x + Math.cos(h.h) * side * 6, pz = h.z - Math.sin(h.h) * side * 6;
         if (driving) { const c = driving; c.health = 0; c.speed = 0; c.pos.x = px; c.pos.z = pz; c.pos.y = terrain.height(px, pz, c.pos.y + 1); toast('🚄 ¡Te ha arrollado el tren!', 'El AVE no frena: cruza la vía por los pasos'); }
-        else { player.pos.set(px, terrain.height(px, pz, player.pos.y + 1), pz); toast('🚄 ¡Te ha arrollado el tren!', 'No andes por la vía del AVE'); }
+        else { const dx = Math.sin(h.h), dz = Math.cos(h.h), sx = Math.cos(h.h) * side, sz = -Math.sin(h.h) * side; player.pos.x += sx * 1.2; player.pos.z += sz * 1.2; player.launch(dx, dz, sx, sz); toast('🚄 ¡Te ha arrollado el tren!', 'No andes por la vía del AVE'); }
         shake = Math.max(shake, 1); sound('fail');
       }
     }
@@ -624,7 +626,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     } else if (dist < 12) toast('💥 ¡BOOM!', 'Un coche ha explotado a tu lado');
     shake = Math.max(shake, Math.max(0, 1 - dist / 60));
   }
-  let shake = 0;
+  let shake = 0, railHitCd = 0;
   // luz del fogonazo y material del fuego, creados desde el principio para que la primera explosión no congele el juego
   const blastLight = new THREE.PointLight(0xff8a30, 0, 60, 1.6); blastLight.position.set(0, -500, 0); scene.add(blastLight);
   { const warm = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); warm.position.set(0, 0, -1); warm.scale.setScalar(0.001); warm.frustumCulled = false; camera.add(warm); if (!camera.parent) scene.add(camera); }
