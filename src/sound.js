@@ -1,5 +1,6 @@
 // Sonido ambiente sintetizado: pájaros de día, grillos y perros de noche, lluvia, sirena
 // de la Guardia Civil, música de verbena y petardos. Todo con Web Audio, sin ficheros.
+// Darío (2026-11-18) quitó el cacareo de las gallinas (se oían demasiado) y pidió ciervo, lobo y zorro de noche en las afueras.
 // Darío escuchó todos los sonidos uno a uno (2026-11-17): gallinas, gatos, cárabo, chotacabras, ovejas y perros
 // sintéticos sonaban a pitido. Ahora todos ellos son grabaciones.
 export class Ambient {
@@ -180,7 +181,7 @@ export class Ambient {
   loadSamples(base) { this.sBase = base + 'sounds/'; }
   #fetchSamples() {
     if (this.smp || !this.sBase || !this.ctx) return; this.smp = {};
-    for (const k of ['mirlo', 'alondra', 'golondrinas', 'gato', 'oveja', 'perro', 'gallina', 'carabo', 'chotacabras']) fetch(this.sBase + k + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
+    for (const k of ['mirlo', 'alondra', 'golondrinas', 'gato', 'oveja', 'perro', 'carabo', 'chotacabras', 'ciervo', 'lobo', 'zorro']) fetch(this.sBase + k + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
       .then(a => a && this.ctx.decodeAudioData(a)).then(b => { if (b) this.smp[k] = b; }).catch(() => {});
   }
   sample(out, t, name) {
@@ -189,6 +190,15 @@ export class Ambient {
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = 0.95 + Math.random() * 0.1;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.55, t + 0.25); g.gain.setValueAtTime(0.55, t + len - 0.4); g.gain.linearRampToValueAtTime(0, t + len);
     s.connect(g); g.connect(out); s.start(t, off, len + 0.05); return len;
+  }
+  // animal del monte, lejos: volumen y filtro a mano (con la caída normal a cientos de metros no se oiría), con eco del valle
+  wild(name, x, z, vol) {
+    this.#fetchSamples(); const ctx = this.ctx, a = this.spot(x, z), g = ctx.createGain(), lp = ctx.createBiquadFilter(), p = ctx.createStereoPanner?.();
+    g.gain.value = vol * Math.min(1, 300 / a.d); lp.type = 'lowpass'; lp.frequency.value = 1400 + 2600 * Math.exp(-a.d / 500); if (p) p.pan.value = a.pan * 0.8;
+    if (p) { g.connect(p); p.connect(lp); } else g.connect(lp); lp.connect(this.bus);
+    if (this.rev) { const w = ctx.createGain(); w.gain.value = 0.35; lp.connect(w); w.connect(this.rev); }
+    setTimeout(() => { try { g.disconnect(); lp.disconnect(); p?.disconnect(); } catch (_) {} }, 9000);
+    return this.sample(g, ctx.currentTime + 0.02, name);
   }
   rec(name, x, z, vol = 1) { this.#fetchSamples(); const out = this.srcOut(x, z, x, z, 0, 8); out.gain.value *= vol; return this.sample(out, this.ctx.currentTime + 0.02, name); } // animal grabado, desde su sitio
   chirp(hour, open) { this.soft = true; try { return this.chirp1(hour, open); } finally { this.soft = false; } }
@@ -275,7 +285,7 @@ export class Ambient {
     }
     return 64 * e;
   }
-  update(dt, { day, night, rain, wind, siren, music, inside, hour = 12, open = false, lis = null, animals = null, cabin = 0 }) {
+  update(dt, { day, night, rain, wind, siren, music, inside, hour = 12, open = false, edge = false, lis = null, animals = null, cabin = 0 }) {
     if (lis) this.lis = lis;
     if (this.bus) { const t = this.ctx.currentTime; this.bus.gain.setTargetAtTime(cabin ? 0.22 : 1, t, 0.15); this.busLP.frequency.setTargetAtTime(cabin ? 650 : 20000, t, 0.15); }
     if (!this.init()) return;
@@ -310,8 +320,6 @@ export class Ambient {
     // animales del pueblo y del campo, cada uno desde su sitio
     if (animals && !inside && this.lis) {
       const L = this.lis, near = (list, r) => list.filter(a => a.mesh.visible && Math.hypot(a.pos.x - L.x, a.pos.z - L.z) < r);
-      this.t.hen = (this.t.hen ?? 3) - dt;
-      if (this.t.hen <= 0) { this.t.hen = 4 + Math.random() * 8; const h = near(animals.hens || [], 90); if (h.length && day > 0.3) { const a = h[Math.random() * h.length | 0]; this.rec('gallina', a.pos.x, a.pos.z, 1.2); } }
       const sh = near(animals.sheep || [], 300);
       this.t.bleat = (this.t.bleat ?? 4) - dt;
       if (this.t.bleat <= 0) { this.t.bleat = 3 + Math.random() * 7; if (sh.length) { const a = sh[Math.random() * sh.length | 0]; this.rec('oveja', a.pos.x, a.pos.z, 1.2); } }
@@ -321,6 +329,13 @@ export class Ambient {
       if (this.t.dog <= 0) { this.t.dog = (night > 0.5 ? 8 : 25) + Math.random() * 25; const d = near((animals.list || []).filter(a => a.kind === 'dog'), 160); if (d.length) { const a = d[Math.random() * d.length | 0]; this.rec('perro', a.pos.x, a.pos.z, 1.5); } }
       this.t.cat = (this.t.cat ?? 30) - dt;
       if (this.t.cat <= 0) { this.t.cat = 25 + Math.random() * 40; const c = near((animals.list || []).filter(a => a.kind === 'cat'), 100); if (c.length && night > 0.5) { const a = c[Math.random() * c.length | 0]; this.rec('gato', a.pos.x, a.pos.z, 1); } }
+    }
+    // de noche, a las afueras: el ciervo berreando, el lobo aullando y el zorro ladrando, siempre lejos, en el monte
+    if (night > 0.6 && (open || edge) && !inside && rain < 0.5 && this.lis) {
+      for (const [k, r0, r1, every, vol] of [['ciervo', 250, 700, 35, 0.35], ['lobo', 500, 1200, 90, 0.3], ['zorro', 120, 400, 45, 0.3]]) {
+        this.t[k] = (this.t[k] ?? every * Math.random()) - dt;
+        if (this.t[k] <= 0) { this.t[k] = every * (0.6 + Math.random() * 0.9); const [x, z] = this.around(r0, r1); this.wild(k, x, z, vol); }
+      }
     }
     this.t.bark -= dt; if (this.t.bark <= 0) { this.t.bark = 12 + Math.random() * 30; if (night > 0.5 && !inside) { const [x, z] = this.around(120, 450); this.rec('perro', x, z, 2); } } // perros lejanos de otras casas
     // música de verbena en bucle mientras dure la fiesta

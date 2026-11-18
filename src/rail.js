@@ -55,7 +55,7 @@ export function applyRail(terrain, rail, mounds = []) {
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz, inner: true }];
   if (terrain.o) grids.push({ h: terrain.o.h, n: terrain.o.n, cell: terrain.o.cell, ox: terrain.o.ox, oz: terrain.o.oz });
   for (const G of grids) {
-    const best = new Map(), core = 7 + (G.inner ? 0 : G.cell * 0.6), R = core + 30;
+    const best = new Map(), core = 7 + (G.inner ? 0 : G.cell * 1.15), R = core + 30;
     for (const t of rail.tracks) {
       const P = t.p;
       for (let k = 0; k < P.length - 1; k++) {
@@ -83,7 +83,7 @@ export function applyRail(terrain, rail, mounds = []) {
       const j0 = Math.max(0, Math.floor((mz - R - G.oz) / G.cell)), j1 = Math.min(G.n - 1, Math.ceil((mz + R - G.oz) / G.cell));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const key = j * G.n + i, d = Math.hypot(G.ox + i * G.cell - mx, G.oz + j * G.cell - mz); if (d > R) continue;
-        const b = best.get(key); if (b && b[0] < core + 1) continue;
+        const b = best.get(key); if (b && b[0] < core + G.cell) continue; // que la malla interpolada no tape la vía
         const k = d / R; G.h[key] = Math.max(G.h[key], top - lift * k * k * (3 - 2 * k));
       }
     }
@@ -111,6 +111,7 @@ export class Rail {
       const at = (k, o, dy = 0) => [P[k][0] + nrm[k][0] * o, P[k][2] + dy, P[k][1] + nrm[k][1] * o];
       for (let k = 0; k < N - 1; k++) {
         if (t.f[k] === 't' && t.f[k + 1] === 't') continue; // dentro del túnel no se ve
+        if (t.f[k] === 'n' && t.f[k + 1] === 'n') terrain.addDeck?.(P[k][0], P[k][1], P[k + 1][0], P[k + 1][1], P[k][2] - 0.22, P[k + 1][2] - 0.22, 2.2); // se pisa el balasto, no el suelo de debajo
         const v0 = acc[k] / 1.2, v1 = acc[k + 1] / 1.2;
         // balasto: plataforma de 3,4 m y sus caídas
         bal.quad(at(k, 1.7, -0.22), at(k, -1.7, -0.22), at(k + 1, -1.7, -0.22), at(k + 1, 1.7, -0.22), [1, v0], [0, v0], [0, v1], [1, v1]);
