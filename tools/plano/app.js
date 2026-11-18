@@ -53,7 +53,10 @@ function draw() {
     g.font = '700 12px system-ui'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.6)'; const t = (it.dh > 0 ? '+' : '') + (it.dh ? it.dh + ' m' : 'llano'); g.strokeText(t, a, b + 4); g.fillStyle = '#fff'; g.fillText(t, a, b + 4); g.textAlign = 'start';
   }
   // casas del Catastro (las que se quitan, en rojo y tachadas)
+  const vx0 = view.cx - W() / 2 / view.s - 30, vx1 = view.cx + W() / 2 / view.s + 30, vz0 = view.cz - H() / 2 / view.s - 30, vz1 = view.cz + H() / 2 / view.s + 30, tiny = view.s < 0.12;
   for (const b of DATA.b) {
+    if (b.c[0] < vx0 || b.c[0] > vx1 || b.c[1] < vz0 || b.c[1] > vz1) continue; // fuera de la pantalla (hay casas de toda la comarca)
+    if (tiny) { const [a, c] = toS(b.c[0], b.c[1]); g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(a - 1, c - 1, 2, 2); continue; }
     const k = docId(keyOf(b)), off = gone.has(k), editing = sel?.cat === b && sel.item, bp = editing ? sel.item.p : shaped.get(k)?.p || b.p;
     path(bp, true);
     if (off) { if (mode === 'gone') { g.setLineDash([4, 4]); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,59,48,0.7)'; g.stroke(); g.setLineDash([]); } } // quitada: no se ve (en Quitar casa, un contorno tenue para recuperarla)

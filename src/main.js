@@ -113,7 +113,16 @@ async function load(map) {
   const clearR = [[sites.gas, 13], [sites.shop, 15]].filter(([s]) => s);
   data.trees = data.trees.filter(([x, z]) => !clearR.some(([s, r]) => Math.hypot(x - s.x, z - s.z) < r) && !(airfield && onAirfield(airfield, x, z, 14)));
   const trees = new Trees(data, terrain, tex, colliders); scene.add(trees.group);
-  const outer = oOuter ? new Outer({ data: odata, terrain, tex, colliders, ortho: oOuter, scene, base }) : null;
+  // casas de los otros pueblos quitadas o retocadas en el plano (van con id 'o' y su centro)
+  if (odata && plano) {
+    const cen = (p) => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]), near = (c, q) => Math.hypot(c[0] - q.c[0], c[1] - q.c[1]) < 1.5;
+    const qs = (plano.quitar || []).filter(q => q.id === 'o'), fs = (plano.formas || []).filter(q => q.id === 'o');
+    if (qs.length || fs.length) for (const g of odata.groups) {
+      g.b = g.b.filter(b => { const c = cen(b.p); return !qs.some(q => near(c, q)); });
+      for (const fm of fs) { const b = g.b.find(b => near(cen(b.p), fm)); if (b) { const p = []; for (let i = 0; i + 1 < fm.xy.length; i += 2) p.push([fm.xy[i], fm.xy[i + 1]]); if (p.length >= 3) b.p = p; } }
+    }
+  }
+  const outer = oOuter ? new Outer({ data: odata, terrain, tex, colliders, ortho: oOuter, scene, base, mainMat: ground.material }) : null;
   const rail = railData ? new Rail(railData, { terrain, colliders, scene }) : null;
   progress(0.95, 'Últimos detalles…');
   // superficies que se mojan con la lluvia y se cubren de nieve

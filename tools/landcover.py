@@ -50,8 +50,8 @@ def outer(D):
                 Image.fromarray((w[..., :3] * 255 + 0.5).clip(0, 255).astype(np.uint8)).resize((512, 512), Image.BILINEAR).save(D + f'suelo_m_{i}_{j}.jpg', quality=88, subsampling=0)
         m['suelo'] = 'suelo_m_{i}_{j}.jpg'
     for d in O.get('detail', []):
-        b = d['bounds']; img = Image.open(D + d['file']); w = classify(img, (b[2] - b[0]) / img.size[0])
-        d['suelo'] = d['file'].replace('ortho_w_', 'suelo_w_')
+        b = d['bounds']; img = Image.open(D + d['file']); img = img.resize((min(2048, img.size[0]),) * 2, Image.LANCZOS); w = classify(img, (b[2] - b[0]) / img.size[0])
+        d['suelo'] = d['file'].replace('ortho_', 'suelo_')
         Image.fromarray((w[..., :3] * 255 + 0.5).clip(0, 255).astype(np.uint8)).resize((1024, 1024), Image.BILINEAR).save(D + d['suelo'], quality=88, subsampling=0)
     json.dump(O, open(D + 'outer.json', 'w'), separators=(',', ':'))
     print('comarca:', m and m['n'] ** 2, 'teselas y', len(O.get('detail', [])), 'pueblos')

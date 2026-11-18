@@ -8,8 +8,8 @@ import { waterMaterial, stillFlow } from './water.js';
 const TILE = 2000; // teselas de carreteras, edificios y árboles
 
 export class Outer {
-  constructor({ data, terrain, tex, colliders, ortho, scene, base }) {
-    Object.assign(this, { data, terrain, tex, colliders, scene, base, ortho });
+  constructor({ data, terrain, tex, colliders, ortho, scene, base, mainMat }) {
+    Object.assign(this, { data, terrain, tex, colliders, scene, base, ortho, mainMat });
     this.group = new THREE.Group(); scene.add(this.group);
     this.shared = new Map(); this.surfaces = []; this.U = null;
     this.places = data.places || [];
@@ -136,6 +136,7 @@ export class Outer {
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.loadingDetail = false;
       const u = this.terrainMat.userData; if (!u.tC) { t.dispose(); this.curDetail = null; return; } // aún sin compilar: se reintenta
       const old = this.curDetail && u.tC.value; u.tC.value = t; u.cB.value.set(...best.bounds);
+      const mu = this.mainMat?.userData; if (mu?.tV) { mu.tV.value = t; mu.vB.value.set(...best.bounds); } // también en el mapa del pueblo (Villanueva queda dentro)
       if (old && old !== this.ortho) old.dispose(); this.curDetail = best;
       if (this.lc && best.suelo) new THREE.TextureLoader().load(this.base + best.suelo, s => { // su mapa de suelo, con los mismos límites
         if (this.curDetail !== best) { s.dispose(); return; } s.anisotropy = 4; this.lc.center.value?.dispose(); this.lc.center.value = s; this.lc.centerB.value.set(...best.bounds);

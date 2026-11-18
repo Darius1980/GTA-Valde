@@ -904,6 +904,7 @@ export function buildTerrain(meta, terrain, orthoFull, orthoCenter, tex, mask = 
 }
 export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null, paint = null, mid = null, lc = null) {
   const mat = new THREE.MeshStandardMaterial({ map: orthoFull, roughness: 1 });
+  mat.userData.tV = { value: null }; mat.userData.vB = { value: new THREE.Vector4(9e5, 9e5, 9e5 + 1, 9e5 + 1) }; // foto fina de otro pueblo (la pone Outer)
   mat.onBeforeCompile = (sh) => { mat.userData.sh = sh;
     sh.uniforms.tCenter = mat.userData.tC || (mat.userData.tC = { value: orthoCenter }); sh.uniforms.tDetail = { value: tex.detail };
     sh.uniforms.tMask = { value: mask?.tex || null }; sh.uniforms.maskB = { value: mask?.bounds || new THREE.Vector4(0, 0, 1, 1) }; sh.uniforms.tAsph = { value: tex.asphalt }; sh.uniforms.tConc = { value: tex.concrete }; sh.uniforms.tDirt = { value: tex.dirt }; sh.uniforms.tGrass = { value: tex.grass }; sh.uniforms.tGravel = { value: tex.gravel }; sh.uniforms.tPaint = { value: paint?.tex || null }; sh.uniforms.paintB = { value: paint?.bounds || new THREE.Vector4(0, 0, 1, 1) };
@@ -911,11 +912,12 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
     if (lc) { // mapa de suelo: el grande y el de detalle, cada uno con sus límites (en la comarca cambian al moverse)
       sh.uniforms.tLcF = lc.full.isTexture ? { value: lc.full } : lc.full; sh.uniforms.tLcC = lc.center.isTexture ? { value: lc.center } : lc.center;
       sh.uniforms.lcFB = lc.fullB || { value: new THREE.Vector4(...fb) }; sh.uniforms.lcCB = lc.centerB || { value: new THREE.Vector4(...cb) }; sh.uniforms.tMonte = { value: tex.monte }; sh.uniforms.tBosque = { value: tex.bosque }; }
+    sh.uniforms.tVil = mat.userData.tV; sh.uniforms.vilB = mat.userData.vB;
     sh.uniforms.fullB = { value: new THREE.Vector4(...fb) }; sh.uniforms.centerB = mat.userData.cB || (mat.userData.cB = { value: new THREE.Vector4(...cb) });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWPos; uniform sampler2D tCenter; uniform sampler2D tDetail; uniform vec4 fullB; uniform vec4 centerB;
+      varying vec3 vWPos; uniform sampler2D tCenter; uniform sampler2D tDetail; uniform vec4 fullB; uniform vec4 centerB; uniform sampler2D tVil; uniform vec4 vilB;
       uniform sampler2D tMask; uniform sampler2D tAsph; uniform sampler2D tConc; uniform sampler2D tDirt; uniform vec4 maskB; uniform sampler2D tGrass; uniform sampler2D tGravel; uniform sampler2D tPaint; uniform vec4 paintB;${lc ? ' uniform sampler2D tLcF; uniform sampler2D tLcC; uniform vec4 lcFB; uniform vec4 lcCB; uniform sampler2D tMonte; uniform sampler2D tBosque;' : ''}${mid ? ' uniform sampler2D tMid; uniform vec4 midB;' : ''}`)
       .replace('#include <map_fragment>', `
       vec2 uvF = vec2((vWPos.x - fullB.x) / (fullB.z - fullB.x), (vWPos.z - fullB.y) / (fullB.w - fullB.y));
@@ -925,6 +927,10 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
         vec4 mc = texture2D(tMid, uvMd); vec2 em = min(uvMd, 1.0 - uvMd);
         col.rgb = mix(col.rgb, mc.rgb, mc.a * smoothstep(0.0, 0.03, min(em.x, em.y)));
       }` : ''}
+      vec2 uvV = vec2((vWPos.x - vilB.x) / (vilB.z - vilB.x), (vWPos.z - vilB.y) / (vilB.w - vilB.y));
+      if (uvV.x > 0.0 && uvV.x < 1.0 && uvV.y > 0.0 && uvV.y < 1.0) { // otro pueblo dentro de este mapa (Villanueva): su foto fina
+        vec2 ev = min(uvV, 1.0 - uvV); col = mix(col, texture2D(tVil, uvV), smoothstep(0.0, 0.05, min(ev.x, ev.y)));
+      }
       vec2 uvC = vec2((vWPos.x - centerB.x) / (centerB.z - centerB.x), (vWPos.z - centerB.y) / (centerB.w - centerB.y));
       if (uvC.x > 0.0 && uvC.x < 1.0 && uvC.y > 0.0 && uvC.y < 1.0) {
         vec2 e = min(uvC, 1.0 - uvC); float k = smoothstep(0.0, 0.05, min(e.x, e.y));

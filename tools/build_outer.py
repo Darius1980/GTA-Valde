@@ -246,14 +246,18 @@ print("encinas:", len(trees))
 
 # ortofotos de detalle de cada pueblo: casco a 0,5 m/px (1 km) si está; si no, 1,6 km a 0,8 m/px
 detail = []
+try: RX = json.load(open(os.path.join(DO, "casco_x.json")))
+except Exception: RX = {}
 for f in sorted(glob.glob(os.path.join(DO, "ortho_v_*.jpg"))):
     nid = int(re.search(r"ortho_v_(\d+)", f).group(1)); nd = nodes.get(nid)
     if not nd: continue
     fw, R = os.path.join(DO, f"ortho_w_{nid}.jpg"), 800
     if os.path.exists(fw): f, R = fw, 500
+    fx = os.path.join(DO, f"ortho_x_{nid}.jpg")  # 0,25 m/px, del tamaño del pueblo (casco_x.json)
+    if os.path.exists(fx) and str(nid) in RX: f, R = fx, RX[str(nid)]
     try: im = Image.open(f).convert("RGB")
     except Exception as e: print("detalle", f, e); continue
-    name = os.path.basename(f); im.save(os.path.join(OUT, name), quality=80)
+    name = os.path.basename(f); im.save(os.path.join(OUT, name), quality=80 if "ortho_x_" not in name else 82)
     x, z = loc(*to_utm.transform(nd["lon"], nd["lat"]))
     detail.append({"file": name, "bounds": [x - R, z + R, x + R, z - R], "c": [x, z]})
 print("ortofotos de detalle:", len(detail))
