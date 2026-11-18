@@ -162,7 +162,7 @@ for vid, e_, n_ in vill:
         except Exception as ex: print("pnoa casco fail", vid, ex, flush=True); time.sleep(10)
 
 # --- Ortofoto muy fina (0,25 m/px, como la del centro de Valde) del casco de cada pueblo: el lado sale de casco_x.json
-# (lo que ocupan sus casas), y se pide en 4 trozos de hasta 2048 px que se cosen
+# (lo que ocupan sus casas), y se pide en 4 trozos de hasta 2048 px que se cosen (si falla uno, se reintenta en la siguiente pasada)
 try: RX = json.load(open(os.path.join(OUT, "casco_x.json")))
 except Exception: RX = {}
 from PIL import Image as _Im
