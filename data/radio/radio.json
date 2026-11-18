@@ -249,14 +249,7 @@
               "options": [
                 {
                   "format": "m3u8",
-                  "url": "https://live.telemadrid.cross-media.es/6389769037112/eu-central-1/6416060453001/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJob3N0IjoiajI5YjgyLmVncmVzcy5haGc3NmwiLCJhY2NvdW50X2lkIjoiNjQxNjA2MDQ1MzAwMSIsImVobiI6ImxpdmUudGVsZW1hZHJpZC5jcm9zcy1tZWRpYS5lcyIsImlzcyI6ImJsaXZlLXBsYXliYWNrLXNvdXJjZS1hcGkiLCJzdWIiOiJwYXRobWFwdG9rZW4iLCJhdWQiOlsiNjQxNjA2MDQ1MzAwMSJdLCJqdGkiOiI2Mzg5NzY5MDM3MTEyIn0.mSEPQICNIKBAWWzolDpDk6cERGe7k93rkqQunSc6cG4/playlist-hls.m3u8",
-                  "geo2": null,
-                  "res": null,
-                  "lang": null
-                },
-                {
-                  "format": "m3u8",
-                  "url": "https://live.telemadrid.cross-media.es/6389770485112/eu-central-1/6416060453001/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJob3N0IjoiajI5YjgyLmVncmVzcy5haGc3NmwiLCJhY2NvdW50X2lkIjoiNjQxNjA2MDQ1MzAwMSIsImVobiI6ImxpdmUudGVsZW1hZHJpZC5jcm9zcy1tZWRpYS5lcyIsImlzcyI6ImJsaXZlLXBsYXliYWNrLXNvdXJjZS1hcGkiLCJzdWIiOiJwYXRobWFwdG9rZW4iLCJhdWQiOlsiNjQxNjA2MDQ1MzAwMSJdLCJqdGkiOiI2Mzg5NzcwNDg1MTEyIn0.MZsybG7gZngXIa5TKgjC4kKqA5hzM_oyShyMLKKaohQ/playlist-hls.m3u8",
+                  "url": "https://live.telemadrid.cross-media.es/6389769037112/eu-central-1/6416060453001/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJob3N0IjoiajI5YjgyLmVncmVzcy5haGc3NmwiLCJhY2NvdW50X2lkIjoiNjQxNjA2MDQ1MzAwMSIsImVobiI6ImxpdmUudGVsZW1hZHJpZC5jcm9zcy1tZWRpYS5lcyIsImlzcyI6ImJsaXZlLXBsYXliYWNrLXNvdXJjZS1hcGkiLCJzdWIiOiJwYXRobWFwdG9rZW4iLCJhdWQiOlsiNjQxNjA2MDQ1MzAwMSJdLCJqdGkiOiI2Mzg5NzY5MDM3MTEyIn0.mSEPQICNIKBAWWzolDpDk6cERGe7k93rkqQunSc6cG4/playlist-hls-dvr.m3u8",
                   "geo2": null,
                   "res": null,
                   "lang": null
@@ -1313,6 +1306,22 @@
         {
           "name": "Deportivas",
           "channels": [
+            {
+              "name": "Onda Madrid Deportes",
+              "web": "https://www.telemadrid.es/emision-en-directo-ondamadrid-deportes/",
+              "logo": "https://graph.facebook.com/ondamadridradio/picture?width=200&height=200",
+              "epg_id": null,
+              "options": [
+                {
+                  "format": "m3u8",
+                  "url": "https://live.telemadrid.cross-media.es/6389770485112/eu-central-1/6416060453001/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJob3N0IjoiajI5YjgyLmVncmVzcy5haGc3NmwiLCJhY2NvdW50X2lkIjoiNjQxNjA2MDQ1MzAwMSIsImVobiI6ImxpdmUudGVsZW1hZHJpZC5jcm9zcy1tZWRpYS5lcyIsImlzcyI6ImJsaXZlLXBsYXliYWNrLXNvdXJjZS1hcGkiLCJzdWIiOiJwYXRobWFwdG9rZW4iLCJhdWQiOlsiNjQxNjA2MDQ1MzAwMSJdLCJqdGkiOiI2Mzg5NzcwNDg1MTEyIn0.MZsybG7gZngXIa5TKgjC4kKqA5hzM_oyShyMLKKaohQ/playlist-hls-dvr.m3u8",
+                  "geo2": null,
+                  "res": null,
+                  "lang": null
+                }
+              ],
+              "extra_info": []
+            },
             {
               "name": "Valencia CF Radio",
               "web": "https://www.valenciacf.com/es/vcf-media/radio",
@@ -3447,7 +3456,7 @@
             },
             {
               "name": "Radio Chanquete",
-              "web": "http://www.chanquetefm.com",
+              "web": "https://www.chanquetefm.com",
               "logo": "https://graph.facebook.com/radiochanquete/picture?width=200&height=200",
               "epg_id": null,
               "options": [
@@ -3637,7 +3646,7 @@
             },
             {
               "name": "Latino FM",
-              "web": "http://www.latinofm.es",
+              "web": "https://www.latinofm.es",
               "logo": "https://graph.facebook.com/LatinoFMmalaga/picture?width=200&height=200",
               "epg_id": null,
               "options": [
@@ -3653,7 +3662,7 @@
             },
             {
               "name": "Radio Oro",
-              "web": "http://www.radiooro.es",
+              "web": "https://www.radiooro.es",
               "logo": "https://graph.facebook.com/RadioOroMalaga/picture?width=200&height=200",
               "epg_id": null,
               "options": [
@@ -3964,7 +3973,7 @@
             },
             {
               "name": "90 FM",
-              "web": "http://www.90fm.es",
+              "web": "https://www.90fm.es",
               "logo": "https://pbs.twimg.com/profile_images/2277895539/ypj3m6ggljmfnoy5cqvt_200x200.jpeg",
               "epg_id": null,
               "options": [
@@ -4725,7 +4734,7 @@
             {
               "name": "Radio 5 Canarias - Las Palmas",
               "web": "https://www.rtve.es/play/audios/programa/rne5-cnr-live/3893529/",
-              "logo": "https://pbs.twimg.com/profile_images/1405097207339028480/H7nP_7Ti_200x200.jpg",
+              "logo": "https://pbs.twimg.com/profile_images/2116820353640964096/JDGVKMUL_200x200.jpg",
               "epg_id": null,
               "options": [
                 {
@@ -5407,7 +5416,7 @@
             {
               "name": "Onda Occidental",
               "web": "https://www.ondaoccidental.es",
-              "logo": "https://graph.facebook.com/ondaoccidental/picture?width=200&height=200",
+              "logo": "https://pbs.twimg.com/profile_images/2008930393261506561/gfTyMe9t_200x200.jpg",
               "epg_id": null,
               "options": [
                 {
@@ -5486,7 +5495,7 @@
             },
             {
               "name": "Radio Merindad de Campoo",
-              "web": "http://www.radiomc.es",
+              "web": "https://www.radiomerindad.com",
               "logo": "https://graph.facebook.com/103380741524107/picture?width=200&height=200",
               "epg_id": null,
               "options": [
@@ -5587,7 +5596,7 @@
           "channels": [
             {
               "name": "CMM Radio",
-              "web": "https://www.cmmedia.es/play/en-directo/radio",
+              "web": "https://www.cmmplay.es/live/470/Radio-C-LM",
               "logo": "https://graph.facebook.com/CMMediaes/picture?width=200&height=200",
               "epg_id": null,
               "options": [
@@ -6218,7 +6227,7 @@
             },
             {
               "name": "Radio Chinchilla",
-              "web": "http://www.radiochinchilla.com/repro.htm",
+              "web": "https://www.radiochinchilla.com/repro.htm",
               "logo": "https://graph.facebook.com/RadioChinchilla/picture?width=200&height=200",
               "epg_id": null,
               "options": [
@@ -11658,7 +11667,7 @@
             {
               "name": "V30 Radio",
               "web": "https://ondavalencia.es/en-directo/onda-valencia-v30",
-              "logo": "https://pbs.twimg.com/media/GfowgswXsAAk9wa.jpg",
+              "logo": "https://pbs.twimg.com/media/GhtyeALXAAA5lYb?format=png&name=240x240",
               "epg_id": null,
               "options": [
                 {
@@ -16277,5 +16286,5 @@
       ]
     }
   ],
-  "updated": 1793918984
+  "updated": 1794763027
 }
