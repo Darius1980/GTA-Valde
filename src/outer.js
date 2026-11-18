@@ -8,7 +8,7 @@ import { waterMaterial, stillFlow } from './water.js';
 const TILE = 2000; // teselas de carreteras, edificios y árboles
 
 export class Outer {
-  constructor({ data, terrain, tex, colliders, ortho, scene, base, mainMat }) {
+  constructor({ data, terrain, tex, colliders, ortho, scene, base, mainMat, rail }) {
     Object.assign(this, { data, terrain, tex, colliders, scene, base, ortho, mainMat });
     this.group = new THREE.Group(); scene.add(this.group);
     this.shared = new Map(); this.surfaces = []; this.U = null;
@@ -56,7 +56,7 @@ export class Outer {
     this.tiles = new Map();
     const tile = (x, z) => { const k = `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`; if (!this.tiles.has(k)) this.tiles.set(k, { k, roads: [], b: [], trees: [], built: false, obj: null, cx: (Math.floor(x / TILE) + 0.5) * TILE, cz: (Math.floor(z / TILE) + 0.5) * TILE }); return this.tiles.get(k); };
     smoothRoads(data.roads);
-    this.group.add(buildBridges(data.roads, terrain, tex, colliders));
+    this.group.add(buildBridges(data.roads, terrain, tex, colliders, rail));
     // ---- agua: láminas de embalses y lagunas a la altura de su orilla, y ríos y arroyos como cintas
     ({ mat: this.waterMat, U: this.waterU } = waterMaterial());
     this.ponds = [];
