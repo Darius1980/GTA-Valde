@@ -24,7 +24,7 @@ export class Player {
     colliders.resolve(this.pos, 0.35);
     for (const c of cars) c.pushOut(this.pos, 0.35);
 
-    const gy = terrain.height(this.pos.x, this.pos.z);
+    const gy = terrain.height(this.pos.x, this.pos.z, this.pos.y);
     if (this.grounded && (input.wasPressed('Space', 'btn:jump'))) { this.vy = 4.8; this.grounded = false; }
     this.vy -= 15 * dt; this.pos.y += this.vy * dt;
     if (this.pos.y <= gy) { this.pos.y = gy; this.vy = 0; this.grounded = true; }

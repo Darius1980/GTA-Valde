@@ -73,7 +73,7 @@ export class Car {
       p.needsUpdate = true; m.geometry.computeVertexNormals();
     });
     const paint = this.mesh.userData.paint;
-    if (paint) { paint.roughness = 0.32 + (100 - this.health) / 100 * 0.5; paint.clearcoat = this.health / 100; }
+    if (paint) { paint.roughness = 0.32 + (100 - this.health) / 100 * 0.5; paint.clearcoat = Math.max(0.001, this.health / 100); } // nunca 0: cambiaría el shader (parón)
     if (this.wrecked) { this.mesh.userData.lightMat.color.set(0x222222); }
   }
   // humo del motor cuando está tocado (gris) o muy tocado (negro)
@@ -149,7 +149,7 @@ export class Car {
     this.speed -= (0.0007 * this.speed * Math.abs(this.speed) + 0.01 * this.speed) * dt + Math.sign(this.speed) * Math.min(Math.abs(this.speed), (input && input.axes().y ? 0.2 : 1.6) * dt);
     // pendiente
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
-    const slope = terrain.height(this.pos.x + fx, this.pos.z + fz) - terrain.height(this.pos.x - fx, this.pos.z - fz);
+    const slope = terrain.height(this.pos.x + fx, this.pos.z + fz, this.pos.y) - terrain.height(this.pos.x - fx, this.pos.z - fz, this.pos.y);
     this.speed -= slope / 2 * 9.8 * dt * 0.6 * this.spec.slope;
     if (Math.abs(this.speed) < 0.02 && !(input && input.axes().y)) this.speed = 0;
 
@@ -253,7 +253,7 @@ export class Car {
   #orient(dt) {
     const t = this.world.terrain, h = this.heading;
     const fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx;
-    const S = this.s, H = (f, r) => t.height(this.pos.x + (fx * f + rx * r) * S, this.pos.z + (fz * f + rz * r) * S);
+    const S = this.s, y0 = this.pos.y, H = (f, r) => t.height(this.pos.x + (fx * f + rx * r) * S, this.pos.z + (fz * f + rz * r) * S, y0);
     const fl = H(1.35, -0.8), fr = H(1.35, 0.8), bl = H(-1.3, -0.8), br = H(-1.3, 0.8);
     const y = (fl + fr + bl + br) / 4;
     const pitch = Math.atan2((fl + fr) / 2 - (bl + br) / 2, 2.65 * S);

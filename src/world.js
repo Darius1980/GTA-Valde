@@ -24,13 +24,14 @@ export class Terrain {
         const k = i * 100003 + j; if (!this.decks.has(k)) this.decks.set(k, []); this.decks.get(k).push(s);
       }
   }
-  height(x, z) {
+  // yRef: altura a la que está quien pregunta; si va muy por debajo del tablero (pasa bajo el puente), el tablero no cuenta
+  height(x, z, yRef = Infinity) {
     const g = this.ground(x, z); if (!this.decks) return g;
     const list = this.decks.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); if (!list) return g;
     let best = g;
     for (const s of list) {
       const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L));
-      if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.hw) best = Math.max(best, s.ya + (s.yb - s.ya) * t);
+      if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.hw) { const y = s.ya + (s.yb - s.ya) * t; if (yRef >= y - 2.2) best = Math.max(best, y); }
     }
     return best;
   }
@@ -66,8 +67,9 @@ export class Terrain {
 export class Colliders {
   constructor(cell = 8) { this.cell = cell; this.map = new Map(); }
   key(i, j) { return i * 100003 + j; }
-  addSegment(ax, az, bx, bz, kind = 'wall') {
-    const seg = { ax, az, bx, bz, kind };
+  // y0: si se da, el muro solo existe por encima de esa altura (pretil de un puente: por debajo se pasa)
+  addSegment(ax, az, bx, bz, kind = 'wall', y0) {
+    const seg = { ax, az, bx, bz, kind }; if (y0 !== undefined) seg.y0 = y0;
     const c = this.cell;
     const i0 = Math.floor(Math.min(ax, bx) / c), i1 = Math.floor(Math.max(ax, bx) / c);
     const j0 = Math.floor(Math.min(az, bz) / c), j1 = Math.floor(Math.max(az, bz) / c);
@@ -162,6 +164,7 @@ export class Colliders {
         const list = this.map.get(this.key(i, j)); if (!list) continue;
         for (const s of list) {
           if (seen.has(s)) continue; seen.add(s);
+          if (s.y0 !== undefined && pos.y < s.y0) continue; // por debajo del puente
           const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz || 1e-9;
           let t = ((pos.x - s.ax) * dx + (pos.z - s.az) * dz) / L; t = Math.max(0, Math.min(1, t));
           const qx = s.ax + dx * t, qz = s.az + dz * t; let nx = pos.x - qx, nz = pos.z - qz;
@@ -227,7 +230,7 @@ function clipHalf(pts, nx, nz, c) {
   return out;
 }
 
-class GeoBuilder {
+export class GeoBuilder {
   constructor() { this.pos = []; this.uv = []; this.idx = []; this.col = []; this.tint = [1, 1, 1]; }
   quad(a, b, c, d, uva, uvb, uvc, uvd) { // a,b,c,d en sentido antihorario visto desde fuera
     const o = this.pos.length / 3; this.pos.push(...a, ...b, ...c, ...d); this.uv.push(...uva, ...uvb, ...uvc, ...uvd);
@@ -589,7 +592,7 @@ export function buildRoads(data, terrain, tex, colliders) {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const pa = [a[0] + na[0] * hw, a[1] + na[1] * hw], qa = [a[0] - na[0] * hw, a[1] - na[1] * hw];
       const pb = [b[0] + nb[0] * hw, b[1] + nb[1] * hw], qb = [b[0] - nb[0] * hw, b[1] - nb[1] * hw];
-      const y = (p) => terrain.height(p[0], p[1]) + lift;
+      const y = (p) => (r.bridge ? terrain.height(p[0], p[1]) : terrain.height(p[0], p[1], terrain.ground(p[0], p[1]))) + lift; // la calle que pasa por debajo no sube al tablero
       const us = r.w / 4;
       gb.quad([qa[0], y(qa), qa[1]], [pa[0], y(pa), pa[1]], [pb[0], y(pb), pb[1]], [qb[0], y(qb), qb[1]],
         [0, dist / 4], [us, dist / 4], [us, (dist + L) / 4], [0, (dist + L) / 4]);
@@ -1040,7 +1043,7 @@ export function buildBridges(roads, terrain, tex, colliders) {
         const In = [a[0] + na[0] * (o - side * 0.35), a[1] + na[1] * (o - side * 0.35)], Ib = [b[0] + nb[0] * (o - side * 0.35), b[1] + nb[1] * (o - side * 0.35)];
         wall.quad([In[0], ya + 0.8, In[1]], [A[0], ya + 0.8, A[1]], [B[0], yb + 0.8, B[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
         if (side < 0) wall.quad([B[0], yb + 0.8, B[1]], [A[0], ya + 0.8, A[1]], [In[0], ya + 0.8, In[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
-        if (colliders) colliders.addSegment(A[0], A[1], B[0], B[1]);
+        if (colliders) colliders.addSegment(A[0], A[1], B[0], B[1], 'wall', Math.min(ya, yb) - 2.2);
       }
       // panza del tablero
       const pa = [a[0] + na[0] * hw, a[1] + na[1] * hw], qa = [a[0] - na[0] * hw, a[1] - na[1] * hw], pb = [b[0] + nb[0] * hw, b[1] + nb[1] * hw], qb = [b[0] - nb[0] * hw, b[1] - nb[1] * hw];

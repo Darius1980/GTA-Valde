@@ -3,6 +3,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
 import { makeTextures } from './textures.js';
 import { Plane, flattenAirfield, buildAirfield, onAirfield } from './plane.js';
+import { applyRail, Rail, TrainSound } from './rail.js';
 import { Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
 import { Animals } from './animals.js';
 import { Player } from './player.js';
@@ -72,6 +73,7 @@ async function load(map) {
   const tl = new THREE.TextureLoader();
   const loadTex = (f) => new Promise(res => tl.load(base + f, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); res(t); }));
   // entorno lejano (radio de 10 km), si el mapa lo tiene
+  const railP = fetch(base + 'rail.json').then(r => r.ok ? r.json() : null).catch(() => null); // vía del AVE
   const outerP = Promise.all([fetch(base + 'outer.json').then(r => r.ok ? r.json() : null), fetch(base + 'terrain_outer.json').then(r => r.ok ? r.json() : null)]).catch(() => [null, null]);
   const [oFull, oCenter] = await Promise.all([loadTex(data.ortho.full.file), loadTex(data.ortho.center.file)]);
   // mapa de suelo (tierra/hierba/monte/bosque) sacado de la ortofoto con tools/landcover.py; son datos, no color
@@ -90,6 +92,8 @@ async function load(map) {
   const meta = { ...data.terrain, ortho: { full: data.ortho.full.bounds, center: data.ortho.center.bounds } };
   smoothRoads(data.roads); // curvas redondeadas
   const center = data.plaza?.start || data.spawn;
+  const railData = await railP;
+  if (railData) applyRail(terrain, railData); // terraplenes y trincheras de la vía
   if (plano?.niveles?.length) applyLevels(terrain, plano.niveles); // desniveles y taludes del plano
   const ground = buildTerrain(meta, terrain, oFull, oCenter, tex, data.style === 'urban' ? null : villageMask(data, center), data.style === 'urban' ? null : groundPaint(plano?.suelo), lc); scene.add(ground);
   const colliders = new Colliders();
@@ -110,12 +114,13 @@ async function load(map) {
   data.trees = data.trees.filter(([x, z]) => !clearR.some(([s, r]) => Math.hypot(x - s.x, z - s.z) < r) && !(airfield && onAirfield(airfield, x, z, 14)));
   const trees = new Trees(data, terrain, tex, colliders); scene.add(trees.group);
   const outer = oOuter ? new Outer({ data: odata, terrain, tex, colliders, ortho: oOuter, scene, base }) : null;
+  const rail = railData ? new Rail(railData, { terrain, colliders, scene }) : null;
   progress(0.95, 'Últimos detalles…');
   // superficies que se mojan con la lluvia y se cubren de nieve
   const surfaces = [ground.material];
   roads.traverse(o => { if (o.isMesh && o.material?.map && !surfaces.includes(o.material)) surfaces.push(o.material); });
   buildings.traverse(o => { if (o.isMesh && (o.material?.map === tex.roof || o.material?.map === tex.flatRoof) && !surfaces.includes(o.material)) surfaces.push(o.material); });
-  return { base, data, terrain, colliders, trees, oFull, lamps: roads.userData.lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, molinos, plano };
+  return { base, data, terrain, colliders, trees, oFull, lamps: roads.userData.lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, molinos, plano, rail };
 }
 
 const input = new Input(canvas);
@@ -157,7 +162,7 @@ function waitForMap() {
 }
 const hud = { mode: document.getElementById('mode'), speed: document.getElementById('speed'), hint: document.getElementById('hint'), place: document.getElementById('place') };
 
-waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, trees, oFull, lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, molinos, plano }) => {
+waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, trees, oFull, lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, molinos, plano, rail }) => {
   const world = { terrain, colliders, scene, personScale: data.personScale || 1 };
   const player = new Player(world); scene.add(player.mesh);
   if (outer) world.edge = outer.data.half - 250;
@@ -242,6 +247,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const _lisDir = new THREE.Vector3(), _lis = { x: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
   const radio = new Radio(base, (a, b) => missions.toast(a, b));
   const ambient = new Ambient(engine), planeSound = new PlaneSound(engine); ambient.loadSamples(base);
+  const trainSound = rail ? new TrainSound(engine, ambient) : null;
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
   const interiors = new Interiors({ scene, world, data, center, tex, bellTower });
   const offerEl = document.getElementById('offer'), offerUI = { id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
@@ -504,6 +510,16 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     camera.getWorldDirection(_lisDir); { const l = Math.hypot(_lisDir.x, _lisDir.z) || 1; _lis.x = camera.position.x; _lis.z = camera.position.z; _lis.fx = _lisDir.x / l; _lis.fz = _lisDir.z / l; }
     ambient.update(dt, { lis: _lis, animals, cabin: driving || flying ? 1 : 0, day: 1 - dayNight.n, night: dayNight.n, rain: interiors.inside ? 0 : weather.cur.rain, wind: interiors.inside ? 0 : Math.max(weather.cur.snow, weather.cur.fog * 0.5), siren: police.siren, music: plaza.musicLevel, inside: !!interiors.inside , hour: dayNight.hour, open: !!outer && Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 500 && !(region?.villageAt(target.x, target.z, 450))});
+    if (rail) { // el AVE: sale cada dos horas en cada sentido
+      rail.update(dt, dayNight.hour, target, dayNight.n); trainSound.update(rail, driving || flying ? 1 : 0);
+      if (rail.hit && !flying) {
+        const h = rail.hit, side = Math.sign((target.x - h.x) * Math.cos(h.h) - (target.z - h.z) * Math.sin(h.h)) || 1;
+        const px = h.x + Math.cos(h.h) * side * 6, pz = h.z - Math.sin(h.h) * side * 6;
+        if (driving) { const c = driving; c.health = 0; c.speed = 0; c.pos.x = px; c.pos.z = pz; c.pos.y = terrain.height(px, pz, c.pos.y + 1); toast('🚄 ¡Te ha arrollado el tren!', 'El AVE no frena: cruza la vía por los pasos'); }
+        else { player.pos.set(px, terrain.height(px, pz, player.pos.y + 1), pz); toast('🚄 ¡Te ha arrollado el tren!', 'No andes por la vía del AVE'); }
+        shake = Math.max(shake, 1); sound('fail');
+      }
+    }
     if ((saveT -= dt) <= 0) { saveT = 10; save(); }
     // campanas: repican al pasar junto a la iglesia (como mucho una vez cada minuto y medio)
     if (bellTower) {
@@ -578,20 +594,20 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   function explode(c) {
     c.burnt = true; c.speed = 0; c.wreckT = 0;
     const p = c.pos.clone(); p.y += 0.8 * c.s;
-    const flash = new THREE.PointLight(0xff8a30, 900, 60, 1.6); flash.position.copy(p); scene.add(flash);
+    const flash = blastLight; flash.position.copy(p); // siempre la misma luz: añadir una nueva recompila todos los shaders (el parón)
     const parts = [];
     for (let i = 0; i < 26; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff }));
       sp.position.copy(p); sp.userData.v = new THREE.Vector3((Math.random() - 0.5) * 9, 2 + Math.random() * 8, (Math.random() - 0.5) * 9); sp.userData.t = -Math.random() * 0.15; scene.add(sp); parts.push(sp);
     }
-    blasts.push({ flash, parts, t: 0 });
+    blasts.push({ flash, parts, t: 0, frames: 0, dist: null });
     // el coche queda negro y sin cristales brillantes
-    c.mesh.traverse(o => { if (o.material && !o.isSprite && !o.isLight) { const m = Array.isArray(o.material) ? o.material : [o.material]; for (const q of m) { if (q.color) q.color.multiplyScalar(0.12); if (q.emissive) q.emissive.set(0); q.roughness = 1; q.metalness = 0; if ('clearcoat' in q) q.clearcoat = 0; } } });
+    c.mesh.traverse(o => { if (o.material && !o.isSprite && !o.isLight) { const m = Array.isArray(o.material) ? o.material : [o.material]; for (const q of m) { if (q.color) q.color.multiplyScalar(0.12); if (q.emissive) q.emissive.set(0); q.roughness = 1; q.metalness = 0; if (q.clearcoat > 0) { q.clearcoat = 0.001; q.clearcoatRoughness = 1; } /* a 0 cambiaría el shader y se recompilaría (parón) */ } } });
     c.mesh.position.y += 0.05; c.mesh.rotation.z += (Math.random() - 0.5) * 0.15;
     // onda expansiva: daña y empuja los coches de alrededor; tira al jugador si está cerca
     for (const o of cars) if (o !== c) { const d = o.pos.distanceTo(c.pos); if (d < 9) { o.health = Math.max(0, o.health - (9 - d) * 14); o.speed += (Math.random() - 0.5) * 4; } }
     const me = flying ? flying.pos : driving && driving !== c ? driving.pos : player.pos, dist = me.distanceTo(c.pos);
-    engine.boom(dist);
+    blasts[blasts.length - 1].dist = dist; // el estampido suena cuando la bola de fuego ya está en pantalla
     if (driving === c) { // estalla contigo dentro: sales despedido
       c.driver = false; player.exitCar(c); driving = null; scene.add(headlight);
       player.pos.set(c.pos.x + Math.cos(c.heading) * 3, c.pos.y, c.pos.z - Math.sin(c.heading) * 3);
@@ -600,6 +616,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     shake = Math.max(shake, Math.max(0, 1 - dist / 60));
   }
   let shake = 0;
+  // luz del fogonazo y material del fuego, creados desde el principio para que la primera explosión no congele el juego
+  const blastLight = new THREE.PointLight(0xff8a30, 0, 60, 1.6); blastLight.position.set(0, -500, 0); scene.add(blastLight);
+  { const warm = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); warm.position.set(0, 0, -1); warm.scale.setScalar(0.001); warm.frustumCulled = false; camera.add(warm); if (!camera.parent) scene.add(camera); }
   // llamas que salen del capó y crecen hasta la explosión
   function setFire(c, k, dt = 0) {
     if (!k) { if (c.flames) { for (const f of c.flames) scene.remove(f); c.flames = null; } return; }
@@ -614,7 +633,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   }
   function updateBlasts(dt) {
     for (let i = blasts.length - 1; i >= 0; i--) {
-      const b = blasts[i]; b.t += dt; b.flash.intensity = 900 * Math.max(0, 1 - b.t / 0.6) * (0.8 + Math.random() * 0.4);
+      const b = blasts[i]; if (b.frames++ === 1 && b.dist !== null) engine.boom(b.dist);
+      b.t += dt; if (b.frames === 1) b.t = 0; b.flash.intensity = 900 * Math.max(0, 1 - b.t / 0.6) * (0.8 + Math.random() * 0.4);
       for (const sp of b.parts) {
         const u = sp.userData; u.t += dt; if (u.t < 0) continue;
         sp.position.addScaledVector(u.v, dt); u.v.multiplyScalar(Math.exp(-dt * 2.2)); u.v.y += dt * 1.5;
@@ -622,7 +642,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         sp.material.opacity = Math.max(0, 1 - k); sp.material.color.setRGB(1 - k * 0.6, 1 - k * 0.85, 1 - k * 0.95);
         if (k > 0.55) sp.material.blending = THREE.NormalBlending;
       }
-      if (b.t > 2) { scene.remove(b.flash); b.flash.dispose(); for (const sp of b.parts) { scene.remove(sp); sp.material.dispose(); } blasts.splice(i, 1); }
+      if (b.t > 2) { if (!blasts.some(o => o !== b && o.flash === b.flash)) b.flash.intensity = 0; for (const sp of b.parts) { scene.remove(sp); sp.material.dispose(); } blasts.splice(i, 1); }
     }
   }
   let waypoint = null; // destino marcado en el mapa grande: punto morado y ruta por carretera en el minimapa
@@ -745,7 +765,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { region, regionTraffic, plane, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
+  window.__game = { rail, region, regionTraffic, plane, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

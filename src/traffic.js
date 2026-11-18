@@ -150,7 +150,7 @@ export class Walker {
     }
     if (this.getUp > 0) { // se levanta despacio
       this.getUp -= dt; this.mesh.rotation.set(-Math.PI / 2 * Math.max(0, this.getUp) / 1.2, this.heading, 0, 'YXZ');
-      this.pos.y = T.height(this.pos.x, this.pos.z); this.mesh.position.copy(this.pos);
+      this.pos.y = T.height(this.pos.x, this.pos.z, this.pos.y); this.mesh.position.copy(this.pos);
       animateCharacter(this.mesh, 0, dt); return;
     }
     this.mesh.rotation.set(0, this.heading, 0);
