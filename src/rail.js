@@ -46,7 +46,7 @@ function ballastTex() {
 }
 
 export class Rail {
-  constructor(rail, { terrain, colliders, scene }) {
+  constructor(rail, { terrain, colliders, scene, roads = [] }) {
     this.group = new THREE.Group(); this.tracks = []; this.trains = []; this.terrain = terrain;
     if (!rail?.tracks?.length) return;
     const bal = new GeoBuilder(), steel = new GeoBuilder(), conc = new GeoBuilder(), dark = new GeoBuilder();
@@ -83,6 +83,13 @@ export class Rail {
     const hs = this.tracks.filter(t => t.hs);
     if (hs.length) {
       const A = hs[0], B = hs[1], P = A.p, N = P.length;
+      // pilas cada ~50 m, pero no en medio de un camino o carretera: se corren unos metros por el tablero
+      const near = []; for (const r of roads) for (let i = 0; i < r.p.length - 1; i++) near.push([r.p[i], r.p[i + 1], (r.w || 4) / 2 + 6]);
+      const onRoad = (k) => near.some(([a, b, cl]) => { const x = P[k][0], z = P[k][1], dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < cl; });
+      const pierAt = new Set();
+      for (let k = 0; k < N - 1; k++) if (Math.floor(A.acc[k + 1] / 50) > Math.floor(A.acc[k] / 50)) {
+        for (const dk of [0, 1, -1, 2, -2, 3, -3]) { const kk = k + dk; if (kk >= 0 && kk < N - 1 && A.f[kk] === 'b' && A.f[kk + 1] === 'b' && !onRoad(kk)) { pierAt.add(kk); break; } }
+      }
       for (let k = 0; k < N - 1; k++) {
         if (A.f[k] !== 'b' && A.f[k + 1] !== 'b') continue;
         let off = 0, wd = 7; // si hay otra vía al lado, el tablero cubre las dos
@@ -101,12 +108,12 @@ export class Rail {
         }
         const m0 = c(k, 0, -0.35), m1 = c(k + 1, 0, -0.35); terrain.addDeck?.(m0[0], m0[2], m1[0], m1[2], m0[1], m1[1], hw - 0.3); // se puede andar por él
         // pilas cada 50 m
-        if (Math.floor(A.acc[k + 1] / 50) > Math.floor(A.acc[k] / 50) && A.f[k] === 'b' && A.f[k + 1] === 'b') {
+        if (pierAt.has(k)) {
           const top = P[k][2] - 3.2, x = P[k][0] + A.nrm[k][0] * off, z = P[k][1] + A.nrm[k][1] * off, g = terrain.ground(x, z) - 4;
           if (top - g > 2) {
             const n = A.nrm[k], u = [n[1], -n[0]], w = Math.min(hw - 0.5, 4.5), d = 1.6;
             const cr = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([a, b]) => [x + n[0] * a + u[0] * b, z + n[1] * a + u[1] * b]);
-            for (let i = 0; i < 4; i++) { const p0 = cr[i], p1 = cr[(i + 1) % 4]; conc.quad([p1[0], g, p1[1]], [p0[0], g, p0[1]], [p0[0], top, p0[1]], [p1[0], top, p1[1]], [0, 0], [1, 0], [1, (top - g) / 8], [0, (top - g) / 8]); }
+            for (let i = 0; i < 4; i++) { const p0 = cr[i], p1 = cr[(i + 1) % 4]; colliders?.addSegment(p0[0], p0[1], p1[0], p1[1], 'wall'); conc.quad([p1[0], g, p1[1]], [p0[0], g, p0[1]], [p0[0], top, p0[1]], [p1[0], top, p1[1]], [0, 0], [1, 0], [1, (top - g) / 8], [0, (top - g) / 8]); }
           }
         }
       }

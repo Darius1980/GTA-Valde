@@ -124,7 +124,7 @@ export class Car {
       // si la calle roza una casa, que el coche no se meta dentro (solo las casas: las tapias del plano lo dejarían atascado)
       const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
       for (const o0 of this.spec.circ) {
-        const o = o0 * this.s, p = { x: this.pos.x + fx * o, z: this.pos.z + fz * o };
+        const o = o0 * this.s, p = { x: this.pos.x + fx * o, y: this.pos.y, z: this.pos.z + fz * o };
         if (colliders.expel(p, this.R)) { this.pos.x = p.x - fx * o; this.pos.z = p.z - fz * o; }
       }
       this.#orient(dt); this.#spin(dt); this.#fx(dt); return;
@@ -221,7 +221,7 @@ export class Car {
     let res = null;
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     for (const o0 of this.spec.circ) {
-      const o = o0 * this.s, p = { x: this.pos.x + fx * o, z: this.pos.z + fz * o };
+      const o = o0 * this.s, p = { x: this.pos.x + fx * o, y: this.pos.y, z: this.pos.z + fz * o };
       const hit = colliders.expel(p, this.R) || colliders.resolve(p, this.R);
       if (hit) {
         colliders.resolve(p, this.R);

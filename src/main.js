@@ -123,7 +123,7 @@ async function load(map) {
     }
   }
   const outer = oOuter ? new Outer({ data: odata, terrain, tex, colliders, ortho: oOuter, scene, base, mainMat: ground.material }) : null;
-  const rail = railData ? new Rail(railData, { terrain, colliders, scene }) : null;
+  const rail = railData ? new Rail(railData, { terrain, colliders, scene, roads: [...(data.roads || []), ...(odata?.roads || [])] }) : null;
   progress(0.95, 'Últimos detalles…');
   // superficies que se mojan con la lluvia y se cubren de nieve
   const surfaces = [ground.material];
