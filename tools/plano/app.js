@@ -39,6 +39,13 @@ function draw() {
   const css = getComputedStyle(document.documentElement), C = k => css.getPropertyValue(k).trim();
   g.fillStyle = '#3a3a36'; g.fillRect(0, 0, W(), H());
   for (const [im, h] of [[imgFar, FAR], [imgPlano, PLANO], [imgMid, MID]]) if (im.complete && im.naturalWidth) { const [a, b] = toS(-h, -h); g.drawImage(im, a, b, 2 * h * view.s, 2 * h * view.s); }
+  // foto fina (0,25 m/px) de cada pueblo de alrededor, la misma que usa el juego; se carga al verla de cerca
+  if (view.s > 0.25) for (const v of DATA.v || []) {
+    const [x0, z0, x1, z1] = v.b, vx0 = view.cx - W() / 2 / view.s, vx1 = view.cx + W() / 2 / view.s, vz0 = view.cz - H() / 2 / view.s, vz1 = view.cz + H() / 2 / view.s;
+    if (x1 < vx0 || x0 > vx1 || Math.max(z0, z1) < vz0 || Math.min(z0, z1) > vz1) continue;
+    if (!v.im) { v.im = new Image(); v.im.onload = draw; v.im.src = v.f; }
+    if (v.im.complete && v.im.naturalWidth) { const [a, b] = toS(x0, Math.min(z0, z1)); g.drawImage(v.im, a, b, (x1 - x0) * view.s, Math.abs(z1 - z0) * view.s); }
+  }
   if (img.complete && img.naturalWidth) { const [a, b] = toS(off[0], off[1]); g.save(); g.translate(a, b); g.rotate(frot * Math.PI / 180); const L = B * fz * view.s; g.drawImage(img, -L, -L, 2 * L, 2 * L); g.restore(); }
   if (showSuelo) { g.save(); g.globalAlpha = 0.55; if (sueloF.complete && sueloF.naturalWidth) { const [a, b] = toS(-MID, -MID); g.drawImage(sueloF, a, b, 2 * MID * view.s, 2 * MID * view.s); }
     if (sueloC.complete && sueloC.naturalWidth) { const [a, b] = toS(off[0], off[1]); g.translate(a, b); g.rotate(frot * Math.PI / 180); const L = B * fz * view.s; g.drawImage(sueloC, -L, -L, 2 * L, 2 * L); } g.restore(); }
