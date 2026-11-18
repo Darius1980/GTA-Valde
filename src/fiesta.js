@@ -10,7 +10,8 @@ function person(i, scale, hair) {
 }
 function sit(m) {
   const p = m.userData.parts;
-  p.hips.position.y = 0.5; p.lHip.rotation.x = p.rHip.rotation.x = -1.45; p.lKnee.rotation.x = p.rKnee.rotation.x = 1.45;
+  // el banco va a la escala de la gente: asiento a 0,47 del modelo, cadera a 0,55, muslos horizontales y los pies en el suelo
+  p.hips.position.y = 0.55; p.lHip.rotation.x = p.rHip.rotation.x = -1.5; p.lKnee.rotation.x = p.rKnee.rotation.x = 1.5;
   p.lShoulder.rotation.x = p.rShoulder.rotation.x = -0.35; p.lElbow.rotation.x = p.rElbow.rotation.x = -0.9; p.torso.rotation.x = -0.05;
 }
 
@@ -24,9 +25,9 @@ export class Plaza {
     (P.benches || []).slice(0, isMobile ? 3 : 5).forEach(([x, z, deg], i) => {
       const a = THREE.MathUtils.degToRad(deg), rot = Math.atan2(Math.sin(a), -Math.cos(a));
       const m = person(i, S); sit(m);
-      // el banco mira hacia su "frente": se sienta encima, un poco adelantado
-      const fx = Math.sin(rot), fz = Math.cos(rot), side = (i % 2 ? 0.45 : -0.45);
-      m.position.set(x + fx * 0.05 + Math.cos(rot) * side, T.height(x, z) - 0.08, z + fz * 0.05 - Math.sin(rot) * side); m.rotation.y = rot;
+      // el banco mira hacia su "frente": la cadera sobre el centro del asiento, un poco hacia el respaldo
+      const fx = Math.sin(rot) * S, fz = Math.cos(rot) * S, side = (i % 2 ? 0.3 : -0.3) * S;
+      m.position.set(x - fx * 0.06 + Math.cos(rot) * side, T.height(x, z), z - fz * 0.06 - Math.sin(rot) * side); m.rotation.y = rot;
       scene.add(m); this.sitters.push(m);
     });
     // verbena

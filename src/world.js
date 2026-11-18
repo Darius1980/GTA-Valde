@@ -511,6 +511,7 @@ export function buildPlaza(data, terrain, colliders) {
   for (const [x, z, deg] of P.benches || []) {
     const a = THREE.MathUtils.degToRad(deg), bench = new THREE.Group();
     bench.position.set(x, terrain.height(x, z), z); bench.rotation.y = Math.atan2(Math.sin(a), -Math.cos(a)); // 0° = norte
+    bench.scale.setScalar(data.personScale || 1); // a la medida de la gente del juego (que va a escala), si no se hunden en el asiento
     for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.04, 0.12), wood); s.position.set(0, 0.45, 0.16 - k * 0.15); s.castShadow = true; bench.add(s); }
     for (let k = 0; k < 2; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.11, 0.035), wood); s.position.set(0, 0.62 + k * 0.16, -0.2); s.rotation.x = -0.15; s.castShadow = true; bench.add(s); }
     for (const sx of [-0.75, 0.75]) {
