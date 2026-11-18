@@ -161,6 +161,28 @@ for vid, e_, n_ in vill:
         try: save(f, get(url)); break
         except Exception as ex: print("pnoa casco fail", vid, ex, flush=True); time.sleep(10)
 
+# --- Ortofoto muy fina (0,25 m/px, como la del centro de Valde) del casco de cada pueblo: el lado sale de casco_x.json
+# (lo que ocupan sus casas), y se pide en 4 trozos de hasta 2048 px que se cosen
+try: RX = json.load(open(os.path.join(OUT, "casco_x.json")))
+except Exception: RX = {}
+from PIL import Image as _Im
+import io as _io
+for vid, e_, n_ in vill:
+    f = f"ortho_x_{vid}.jpg"; R = RX.get(str(vid))
+    if not R or have(f): continue
+    px = min(4096, int(2 * R / 0.25)) // 2 * 2; h = px // 2; full = _Im.new("RGB", (px, px)); ok = True
+    for qi, (ox, oy) in enumerate([(0, 0), (1, 0), (0, 1), (1, 1)]):  # oy 0 = norte (arriba)
+        bx0, by1 = e_ - R + ox * R, n_ + R - oy * R
+        url = "https://www.ign.es/wms-inspire/pnoa-ma?" + urllib.parse.urlencode({
+            "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap", "LAYERS": "OI.OrthoimageCoverage",
+            "STYLES": "", "CRS": "EPSG:25830", "BBOX": f"{bx0},{by1 - R},{bx0 + R},{by1}",
+            "WIDTH": h, "HEIGHT": h, "FORMAT": "image/jpeg"})
+        for k in range(3):
+            try: full.paste(_Im.open(_io.BytesIO(get(url))).convert("RGB"), (ox * h, oy * h)); break
+            except Exception as ex: print("pnoa hd fail", vid, qi, ex, flush=True); time.sleep(10)
+        else: ok = False
+    if ok: b = _io.BytesIO(); full.save(b, "JPEG", quality=82); save(f, b.getvalue()); print("hd", vid, px, "px", flush=True)
+
 # --- Catastro en torno a cada pueblo
 if CFG.get("catastro") and not glob.glob(os.path.join(OUT, "cbp_*.gml")):
     try:
