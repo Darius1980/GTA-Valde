@@ -3,7 +3,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
 import { makeTextures } from './textures.js';
 import { Plane, flattenAirfield, buildAirfield, onAirfield } from './plane.js';
-import { applyRail, Rail, TrainSound } from './rail.js';
+import { applyRail, fitRailBridges, Rail, TrainSound } from './rail.js';
 import { Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
 import { Animals } from './animals.js';
 import { Player } from './player.js';
@@ -93,12 +93,12 @@ async function load(map) {
   smoothRoads(data.roads); // curvas redondeadas
   const center = data.plaza?.start || data.spawn;
   const railData = await railP;
-  if (railData) applyRail(terrain, railData); // terraplenes y trincheras de la vía
+  if (railData) applyRail(terrain, railData, fitRailBridges(railData, [...(data.roads || []), ...(odata?.roads || [])], terrain)); // terraplenes y trincheras de la vía
   if (plano?.niveles?.length) applyLevels(terrain, plano.niveles); // desniveles y taludes del plano
   const ground = buildTerrain(meta, terrain, oFull, oCenter, tex, data.style === 'urban' ? null : villageMask(data, center), data.style === 'urban' ? null : groundPaint(plano?.suelo), lc); scene.add(ground);
   const colliders = new Colliders();
   if (airfield) scene.add(buildAirfield(airfield, terrain, colliders));
-  scene.add(buildBridges(data.roads, terrain, tex, colliders, railData)); // antes que las calles: su altura pasa por el tablero
+  scene.add(buildBridges(data.roads, terrain, tex, colliders)); // antes que las calles: su altura pasa por el tablero
   const buildings = buildBuildings(data, terrain, tex, colliders); scene.add(buildings);
   scene.add(buildPlaza(data, terrain, colliders));
   let bellTower = null; buildings.traverse(o => { if (o.userData.bellTower) bellTower = o.userData.bellTower; });
@@ -122,7 +122,7 @@ async function load(map) {
       for (const fm of fs) { const b = g.b.find(b => near(cen(b.p), fm)); if (b) { const p = []; for (let i = 0; i + 1 < fm.xy.length; i += 2) p.push([fm.xy[i], fm.xy[i + 1]]); if (p.length >= 3) b.p = p; } }
     }
   }
-  const outer = oOuter ? new Outer({ data: odata, terrain, tex, colliders, ortho: oOuter, scene, base, mainMat: ground.material, rail: railData }) : null;
+  const outer = oOuter ? new Outer({ data: odata, terrain, tex, colliders, ortho: oOuter, scene, base, mainMat: ground.material }) : null;
   const rail = railData ? new Rail(railData, { terrain, colliders, scene, roads: [...(data.roads || []), ...(odata?.roads || [])] }) : null;
   progress(0.95, 'Últimos detalles…');
   // superficies que se mojan con la lluvia y se cubren de nieve

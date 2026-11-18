@@ -112,7 +112,7 @@ export class Interiors {
     }
     // el terreno de los interiores es plano a cota 0
     const T = world.terrain, h0 = T.height.bind(T);
-    T.height = (x, z) => { for (const r of this.rooms) { const b = r.box; if (x > b[0] - 2 && x < b[2] + 2 && z > b[1] - 2 && z < b[3] + 2) return 0; } return h0(x, z); };
+    T.height = (x, z, yRef) => { for (const r of this.rooms) { const b = r.box; if (x > b[0] - 2 && x < b[2] + 2 && z > b[1] - 2 && z < b[3] + 2) return 0; } return h0(x, z, yRef); }; // yRef: pasar por debajo de los puentes
   }
   #addRoom(name, icon, door, spawn, box, kind) {
     const out = beam(0xffffff); out.scale.set(0.55, 0.08, 0.55); out.position.set(door[0], this.world.terrain.height(door[0], door[1]), door[1]); out.visible = true; this.scene.add(out);

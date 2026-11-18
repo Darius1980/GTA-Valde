@@ -7,8 +7,50 @@ import { GeoBuilder } from './world.js';
 
 const GAUGE = 1.435, SPEED = 75; // ancho internacional; ~270 km/h
 
+// pasos superiores: donde una carretera cruza por puente sobre la vía, se reparte lo que falta hasta 7,6 m de gálibo
+// (catenaria) entre bajar la vía (desmonte más hondo, en suave a lo largo de 300 m) y subir el puente (un montecito
+// de tierra en cada estribo). Va antes de applyRail; devuelve los montículos y deja en cada puente r.clr los puntos de cruce
+export const CLEAR = 7.6;
+export function fitRailBridges(rail, roads, terrain) {
+  const mounds = []; if (!rail?.tracks?.length) return mounds;
+  for (const t of rail.tracks) { t.acc = [0]; for (let k = 1; k < t.p.length; k++) t.acc.push(t.acc[k - 1] + Math.hypot(t.p[k][0] - t.p[k - 1][0], t.p[k][1] - t.p[k - 1][1])); t.drops = []; }
+  for (const r of roads) {
+    if (!r.bridge || r.p.length < 2) continue;
+    const P = r.p; let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+    if (L < 3) continue;
+    const ha = terrain.ground(P[0][0], P[0][1]), hb = terrain.ground(P[P.length - 1][0], P[P.length - 1][1]);
+    const hits = []; let s0 = 0;
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (const t of rail.tracks) for (let k = 0; k < t.p.length - 1; k++) {
+        if (t.f[k] !== 'n' || t.f[k + 1] !== 'n') continue;
+        const c = t.p[k], d = t.p[k + 1], rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx; if (Math.abs(den) < 1e-9) continue;
+        const u = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, v = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den;
+        if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+        const x = a[0] + rx * u, z = a[1] + rz * u, sb = s0 + u * l, deck = Math.max(ha + (hb - ha) * sb / L, terrain.ground(x, z)) + 0.1;
+        hits.push({ t, ac: t.acc[k] + (t.acc[k + 1] - t.acc[k]) * v, x, z, ry: c[2] + (d[2] - c[2]) * v, deck });
+      }
+      s0 += l;
+    }
+    if (!hits.length) continue;
+    let lift = 0;
+    for (const h of hits) {
+      const def = h.ry + CLEAR - h.deck; if (def <= 0) continue;
+      let drop = Math.min(def * 0.55, 5), up = def - drop; if (up > 4) { drop = Math.min(8, def - 4); up = def - drop; }
+      h.t.drops.push([h.ac, drop]); h.ry -= drop; lift = Math.max(lift, up);
+    }
+    r.clr = hits.map(h => [h.x, h.z, h.ry + CLEAR]);
+    if (lift > 0.2) { const R = Math.max(25, lift / 0.12); mounds.push([P[0][0], P[0][1], ha + lift, lift, R], [P[P.length - 1][0], P[P.length - 1][1], hb + lift, lift, R]); }
+  }
+  for (const t of rail.tracks) if (t.drops.length) for (let k = 0; k < t.p.length; k++) {
+    let d = 0; for (const [ac, dr] of t.drops) { const x = Math.abs(t.acc[k] - ac); if (x < 300) d = Math.max(d, dr * 0.5 * (1 + Math.cos(Math.PI * x / 300))); }
+    t.p[k][2] -= d;
+  }
+  return mounds;
+}
+
 // el terreno se acomoda a la vía: explanada de 14 m a la altura del balasto y taludes de desmonte y terraplén
-export function applyRail(terrain, rail) {
+export function applyRail(terrain, rail, mounds = []) {
   if (!rail?.tracks?.length) return;
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz, inner: true }];
   if (terrain.o) grids.push({ h: terrain.o.h, n: terrain.o.n, cell: terrain.o.cell, ox: terrain.o.ox, oz: terrain.o.oz });
@@ -33,6 +75,17 @@ export function applyRail(terrain, rail) {
       if (d < core) G.h[key] = y;
       else if (h > y) G.h[key] = Math.min(h, y + (d - core) * 1.0);   // desmonte
       else G.h[key] = Math.max(h, y - (d - core) * 0.6);              // terraplén
+    }
+    // montecitos de los estribos de los pasos superiores (fuera de la explanada de la vía)
+    for (const [mx, mz, top, lift, R0] of mounds) {
+      const R = Math.max(R0, G.cell * 1.2);
+      const i0 = Math.max(0, Math.floor((mx - R - G.ox) / G.cell)), i1 = Math.min(G.n - 1, Math.ceil((mx + R - G.ox) / G.cell));
+      const j0 = Math.max(0, Math.floor((mz - R - G.oz) / G.cell)), j1 = Math.min(G.n - 1, Math.ceil((mz + R - G.oz) / G.cell));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const key = j * G.n + i, d = Math.hypot(G.ox + i * G.cell - mx, G.oz + j * G.cell - mz); if (d > R) continue;
+        const b = best.get(key); if (b && b[0] < core + 1) continue;
+        const k = d / R; G.h[key] = Math.max(G.h[key], top - lift * k * k * (3 - 2 * k));
+      }
     }
   }
 }
@@ -120,8 +173,8 @@ export class Rail {
     }
     const tb = ballastTex();
     const mk = (b, mat, shadow = false) => { if (!b.pos.length) return; const m = new THREE.Mesh(b.build(), mat); m.receiveShadow = true; m.castShadow = shadow; this.group.add(m); };
-    mk(bal, new THREE.MeshStandardMaterial({ map: tb, roughness: 1 }));
-    mk(steel, new THREE.MeshStandardMaterial({ color: 0x9a9894, metalness: 0.7, roughness: 0.35 }));
+    mk(bal, new THREE.MeshStandardMaterial({ map: tb, roughness: 1, side: THREE.DoubleSide }));
+    mk(steel, new THREE.MeshStandardMaterial({ color: 0x9a9894, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide }));
     mk(conc, new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9, side: THREE.DoubleSide }), true);
     mk(dark, new THREE.MeshBasicMaterial({ color: 0x050505 }));
     this.buildCatenary();
@@ -135,15 +188,20 @@ export class Rail {
     this.carMats = null; scene.add(this.group);
   }
   buildCatenary() {
-    const masts = [], wires = [];
-    for (const t of this.tracks) {
-      if (!t.hs) continue;
+    const masts = [], mid = [], wires = [], hs = this.tracks.filter(t => t.hs), B = hs[1];
+    for (const t of hs) {
       const P = t.p; let next = 0;
       for (let k = 0; k < P.length - 1; k++) {
         if (t.f[k] === 't') continue;
         const [ax, az, ay] = P[k], [bx, bz, by] = P[k + 1], zig = (Math.floor(t.acc[k] / 60) % 2 ? 0.2 : -0.2);
         wires.push(ax, ay + 5.3, az, bx, by + 5.3, bz, ax, ay + 6.6, az, bx, by + 6.6, bz);
-        if (t.acc[k] >= next) { next = t.acc[k] + 60; masts.push([ax + t.nrm[k][0] * 3.4, ay - 0.6, az + t.nrm[k][1] * 3.4, Math.atan2(t.nrm[k][0], t.nrm[k][1]), zig]); }
+        if (t.acc[k] >= next) {
+          next = t.acc[k] + 60;
+          // vía doble: un solo mástil en la entrevía con un brazo a cada lado (así ningún tren lo atraviesa)
+          if (B && t !== B) { const q = B.p[nearestIdx(B, ax, az)], sp = (q[0] - ax) * t.nrm[k][0] + (q[1] - az) * t.nrm[k][1]; if (Math.abs(sp) > 3.5 && Math.abs(sp) < 8) { mid.push([ax + t.nrm[k][0] * sp / 2, Math.min(ay, q[2]) - 0.6, az + t.nrm[k][1] * sp / 2, Math.atan2(t.nrm[k][0], t.nrm[k][1]), Math.abs(sp) / 2]); continue; } }
+          if (t === B && Math.abs((A0 => { const q = A0.p[nearestIdx(A0, ax, az)]; return (q[0] - ax) * t.nrm[k][0] + (q[1] - az) * t.nrm[k][1]; })(hs[0])) < 8) continue;
+          masts.push([ax + t.nrm[k][0] * 3.4, ay - 0.6, az + t.nrm[k][1] * 3.4, Math.atan2(t.nrm[k][0], t.nrm[k][1]), zig]);
+        }
       }
     }
     if (masts.length) {
@@ -155,6 +213,14 @@ export class Rail {
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
       masts.forEach(([x, y, z, r], i) => { q.setFromAxisAngle(up, r); m.compose(new THREE.Vector3(x, y, z), q, one); im.setMatrixAt(i, m); });
       im.castShadow = true; this.group.add(im);
+    }
+    if (mid.length) { // mástil central: brazos de 2,35 m (media entrevía típica) a cada lado, escalados a la entrevía real
+      const pole = new THREE.BoxGeometry(0.3, 7.8, 0.3); pole.translate(0, 3.9, 0);
+      const arm = new THREE.BoxGeometry(0.1, 0.1, 2); arm.translate(0, 6.6, 0);
+      const im = new THREE.InstancedMesh(pole, new THREE.MeshStandardMaterial({ color: 0x8c8f92, metalness: 0.6, roughness: 0.5 }), mid.length), ia = new THREE.InstancedMesh(arm, im.material, mid.length);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+      mid.forEach(([x, y, z, r, h], i) => { q.setFromAxisAngle(up, r); m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m); m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, h + 0.1)); ia.setMatrixAt(i, m); });
+      im.castShadow = ia.castShadow = true; this.group.add(im, ia);
     }
     if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); this.group.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x3a3a3a }))); }
   }
@@ -228,7 +294,8 @@ export class Rail {
     this.near = near; this.approach = -nearV; // >0 si viene hacia ti
   }
 }
-function nearestIdx(T, x, z) { let b = 0, bd = Infinity; for (let k = 0; k < T.p.length; k += 4) { const d = (T.p[k][0] - x) ** 2 + (T.p[k][1] - z) ** 2; if (d < bd) { bd = d; b = k; } } return b; }
+function nearestIdx(T, x, z) { let b = 0, bd = Infinity; for (let k = 0; k < T.p.length; k += 4) { const d = (T.p[k][0] - x) ** 2 + (T.p[k][1] - z) ** 2; if (d < bd) { bd = d; b = k; } }
+  for (let k = Math.max(0, b - 4); k <= Math.min(T.p.length - 1, b + 4); k++) { const d = (T.p[k][0] - x) ** 2 + (T.p[k][1] - z) ** 2; if (d < bd) { bd = d; b = k; } } return b; }
 function mergeGeos(list) {
   const pos = [], nor = [], idx = []; let o = 0;
   for (let g of list) { g = g.index ? g : g; const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); } for (const i of g.index.array) idx.push(i + o); o += p.count; }
