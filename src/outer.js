@@ -134,7 +134,7 @@ export class Outer {
     this.loadingDetail = true;
     new THREE.TextureLoader().load(this.base + best.file, t => {
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.loadingDetail = false;
-      const u = this.terrainMat.userData; if (!u.tC) { t.dispose(); this.curDetail = null; return; } // aún sin compilar: se reintenta
+      const u = this.terrainMat.userData; if (!u.tC) { u.tC = { value: this.ortho }; u.cB = { value: new THREE.Vector4(9e5, 9e5, 9e5 + 1, 9e5 + 1) }; } // aún sin compilar: el shader cogerá estos
       const old = this.curDetail && u.tC.value; u.tC.value = t; u.cB.value.set(...best.bounds);
       const mu = this.mainMat?.userData; if (mu?.tV) { mu.tV.value = t; mu.vB.value.set(...best.bounds); } // también en el mapa del pueblo (Villanueva queda dentro)
       if (old && old !== this.ortho) old.dispose(); this.curDetail = best;
