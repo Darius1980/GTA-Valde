@@ -3,6 +3,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
 import { makeTextures } from './textures.js';
 import { Plane, flattenAirfield, buildAirfield, onAirfield } from './plane.js';
+import { PhotoMode } from './photo.js';
 import { applyRail, fitRailBridges, Rail, TrainSound } from './rail.js';
 import { Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
 import { Animals } from './animals.js';
@@ -257,6 +258,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const radio = new Radio(base, (a, b) => missions.toast(a, b));
   const ambient = new Ambient(engine), planeSound = new PlaneSound(engine); ambient.loadSamples(base);
   const trainSound = rail ? new TrainSound(engine, ambient) : null;
+  const photo = new PhotoMode({ renderer, scene, camera, toast, engine, isMobile }); // modo foto (C, 📷 o cruceta ↑)
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
   const interiors = new Interiors({ scene, world, data, center, tex, bellTower });
   const offerEl = document.getElementById('offer'), offerUI = { id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
@@ -332,7 +334,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else if (fps < 30 && renderer.shadowMap.enabled && prScale <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
     }
     const look = input.consumeLook();
-    const fpFoot = fp && !driving && !flying;
+    if (input.wasPressed('KeyC', 'pad:up') || photo.wantToggle) { photo.wantToggle = false; photo.toggle(player, camState, driving || flying ? 'Bájate del vehículo para sacar la cámara' : null); }
+    if (photo.active) { photo.handle(input, dt); look.dx /= photo.zoom; look.dy /= photo.zoom; }
+    const fpFoot = (fp || photo.view) && !driving && !flying;
     camState.yaw -= look.dx * 0.0035; camState.pitch = THREE.MathUtils.clamp(camState.pitch + look.dy * 0.0025, fpFoot ? -1.3 : -0.25, fpFoot ? 1.3 : 1.2);
     // vista en primera persona (V, el botón 👁 o el stick derecho pulsado): en coche y avioneta se mira desde el asiento
     if (input.wasPressed('KeyV', 'btn:view')) setView(!fp);
@@ -384,7 +388,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (flying.update(dt, input, toast) === 'crash') { flying.engine = false; player.exitCar(flying); player.pos.set(airfield.exit.x, terrain.height(airfield.exit.x, airfield.exit.z), airfield.exit.z); flying = null; sound('fail'); }
       else player.pos.copy(flying.pos);
     }
-    else if (driving) driving.update(dt, input, camState.yaw); else player.update(dt, input, camState.yaw);
+    else if (driving) driving.update(dt, input, camState.yaw); else { player.update(dt, photo.active ? photo.still : input, camState.yaw); if (photo.active) photo.pose(player, camState); }
     molinos.update(dt, dayNight.n, camera);
     if (!flying) plane?.update(0, null); // la hélice y la postura cuando está aparcada
     for (const c of cars) if (c !== driving && !c.police) {
@@ -459,7 +463,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
       }
     }
-    if (shake > 0.01) { camera.position.x += (Math.random() - 0.5) * shake * 0.6; camera.position.y += (Math.random() - 0.5) * shake * 0.6; shake *= Math.exp(-dt * 4); }
+    if (photo.view) photo.applyCamera(camera, player, camState, tmp);
+    if (shake > 0.01 && !photo.view) { camera.position.x += (Math.random() - 0.5) * shake * 0.6; camera.position.y += (Math.random() - 0.5) * shake * 0.6; shake *= Math.exp(-dt * 4); }
     const fc = window.__game?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.look); }
     sky.position.copy(camera.position); // el cielo va con la cámara (el mapa mide 20 km)
 
@@ -575,7 +580,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
     if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...interiors.flags, ...(plane ? [[plane.f.park.x, plane.f.park.z, 'air']] : [])], target: race.target || jobs.target || missions.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
-    camera.fov += (((fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
+    if (!photo.view) camera.fov += (((fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving && gearBtn.dataset.g !== String(driving.gear)) { gearBtn.dataset.g = driving.gear; gearBtn.textContent = driving.gear === 1 ? 'C' : 'L'; }
     const modeTxt = flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving ? `${driving.gear === 1 ? 'Corta' : 'Larga'} · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : 'A pie';
     if (hud.mode.innerHTML !== modeTxt) hud.mode.innerHTML = modeTxt;
@@ -593,7 +598,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     document.body.classList.toggle('driving', !!driving || !!flying);
     input.driving = !!driving;
     input.endFrame();
+    if (photo.view) renderer.toneMappingExposure *= photo.expMul;
     renderer.render(scene, camera);
+    if (photo.pending) photo.capture();
   }
   // un fallo en un fotograma no puede parar el juego: se apunta y se sigue con el siguiente
   // primera / tercera persona (se recuerda)
@@ -783,7 +790,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { rail, region, regionTraffic, plane, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
+  window.__game = { photo, rail, region, regionTraffic, plane, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

@@ -19,7 +19,7 @@ jobs:
       # el juego dentro de una app de Android (Capacitor): todo va dentro, funciona sin internet salvo la radio
       - run: |
           mkdir apk && cd apk && npm init -y >/dev/null
-          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7 @capacitor/filesystem@7
           cp -r ../dist www
           echo '{"appId":"es.valde.gta","appName":"GTA Valde","webDir":"www","loggingBehavior":"none","android":{"allowMixedContent":true,"webContentsDebuggingEnabled":false}}' > capacitor.config.json
           npx cap add android

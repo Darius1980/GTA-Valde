@@ -81,7 +81,7 @@ export class Input {
     addEventListener('touchmove', e => {
       for (const t of e.changedTouches) {
         if (t.identifier === stickId) this.#stickMove(t, sx, sy, R, knob);
-        else if (t.identifier === lookId) { this.look.dx += (t.clientX - lx) * 1.6; this.look.dy += (t.clientY - ly) * 1.6; lx = t.clientX; ly = t.clientY; }
+        else if (t.identifier === lookId && !this.lookBlock) { this.look.dx += (t.clientX - lx) * 1.6; this.look.dy += (t.clientY - ly) * 1.6; lx = t.clientX; ly = t.clientY; }
       }
       if (!e.target.closest?.('#maps, #radio')) e.preventDefault(); // la lista de pueblos de salida sí se desplaza con el dedo
     }, { passive: false });
