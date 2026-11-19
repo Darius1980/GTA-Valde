@@ -268,8 +268,9 @@ export class Rail {
     out.h = Math.atan2(q[0] - p[0], q[1] - p[1]); out.pitch = Math.atan2(q[2] - p[2], a[hi] - a[lo] || 1);
     return out;
   }
-  update(dt, hour, focus, night = 0) {
+  update(dt, hour, focus, night = 0, cars = null, skip = null) {
     if (!this.lines) return;
+    this.carHits = [];
     // salidas: vía 0 a las horas pares, vía 1 a las impares (cada dos horas en cada sentido)
     for (const T of this.lines) {
       const slot = Math.floor((hour - T.offset + 24) / 2);
@@ -290,6 +291,14 @@ export class Rail {
         const d = Math.hypot(o.x - focus.x, o.z - focus.z);
         if (d < near) { near = d; nearV = ((o.x - focus.x) * Math.sin(c.rotation.y) + (o.z - focus.z) * Math.cos(c.rotation.y)) / (d || 1); }
         if (d < 2.6 && Math.abs(o.y - focus.y) < 3) this.hit = { x: o.x, z: o.z, h: c.rotation.y };
+        // coches sin nadie dentro (aparcados o del tráfico) que están en la vía: el tren se los lleva por delante
+        if (cars && d < 400) { const sh = Math.sin(c.rotation.y), ch = Math.cos(c.rotation.y);
+          for (const car of cars) {
+            if (car === skip || car.trainHit > 0 || !car.mesh.visible) continue;
+            const dx = car.pos.x - o.x, dz = car.pos.z - o.z; if (dx * dx + dz * dz > 400) continue;
+            const along = dx * sh + dz * ch, lat = dx * ch - dz * sh;
+            if (Math.abs(along) < 13 && Math.abs(lat) < 1.7 + 1.1 * (car.s || 1) && Math.abs(car.pos.y - o.y) < 3) { car.trainHit = 3; this.carHits.push({ car, h: c.rotation.y, side: Math.sign(lat) || 1 }); }
+          } }
       });
     }
     this.near = near; this.approach = -nearV; // >0 si viene hacia ti

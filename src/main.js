@@ -520,8 +520,15 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     camera.getWorldDirection(_lisDir); { const l = Math.hypot(_lisDir.x, _lisDir.z) || 1; _lis.x = camera.position.x; _lis.z = camera.position.z; _lis.fx = _lisDir.x / l; _lis.fz = _lisDir.z / l; }
     ambient.update(dt, { lis: _lis, animals, cabin: driving || flying ? 1 : 0, day: 1 - dayNight.n, night: dayNight.n, rain: interiors.inside ? 0 : weather.cur.rain, wind: interiors.inside ? 0 : Math.max(weather.cur.snow, weather.cur.fog * 0.5), siren: police.siren, music: plaza.musicLevel, inside: !!interiors.inside , hour: dayNight.hour, open: !!outer && Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 500 && !(region?.villageAt(target.x, target.z, 450)), edge: Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 250 });
     if (rail) { // el AVE: sale cada dos horas en cada sentido
-      rail.update(dt, dayNight.hour, target, dayNight.n); trainSound.update(rail, driving || flying ? 1 : 0);
+      rail.update(dt, dayNight.hour, target, dayNight.n, cars, driving); trainSound.update(rail, driving || flying ? 1 : 0);
       railHitCd -= dt;
+      for (const c of cars) if (c.trainHit > 0) c.trainHit -= dt;
+      for (const { car: c, h, side } of rail.carHits) { // coche vacío arrollado: sale despedido a un lado y queda destrozado
+        const px = c.pos.x + Math.cos(h) * side * 7, pz = c.pos.z - Math.sin(h) * side * 7;
+        c.health = 0; c.speed = 0; c.pos.x = px; c.pos.z = pz; c.pos.y = terrain.height(px, pz, c.pos.y + 1); c.heading += (Math.random() - 0.5) * 2.5;
+        const dd = Math.hypot(px - target.x, pz - target.z);
+        if (dd < 120) { engine.boom?.(dd * 2); shake = Math.max(shake, Math.max(0, 0.6 - dd / 150)); if (dd < 60) toast('🚄 ¡El tren se ha llevado un coche!', 'Un coche se había quedado en la vía'); }
+      }
       if (rail.hit && !flying && railHitCd <= 0) {
         railHitCd = 3; // un solo golpe: luego ya vas por los aires
         const h = rail.hit, side = Math.sign((target.x - h.x) * Math.cos(h.h) - (target.z - h.z) * Math.sin(h.h)) || 1;
