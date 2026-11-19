@@ -168,3 +168,10 @@ body.touch.pad #touch { display: none; } /* con mando no hacen falta los control
 #paused .binds button { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; font-size: 13px; }
 #paused .binds em { font-style: normal; font-weight: 800; color: #f5c542; }
 #viewb { display: inline-block; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+/* móvil en vertical: los botones de arriba (foto, vista, radio, tiempo, hora) y el dinero van debajo del minimapa
+   para no tapar el nombre del pueblo ni el texto de la misión */
+@media (max-aspect-ratio: 1/1) {
+  body.touch #hud { right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 118px); max-width: 150px; }
+  body.touch #hud .toprow { flex-wrap: wrap; row-gap: 4px; }
+  body.touch #place { max-width: calc(100vw - 150px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

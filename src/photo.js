@@ -8,7 +8,8 @@ const FILTERS = [['Normal', 'none'], ['Blanco y negro', 'grayscale(1) contrast(1
 const ZMIN = 1, ZMAX = 10, BASE_FOV = 60, RAISE = 0.45; // segundos que tarda en llevarse la cámara a la cara
 
 const CSS = `
-body.photo #hud, body.photo #minimap, body.photo #mission, body.photo #touch, body.photo #place, body.photo #help, body.photo #offer, body.photo #fps { display: none !important; }
+body.photo #hud, body.photo #minimap, body.photo #mission, body.photo #touch, body.photo #place, body.photo #help, body.photo #offer, body.photo #fps,
+body.photo #radio, body.photo #pausebtn, body.photo #fs, body.photo #paused { display: none !important; }
 #photo { position: fixed; inset: 0; z-index: 6; pointer-events: none; display: none; font: 600 13px system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; }
 #photo.on { display: block; }
 #photo .mask { position: absolute; background: #000000b8; transition: all .2s; }
@@ -37,6 +38,7 @@ body.touch #photo .keys { display: none; }
 #photo .zoom { position: absolute; right: max(22px, env(safe-area-inset-right)); top: calc(50% + 52px); bottom: max(70px, calc(env(safe-area-inset-bottom) + 60px)); width: 66px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: auto; }
 #photo .zoom button { width: 46px; height: 38px; }
 #photo .zoom input { flex: 1; writing-mode: vertical-lr; direction: rtl; width: 30px; min-height: 60px; accent-color: #f5c542; touch-action: none; }
+@media (max-height: 560px) { #photo .bar { display: grid; grid-template-columns: repeat(2, auto); gap: 6px; } }
 #photo .exit { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); }
 #photo .thumb { position: absolute; right: max(18px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 74px; height: 54px; border-radius: 8px; border: 2px solid #fff; background: #000 center / cover no-repeat; pointer-events: auto; display: none; cursor: pointer; }
 #photo .thumb.on { display: block; }

@@ -12,7 +12,7 @@ import { Car } from './car.js';
 import { Minimap, EngineSound, BigMap } from './hud.js';
 import { DayNight } from './daynight.js';
 import { RoadNet, Driver, Walker } from './traffic.js';
-import { Missions, deliveryPoints } from './missions.js';
+import { Missions, deliveryPoints, MARK_LAYER } from './missions.js';
 import { Race } from './race.js';
 import { Police } from './police.js';
 import { Weather, weatherize } from './weather.js';
@@ -48,6 +48,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 4000);
+camera.layers.enable(MARK_LAYER); // columnas de misiones/carreras/tiendas (ocultas en modo foto)
 scene.fog = new THREE.Fog(0xc9d6e2, 250, 1600);
 
 // Cielo y sol (tarde de verano en la meseta)
@@ -464,6 +465,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       }
     }
     if (photo.view) photo.applyCamera(camera, player, camState, tmp);
+    if (photo.active) camera.layers.disable(MARK_LAYER); else camera.layers.enable(MARK_LAYER);
     if (shake > 0.01 && !photo.view) { camera.position.x += (Math.random() - 0.5) * shake * 0.6; camera.position.y += (Math.random() - 0.5) * shake * 0.6; shake *= Math.exp(-dt * 4); }
     const fc = window.__game?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.look); }
     sky.position.copy(camera.position); // el cielo va con la cámara (el mapa mide 20 km)

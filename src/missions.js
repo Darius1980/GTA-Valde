@@ -1,12 +1,14 @@
 // Misiones de reparto: recoge el pan en la plaza y llévalo a las casas antes de que se acabe el tiempo.
 import * as THREE from 'three';
 
+export const MARK_LAYER = 3;
 export function beam(color, tall = false) {
   const g = new THREE.Group(), H = tall ? 30 : 14;
   const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
   const col = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, H, 20, 1, true), mat); col.position.y = H / 2; g.add(col);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.9, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.15; g.add(ring);
+  col.layers.set(MARK_LAYER); ring.layers.set(MARK_LAYER); // capa propia: el modo foto la oculta
   g.userData = { col, ring }; g.visible = false;
   return g;
 }
