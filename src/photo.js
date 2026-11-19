@@ -258,6 +258,15 @@ export class PhotoMode {
         this.toast('📷 Foto guardada', 'En el móvil: Documentos › GTA Valde › ' + name); return;
       } catch (e) { console.warn(e); if (auto) { this.toast('📷 Foto hecha', 'Toca la miniatura para guardarla'); return; } }
     }
+    // dentro de claude.ai el visor no deja descargar con <a download>: hay que pedirlo con la capacidad downloads
+    const dl = window.claude?.use ? await Promise.race([window.claude.use('downloads').catch(() => null), new Promise(r => setTimeout(() => r(null), 1500))]) : null;
+    if (dl) {
+      try {
+        await dl.save({ filename: name, data: blob });
+        this.toast('📷 Foto guardada', `${name} · ${this.sizeTxt(blob)} en Descargas`);
+      } catch (e) { this.toast('📷 Foto hecha', e?.code === 'declined' ? 'No guardada: toca la miniatura y Descargar' : 'Toca la miniatura para verla y guardarla'); }
+      return;
+    }
     try {
       const a = document.createElement('a'); a.href = this.lastUrl; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
       this.toast('📷 Foto guardada', `${name} · ${this.sizeTxt(blob)} en Descargas (toca la miniatura para verla)`);
