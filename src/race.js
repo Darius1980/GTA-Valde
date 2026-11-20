@@ -234,10 +234,12 @@ export class Race {
         if (record) { this.records[name] = this.time; this.onRecord?.(); }
         const rtxt = record ? ' · ¡nuevo récord!' : ` · récord ${old.toFixed(1)} s`;
         if (this.trial) {
+          this.onResult?.({ name, time: this.time, place: 1, trial: true });
           const prize = Math.round((record ? 60 : 10) * this.circuit.prize);
           return this.end(record ? '⏱️ ¡Nuevo récord!' : '⏱️ Contrarreloj terminada', `${this.time.toFixed(1)} s${rtxt} · +${prize} €`, true, prize);
         }
         const place = 1 + this.rivals.filter(r => r.ai.done).length, prize = Math.round([0, 150, 75, 30, 0][place] * this.circuit.prize);
+        this.onResult?.({ name, time: this.time, place, trial: false });
         return this.end(place === 1 ? '¡Has ganado la carrera!' : `Has llegado ${place}º`, `${this.time.toFixed(1)} s${rtxt}${prize ? ` · +${prize} €` : ''}`, true, prize);
       }
       this.placeCp();
