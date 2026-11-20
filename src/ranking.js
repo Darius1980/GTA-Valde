@@ -4,7 +4,7 @@
 const KEY = 'valde.stats';
 // servidor propio del ranking (ranking.php). Si el juego está en el mismo servidor se usa el de al lado;
 // desde GitHub Pages o la app de Android se usa esta dirección (vacía = sin ranking compartido)
-const RANK_URL = '';
+const RANK_URL = 'https://valdesantamaria.com/gta-valde/ranking.php';
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtT = (t) => t >= 60 ? `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}` : `${t.toFixed(1)} s`;
