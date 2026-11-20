@@ -2,6 +2,10 @@
 // Las estadísticas se guardan siempre en el navegador; dentro de claude.ai además se suben a la base de
 // datos del artifact (un documento por jugador en ranking/<id>) y desde ahí se lee el ranking de todos.
 const KEY = 'valde.stats';
+// servidor propio del ranking (ranking.php). Si el juego está en el mismo servidor se usa el de al lado;
+// desde GitHub Pages o la app de Android se usa esta dirección (vacía = sin ranking compartido)
+const RANK_URL = '';
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtT = (t) => t >= 60 ? `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}` : `${t.toFixed(1)} s`;
 const fmtE = (n) => `${Math.round(n).toLocaleString('es-ES')} €`;
@@ -12,7 +16,13 @@ export class Ranking {
     let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) {}
     this.s = Object.assign({ name: '', earned: 0, races: 0, wins: 0, podiums: 0, best: {} }, s && typeof s === 'object' ? s : {});
     this.db = null; this.uid = null; this.dirty = false; this.lastPush = 0; this.canWrite = true;
-    this.#connect();
+    const inClaude = !!window.claude?.use, web = /^https?:$/.test(location.protocol) && !/github\.io$/.test(location.hostname) && !window.Capacitor;
+    this.srv = inClaude ? null : RANK_URL || (web ? new URL('ranking.php', location.href).href : null);
+    if (this.srv) {
+      let c = null; try { c = JSON.parse(localStorage.getItem('valde.rid') || 'null'); } catch (_) {}
+      if (!c?.id || !c?.key) { c = { id: rid(), key: rid() + rid() }; try { localStorage.setItem('valde.rid', JSON.stringify(c)); } catch (_) {} }
+      this.cred = c; this.uid = c.id; if (this.s.name) setTimeout(() => this.push(true), 3000);
+    } else this.#connect();
   }
   get name() { return this.s.name; }
   async #connect() {
@@ -29,10 +39,17 @@ export class Ranking {
   #save() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch (_) {} this.dirty = true; }
   // sube mis datos (como mucho cada 20 s salvo que se fuerce)
   async push(force = false) {
-    if (!this.db || !this.uid || !this.canWrite || !this.s.name) return;
+    if (!(this.db || this.srv) || !this.uid || !this.canWrite || !this.s.name) return;
     const now = performance.now(); if (!force && (!this.dirty || now - this.lastPush < 20000)) return;
     this.lastPush = now; this.dirty = false;
     const { name, earned, races, wins, podiums, best } = this.s;
+    if (this.srv) {
+      try {
+        const r = await fetch(this.srv, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...this.cred, name, earned: Math.round(earned), races, wins, podiums, best }) });
+        if (r.status === 403 || r.status === 404) this.canWrite = false; else if (!r.ok) this.dirty = true;
+      } catch (_) { this.dirty = true; }
+      return;
+    }
     try { await this.db.doc('ranking/' + this.uid).set({ name: name.slice(0, 20), earned: Math.round(earned), races, wins, podiums, best, t: Date.now() }); }
     catch (e) { if (e?.code === 'invalid_argument') this.canWrite = false; else this.dirty = true; }
   }
@@ -76,7 +93,13 @@ export class Ranking {
     const list = box.querySelector('.rkl'), sel = box.querySelector('select');
     let rows = null, tab = 'earned', note = '';
     const me = { id: this.uid || 'yo', name: this.s.name || 'Tú', earned: this.s.earned, wins: this.s.wins, races: this.s.races, best: this.s.best };
-    if (this.db) {
+    if (this.srv) {
+      try {
+        const r = await fetch(this.srv, { cache: 'no-store' }); if (!r.ok) throw 0;
+        rows = ((await r.json()).players || []).filter(r => r && r.name);
+        if (!rows.some(r => r.id === me.id)) rows.push(me); else rows = rows.map(r => r.id === me.id ? me : r);
+      } catch (_) { rows = null; }
+    } else if (this.db) {
       try {
         const snap = await this.db.collection('ranking').limit(300).get();
         rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => r && r.name);
@@ -84,7 +107,7 @@ export class Ranking {
         if (!this.canWrite) note = 'Puedes ver el ranking, pero con tu acceso a esta página tus resultados no se suben.';
       } catch (_) { rows = null; }
     }
-    if (!rows) { rows = [me]; note = 'El ranking compartido solo funciona jugando dentro de claude.ai con la sesión iniciada. Aquí ves tus propios datos.'; }
+    if (!rows) { rows = [me]; note = this.srv ? 'No se ha podido conectar con el ranking. Aquí ves tus propios datos.' : 'Esta versión no tiene ranking compartido. Aquí ves tus propios datos.'; }
     const circuits = [...new Set(rows.flatMap(r => Object.keys(r.best || {})))].sort((a, b) => a.localeCompare(b, 'es'));
     sel.innerHTML = circuits.map(c => `<option>${esc(c)}</option>`).join('');
     const draw = () => {
