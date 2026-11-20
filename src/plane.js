@@ -232,7 +232,7 @@ export class Plane {
   }
   update(dt, input, toast) {
     const T = this.world.terrain, c = this.#controls(input);
-    const VR = 24, STALL = 17, MAXV = 62;
+    const VR = 24, STALL = 17, MAXV = 84; // hasta unos 300 km/h
     // palanca de gas: sube y baja mientras se mantiene; si se suelta se queda donde está
     this.throttle = THREE.MathUtils.clamp(this.throttle + (c.up * 0.55 - c.down * 0.8) * dt, 0, 1);
     if (this.onGround) {
@@ -258,7 +258,7 @@ export class Plane {
       this.pitch += (tp - this.pitch) * Math.min(1, dt * 1.6);
       this.roll += (c.x * 0.65 - this.roll) * Math.min(1, dt * 2);
       this.heading -= Math.tan(this.roll) * 9.8 / Math.max(15, this.speed) * dt * 1.4;
-      this.speed += (this.throttle * 9 - 0.0028 * this.speed * this.speed - 9.8 * Math.sin(this.pitch)) * dt;
+      this.speed += (this.throttle * 9 - 0.0012 * this.speed * this.speed - 9.8 * Math.sin(this.pitch)) * dt;
       this.speed = THREE.MathUtils.clamp(this.speed, 5, MAXV);
       const lift = Math.min(1, this.speed / 30);
       const vyT = Math.sin(this.pitch) * this.speed - (1 - lift) * 6;

@@ -12,7 +12,7 @@ import { Car } from './car.js';
 import { Minimap, EngineSound, BigMap } from './hud.js';
 import { DayNight } from './daynight.js';
 import { RoadNet, Driver, Walker } from './traffic.js';
-import { Missions, deliveryPoints, MARK_LAYER } from './missions.js';
+import { Missions, deliveryPoints, MARK_LAYER, beam } from './missions.js';
 import { Race } from './race.js';
 import { Police } from './police.js';
 import { Weather, weatherize } from './weather.js';
@@ -20,7 +20,7 @@ import { Ambient, PlaneSound } from './sound.js';
 import { Radio } from './radio.js';
 import { makeCabin } from './models.js';
 import { loadSave, writeSave } from './save.js';
-import { Shops, findShopSites } from './shops.js';
+import { Shops, findShopSites, findVillageGas } from './shops.js';
 import { Jobs } from './jobs.js';
 import { Plaza } from './fiesta.js';
 import { Interiors } from './interiors.js';
@@ -251,10 +251,17 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   if (saved?.weather) weather.set(saved.weather);
   const shops = new Shops({ scene, world, data, center, colliders, spawnVehicle, wallet: missions, toast, sound, sites, owned: (saved?.owned || []).map(v => v.kind) });
   const jobs = new Jobs({ scene, world, data, center, drops: deliveryPoints(data), ui, toast, sound, wallet: missions, personScale: world.personScale });
+  // gasolineras en los pueblos de alrededor para poder repostar en ruta
+  if (outer) for (const b of findVillageGas(outer.places.filter(p => p.kind === 'village' || p.kind === 'town' || p.kind === 'hamlet'), outer.data.roads, outer.data.groups, shops.gasAt ? [shops.gasAt] : [])) shops.addGas(b, b.name);
   jobs.extraDest = [shops.gasAt, jobs.farm].filter(Boolean); jobs.region = region;
   const negocios = new Negocios(plano?.negocios, { terrain, roads: data.roads.filter(r => r.k !== 'path'), region }); scene.add(negocios.group); jobs.addNegocios(negocios.list); // negocios del plano: letrero y misiones
   const police = new Police({ scene, world, net, cars, scale: data.carScale || 1, isMobile, ui: { wanted: document.getElementById('wanted') }, toast, sound, wallet: missions });
   world.onHit = (w, c) => { if (c === driving) police.report('atropello'); };
+  // exceso de velocidad en el casco de cualquier pueblo, no solo Valde
+  police.region = region;
+  // ¿fuera del casco de Valde? (alguno de los puntos a más de 350 m de la plaza)
+  police.far = (...pts) => { for (let i = 0; i < pts.length; i += 2) if (Math.hypot(pts[i] - center[0], pts[i + 1] - center[1]) > 350) return true; return false; };
+  police.inTown = (x, z) => { if (Math.hypot(x - center[0], z - center[1]) < 260) return true; const v = region?.villageAt(x, z, 260); return !!v && Math.hypot(v.c[0] - x, v.c[1] - z) < (v.big ? 220 : 140); };
   const _lisDir = new THREE.Vector3(), _lis = { x: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
   const radio = new Radio(base, (a, b) => missions.toast(a, b));
   const ambient = new Ambient(engine), planeSound = new PlaneSound(engine); ambient.loadSamples(base);
@@ -383,7 +390,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     radio.setDriving(!!driving || !!flying); // también suena en la avioneta
     if ((driving || flying) && input.wasPressed('pad:left', 'pad:right')) radio.step(input.wasPressed('pad:right') ? 1 : -1); // cruceta del mando: emisora anterior / siguiente
     if (input.wasPressed('KeyR', 'btn:radio')) { if (driving || flying) radio.toggle(); else toast('📻 Radio', 'Súbete a un coche o a la avioneta para poner la radio'); }
-    if (driving && input.wasPressed('KeyQ', 'btn:gear')) driving.gear = driving.gear === 1 ? 2 : 1;
+    if (driving && input.wasPressed('KeyQ', 'btn:gear')) driving.gear = driving.gear % 3 + 1;
     world.obstacles = driving ? [...cars, ...walkers] : [...cars, ...walkers, player];
     if (flying) {
       if (flying.update(dt, input, toast) === 'crash') { flying.engine = false; player.exitCar(flying); player.pos.set(airfield.exit.x, terrain.height(airfield.exit.x, airfield.exit.z), airfield.exit.z); flying = null; sound('fail'); }
@@ -580,11 +587,30 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else if (rt) { let cut = 0; for (let i = 0; i < Math.min(rt.length, 30); i++) if (Math.hypot(rt[i][0] - target.x, rt[i][1] - target.z) < 30) cut = i; if (cut) rt.splice(0, cut); }
       if (waypoint && !flying) rerouteIfOff(waypoint, 'route', region, target.x, target.z, w.at, toast);
     }
+    // flecha guía y pilar del destino
+    {
+      const g = race.target ? [race.target, null, 0x3aa0e2] : jobs.target && jobs.active ? [jobs.target, jobs.route, 0x47d16c] : missions.state === 'deliver' && missions.target ? [missions.target, null, 0x47d16c] : waypoint ? [waypoint.at, waypoint.route, 0xd64fd8] : null;
+      guide.visible = !!g && !photo.active && !interiors.inside;
+      if (guide.visible) {
+        const [ax, az] = guideAim(g[1], g[0], target.x, target.z);
+        guide.material.color.copy(_gc.setHex(g[2]));
+        // delante del jugador (en la dirección de la cámara), cerca del suelo, para verla desde arriba sin tapar al muñeco
+        const fx = target.x - camera.position.x, fz = target.z - camera.position.z, fl = Math.hypot(fx, fz) || 1, off = flying ? 0 : driving ? 7 : 2.6;
+        const gx = target.x + fx / fl * off, gz = target.z + fz / fl * off;
+        guide.position.set(gx, (flying ? target.y + 6 : terrain.height(gx, gz, target.y + 1) + (driving ? 1.1 : 0.5)) + Math.sin(performance.now() / 300) * 0.1, gz);
+        // apunta al destino y se inclina hacia la cámara para que no se vea de canto
+        guide.quaternion.setFromAxisAngle(_gUp, Math.atan2(ax - target.x, az - target.z));
+        if (!flying) guide.quaternion.premultiply(_gq.setFromAxisAngle(_gAx.set(fz / fl, 0, -fx / fl), -0.5));
+        guide.scale.setScalar(flying ? 3 : driving ? 1.1 : 0.7);
+      }
+      wayPillar.visible = !!waypoint && !photo.active;
+      if (waypoint && (wayPillar.userData.at !== waypoint.at)) { wayPillar.userData.at = waypoint.at; wayPillar.position.set(waypoint.at[0], terrain.height(waypoint.at[0], waypoint.at[1]), waypoint.at[1]); }
+    }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
     if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...interiors.flags, ...(plane ? [[plane.f.park.x, plane.f.park.z, 'air']] : [])], target: race.target || jobs.target || missions.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
     if (!photo.view) camera.fov += (((fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
-    if (driving && gearBtn.dataset.g !== String(driving.gear)) { gearBtn.dataset.g = driving.gear; gearBtn.textContent = driving.gear === 1 ? 'C' : 'L'; }
-    const modeTxt = flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving ? `${driving.gear === 1 ? 'Corta' : 'Larga'} · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : 'A pie';
+    if (driving && gearBtn.dataset.g !== String(driving.gear)) { gearBtn.dataset.g = driving.gear; gearBtn.textContent = String(driving.gear); }
+    const modeTxt = flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving ? `${driving.gear}ª · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : 'A pie';
     if (hud.mode.innerHTML !== modeTxt) hud.mode.innerHTML = modeTxt;
     if ((frameNo & 15) === 0) { const w = weather.info.icon; if (wxEl.textContent !== w) wxEl.textContent = w; }
     if ((frameNo & 15) === 0) clockEl.textContent = (dayNight.n > 0.5 ? '🌙 ' : '') + dayNight.clock;
@@ -673,6 +699,23 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
   }
   let waypoint = null; // destino marcado en el mapa grande: punto morado y ruta por carretera en el minimapa
+  // pilar luminoso en el destino marcado (se ve desde lejos) y flecha sobre el jugador hacia donde hay que ir
+  const wayPillar = beam(0xd64fd8, true); wayPillar.scale.set(3, 10, 3); scene.add(wayPillar);
+  const guide = (() => {
+    const sh = new THREE.Shape(); sh.moveTo(0, 1.1); sh.lineTo(0.85, -0.2); sh.lineTo(0.3, -0.2); sh.lineTo(0.3, -0.9); sh.lineTo(-0.3, -0.9); sh.lineTo(-0.3, -0.2); sh.lineTo(-0.85, -0.2); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.18, bevelEnabled: false }); geo.rotateX(Math.PI / 2); // punta hacia +z
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xd64fd8, transparent: true, opacity: 0.85, fog: false }));
+    m.layers.set(MARK_LAYER); m.visible = false; scene.add(m); return m;
+  })();
+  const _gc = new THREE.Color(), _gq = new THREE.Quaternion(), _gUp = new THREE.Vector3(0, 1, 0), _gAx = new THREE.Vector3();
+  // punto hacia el que apuntar: unos 40 m más adelante por la ruta, o directo al objetivo si no hay ruta
+  const guideAim = (route, at, x, z) => {
+    if (route?.length > 1) {
+      let bi = 0, bd = Infinity; for (let i = 0; i < Math.min(route.length, 60); i++) { const d = Math.hypot(route[i][0] - x, route[i][1] - z); if (d < bd) { bd = d; bi = i; } }
+      for (let i = bi; i < route.length; i++) if (Math.hypot(route[i][0] - x, route[i][1] - z) > 40) return route[i];
+    }
+    return at;
+  };
   let errs = 0, paused = false, mapState = null, rafDt = 1 / 60, lastTs = 0, fpsToggle = null; const perf = { t: -3, n: 0 }; // los primeros segundos (carga) no cuentan
   // menú de pausa: mapa grande (se arrastra y se acerca) y opciones
   const pauseEl = document.createElement('div'); pauseEl.id = 'paused';
@@ -688,7 +731,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     const p = mapState; if (!p) return;
     if (waypoint && Math.hypot(waypoint.at[0] - x, waypoint.at[1] - z) * bigmap.k < 30) { waypoint = null; bigmap.way = null; bigmap.draw(); toast('📍 Destino quitado', ''); return; }
     const r = region?.route([p.px, p.pz], [x, z]);
-    waypoint = { at: [x, z], route: r && r.length > 1 ? [...r, [x, z]] : null }; bigmap.way = waypoint.at; bigmap.draw();
+    waypoint = { at: [x, z], route: r && r.length > 1 ? [...r, [x, z]] : null }; bigmap.way = waypoint.at; p.route = race.route || jobs.route || waypoint.route; bigmap.draw();
     toast('📍 Destino marcado', `${(Math.hypot(x - p.px, z - p.pz) / 1000).toFixed(1).replace('.', ',')} km en línea recta · toca el punto otra vez para quitarlo`);
   };
   const setPause = (p) => {

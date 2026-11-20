@@ -54,22 +54,7 @@ export class Shops {
     this.places = [];
     // --- gasolinera junto a la nacional (o la carretera de entrada)
     sites = sites || findShopSites(data, center, colliders);
-    if (sites.gas) {
-      const b = sites.gas, g = new THREE.Group(); g.position.set(b.x, T.height(b.x, b.z), b.z); g.rotation.y = b.h;
-      const white = mat(0xf2f2f0, 0.6), red = mat(0xc8261e, 0.5), gray = mat(0x7d8288, 0.5, 0.4);
-      boxAt(g, 7, 0.35, 11, white, 0, 4.6, 0); boxAt(g, 7.1, 0.25, 11.1, red, 0, 4.35, 0);
-      for (const [x, z] of [[-3, -4.5], [3, -4.5], [-3, 4.5], [3, 4.5]]) { boxAt(g, 0.3, 4.4, 0.3, white, x, 2.2, z); }
-      for (const z of [-2, 2]) { boxAt(g, 0.7, 1.6, 0.5, gray, 0, 0.8, z); boxAt(g, 0.5, 0.3, 0.52, mat(0x103020, 0.2), 0, 1.3, z); }
-      const pole = boxAt(g, 0.25, 6, 0.25, gray, -4.5, 3, 6); const s = sign('⛽ GASOLINERA', '#c8261e', '#ffffff', 3, 0.8); s.position.set(-4.5, 5.6, 6); s.rotation.y = Math.PI / 2; g.add(s);
-      scene.add(g);
-      for (const [x, z] of [[-3, -4.5], [3, -4.5], [-3, 4.5], [3, 4.5], [0, -2], [0, 2]]) {
-        const wx = b.x + Math.cos(b.h) * x + Math.sin(b.h) * z, wz = b.z - Math.sin(b.h) * x + Math.cos(b.h) * z;
-        colliders.addSegment(wx - 0.25, wz, wx + 0.25, wz, 'wall');
-      }
-      const mx = b.x + Math.cos(b.h) * 2, mz = b.z - Math.sin(b.h) * 2;
-      this.places.push({ kind: 'gas', name: 'Gasolinera', x: mx, z: mz, marker: this.#marker(0xff8c1a, mx, mz) });
-      this.gasAt = [mx, mz];
-    }
+    if (sites.gas) this.addGas(sites.gas);
     // --- concesionario a las afueras, con los vehículos a la venta
     this.forSale = [];
     if (sites.shop) {
@@ -96,6 +81,24 @@ export class Shops {
       this.places.push({ kind: 'shop', name: 'Concesionario', x: b.x, z: b.z, marker: null });
     }
     this.cool = 0;
+  }
+  // una gasolinera junto a la carretera (b: sitio con x, z, h)
+  addGas(b, name = 'Gasolinera') {
+    const T = this.world.terrain, scene = this.scene, colliders = this.world.colliders;
+    const g = new THREE.Group(); g.position.set(b.x, T.height(b.x, b.z), b.z); g.rotation.y = b.h;
+    const white = mat(0xf2f2f0, 0.6), red = mat(0xc8261e, 0.5), gray = mat(0x7d8288, 0.5, 0.4);
+    boxAt(g, 7, 0.35, 11, white, 0, 4.6, 0); boxAt(g, 7.1, 0.25, 11.1, red, 0, 4.35, 0);
+    for (const [x, z] of [[-3, -4.5], [3, -4.5], [-3, 4.5], [3, 4.5]]) { boxAt(g, 0.3, 4.4, 0.3, white, x, 2.2, z); }
+    for (const z of [-2, 2]) { boxAt(g, 0.7, 1.6, 0.5, gray, 0, 0.8, z); boxAt(g, 0.5, 0.3, 0.52, mat(0x103020, 0.2), 0, 1.3, z); }
+    const pole = boxAt(g, 0.25, 6, 0.25, gray, -4.5, 3, 6); const s = sign('⛽ GASOLINERA', '#c8261e', '#ffffff', 3, 0.8); s.position.set(-4.5, 5.6, 6); s.rotation.y = Math.PI / 2; g.add(s);
+    scene.add(g);
+    for (const [x, z] of [[-3, -4.5], [3, -4.5], [-3, 4.5], [3, 4.5], [0, -2], [0, 2]]) {
+      const wx = b.x + Math.cos(b.h) * x + Math.sin(b.h) * z, wz = b.z - Math.sin(b.h) * x + Math.cos(b.h) * z;
+      colliders.addSegment(wx - 0.25, wz, wx + 0.25, wz, 'wall');
+    }
+    const mx = b.x + Math.cos(b.h) * 2, mz = b.z - Math.sin(b.h) * 2;
+    this.places.push({ kind: 'gas', name, x: mx, z: mz, marker: this.#marker(0xff8c1a, mx, mz) });
+    this.gasAt = this.gasAt || [mx, mz];
   }
   #marker(color, x, z) {
     const m = beam(color); m.scale.set(0.9, 0.35, 0.9); m.position.set(x, this.world.terrain.height(x, z), z); m.visible = true; this.scene.add(m); return m;
@@ -136,4 +139,26 @@ export class Shops {
     }
     return hint;
   }
+}
+
+// gasolineras en los pueblos grandes de la comarca: junto a la carretera principal más cercana al centro, sin pisar casas
+export function findVillageGas(places, roads, groups, avoid = []) {
+  const MAIN = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified'], out = [];
+  const houses = []; for (const g of groups || []) for (const b of g.b || []) { const c = b.p[0]; houses.push(c); }
+  const freeAt = (x, z) => !houses.some(c => Math.abs(c[0] - x) < 16 && Math.abs(c[1] - z) < 16);
+  for (const pl of places) {
+    const [cx, cz] = pl.c; let best = null, bd = Infinity;
+    if (avoid.some(a => Math.hypot(a[0] - cx, a[1] - cz) < 2000)) continue;
+    for (const r of roads) if (MAIN.includes(r.k) && !r.bridge) for (let i = 0; i < r.p.length - 1; i++) {
+      const p = r.p[i], q = r.p[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 10) continue;
+      const d = Math.hypot(p[0] - cx, p[1] - cz); if (d < 60 || d > 900 || d >= bd) continue;
+      const dx = (q[0] - p[0]) / L, dz = (q[1] - p[1]) / L, off = (r.w || 6) / 2 + 8;
+      for (const side of [1, -1]) {
+        const x = p[0] + dx * 4 - dz * off * side, z = p[1] + dz * 4 + dx * off * side;
+        if (freeAt(x, z)) { bd = d; best = { x, z, h: Math.atan2(dx, dz), name: `Gasolinera de ${pl.name}` }; break; }
+      }
+    }
+    if (best) { out.push(best); avoid = [...avoid, [best.x, best.z]]; }
+  }
+  return out;
 }

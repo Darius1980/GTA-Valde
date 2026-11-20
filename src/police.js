@@ -55,8 +55,16 @@ class Pursuer {
     else if (dT > 35) {
       if (this.repath <= 0 || !this.path) {
         this.repath = 1.5;
-        const from = this.graph.nearest(c.pos.x, c.pos.z), to = this.graph.nearest(target.x, target.z);
-        this.path = from && to ? this.graph.path(from, to) : null; this.wp = 0;
+        const reg = this.region;
+        if (reg && this.far(c.pos.x, c.pos.z, target.x, target.z)) {
+          // fuera de Valde: camino por la red de carreteras de toda la comarca
+          if (reg.cache.size > 400) reg.cache.clear();
+          this.path = reg.route([c.pos.x, c.pos.z], [target.x, target.z]);
+        } else {
+          const from = this.graph.nearest(c.pos.x, c.pos.z), to = this.graph.nearest(target.x, target.z);
+          this.path = from && to ? this.graph.path(from, to) : null;
+        }
+        this.wp = 0;
       }
       if (this.path) {
         while (this.wp < this.path.length - 1 && Math.hypot(this.path[this.wp][0] - c.pos.x, this.path[this.wp][1] - c.pos.z) < 7) this.wp++;
@@ -71,7 +79,7 @@ class Pursuer {
     const close = dT < 5 && !leaving, slow = dT < 20 && !leaving, sharp = Math.abs(e) > 1.2 && c.speed > 7;
     a.y = close ? (c.speed > 1 ? -1 : 0) : slow ? (c.speed > 4 + dT * 0.3 ? -0.6 : 0.6) : sharp ? 0.2 : 1;
     this.brake = close && c.speed > 3;
-    c.gear = c.speed > 12.5 ? 2 : c.speed < 10 ? 1 : c.gear;
+    c.gear = c.speed > 27 ? 3 : c.speed > 12.5 ? (c.gear === 3 && c.speed > 24 ? 3 : 2) : c.speed < 10 ? 1 : c.gear;
   }
 }
 
@@ -98,6 +106,18 @@ export class Police {
   spawnUnit(target) {
     // aparece por una calle a 110-220 m, fuera de la vista inmediata
     let best = null;
+    if (this.region && this.far(target.x, target.z)) {
+      // en otro pueblo: sale de una calle de ese pueblo
+      const sp = this.region.spotsNear(target.x, target.z, 110, 230);
+      if (sp.length) {
+        const p = sp[Math.floor(Math.random() * sp.length)];
+        const c = new Car(this.world, 0xf4f4f2, 'police', this.scale);
+        c.place(p[0], p[1], Math.atan2(target.x - p[0], target.z - p[1]));
+        c.police = true; c.driver = true; c.pursuer = new Pursuer(c, this.graph); c.pursuer.region = this.region; c.pursuer.far = this.far; c.leaveT = 0;
+        this.scene.add(c.mesh); this.cars.push(c); this.units.push(c);
+        return;
+      }
+    }
     for (let k = 0; k < 60; k++) {
       const sp = this.net.randomSpot(), p = this.net.roads[sp.ri].p[sp.i], d = Math.hypot(p[0] - target.x, p[1] - target.z);
       if (d > 110 && d < 220) { best = { sp, p }; break; }
@@ -106,7 +126,7 @@ export class Police {
     const r = this.net.roads[best.sp.ri], q = r.p[Math.min(r.p.length - 1, best.sp.i + 1)];
     const c = new Car(this.world, 0xf4f4f2, 'police', this.scale);
     c.place(best.p[0], best.p[1], Math.atan2(q[0] - best.p[0], q[1] - best.p[1]));
-    c.police = true; c.driver = true; c.pursuer = new Pursuer(c, this.graph); c.leaveT = 0;
+    c.police = true; c.driver = true; c.pursuer = new Pursuer(c, this.graph); c.pursuer.region = this.region; c.pursuer.far = this.far; c.leaveT = 0;
     this.scene.add(c.mesh); this.cars.push(c); this.units.push(c);
   }
   removeUnit(c) {
@@ -117,7 +137,7 @@ export class Police {
   update(dt, target, driving, center, inside) {
     if (this.cool > 0) this.cool -= dt;
     // exceso de velocidad en el casco urbano (más de 60 km/h)
-    if (driving && Math.abs(driving.speed) > 16.7 && Math.hypot(target.x - center[0], target.z - center[1]) < 260) {
+    if (driving && Math.abs(driving.speed) > 16.7 && (this.inTown ? this.inTown(target.x, target.z) : Math.hypot(target.x - center[0], target.z - center[1]) < 260)) {
       this.speedT += dt; if (this.speedT > 2.5) { this.report('velocidad'); this.speedT = 0; }
     } else this.speedT = Math.max(0, this.speedT - dt);
 

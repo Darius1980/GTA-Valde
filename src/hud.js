@@ -166,7 +166,7 @@ export class EngineSound {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     // rpm según la marcha: la corta llega arriba a ~13,5 m/s y la larga a ~29 m/s
-    const v = Math.abs(speed), rpm = 0.2 + Math.min(1.05, v / (gear === 2 ? 29 : 13.5)) * 0.7 + Math.abs(throttle) * 0.06;
+    const v = Math.abs(speed), rpm = 0.2 + Math.min(1.05, v / ([13.5, 29, 58][gear - 1] || 13.5)) * 0.7 + Math.abs(throttle) * 0.06;
     const firing = (800 + Math.min(1, rpm - 0.2) * 5600) / 30; // explosiones por segundo: ralentí 800 rpm ≈ 27 Hz
     this.src.playbackRate.setTargetAtTime(firing / this.R0, t, 0.09);
     this.f.frequency.setTargetAtTime(380 + rpm * 900 + Math.abs(throttle) * 900, t, 0.08); // con gas, más bronco

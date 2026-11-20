@@ -17,12 +17,12 @@ function smokeTex() {
 // características de cada vehículo: tirón y velocidad punta (m/s) de cada marcha, círculos de choque,
 // radio, batalla, cuánto le frena la cuesta y autonomía (m con el depósito lleno)
 export const SPEC = {
-  sedan:   { g1: [5.5, 13.5], g2: [3.6, 29], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 1, range: 14000, name: 'Turismo' },
-  suv:     { g1: [5.2, 13.5], g2: [3.4, 28], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, range: 12000, name: 'Todoterreno' },
-  police:  { g1: [6.0, 14.5], g2: [4.2, 32], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, range: 1e9, name: 'Guardia Civil' },
-  '4x4':   { g1: [6.0, 14], g2: [3.8, 30], circ: [-1.4, 0, 1.4], r: 1.0, wb: 2.65, slope: 0.3, range: 11000, name: '4x4' },
-  tractor: { g1: [3.4, 6.5], g2: [2.4, 11.5], circ: [-1.1, 0, 1.1], r: 1.05, wb: 2.1, slope: 0.15, range: 20000, name: 'Tractor' },
-  moto:    { g1: [7.5, 16], g2: [4.8, 33], circ: [-0.55, 0.55], r: 0.45, wb: 1.4, slope: 0.8, range: 16000, name: 'Moto' },
+  sedan:   { g1: [5.5, 13.5], g2: [3.6, 29], g3: [6.0, 64], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 1, range: 45000, name: 'Turismo' },
+  suv:     { g1: [5.2, 13.5], g2: [3.4, 28], g3: [5.6, 60], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, range: 40000, name: 'Todoterreno' },
+  police:  { g1: [6.0, 14.5], g2: [4.2, 32], g3: [6.8, 68], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, range: 1e9, name: 'Guardia Civil' },
+  '4x4':   { g1: [6.0, 14], g2: [3.8, 30], g3: [5.6, 58], circ: [-1.4, 0, 1.4], r: 1.0, wb: 2.65, slope: 0.3, range: 38000, name: '4x4' },
+  tractor: { g1: [3.4, 6.5], g2: [2.4, 11.5], g3: [2.2, 15], circ: [-1.1, 0, 1.1], r: 1.05, wb: 2.1, slope: 0.15, range: 50000, name: 'Tractor' },
+  moto:    { g1: [7.5, 16], g2: [4.8, 33], g3: [6.8, 66], circ: [-0.55, 0.55], r: 0.45, wb: 1.4, slope: 0.8, range: 45000, name: 'Moto' },
 };
 export class Car {
   constructor(world, color, kind, scale = 1) {
@@ -137,16 +137,19 @@ export class Car {
       const maxSteer = 0.6 / (1 + Math.abs(this.speed) / 12) * (0.6 + 0.4 * grip);
       this.steer += (a.x * maxSteer - this.steer) * Math.min(1, dt * 6 * (0.5 + 0.5 * grip));
       const throttle = a.y;
+      // al frenar baja de marcha sola
+      if ((input.brake || (throttle < 0 && this.speed > 0)) && this.gear > 1 && this.speed < (this.gear === 3 ? this.spec.g2 : this.spec.g1)[1] * 0.85) this.gear--;
       if (input.brake) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 14 * grip * dt);
-      else if (throttle > 0) { // dos marchas: corta (más tirón) y larga (más punta); cada vehículo tiene las suyas
-        const [F0, V] = this.gear === 2 ? this.spec.g2 : this.spec.g1, v = Math.max(0, this.speed), F = F0 * (1 - (v / V) ** 2);
+      else if (throttle > 0) { // tres marchas: 1ª tirón, 2ª media y 3ª punta (hasta unos 180 km/h); cada vehículo tiene las suyas
+        const [F0, V] = this.gear === 3 ? this.spec.g3 : this.gear === 2 ? this.spec.g2 : this.spec.g1, v = Math.max(0, this.speed);
+        const F = F0 * (1 - (v / V) ** 2) * (this.gear > 1 ? Math.min(1, 0.35 + v / (V * 0.4)) : 1); // en marcha larga y despacio, poco tirón
         this.speed += (this.speed < 0 ? 8 * grip : Math.max(-1.5, F * (0.7 + 0.3 * grip))) * throttle * dt;
       }
       else if (throttle < 0) this.speed += (this.speed > 0 ? 9 * grip : 2.5 * (1 + this.speed / 8)) * throttle * dt;
       if (this.driver && !dead) this.fuel = Math.max(0, this.fuel - Math.abs(this.speed) * dt / this.spec.range - (throttle ? 0.000004 : 0));
     } else this.steer *= 0.9;
     // rozamiento y resistencia
-    this.speed -= (0.0007 * this.speed * Math.abs(this.speed) + 0.01 * this.speed) * dt + Math.sign(this.speed) * Math.min(Math.abs(this.speed), (input && input.axes().y ? 0.2 : 1.6) * dt);
+    this.speed -= (0.0004 * this.speed * Math.abs(this.speed) + 0.01 * this.speed) * dt + Math.sign(this.speed) * Math.min(Math.abs(this.speed), (input && input.axes().y ? 0.2 : 1.6) * dt);
     // pendiente
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const slope = terrain.height(this.pos.x + fx, this.pos.z + fz, this.pos.y) - terrain.height(this.pos.x - fx, this.pos.z - fz, this.pos.y);

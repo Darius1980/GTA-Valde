@@ -84,7 +84,9 @@ export class Region {
     return out;
   }
   route(from, to) {
-    const a = this.nearest(from[0], from[1], 300, k => k !== 'track'), b = typeof to === 'number' ? to : this.nearest(to[0], to[1], 300, k => k !== 'track');
+    // si no hay carretera cerca (campo a través), vale una pista o la carretera más cercana a menos de 2,5 km
+    const near = (x, z) => { const n = this.nearest(x, z, 300, k => k !== 'track'); return n >= 0 ? n : this.nearest(x, z, 2500); };
+    const a = near(from[0], from[1]), b = typeof to === 'number' ? to : near(to[0], to[1]);
     return a >= 0 && b >= 0 ? this.path(a, b) : null;
   }
   static length(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; }

@@ -928,9 +928,9 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
         vec4 mc = texture2D(tMid, uvMd); vec2 em = min(uvMd, 1.0 - uvMd);
         col.rgb = mix(col.rgb, mc.rgb, mc.a * smoothstep(0.0, 0.03, min(em.x, em.y)));
       }` : ''}
-      vec2 uvV = vec2((vWPos.x - vilB.x) / (vilB.z - vilB.x), (vWPos.z - vilB.y) / (vilB.w - vilB.y));
+      vec2 uvV = vec2((vWPos.x - vilB.x) / (vilB.z - vilB.x), (vWPos.z - vilB.y) / (vilB.w - vilB.y)); float kV = 0.0;
       if (uvV.x > 0.0 && uvV.x < 1.0 && uvV.y > 0.0 && uvV.y < 1.0) { // otro pueblo dentro de este mapa (Villanueva): su foto fina
-        vec2 ev = min(uvV, 1.0 - uvV); col = mix(col, texture2D(tVil, uvV), smoothstep(0.0, 0.05, min(ev.x, ev.y)));
+        vec2 ev = min(uvV, 1.0 - uvV); kV = smoothstep(0.0, 0.05, min(ev.x, ev.y)); col = mix(col, texture2D(tVil, uvV), kV);
       }
       vec2 uvC = vec2((vWPos.x - centerB.x) / (centerB.z - centerB.x), (vWPos.z - centerB.y) / (centerB.w - centerB.y));
       if (uvC.x > 0.0 && uvC.x < 1.0 && uvC.y > 0.0 && uvC.y < 1.0) {
@@ -948,7 +948,7 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
         if (uvLF.x < 0.0 || uvLF.x > 1.0 || uvLF.y < 0.0 || uvLF.y > 1.0) lf.a = 0.0;
         vec2 uvL = vec2((vWPos.x - lcCB.x) / (lcCB.z - lcCB.x), (vWPos.z - lcCB.y) / (lcCB.w - lcCB.y));
         if (uvL.x > 0.0 && uvL.x < 1.0 && uvL.y > 0.0 && uvL.y < 1.0) { vec2 e2 = min(uvL, 1.0 - uvL); float kc = smoothstep(0.0, 0.04, min(e2.x, e2.y)); lw = mix(lw, texture2D(tLcC, uvL).rgb, kc); lf.a = max(lf.a, kc); }
-        nearC *= step(0.5, lf.a);
+        nearC *= step(0.5, lf.a) * (1.0 - 0.8 * kV); // en la foto fina de otro pueblo manda la foto: el mapa de suelo de aquí es basto y la emborronaba
         vec4 w = vec4(lw, max(0.0, 1.0 - lw.r - lw.g - lw.b)); float gv = 0.0; // tierra, hierba, monte, bosque; grava solo pintada
         ${paint ? `vec2 uvP = (vWPos.xz - paintB.xy) / paintB.zw;
         if (uvP.x > 0.0 && uvP.x < 1.0 && uvP.y > 0.0 && uvP.y < 1.0) { // pintado por Darío en el plano: manda sobre lo de la foto
