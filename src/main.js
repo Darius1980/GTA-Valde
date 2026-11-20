@@ -590,18 +590,15 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // flecha guía y pilar del destino
     {
       const g = race.target ? [race.target, null, 0x3aa0e2] : jobs.target && jobs.active ? [jobs.target, jobs.route, 0x47d16c] : missions.state === 'deliver' && missions.target ? [missions.target, null, 0x47d16c] : waypoint ? [waypoint.at, waypoint.route, 0xd64fd8] : null;
-      guide.visible = !!g && !photo.active && !interiors.inside;
-      if (guide.visible) {
+      const gOn = !!g && !photo.active && !interiors.inside;
+      if (guide.hidden === gOn) guide.hidden = !gOn;
+      if (gOn) {
         const [ax, az] = guideAim(g[1], g[0], target.x, target.z);
-        guide.material.color.copy(_gc.setHex(g[2]));
-        // delante del jugador (en la dirección de la cámara), cerca del suelo, para verla desde arriba sin tapar al muñeco
-        const fx = target.x - camera.position.x, fz = target.z - camera.position.z, fl = Math.hypot(fx, fz) || 1, off = flying ? 0 : driving ? 7 : 2.6;
-        const gx = target.x + fx / fl * off, gz = target.z + fz / fl * off;
-        guide.position.set(gx, (flying ? target.y + 6 : terrain.height(gx, gz, target.y + 1) + (driving ? 1.1 : 0.5)) + Math.sin(performance.now() / 300) * 0.1, gz);
-        // apunta al destino y se inclina hacia la cámara para que no se vea de canto
-        guide.quaternion.setFromAxisAngle(_gUp, Math.atan2(ax - target.x, az - target.z));
-        if (!flying) guide.quaternion.premultiply(_gq.setFromAxisAngle(_gAx.set(fz / fl, 0, -fx / fl), -0.5));
-        guide.scale.setScalar(flying ? 3 : driving ? 1.1 : 0.7);
+        // flecha en lo alto de la pantalla, girada según hacia dónde mira la cámara
+        camera.getWorldDirection(_gDir); const fl = Math.hypot(_gDir.x, _gDir.z) || 1, fx = _gDir.x / fl, fz = _gDir.z / fl, dx = ax - target.x, dz = az - target.z;
+        const ang = Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz), col = '#' + g[2].toString(16).padStart(6, '0');
+        guide.style.transform = `translateX(-50%) rotate(${ang.toFixed(3)}rad)`;
+        if (guide.dataset.c !== col) { guide.dataset.c = col; guide.style.color = col; }
       }
       wayPillar.visible = !!waypoint && !photo.active;
       if (waypoint && (wayPillar.userData.at !== waypoint.at)) { wayPillar.userData.at = waypoint.at; wayPillar.position.set(waypoint.at[0], terrain.height(waypoint.at[0], waypoint.at[1]), waypoint.at[1]); }
@@ -701,13 +698,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   let waypoint = null; // destino marcado en el mapa grande: punto morado y ruta por carretera en el minimapa
   // pilar luminoso en el destino marcado (se ve desde lejos) y flecha sobre el jugador hacia donde hay que ir
   const wayPillar = beam(0xd64fd8, true); wayPillar.scale.set(3, 10, 3); scene.add(wayPillar);
-  const guide = (() => {
-    const sh = new THREE.Shape(); sh.moveTo(0, 1.1); sh.lineTo(0.85, -0.2); sh.lineTo(0.3, -0.2); sh.lineTo(0.3, -0.9); sh.lineTo(-0.3, -0.9); sh.lineTo(-0.3, -0.2); sh.lineTo(-0.85, -0.2); sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.18, bevelEnabled: false }); geo.rotateX(Math.PI / 2); // punta hacia +z
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xd64fd8, transparent: true, opacity: 0.85, fog: false }));
-    m.layers.set(MARK_LAYER); m.visible = false; scene.add(m); return m;
-  })();
-  const _gc = new THREE.Color(), _gq = new THREE.Quaternion(), _gUp = new THREE.Vector3(0, 1, 0), _gAx = new THREE.Vector3();
+  const guide = document.createElement('div'); guide.id = 'guide'; guide.hidden = true;
+  guide.innerHTML = '<svg viewBox="0 0 40 40" width="38" height="38"><path d="M20 3 L33 30 L20 23 L7 30 Z" fill="currentColor"/></svg>';
+  document.body.appendChild(guide);
+  const _gDir = new THREE.Vector3();
   // punto hacia el que apuntar: unos 40 m más adelante por la ruta, o directo al objetivo si no hay ruta
   const guideAim = (route, at, x, z) => {
     if (route?.length > 1) {

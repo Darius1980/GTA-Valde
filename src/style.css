@@ -175,3 +175,6 @@ body.touch.pad #touch { display: none; } /* con mando no hacen falta los control
   body.touch #hud .toprow { flex-wrap: wrap; row-gap: 4px; }
   body.touch #place { max-width: calc(100vw - 150px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+/* flecha guía: arriba en el centro, translúcida */
+#guide { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 2px); left: 50%; z-index: 2; pointer-events: none; opacity: 0.45; transform-origin: 50% 50%; filter: drop-shadow(0 0 6px currentColor); transition: color .4s; }
+#guide[hidden] { display: none; }
