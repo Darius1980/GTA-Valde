@@ -23,6 +23,8 @@ export class Ranking {
       if (!c?.id || !c?.key) { c = { id: rid(), key: rid() + rid() }; try { localStorage.setItem('valde.rid', JSON.stringify(c)); } catch (_) {} }
       this.cred = c; this.uid = c.id; if (this.s.name) setTimeout(() => this.push(true), 3000);
     } else this.#connect();
+    // al salir o cambiar de app se sube lo pendiente
+    addEventListener('visibilitychange', () => { if (document.hidden && this.dirty) this.push(true); });
   }
   get name() { return this.s.name; }
   async #connect() {
@@ -116,8 +118,8 @@ export class Ranking {
       if (tab === 'best') {
         const c = sel.value; if (!c) { list.innerHTML = `<p>Aún no hay récords. Termina una carrera o una contrarreloj.</p>${note ? `<p class="n">${note}</p>` : ''}`; return; }
         rs = rows.filter(r => r.best?.[c]).sort((a, b) => a.best[c] - b.best[c]); val = r => fmtT(r.best[c]);
-      } else if (tab === 'wins') { rs = rows.filter(r => r.races).sort((a, b) => b.wins - a.wins || (b.podiums || 0) - (a.podiums || 0)); val = r => `${r.wins} de ${r.races}`; }
-      else { rs = rows.filter(r => r.earned > 0).sort((a, b) => b.earned - a.earned); val = r => fmtE(r.earned); }
+      } else if (tab === 'wins') { rs = [...rows].sort((a, b) => b.wins - a.wins || (b.podiums || 0) - (a.podiums || 0)); val = r => r.races ? `${r.wins} de ${r.races}` : "sin carreras"; }
+      else { rs = [...rows].sort((a, b) => b.earned - a.earned); val = r => fmtE(r.earned); }
       list.innerHTML = (rs.length ? `<ol>${rs.slice(0, 50).map((r, i) => `<li class="${r.id === me.id ? 'me' : ''}"><i>${i + 1}</i><span>${esc(r.name)}</span><em>${val(r)}</em></li>`).join('')}</ol>` : '<p>Todavía no hay nadie en esta lista.</p>') + (note ? `<p class="n">${note}</p>` : '');
     };
     draw();
