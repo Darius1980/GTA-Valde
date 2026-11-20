@@ -135,7 +135,7 @@ function rod(g, a, b, r, m) { // tubo de a a b
   const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 8), m); o.position.copy(A).add(B).multiplyScalar(0.5);
   o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); o.castShadow = true; g.add(o); return o;
 }
-function makePlane() {
+export function makePlane() {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const white = mat(0xf4f4f0, 0.35, 0.05), red = mat(0xb8241c, 0.4, 0.05), black = mat(0x151515, 0.85), gray = mat(0x8a8e92, 0.35, 0.7), dark = mat(0x2a2d30, 0.6, 0.3);
   const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; body.add(o); return o; };

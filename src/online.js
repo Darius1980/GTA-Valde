@@ -1,0 +1,76 @@
+// Jugadores conectados: cada 1,5 s se manda la posición propia a presencia.php (junto a ranking.php)
+// y se reciben las de los demás, que se ven en el juego como fantasmas (sin chocar) con su nombre encima
+// y como puntos verdes en el minimapa y el mapa grande.
+import * as THREE from 'three';
+import { makeCharacter, animateCharacter, makeVehicle, textTex } from './models.js';
+import { makePlane } from './plane.js';
+
+const EVERY = 1.5;
+
+export class Online {
+  constructor({ scene, ranking, personScale = 1, carScale = 1, toast }) {
+    this.scene = scene; this.ranking = ranking; this.toast = toast;
+    this.ps = personScale; this.cs = carScale;
+    this.url = ranking.srv ? ranking.srv.replace(/ranking\.php$/, 'presencia.php') : null;
+    this.remotes = new Map(); this.t = 0; this.busy = false; this.fails = 0; this.seen = new Set();
+    this._q = new THREE.Quaternion();
+    if (this.url) addEventListener('pagehide', () => { try { navigator.sendBeacon?.(this.url, JSON.stringify({ ...ranking.cred, bye: 1 })); } catch (_) {} });
+  }
+  get on() { return !!this.url && !!this.ranking.cred; }
+  get count() { return this.remotes.size; }
+  // lista para los mapas: [x, z, nombre]
+  get dots() { const out = []; for (const r of this.remotes.values()) out.push([r.pos.x, r.pos.z, r.name]); return out; }
+
+  update(dt, me) {
+    if (!this.on) return;
+    const now = performance.now() / 1000; // reloj real: con pocos fotogramas por segundo el dt va recortado
+    if (now >= this.t && !this.busy && this.ranking.name) { this.t = now + (this.fails > 3 ? 15 : EVERY); this.#sync(me); }
+    // los demás se mueven suavemente hacia su última posición conocida (con un poco de predicción)
+    for (const r of this.remotes.values()) {
+      const k = Math.min(1, dt * 5);
+      r.pos.lerp(r.goal, k); r.mesh.position.copy(r.pos);
+      r.mesh.quaternion.slerp(r.qGoal, k);
+      if (r.m === 'pie') animateCharacter(r.mesh, r.v / this.ps, dt, false);
+      r.label.position.set(r.pos.x, r.pos.y + (r.m === 'pie' ? 2.1 : r.m === 'avion' ? 5 : 2.6), r.pos.z);
+      if (now - r.seenAt > 25) this.#drop(r.id);
+    }
+  }
+  async #sync(me) {
+    this.busy = true;
+    const o = me.obj, q = o.quaternion;
+    const body = { ...this.ranking.cred, name: this.ranking.name, x: +o.position.x.toFixed(2), y: +o.position.y.toFixed(2), z: +o.position.z.toFixed(2),
+      q: [q.x, q.y, q.z, q.w].map(v => +v.toFixed(3)), v: +Math.abs(me.speed || 0).toFixed(1), m: me.mode, k: me.kind || '', c: me.color || 0 };
+    try {
+      const r = await fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error(r.status);
+      const { players = [] } = await r.json(); this.fails = 0;
+      const ids = new Set();
+      for (const p of players) { if (p.age > 12) continue; ids.add(p.id); this.#apply(p); }
+      for (const id of [...this.remotes.keys()]) if (!ids.has(id)) this.#drop(id);
+    } catch (_) { this.fails++; }
+    this.busy = false;
+  }
+  #apply(p) {
+    let r = this.remotes.get(p.id);
+    const look = `${p.m}:${p.k}:${p.c}`;
+    if (r && r.look !== look) { this.#drop(p.id, true); r = null; }
+    if (!r) {
+      const mesh = p.m === 'pie' ? makeCharacter({ shirt: 0x2e9e4f, long: false }) : p.m === 'avion' ? makePlane() : makeVehicle(p.k || 'sedan', p.c || 0x2e9e4f);
+      mesh.scale.setScalar(p.m === 'pie' ? this.ps : p.m === 'avion' ? 0.85 : this.cs);
+      mesh.traverse(o => { if (o.isMesh) o.castShadow = false; });
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(p.name, 'rgba(20,90,45,0.85)', '#ffffff', 384, 72), depthTest: false, transparent: true, fog: false }));
+      label.scale.set(2.6, 0.5, 1); label.renderOrder = 5;
+      r = { id: p.id, name: p.name, look, m: p.m, mesh, label, pos: new THREE.Vector3(p.x, p.y, p.z), goal: new THREE.Vector3(), qGoal: new THREE.Quaternion(), v: 0, seenAt: 0 };
+      r.mesh.position.copy(r.pos); r.mesh.quaternion.set(...p.q);
+      this.scene.add(mesh); this.scene.add(label); this.remotes.set(p.id, r);
+      if (!this.seen.has(p.id)) { this.seen.add(p.id); this.toast?.(`👋 ${p.name} está jugando`, 'Lo ves en verde en el mapa'); }
+    }
+    r.goal.set(p.x, p.y, p.z); r.qGoal.set(...p.q).normalize(); r.v = p.v; r.seenAt = performance.now() / 1000; r.name = p.name;
+  }
+  #drop(id, swap = false) {
+    const r = this.remotes.get(id); if (!r) return;
+    this.scene.remove(r.mesh); this.scene.remove(r.label); r.label.material.map?.dispose(); r.label.material.dispose();
+    this.remotes.delete(id);
+    if (!swap) this.seen.delete(id);
+  }
+}

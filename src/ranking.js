@@ -17,7 +17,7 @@ export class Ranking {
     this.s = Object.assign({ name: '', earned: 0, races: 0, wins: 0, podiums: 0, best: {} }, s && typeof s === 'object' ? s : {});
     this.db = null; this.uid = null; this.dirty = false; this.lastPush = 0; this.canWrite = true;
     const inClaude = !!window.claude?.use, web = /^https?:$/.test(location.protocol) && !/github\.io$/.test(location.hostname) && !window.Capacitor;
-    this.srv = inClaude ? null : RANK_URL || (web ? new URL('ranking.php', location.href).href : null);
+    this.srv = inClaude ? null : web ? new URL('ranking.php', location.href).href : RANK_URL || null; // en un servidor propio, el de al lado
     if (this.srv) {
       let c = null; try { c = JSON.parse(localStorage.getItem('valde.rid') || 'null'); } catch (_) {}
       if (!c?.id || !c?.key) { c = { id: rid(), key: rid() + rid() }; try { localStorage.setItem('valde.rid', JSON.stringify(c)); } catch (_) {} }
