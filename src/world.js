@@ -96,12 +96,24 @@ export function levelRoads(terrain, roadSets) {
       }
   };
   const map = new Map();
+  // perfil de cada carretera: el terreno alisado a lo largo (unos 15 m de radio, más en las de fuera, de malla basta), sin
+  // resaltos. Los extremos se quedan fijos para que casen en los cruces: primero al terreno y luego a la carretera a la que llegan
+  const SM = (Y, a, b, N) => { let A = Y.slice(); A[0] = a; A[A.length - 1] = b; for (let n = 0; n < N; n++) { const B = A.slice(); for (let i = 1; i < A.length - 1; i++) B[i] = (A[i - 1] + 2 * A[i] + A[i + 1]) / 4; A = B; }
+    for (let i = 1; i < A.length - 1; i++) A[i] = Math.max(Y[i] - 2.5, Math.min(Y[i] + 2.5, A[i])); return A; }; // nunca a más de 2,5 m del suelo
+  const list = [];
   for (const roads of roadSets) for (const r of roads) {
     if (r.bridge || NO_LEVEL.has(r.k) || r.p.length < 2) continue;
-    const P = densify(r.p, 4), Y = P.map(([x, z]) => terrain.meshGround(x, z));
-    const Ys = Y.map((y, i) => (Y[Math.max(0, i - 1)] + 2 * y + Y[Math.min(Y.length - 1, i + 1)]) / 4); // sin baches
-    for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2 });
+    const P = densify(r.p, 4), Y = P.map(([x, z]) => terrain.meshGround(x, z)), far = Math.max(Math.abs(P[0][0]), Math.abs(P[0][1])) > (terrain.E ?? Infinity) - 150;
+    const N = far ? 50 : 28; list.push({ r, P, Y, N, Ys: SM(Y, Y[0], Y[Y.length - 1], N) });
   }
+  { // los extremos que llegan a otra carretera toman su altura (alisada)
+    const C = 12, hash = new Map(), key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
+    list.forEach((L, li) => L.P.forEach((p, i) => { const k = key(p[0], p[1]); if (!hash.has(k)) hash.set(k, []); hash.get(k).push([li, i]); }));
+    const at = (li, x, z, hw) => { let best = null, bd = hw + 1.5; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [lj, j] of hash.get(key(x + a * C, z + b * C)) || []) { if (lj === li) continue; const q = list[lj].P[j], d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = list[lj].Ys[j]; } } return best; };
+    const ends = list.map((L, li) => [L.P[0], L.P[L.P.length - 1]].map(p => at(li, p[0], p[1], L.r.w / 2)));
+    list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.N); });
+  }
+  for (const { r, P, Ys } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2 });
   // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
   if (terrain.f) { const f = terrain.f; grids.push({ h: f.h, n: f.nx, nz: f.nz, cell: f.cell, ox: f.x0, oz: f.z0, fine: f }); }
@@ -117,7 +129,7 @@ export function levelRoads(terrain, roadSets) {
     for (const t of [0, 0.5]) for (const o of [-1, -0.5, 0, 0.5, 1]) {
       const x = s.ax + (s.bx - s.ax) * t + nx * s.hw * o, z = s.az + (s.bz - s.az) * t + nz * s.hw * o, y = s.ya + (s.yb - s.ya) * t - 0.06;
       const e = terrain.meshGround(x, z) - y; if (e <= 0.005) continue;
-      const m = Math.max(Math.abs(x), Math.abs(z)), f = terrain.f, inF = f && x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1, d = Math.min(e + 0.02, 1.5);
+      const m = Math.max(Math.abs(x), Math.abs(z)), f = terrain.f, inF = f && x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1, d = Math.min(e + 0.02, 2.6);
       for (const G of grids) {
         if (G.fine ? !inF : G.outer ? m < E - 150 : m > E || inF) continue;
         lower(G, x, z, d);
@@ -1212,15 +1224,32 @@ function overpasses(roads, terrain) {
 export function buildBridges(roads, terrain, tex, colliders) {
   const deck = new GeoBuilder(), wall = new GeoBuilder(), bank = new GeoBuilder(), cwall = new GeoBuilder(); // cwall: pasos elevados de hormigón
   overpasses(roads, terrain);
+  // primero el perfil de cada puente, para saber cuáles van en paralelo (las dos calzadas de una autovía)
+  const BR = [], HC = 16, hash = new Map(), hk = (x, z) => Math.floor(x / HC) * 100003 + Math.floor(z / HC);
   for (const r of roads) {
     if (!r.bridge || r.p.length < 2) continue;
-    const P = r.deckP || r.p, hw = r.w / 2 + 0.5, WB = r.ramped ? cwall : wall;
-    let L = 0; const acc = [0]; for (let i = 1; i < P.length; i++) acc.push(L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const P = r.deckP || r.p;
+    let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
     if (L < 3) continue;
     const ha = terrain.ground(P[0][0], P[0][1]), hb = terrain.ground(P[P.length - 1][0], P[P.length - 1][1]);
     const D = densify(P, 3), Y = [];
     // sobre la vía: gálibo de la catenaria (cae al 15 %); sobre otra carretera, rampas más suaves
     let a2 = 0; for (let i = 0; i < D.length; i++) { if (i) a2 += Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1]); let y = Math.max(ha + (hb - ha) * a2 / L, terrain.ground(D[i][0], D[i][1])) + 0.1; for (const [cx, cz, H, w = 6, sl = 0.15] of r.clr || []) y = Math.max(y, H - Math.max(0, Math.hypot(D[i][0] - cx, D[i][1] - cz) - w) * sl); Y.push(y); }
+    const bi = BR.length; BR.push({ r, D, Y, hw: r.w / 2 + 0.5 });
+    D.forEach((p, i) => { const k = hk(p[0], p[1]); if (!hash.has(k)) hash.set(k, []); hash.get(k).push([bi, i]); });
+  }
+  // la otra calzada al lado (por ese lado, a menos de 9 m de borde a borde y casi paralela): ni pretil ni talud entre ellas
+  const twin = (bi, i, side) => {
+    const { D, hw } = BR[bi], n = sideNormal(D, i), p = D[i]; let best = null, bd = 9;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [bj, j] of hash.get(hk(p[0] + a * HC, p[1] + b * HC)) || []) {
+      if (bj === bi) continue; const o = BR[bj], q = o.D[j], dx = q[0] - p[0], dz = q[1] - p[1], along = (dx * n[0] + dz * n[1]) * side;
+      if (along <= 0) continue; const gap = Math.hypot(dx, dz) - hw - o.hw; if (gap > bd || Math.hypot(dx, dz) > along * 1.25) continue;
+      const m = sideNormal(o.D, j); if (Math.abs(n[0] * m[0] + n[1] * m[1]) < 0.85) continue; bd = gap; best = { bj, j, q, gap };
+    }
+    return best;
+  };
+  for (let bi = 0; bi < BR.length; bi++) {
+    const { r, D, Y, hw } = BR[bi], WB = r.ramped ? cwall : wall;
     // tramos bajo los que pasa algo (se dejan abiertos, con pilas); el resto de un paso elevado es terraplén con muros hasta el suelo
     // distancia a la calzada de abajo más cercana (con su semiancho descontado)
     const uDist = (x, z) => { let d = Infinity; for (const u of r.uSeg || []) for (let k = 0; k < u.p.length - 1; k++) d = Math.min(d, segDist(x, z, u.p[k], u.p[k + 1]) - u.hw); return d; };
@@ -1250,6 +1279,19 @@ export function buildBridges(roads, terrain, tex, colliders) {
       const a = D[i], b = D[i + 1], na = sideNormal(D, i), nb = sideNormal(D, i + 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       for (const side of [1, -1]) {
         const o = side * hw, A = [a[0] + na[0] * o, a[1] + na[1] * o], B = [b[0] + nb[0] * o, b[1] + nb[1] * o];
+        const ta = twin(bi, i, side), tb = twin(bi, i + 1, side);
+        if (ta || tb) { // entre las dos calzadas: el hueco se cierra con un tablero al mismo nivel, sin muro
+          const t1 = ta || tb, t2 = tb || ta;
+          if (bi < t1.bj) {
+            const oa = BR[t1.bj], ob = BR[t2.bj], ea = (t, P) => { const O = BR[t.bj], q = O.D[t.j], dx = P[0] - q[0], dz = P[1] - q[1], l = Math.hypot(dx, dz) || 1; return [q[0] + dx / l * O.hw, q[1] + dz / l * O.hw, O.Y[t.j]]; };
+            const QA = ea(t1, A), QB = ea(t2, B);
+            WB.quad([A[0], Y[i] - 0.02, A[1]], [QA[0], QA[2] - 0.02, QA[1]], [QB[0], QB[2] - 0.02, QB[1]], [B[0], Y[i + 1] - 0.02, B[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
+            const ma = [(A[0] + QA[0]) / 2, (A[1] + QA[1]) / 2], mb = [(B[0] + QB[0]) / 2, (B[1] + QB[1]) / 2];
+            terrain.addDeck(ma[0], ma[1], mb[0], mb[1], (Y[i] + QA[2]) / 2, (Y[i + 1] + QB[2]) / 2, Math.hypot(A[0] - QA[0], A[1] - QA[1]) / 2 + 0.4);
+            void oa; void ob;
+          }
+          continue;
+        }
         const ya = Y[i], yb = Y[i + 1], bot = 0.9;
         // pretil (0,8 m) y canto del tablero
         const q = (y0a, y1a, y0b, y1b) => side > 0
