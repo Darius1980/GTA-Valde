@@ -3,8 +3,8 @@
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
   // resumen: al arrancar se enseña solo esta entrada en vez de las últimas versiones
-  { v: '1.21', fecha: '21/11/2026', titulo: 'Novedades de hoy', resumen: true, cambios: [
-    '🦊 Animales salvajes en el monte (lobos, zorros, jabalíes, corzos, conejos y buitres) y un mirador para verlos de cerca',
+  { v: '1.22', fecha: '21/11/2026', titulo: 'Novedades de hoy', resumen: true, cambios: [
+    '🦊 Animales salvajes en el monte (lobos, zorros, jabalíes, corzos, conejos y buitres) y un mirador abierto, con valla baja, para verlos de cerca',
     '📸 Modo foto con álbum de animales, encargos del periódico, visión nocturna y ahora también se puede andar mientras encuadras',
     '✈️ Prueba de vuelo con aros para la avioneta; ya no hay misión fija del pan',
     '🍺 Se puede entrar en los bares, restaurantes y tiendas de los pueblos',

@@ -2,7 +2,7 @@
 // ven (no huyen) y salen más cerca, así que es el sitio para fotografiarlos.
 import * as THREE from 'three';
 
-const H = 7, S = 2.3, RAIL = 1.05, ROOF = 2.5, PITCH = 35 * Math.PI / 180;
+const H = 7, S = 2.3, RAIL = 0.95, ROOF = 2.5, PITCH = 35 * Math.PI / 180;
 export const MIRADORES = [{ x: 167, z: -1114, rot: 0.6, name: 'Mirador de fauna' }]; // puesto pedido por Darío (reporte del 21/11)
 
 export function buildMirador(scene, terrain, colliders, m) {
@@ -33,9 +33,8 @@ export function buildMirador(scene, terrain, colliders, m) {
   };
   const gap = 0.75;
   rail(-S, S, S, S); rail(-S, -S, -S, S); rail(S, -S, S, S); rail(-S, -S, -gap, -S); rail(gap, -S, S, -S);
-  // tejado a cuatro aguas y tablas a media altura (la caseta tapa: los animales no te ven)
+  // tejado a cuatro aguas; los lados quedan abiertos por encima de la valla baja para mirar
   const roof = new THREE.Mesh(new THREE.ConeGeometry(S * 1.75, 1.4, 4, 1, true), roofM); roof.position.set(0, H + ROOF + 0.6, 0); roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
-  for (const [ax, az, bx, bz] of [[-S, S, S, S], [-S, -S, -S, S], [S, -S, S, S]]) { const L = Math.hypot(bx - ax, bz - az); box(0.05, 0.55, L, dark, (ax + bx) / 2, H + RAIL + 0.6, (az + bz) / 2, Math.atan2(bx - ax, bz - az)); }
   // escalera recta que sube hasta el hueco de la barandilla
   const L = H / Math.tan(PITCH), sz0 = -S - L, gs = ground(0, sz0), rise = top - gs, run = L, n = Math.ceil(rise / 0.22);
   for (const sx of [-0.6, 0.6]) { const o = box(0.08, 0.25, Math.hypot(run, rise), dark, sx, (gs + top) / 2 - g0, sz0 + run / 2); o.rotation.x = Math.atan2(rise, run); }
