@@ -14,6 +14,8 @@ export class Online {
     this.url = ranking.srv ? ranking.srv.replace(/ranking\.php$/, 'presencia.php') : null;
     this.remotes = new Map(); this.t = 0; this.busy = false; this.fails = 0; this.seen = new Set();
     this._q = new THREE.Quaternion();
+    // panel a la izquierda con quién está jugando ahora
+    this.panel = document.createElement('div'); this.panel.id = 'online'; this.panel.hidden = true; document.body.appendChild(this.panel); this.pt = 0;
     if (this.url) addEventListener('pagehide', () => { try { navigator.sendBeacon?.(this.url, JSON.stringify({ ...ranking.cred, bye: 1 })); } catch (_) {} });
   }
   get on() { return !!this.url && !!this.ranking.cred; }
@@ -25,6 +27,7 @@ export class Online {
     if (!this.on) return;
     const now = performance.now() / 1000; // reloj real: con pocos fotogramas por segundo el dt va recortado
     if (now >= this.t && !this.busy && this.ranking.name) { this.t = now + (this.fails > 3 ? 15 : EVERY); this.#sync(me); }
+    if (now - this.pt > 1) { this.pt = now; this.#drawPanel(me.obj.position); }
     // los demás se mueven suavemente hacia su última posición conocida (con un poco de predicción)
     for (const r of this.remotes.values()) {
       const k = Math.min(1, dt * 5);
@@ -49,6 +52,17 @@ export class Online {
       for (const id of [...this.remotes.keys()]) if (!ids.has(id)) this.#drop(id);
     } catch (_) { this.fails++; }
     this.busy = false;
+  }
+  #drawPanel(at) {
+    const n = this.remotes.size;
+    if (!n) { if (!this.panel.hidden) this.panel.hidden = true; return; }
+    const icon = { pie: '🚶', coche: '🚗', avion: '✈️' };
+    const rows = [...this.remotes.values()].map(r => ({ r, d: Math.hypot(r.pos.x - at.x, r.pos.z - at.z) })).sort((a, b) => a.d - b.d);
+    const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const html = `<b>👥 Conectados · ${n + 1}</b><div class="me">🙂 ${esc(this.ranking.name)} <small>tú</small></div>` +
+      rows.map(({ r, d }) => `<div>${icon[r.m] || '🚶'} ${esc(r.name)} <small>${d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'}</small></div>`).join('');
+    if (this.panel.innerHTML !== html) this.panel.innerHTML = html;
+    if (this.panel.hidden) this.panel.hidden = false;
   }
   #apply(p) {
     let r = this.remotes.get(p.id);
