@@ -1,7 +1,7 @@
 <?php
 // Jugadores conectados a GTA Valde: cada juego manda aquí su posición cada pocos segundos y recibe la de los demás.
 // Los datos viven en presencia_data.php (no se puede leer desde la web) y se olvidan a los 20 s sin noticias.
-// También guarda la hora y el tiempo del mundo, comunes a todos: cualquiera puede adelantar la hora o cambiar el tiempo.
+// También guarda la hora y el tiempo del mundo, comunes a todos; el tiempo cambia al azar y nadie lo puede cambiar.
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
@@ -63,9 +63,7 @@ function pickWx($h) {
 }
 if (!is_array($w)) $w = ['g' => 12, 't' => $now, 'wx' => 'clear', 'until' => $now + 200];
 $w['g'] = advance((float)$w['g'], max(0, $now - (float)$w['t'])); $w['t'] = $now;
-if (!empty($in['skip'])) $w['g'] += max(0, min(12, (int)$in['skip']));
-if (($in['wx'] ?? '') === 'next') { $w['wx'] = WX[(array_search($w['wx'], WX) + 1) % count(WX)]; $w['until'] = $now + 160 + mt_rand(0, 160); }
-elseif ($now >= $w['until']) { $w['wx'] = pickWx(fmod($w['g'], 24)); $w['until'] = $now + 160 + mt_rand(0, 160); }
+if ($now >= $w['until']) { $w['wx'] = pickWx(fmod($w['g'], 24)); $w['until'] = $now + 160 + mt_rand(0, 160); }
 
 if (!empty($in['bye'])) unset($all[$id]);
 elseif (isset($all[$id]) || count($all) < MAX) { $row['h'] = $hash; $all[$id] = $row; }

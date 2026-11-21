@@ -35,7 +35,26 @@ export class Terrain {
     }
     return best;
   }
+  // suelo: con las carreteras niveladas (levelRoads), la calzada va a la altura de su eje, sin peralte
   ground(x, z) {
+    const g = this.meshGround(x, z); if (!this.rl) return g;
+    const r = this.roadAt(x, z); if (!r) return g;
+    if (r.d <= r.hw) return r.y;
+    const k = (r.d - r.hw) / SHOULDER, s = k * k * (3 - 2 * k); return r.y + (g - r.y) * s;
+  }
+  // la carretera nivelada más cercana: { y (altura de su eje), d (distancia al eje), hw }
+  roadAt(x, z) {
+    const list = this.rl.get(Math.floor(x / RL_C) * 100003 + Math.floor(z / RL_C)); if (!list) return null;
+    let best = null, bd = Infinity;
+    for (const s of list) {
+      const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(x - s.ax - dx * t, z - s.az - dz * t); if (d > s.hw + SHOULDER) continue;
+      const e = d - s.hw; if (e < bd) { bd = e; best = { y: s.ya + (s.yb - s.ya) * t, d, hw: s.hw }; }
+    }
+    return best;
+  }
+  // el relieve tal como se dibuja (rejillas), sin las carreteras
+  meshGround(x, z) {
     if (!this.o) return this.innerHeight(x, z);
     const m = Math.max(Math.abs(x), Math.abs(z)), E = this.E;
     if (m <= E - 150) return this.innerHeight(x, z);
@@ -61,6 +80,52 @@ export class Terrain {
     const a = h[j * n + i], b = h[j * n + i + 1], c = h[(j + 1) * n + i], d = h[(j + 1) * n + i + 1];
     return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
   }
+}
+
+// ---------- carreteras sin peralte ----------
+// La calzada de cada carretera (asfaltada; no caminos ni pistas) queda horizontal de lado a lado, a la altura de su eje.
+// Donde la rejilla del relieve (8 m cerca, 40 m lejos) asoma por encima de la calzada se rebaja lo justo (como mucho
+// 1,5 m), y Terrain.ground devuelve la altura de la calzada encima de ella; los arcenes (buildRoads) tapan el escalón.
+const SHOULDER = 1.6, RL_C = 20, NO_LEVEL = new Set(['path', 'track', 'footway', 'steps', 'cycleway', 'bridleway', 'pedestrian']);
+export function levelRoads(terrain, roadSets) {
+  const segs = [], add = (s) => {
+    const R = s.hw + SHOULDER;
+    for (let i = Math.floor((Math.min(s.ax, s.bx) - R) / RL_C); i <= Math.floor((Math.max(s.ax, s.bx) + R) / RL_C); i++)
+      for (let j = Math.floor((Math.min(s.az, s.bz) - R) / RL_C); j <= Math.floor((Math.max(s.az, s.bz) + R) / RL_C); j++) {
+        const k = i * 100003 + j; let l = map.get(k); if (!l) map.set(k, l = []); l.push(s);
+      }
+  };
+  const map = new Map();
+  for (const roads of roadSets) for (const r of roads) {
+    if (r.bridge || NO_LEVEL.has(r.k) || r.p.length < 2) continue;
+    const P = densify(r.p, 4), Y = P.map(([x, z]) => terrain.meshGround(x, z));
+    const Ys = Y.map((y, i) => (Y[Math.max(0, i - 1)] + 2 * y + Y[Math.min(Y.length - 1, i + 1)]) / 4); // sin baches
+    for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2 });
+  }
+  // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
+  const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
+  if (terrain.f) { const f = terrain.f; grids.push({ h: f.h, n: f.nx, nz: f.nz, cell: f.cell, ox: f.x0, oz: f.z0, fine: f }); }
+  if (terrain.o) grids.push({ h: terrain.o.h, n: terrain.o.n, cell: terrain.o.cell, ox: terrain.o.ox, oz: terrain.o.oz, outer: true });
+  const E = terrain.E ?? Infinity;
+  const lower = (G, x, z, e) => {
+    const n = G.n, nz = G.nz || n, i = Math.floor((x - G.ox) / G.cell), j = Math.floor((z - G.oz) / G.cell);
+    if (i < 0 || j < 0 || i >= n - 1 || j >= nz - 1) return;
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = (j + b) * n + i + a; G.h[k] -= e; }
+  };
+  for (let pass = 0; pass < 2; pass++) for (const s of segs) {
+    const L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L;
+    for (const t of [0, 0.5]) for (const o of [-1, -0.5, 0, 0.5, 1]) {
+      const x = s.ax + (s.bx - s.ax) * t + nx * s.hw * o, z = s.az + (s.bz - s.az) * t + nz * s.hw * o, y = s.ya + (s.yb - s.ya) * t - 0.06;
+      const e = terrain.meshGround(x, z) - y; if (e <= 0.005) continue;
+      const m = Math.max(Math.abs(x), Math.abs(z)), f = terrain.f, inF = f && x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1, d = Math.min(e + 0.02, 1.5);
+      for (const G of grids) {
+        if (G.fine ? !inF : G.outer ? m < E - 150 : m > E || inF) continue;
+        lower(G, x, z, d);
+      }
+    }
+  }
+  for (const s of segs) add(s);
+  terrain.rl = map;
 }
 
 // Rejilla espacial de segmentos para colisiones 2D (planta)
@@ -584,6 +649,22 @@ export function buildRoads(data, terrain, tex, colliders) {
     }
   }
   const step = data.step || 2.5, lift = data.lift ?? 0.08;
+  // arcenes: de la calzada nivelada al terreno de al lado (tapan el escalón donde el terreno se rebajó o queda más bajo)
+  if (terrain.rl) { byMat.shoulder = new GeoBuilder(); for (const r of data.roads) {
+    if (r.bridge || NO_LEVEL.has(r.k)) continue;
+    const P = densify(r.p, step), hw = r.w / 2;
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i], b = P[i + 1], na = sideNormal(P, i), nb = sideNormal(P, i + 1);
+      for (const sd of [1, -1]) {
+        const e = (p, n, o) => [p[0] + n[0] * o * sd, p[1] + n[1] * o * sd];
+        const ia = e(a, na, hw), ib = e(b, nb, hw), oa = e(a, na, hw + SHOULDER), ob = e(b, nb, hw + SHOULDER);
+        const yi = (p) => terrain.ground(p[0], p[1]) + lift * 0.9, yo = (p) => terrain.meshGround(p[0], p[1]) + 0.03;
+        const v = [[ia[0], yi(ia), ia[1]], [oa[0], yo(oa), oa[1]], [ob[0], yo(ob), ob[1]], [ib[0], yi(ib), ib[1]]];
+        if (sd < 0) v.reverse();
+        byMat.shoulder.quad(...v, [0, 0], [0.4, 0], [0.4, 1], [0, 1]);
+      }
+    }
+  } }
   for (const r of data.roads) {
     const gb = byMat[r.s] || byMat.asphalt; const hw = r.w / 2;
     const P = densify(r.deckP || r.p, step); let dist = 0;
@@ -606,6 +687,7 @@ export function buildRoads(data, terrain, tex, colliders) {
     concrete: new THREE.MeshStandardMaterial({ map: tex.concrete, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 }),
     dirt: new THREE.MeshStandardMaterial({ map: tex.dirt, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, transparent: true, opacity: 0.85 }),
     sidewalk: new THREE.MeshStandardMaterial({ map: tex.sidewalk, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 }),
+    shoulder: new THREE.MeshStandardMaterial({ map: tex.dirt, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
   };
   for (const [k, gb] of Object.entries(byMat)) if (gb.pos.length) { const m = new THREE.Mesh(gb.build(), mats[k]); m.receiveShadow = true; group.add(m); }
   // líneas de la carretera nacional

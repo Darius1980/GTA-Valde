@@ -5,7 +5,7 @@ import { makeTextures } from './textures.js';
 import { Plane, flattenAirfield, flattenAirfieldOuter, buildAirfield, onAirfield } from './plane.js';
 import { PhotoMode } from './photo.js';
 import { applyRail, fitRailBridges, Rail, TrainSound } from './rail.js';
-import { applyPuentes, Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
+import { applyPuentes, levelRoads, Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
 import { Animals } from './animals.js';
 import { Player } from './player.js';
 import { Car } from './car.js';
@@ -98,14 +98,16 @@ async function load(map) {
   data.terrain.ortho = data.ortho; // límites para el shader
   const meta = { ...data.terrain, ortho: { full: data.ortho.full.bounds, center: data.ortho.center.bounds } };
   smoothRoads(data.roads); // curvas redondeadas
+  if (odata) { smoothRoads(odata.roads); odata.roads.smoothed = true; }
   const center = data.plaza?.start || data.spawn;
   const railData = await railP;
   if (railData) applyRail(terrain, railData, fitRailBridges(railData, [...(data.roads || []), ...(odata?.roads || [])], terrain)); // terraplenes y trincheras de la vía
   if (plano?.niveles?.length) applyLevels(terrain, plano.niveles); // desniveles y taludes del plano
+  if (plano?.puentes?.length) applyPuentes(plano.puentes, [data.roads, odata?.roads || []], terrain); // puentes retocados en el plano
+  if (data.style !== 'urban') levelRoads(terrain, [data.roads, odata?.roads || []]); // calzadas sin peralte
   const ground = buildTerrain(meta, terrain, oFull, oCenter, tex, data.style === 'urban' ? null : villageMask(data, center), data.style === 'urban' ? null : groundPaint(plano?.suelo), lc); scene.add(ground);
   const colliders = new Colliders();
   for (const f of airfields) scene.add(buildAirfield(f, terrain, colliders));
-  if (plano?.puentes?.length) applyPuentes(plano.puentes, [data.roads, odata?.roads || []], terrain); // puentes retocados en el plano
   scene.add(buildBridges(data.roads, terrain, tex, colliders)); // antes que las calles: su altura pasa por el tablero
   const buildings = buildBuildings(data, terrain, tex, colliders); scene.add(buildings);
   scene.add(buildPlaza(data, terrain, colliders));
@@ -285,7 +287,6 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const offerEl = document.getElementById('offer'), offerUI = { id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
   for (const [sel, k] of [['.yes', 'accept'], ['.no', 'reject']]) { const b = offerEl.querySelector(sel); const f = (e) => { e.preventDefault(); e.stopPropagation(); offerUI[k] = true; }; b.addEventListener('click', f); b.addEventListener('touchstart', f, { passive: false }); }
   const fade = document.getElementById('fade'), wxEl = document.getElementById('wx'), minimapEl = document.getElementById('minimap');
-  wxEl.addEventListener('click', () => online.nextWeather()); wxEl.addEventListener('touchstart', e => { online.nextWeather(); e.stopPropagation(); }, { passive: true });
   wxEl.textContent = weather.info.icon;
   const save = () => writeSave({
     money: missions.money, best: missions.best, hour: dayNight.hour, day: dayNight.day, weather: weather.kind, records: race.records,
@@ -300,7 +301,6 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   race.busy = () => missions.state === 'deliver' || jobs.active || !!interiors.inside;
   jobs.busy = () => race.active || missions.state === 'deliver' || !!interiors.inside;
   clockEl.textContent = dayNight.clock;
-  clockEl.addEventListener('click', () => online.skipHour()); clockEl.addEventListener('touchstart', e => { online.skipHour(); e.stopPropagation(); }, { passive: true });
   for (const ev of ['keydown', 'touchstart', 'mousedown']) addEventListener(ev, () => engine.start(), { once: true });
   const camState = { yaw: player.heading + Math.PI, pitch: 0.25, dist: 4.6, pos: new THREE.Vector3() };
   camera.position.copy(player.pos).add(new THREE.Vector3(0, 3, -6));
@@ -399,8 +399,6 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       }
     }
     offerUI.accept = offerUI.reject = false;
-    if (input.wasPressed('KeyY')) online.nextWeather();
-    if (input.wasPressed('KeyT')) online.skipHour();
     radio.setDriving(!!driving || !!flying); // también suena en la avioneta
     if ((driving || flying) && input.wasPressed('pad:left', 'pad:right')) radio.step(input.wasPressed('pad:right') ? 1 : -1); // cruceta del mando: emisora anterior / siguiente
     if (input.wasPressed('KeyR', 'btn:radio')) { if (driving || flying) radio.toggle(); else toast('📻 Radio', 'Súbete a un coche o a la avioneta para poner la radio'); }
@@ -513,7 +511,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     dayNight.cloud = weather.cur.cloud; dayNight.update(dt, target);
     weather.inside = !!interiors.inside;
     weather.update(dt, interiors.inside ? new THREE.Vector3(0, -999, 0) : camera.position, dayNight, sun, hemi, sky);
-    world.grip = weather.grip;
+    world.grip = weather.grip; world.snow = weather.U.snow.value; // la nieve cuajada hace patinar
     for (const c of cars) if (c === driving || (c.ai && c.pos.distanceToSquared(target) < 3600)) c.wipers(dt, weather.raining);
     animals.update(dt, target, cars, dayNight);
     const nf = dayNight.n;
@@ -791,7 +789,16 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     else if (a === 'exit') { // en la app de Android se cierra; en el navegador se intenta cerrar la pestaña
       const app = window.Capacitor?.Plugins?.App; if (app?.exitApp) app.exitApp();
-      else { window.close(); toast('Salir', 'Cierra la pestaña o la ventana del navegador'); }
+      else { // el navegador solo deja cerrar pestañas abiertas por una página: si no se cierra, se vuelve a la de los juegos o a la anterior
+        window.close();
+        setTimeout(() => {
+          const ref = document.referrer && !document.referrer.startsWith(location.href.split('#')[0]) ? document.referrer : '';
+          if (ref) location.href = ref;
+          else if (/valdesantamaria\.com$/.test(location.hostname)) location.href = new URL('/juegos.php', location.href).href;
+          else if (history.length > 1) history.back();
+          else location.href = 'about:blank';
+        }, 300);
+      }
     }
   };
   for (const b of pauseEl.querySelectorAll('[data-p]')) {

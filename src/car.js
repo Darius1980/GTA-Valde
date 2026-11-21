@@ -159,6 +159,15 @@ export class Car {
     // avance en pasos cortos (menos de medio radio): a 100 km/h y pocos fotogramas por segundo un solo paso
     // saltaba por encima de una tapia o de la pared de una casa
     const v0 = Math.abs(this.speed), dh = -this.speed * Math.tan(this.steer) / (this.spec.wb * this.s) * dt;
+    // con nieve el coche se va de atrás en las curvas (derrapa hacia fuera) y culea un poco: hay que ir con cuidado
+    const snow = this.driver ? (this.world.snow || 0) : 0;
+    if (snow > 0.05 && dt > 0) {
+      const want = -dh / dt * v0 * 0.22 * snow; this.slip = (this.slip || 0) + (want - (this.slip || 0)) * Math.min(1, dt * (2.2 - 2 * snow));
+      this.wob = (this.wob || 0) + ((Math.random() - 0.5) * 2 - (this.wob || 0)) * Math.min(1, dt * 1.5);
+      this.heading += this.wob * snow * Math.min(1, v0 / 25) * 0.25 * dt;
+      const rx = Math.cos(this.heading), rz = -Math.sin(this.heading);
+      this.pos.x += rx * this.slip * dt; this.pos.z += rz * this.slip * dt;
+    } else this.slip = 0;
     const n = Math.min(12, Math.max(1, Math.ceil(v0 * dt / (this.R * 0.45))));
     let wallN = null, hitAt = null, carHit = null;
     for (let k = 0; k < n; k++) {

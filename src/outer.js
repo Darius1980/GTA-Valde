@@ -55,7 +55,7 @@ export class Outer {
     // ---- teselas de 2 km: carreteras, edificios y encinas, construidas al acercarse
     this.tiles = new Map();
     const tile = (x, z) => { const k = `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`; if (!this.tiles.has(k)) this.tiles.set(k, { k, roads: [], b: [], trees: [], built: false, obj: null, cx: (Math.floor(x / TILE) + 0.5) * TILE, cz: (Math.floor(z / TILE) + 0.5) * TILE }); return this.tiles.get(k); };
-    smoothRoads(data.roads);
+    if (!data.roads.smoothed) smoothRoads(data.roads);
     this.group.add(buildBridges(data.roads, terrain, tex, colliders));
     // ---- agua: láminas de embalses y lagunas a la altura de su orilla, y ríos y arroyos como cintas
     ({ mat: this.waterMat, U: this.waterU } = waterMaterial());
