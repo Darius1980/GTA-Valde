@@ -213,3 +213,18 @@ body.touch.pad #touch { display: none; } /* con mando no hacen falta los control
 #online i { font-style: normal; opacity: .75; font-size: 12px; }
 #online .me { opacity: .8; }
 body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
+/* aviso de novedades al entrar */
+#newsbox { position: fixed; inset: 0; z-index: 21; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); padding: 16px; }
+#newsbox .nw { width: min(420px, 100%); max-height: 86vh; display: flex; flex-direction: column; gap: 8px; background: #0a0e14eb; border-radius: 14px; padding: 18px; box-shadow: 0 6px 24px #0008; color: #eee; }
+#newsbox b { font: 900 26px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: 1px; }
+#newsbox p { margin: 0; font-size: 14px; line-height: 1.4; }
+#newsbox i { font-style: normal; font-weight: 700; color: #f5c542; }
+#newsbox .up { background: #1f5130; border-radius: 8px; padding: 8px 10px; }
+#newsbox .nl { overflow-y: auto; font-size: 13px; line-height: 1.4; }
+#newsbox h4 { margin: 8px 0 4px; font-size: 13px; color: #9fb3c8; }
+#newsbox ul { margin: 0; padding-left: 18px; }
+#newsbox li { margin: 3px 0; }
+#newsbox .nb { display: flex; gap: 8px; margin-top: 4px; }
+#newsbox button { flex: 1; padding: 11px; border: 0; border-radius: 10px; background: #2b3038; color: #fff; font: 700 15px system-ui, sans-serif; cursor: pointer; }
+#newsbox button.pri { background: #44d46a; color: #08210f; }
+#paused .ver { margin: 6px 0 0; font-size: 11px; opacity: .55; color: #fff; }

@@ -1,0 +1,44 @@
+// Aviso al entrar: el juego está en desarrollo, qué versión es y qué ha cambiado. Al publicar cambios se añade
+// una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
+// que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
+export const NOVEDADES = [
+  { v: '1.0', fecha: '21/11/2026', cambios: [
+    'Hora y tiempo comunes para todos los que están jugando: si alguien adelanta la hora o cambia el tiempo, cambia para todos',
+    'Avionetas con su pista junto a Otero de Bodas, Rionegro, Ferreras de Arriba, Villardeciervos y Vega de Tera',
+    'En la lista de conectados sale el pueblo más cercano a cada jugador',
+    'El mapa grande y el minimapa usan la ortofoto buena también fuera de Val de Santa María',
+    'Lista de jugadores conectados, que se ven en el juego y en el mapa',
+    'Ranking de dinero ganado, carreras y récords',
+  ] },
+];
+export const VERSION = NOVEDADES[0].v;
+const KEY = 'valde.version';
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const newer = (a, b) => { const p = (s) => String(s).split('.').map(Number); const x = p(a), y = p(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+
+// borra la caché y recarga desde la red
+export function refresh() {
+  Promise.all([window.caches?.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))), navigator.serviceWorker?.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister())))])
+    .catch(() => {}).finally(() => location.reload());
+}
+
+// se enseña al entrar si hay cambios que el jugador no ha visto o si en el servidor hay una versión más nueva
+export async function showNews() {
+  let seen = null; try { seen = localStorage.getItem(KEY); } catch (_) {}
+  let remote = null;
+  if (/^https?:$/.test(location.protocol) && !window.claude?.use) {
+    try { const r = await fetch(new URL('version.json', location.href).href, { cache: 'no-store' }); if (r.ok) remote = (await r.json()).v; } catch (_) {}
+  }
+  const outdated = remote && newer(remote, VERSION);
+  if (!outdated && seen === VERSION) return;
+  const items = NOVEDADES.filter(n => !seen || newer(n.v, seen)).slice(0, 3);
+  const box = document.createElement('div'); box.id = 'newsbox';
+  box.innerHTML = `<div class="nw"><b>GTA Valde</b><p class="dev">Juego en continuo desarrollo · versión <i>${esc(VERSION)}</i></p>
+    ${outdated ? `<p class="up">Hay una versión más nueva (<i>${esc(remote)}</i>). Refresca para jugar con los últimos cambios.</p>` : ''}
+    ${items.length ? `<div class="nl">${items.map(n => `<h4>Versión ${esc(n.v)} · ${esc(n.fecha)}</h4><ul>${n.cambios.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('')}</div>` : ''}
+    <div class="nb"><button data-n="refresh" class="${outdated ? 'pri' : ''}">🔄 Refrescar juego</button><button data-n="ok" class="${outdated ? '' : 'pri'}">Jugar</button></div></div>`;
+  document.body.appendChild(box);
+  for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => e.stopPropagation());
+  box.querySelector('[data-n=ok]').addEventListener('click', () => { try { localStorage.setItem(KEY, VERSION); } catch (_) {} box.remove(); });
+  box.querySelector('[data-n=refresh]').addEventListener('click', () => { box.querySelector('[data-n=refresh]').textContent = 'Descargando…'; refresh(); });
+}

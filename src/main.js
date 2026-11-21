@@ -10,6 +10,7 @@ import { Animals } from './animals.js';
 import { Player } from './player.js';
 import { Car } from './car.js';
 import { Minimap, EngineSound, BigMap, MapTiles } from './hud.js';
+import { showNews, refresh, VERSION } from './novedades.js';
 import { DayNight } from './daynight.js';
 import { RoadNet, Driver, Walker } from './traffic.js';
 import { Missions, deliveryPoints, MARK_LAYER, beam } from './missions.js';
@@ -336,7 +337,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // el último pueblo elegido queda a la vista
     menu.querySelector('.last')?.scrollIntoView({ block: 'center', inline: 'nearest' });
   } else loading.classList.add('done');
-  ranking.ask(); // nombre para el ranking, la primera vez
+  ranking.ask().then(() => showNews()); // nombre para el ranking, la primera vez; luego, las novedades
   if (outer && Math.max(Math.abs(player.pos.x), Math.abs(player.pos.z)) > 1500) outer.prime(player.pos, dayNight.far);
   if (data.style === 'urban') { scene.fog.color.set(0xc4ccd4); su.turbidity.value = 7; sun.intensity = 2.2; }
   document.getElementById('help').classList.add('show');
@@ -731,7 +732,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     <button data-p="go">▶ Seguir</button><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
-    <button data-p="rank">🏆 Ranking</button><button data-p="help">Controles</button><button data-p="restart">Empezar en otro pueblo</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button>
+    <button data-p="rank">🏆 Ranking</button><button data-p="help">Controles</button><button data-p="restart">Empezar en otro pueblo</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}</small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
@@ -785,8 +786,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (a === 'help') { setPause(false); document.getElementById('help').classList.add('show'); setTimeout(() => document.getElementById('help').classList.remove('show'), 9000); }
     else if (a === 'restart') location.reload();
     else if (a === 'update') { // borra lo guardado y recarga desde la red
-      toast('🔄 Actualizando', 'Descargando la última versión…');
-      Promise.all([window.caches?.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))), navigator.serviceWorker?.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister())))]).catch(() => {}).finally(() => location.reload());
+      toast('🔄 Actualizando', 'Descargando la última versión…'); refresh();
     }
     else if (a === 'exit') { // en la app de Android se cierra; en el navegador se intenta cerrar la pestaña
       const app = window.Capacitor?.Plugins?.App; if (app?.exitApp) app.exitApp();
