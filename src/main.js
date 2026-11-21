@@ -546,7 +546,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (toll.k >= toll.n) toll = null;
     }
     camera.getWorldDirection(_lisDir); { const l = Math.hypot(_lisDir.x, _lisDir.z) || 1; _lis.x = camera.position.x; _lis.z = camera.position.z; _lis.fx = _lisDir.x / l; _lis.fz = _lisDir.z / l; }
-    online.update(dt, { obj: flying ? flying.mesh : driving ? driving.mesh : player.mesh, speed: flying ? flying.speed : driving ? driving.speed : player.speed, mode: flying ? 'avion' : driving ? 'coche' : 'pie', kind: driving?.kind, color: driving?.color });
+    online.update(dt, meState());
     if (missions.money !== rankMoney) { ranking.earn(missions.money - rankMoney); rankMoney = missions.money; } ranking.update();
     ambient.update(dt, { lis: _lis, animals, cabin: driving || flying ? 1 : 0, day: 1 - dayNight.n, night: dayNight.n, rain: interiors.inside ? 0 : weather.cur.rain, wind: interiors.inside ? 0 : Math.max(weather.cur.snow, weather.cur.fog * 0.5), siren: police.siren, music: plaza.musicLevel, inside: !!interiors.inside , hour: dayNight.hour, open: !!outer && Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 500 && !(region?.villageAt(target.x, target.z, 450)), edge: Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 250 });
     if (rail) { // el AVE: sale cada dos horas en cada sentido
@@ -832,11 +832,21 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   setFps(showFps); fpsToggle = () => setFps(!showFps);
   setView(fp);
   { const vb = document.getElementById('viewb'); if (vb) { vb.addEventListener('click', () => setView(!fp)); vb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setView(!fp); }, { passive: false }); } }
+  const meState = () => ({ obj: flying ? flying.mesh : driving ? driving.mesh : player.mesh, speed: flying ? flying.speed : driving ? driving.speed : player.speed, mode: flying ? 'avion' : driving ? 'coche' : 'pie', kind: driving?.kind, color: driving?.color });
+  // en pausa el coche sigue rodando hasta pararse y la avioneta sigue volando con el gas que llevaba,
+  // y los demás jugadores te siguen viendo moverte (no te quedas parado en el aire)
+  const pausedStep = (dt) => {
+    if (flying) {
+      if (flying.update(dt, null, null) === 'crash') { flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; }
+      else player.pos.copy(flying.pos);
+    } else if (driving && driving.speed) driving.update(dt, null);
+    online.update(dt, meState());
+  };
   function frame(ts) {
     if (ts !== undefined) { rafDt = lastTs ? Math.max(0.001, (ts - lastTs) / 1000) : 1 / 60; lastTs = ts; }
     input.pollPad();
     if (input.wasPressed('KeyP')) setPause(!paused);
-    if (paused) { input.endFrame(); input.consumeLook(); requestAnimationFrame(frame); return; }
+    if (paused) { try { pausedStep(Math.min(rafDt, 0.1)); } catch (e) { if (errs++ < 5) console.error(e); } input.endFrame(); input.consumeLook(); requestAnimationFrame(frame); return; }
     const t0 = performance.now();
     try { step(); } catch (e) { if (errs++ < 5) console.error(e); try { input.endFrame(); } catch (_) {} }
     if (showFps) {

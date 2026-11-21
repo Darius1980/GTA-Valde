@@ -2,8 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.2', fecha: '21/11/2026', cambios: [
+    'Al pausar, el coche sigue rodando hasta pararse y la avioneta sigue volando: los demás jugadores te siguen viendo moverte',
+  ] },
   { v: '1.1', fecha: '21/11/2026', cambios: [
-    'En el plano hay una herramienta Puente: coger un puente del juego y darle altura, quitarlo o dibujar uno nuevo',
     'Los puentes que cruzan la autovía y otras carreteras pasan por encima con su altura y rampas a los lados: ya no hacen de muro',
   ] },
   { v: '1.0', fecha: '21/11/2026', cambios: [
