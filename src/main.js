@@ -9,7 +9,7 @@ import { Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWall
 import { Animals } from './animals.js';
 import { Player } from './player.js';
 import { Car } from './car.js';
-import { Minimap, EngineSound, BigMap } from './hud.js';
+import { Minimap, EngineSound, BigMap, MapTiles } from './hud.js';
 import { DayNight } from './daynight.js';
 import { RoadNet, Driver, Walker } from './traffic.js';
 import { Missions, deliveryPoints, MARK_LAYER, beam } from './missions.js';
@@ -232,7 +232,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const ui = { mission: document.getElementById('mission'), money: document.getElementById('money'), toast: document.getElementById('toast') };
   const streets = data.roads.filter(r => r.k !== 'track' && r.k !== 'path').map(r => r.p);
   const minimap = new Minimap(document.getElementById('minimap'), oFull.image, data.ortho.full.bounds, streets);
-  if (outer) minimap.outer = { img: oOuter.image, b: outer.data.ortho.bounds };
+  if (outer) { minimap.outer = { img: oOuter.image, b: outer.data.ortho.bounds }; minimap.tiles = new MapTiles(base, outer.data); }
   const engine = new EngineSound();
   const missions = new Missions({ scene, terrain, start, drops: deliveryPoints(data), ui, sound: k => engine.blip(k) });
   let bellTimer = 0, bellRing = null;
@@ -410,7 +410,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     else if (driving) driving.update(dt, input, camState.yaw); else { player.update(dt, photo.active ? photo.still : input, camState.yaw); if (photo.active) photo.pose(player, camState); }
     molinos.update(dt, dayNight.n, camera);
-    for (const pl of planes) if (pl !== flying && (pl.engine || pl.pos.distanceToSquared(target) < 2.25e6)) pl.update(0, null); // la hélice y la postura cuando está aparcada
+    for (const pl of planes) if (pl !== flying && (pl.engine || pl.pos.distanceToSquared(player.pos) < 2.25e6)) pl.update(0, null); // la hélice y la postura cuando está aparcada
     for (const c of cars) if (c !== driving && !c.police) {
       c.update(dt, null);
       // los coches que llegan a un callejón sin salida o al borde del mapa reaparecen lejos del jugador
@@ -844,7 +844,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { online, ranking, photo, rail, region, regionTraffic, plane, planes, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
+  window.__game = { minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

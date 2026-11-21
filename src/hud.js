@@ -1,4 +1,34 @@
 // Minimapa circular a partir de la ortofoto y sonido de motor sintetizado.
+
+// ortofoto de fuera del pueblo para los mapas: teselas de 2 m/px (2 km cada una) y la de detalle de cada pueblo,
+// que se cargan según se miran (como mucho unas 30 en memoria)
+export class MapTiles {
+  constructor(base, data) { this.base = base; this.mid = data.mid; this.detail = data.detail || []; this.imgs = new Map(); this.onload = null; }
+  #get(url) {
+    let e = this.imgs.get(url);
+    if (!e) {
+      e = { im: null }; const im = new Image(); im.onload = () => { e.im = im; this.onload?.(); }; im.src = this.base + url; this.imgs.set(url, e);
+      if (this.imgs.size > 30) this.imgs.delete(this.imgs.keys().next().value);
+    } else { this.imgs.delete(url); this.imgs.set(url, e); } // la más usada, al final
+    return e.im;
+  }
+  // [imagen, x0, z0 (norte), ancho, alto] de lo que cae en el rectángulo
+  list(x0, z0, x1, z1, detail) {
+    const out = [], d = this.mid;
+    if (d) {
+      const T = d.tile, i0 = Math.max(0, Math.floor((x0 - d.x0) / T)), i1 = Math.min(d.n - 1, Math.floor((x1 - d.x0) / T));
+      const j0 = Math.max(0, Math.floor((z0 - d.z0) / T)), j1 = Math.min(d.n - 1, Math.floor((z1 - d.z0) / T));
+      if ((i1 - i0 + 1) * (j1 - j0 + 1) <= 16) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const im = this.#get(d.file.replace('{i}', i).replace('{j}', j)); if (im) out.push([im, d.x0 + i * T, d.z0 + j * T, T, T]);
+      }
+    }
+    if (detail) for (const v of this.detail) {
+      const b = v.bounds; if (b[2] < x0 || b[0] > x1 || b[1] < z0 || b[3] > z1) continue;
+      const im = this.#get(v.file); if (im) out.push([im, b[0], b[3], b[2] - b[0], b[1] - b[3]]);
+    }
+    return out;
+  }
+}
 export class Minimap {
   constructor(el, image, bounds, streets) {
     this.el = el; this.g = el.getContext('2d'); this.img = image; this.b = bounds; this.streets = streets;
@@ -24,7 +54,10 @@ export class Minimap {
       if (a1 <= a0 || b1 <= b0) return;
       g.drawImage(img, a0, b0, a1 - a0, b1 - b0, (a0 * m + X0 - px) * k, (b0 * m + X0 - pz) * k, (a1 - a0) * m * k, (b1 - b0) * m * k);
     };
-    if (this.outer && (Math.abs(px) > x1 - R || Math.abs(pz) > x1 - R)) layer(this.outer.img, this.outer.b[0], this.outer.b[2]);
+    if (this.outer && (Math.abs(px) > x1 - R || Math.abs(pz) > x1 - R)) {
+      layer(this.outer.img, this.outer.b[0], this.outer.b[2]);
+      for (const [im, X0, Z0, w, h] of this.tiles?.list(px - R, pz - R, px + R, pz + R, true) || []) g.drawImage(im, (X0 - px) * k, (Z0 - pz) * k, w * k, h * k);
+    }
     layer(this.img, x0, x1); void mpp;
     g.globalAlpha = 1;
     // calles con nombre
@@ -214,7 +247,10 @@ export class BigMap {
     const X = x => W / 2 + (x - this.cx) * k, Y = z => H / 2 + (z - this.cz) * k;
     g.fillStyle = '#28301f'; g.fillRect(0, 0, W, H);
     const img = (im, b) => { if (im) g.drawImage(im, X(b[0]), Y(b[0]), (b[2] - b[0]) * k, (b[2] - b[0]) * k); };
-    if (m.outer) img(m.outer.img, m.outer.b); img(m.img, m.b);
+    if (m.outer) img(m.outer.img, m.outer.b);
+    // de cerca, la ortofoto buena de fuera del pueblo (y la de detalle de los pueblos)
+    if (m.tiles && k > 0.12) { if (!m.tiles.onload) m.tiles.onload = () => { clearTimeout(this.rt); this.rt = setTimeout(() => { if (this.cv.offsetParent) this.draw(); }, 60); }; for (const [im, X0, Z0, w, h] of m.tiles.list(this.cx - W / 2 / k, this.cz - H / 2 / k, this.cx + W / 2 / k, this.cz + H / 2 / k, k > 0.6)) g.drawImage(im, X(X0), Y(Z0), w * k, h * k); }
+    img(m.img, m.b);
     g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = Math.max(1, Math.min(3, k * 2));
     if (k > 0.3) for (const st of m.streets) { g.beginPath(); st.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
     if (s.route?.length > 1) { g.strokeStyle = '#d64fd8'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(s.px), Y(s.pz)); s.route.forEach(([x, z]) => g.lineTo(X(x), Y(z))); g.stroke(); }
