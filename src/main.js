@@ -29,6 +29,7 @@ import { Report } from './report.js';
 import { Wildlife } from './wildlife.js';
 import { Album } from './album.js';
 import { FlySchool } from './flyschool.js';
+import { MIRADORES, buildMirador, onMirador } from './mirador.js';
 import { Plaza } from './fiesta.js';
 import { Interiors } from './interiors.js';
 import { Outer } from './outer.js';
@@ -292,12 +293,15 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     ok: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 9300 && !region?.villageAt(x, z, 380) && !(terrain.rl && terrain.roadAt(x, z)) && !colliders.nearest(x, z, 14) && outer?.waterAt(x, z) == null });
   const album = new Album({ toast, sound, colliders, pay: (v) => { missions.money += v; } });
   const ANIM = { cat: 'gato', dog: 'perro' }, S0 = (data.personScale || 1) / 0.88;
-  photo.onShot = (cam, out) => album.check(cam, out, [...wildlife.targets(),
+  const animalTargets = () => [...wildlife.targets(),
     ...animals.list.filter(a => a.mesh.visible).map(a => ({ kind: ANIM[a.kind], pos: a.pos, size: (a.kind === 'cat' ? 0.35 : 0.6) * S0 })),
     ...animals.hens.filter(a => a.mesh.visible).map(a => ({ kind: 'gallina', pos: a.pos, size: 0.4 * S0 })),
     ...animals.sheep.filter(a => a.mesh.visible).map(a => ({ kind: 'oveja', pos: a.pos, size: 0.85 * S0 })),
     ...(animals.sheepdog?.mesh.visible ? [{ kind: 'perro', pos: animals.sheepdog.pos, size: 0.6 * S0 }] : []),
-    ...animals.deer.filter(a => a.mesh.visible).map(a => ({ kind: 'ciervo', pos: a.pos, size: 1.4 * S0 }))]);
+    ...animals.deer.filter(a => a.mesh.visible).map(a => ({ kind: 'ciervo', pos: a.pos, size: 1.4 * S0 }))];
+  photo.onShot = (cam, out) => album.check(cam, out, animalTargets());
+  for (const m of MIRADORES) buildMirador(scene, terrain, colliders, m); // miradores de fauna
+  let miradorHint = null;
   const fly = new FlySchool({ scene, ground: (x, z) => terrain.height(x, z), toast, sound, pay: (v) => { missions.money += v; } });
   missions.line = () => fly.line() || album.line();
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
@@ -512,7 +516,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
       }
     }
-    if (photo.view) photo.applyCamera(camera, player, camState, tmp);
+    if (photo.view) { photo.applyCamera(camera, player, camState, tmp); photo.dark = dayNight.n; camera.updateMatrixWorld(); photo.drawMarks(camera, animalTargets()); } else if (photo.nv) photo.drawMarks(camera, []);
     if (photo.active) camera.layers.disable(MARK_LAYER); else camera.layers.enable(MARK_LAYER);
     if (shake > 0.01 && !photo.view) { camera.position.x += (Math.random() - 0.5) * shake * 0.6; camera.position.y += (Math.random() - 0.5) * shake * 0.6; shake *= Math.exp(-dt * 4); }
     const fc = window.__game?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.look); }
@@ -543,6 +547,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     world.grip = weather.grip; world.snow = weather.U.snow.value; // la nieve cuajada hace patinar
     for (const c of cars) if (c === driving || (c.ai && c.pos.distanceToSquared(target) < 3600)) c.wipers(dt, weather.raining);
     animals.update(dt, target, cars, dayNight);
+    { const m = !driving && !flying ? onMirador(player.pos) : null; wildlife.hidden = !!m;
+      const near = MIRADORES.find(q => q.base && Math.hypot(player.pos.x - q.x, player.pos.z - q.z) < 18);
+      if (near && miradorHint !== near) { miradorHint = near; toast('🔭 ' + near.name, 'Sube por la escalera: desde arriba los animales no te ven y se acercan más'); } else if (!near) miradorHint = null; }
     wildlife.update(dt, target, dayNight.hour, cars, dayNight.n); album.update(dt); fly.update(dt, flying, race.active || jobs.active);
     const nf = dayNight.n;
     for (const c of cars) c.setLights(c.ai || c === driving ? nf : 0, c === driving ? input.brake || (input.axes().y < 0 && driving.speed > 0.5) : c.ai && c.speed < 1);
@@ -648,7 +655,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (waypoint && (wayPillar.userData.at !== waypoint.at)) { wayPillar.userData.at = waypoint.at; wayPillar.position.set(waypoint.at[0], terrain.height(waypoint.at[0], waypoint.at[1]), waypoint.at[1]); }
     }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
-    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air'])], target: race.target || jobs.target || missions.target || fly.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
+    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air']), ...MIRADORES.map(m => [m.x, m.z, 'mirador'])], target: race.target || jobs.target || missions.target || fly.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
     if (!photo.view) camera.fov += (((fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving && gearBtn.dataset.g !== String(driving.gear)) { gearBtn.dataset.g = driving.gear; gearBtn.textContent = String(driving.gear); }
     const modeTxt = flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving ? `${driving.gear}ª · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : 'A pie';

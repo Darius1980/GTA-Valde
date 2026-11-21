@@ -2,6 +2,13 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.19', fecha: '21/11/2026', cambios: [
+    '🌙 Visión nocturna en el modo foto (botón 🌙 o tecla V): aclara la imagen de noche y marca los animales cercanos con su distancia',
+    'Animales rehechos: el zorro, el lobo, el jabalí, el corzo y el conejo tienen ahora su forma y sus colores propios',
+    'Mirador de fauna junto a Val de Santa María: sube la escalera y desde la caseta los animales no te ven y se acercan más',
+    'Las puertas del bar y de la iglesia vuelven a estar en la calle (los puntos marrón y beige del mapa) y no dentro de la casa',
+    'Quitada la línea de río que cruzaba por medio de los embalses',
+  ] },
   { v: '1.18', fecha: '21/11/2026', cambios: [
     'Los animales ya no se meten dentro de las casas: ovejas, pastor, perros, ciervos y los animales del monte chocan con las paredes',
   ] },

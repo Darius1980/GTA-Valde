@@ -2,6 +2,7 @@
 // lejos de pueblos, carreteras y casas, cada uno a sus horas, y huyen si te acercas. Se pueden fotografiar (álbum).
 import * as THREE from 'three';
 import { quadruped, animate, mat } from './animals.js';
+import { fox, wolf, boar, roe } from './beasts.js';
 
 // hours: [desde, hasta) en horas del juego (pueden cruzar la medianoche); w: lo frecuentes que son
 export const SPECIES = {
@@ -41,13 +42,43 @@ function vulture() {
   return root;
 }
 
+// conejo: cuerpo de pera encorvado, patas traseras grandes, orejas largas de punta y cola blanca de algodón
+function rabbit() {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const fur = mat(0x8b7a63), belly = mat(0xcfc4b0), dark = mat(0x3a3128), white = mat(0xf4f1ea), pink = mat(0xc9a39a);
+  const e = (r, m, x, y, z, sx, sy, sz, par = body) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; par.add(o); return o; };
+  e(0.11, fur, 0, 0.13, -0.03, 1, 0.95, 1.25);          // grupa grande y redonda
+  e(0.075, fur, 0, 0.15, 0.08, 0.9, 1, 1.1);            // pecho
+  e(0.06, belly, 0, 0.09, 0.04, 0.9, 0.6, 1.3);         // vientre
+  e(0.035, white, 0, 0.16, -0.17, 1, 1, 1);             // cola
+  const head = new THREE.Group(); head.position.set(0, 0.22, 0.14); body.add(head);
+  e(0.055, fur, 0, 0, 0, 0.9, 0.95, 1.15, head);
+  e(0.03, belly, 0, -0.02, 0.05, 1.1, 0.8, 0.9, head); // hocico
+  e(0.008, pink, 0, -0.005, 0.078, 1.2, 1, 1, head);   // nariz
+  for (const s of [-1, 1]) {
+    e(0.011, dark, s * 0.032, 0.012, 0.035, 1, 1, 0.8, head); // ojos a los lados
+    const ear = new THREE.Group(); ear.position.set(s * 0.018, 0.04, -0.015); ear.rotation.set(-0.35, 0, s * 0.18); head.add(ear);
+    e(0.022, fur, 0, 0.07, 0, 0.75, 3.4, 0.35, ear); e(0.016, pink, 0, 0.07, 0.006, 0.6, 2.9, 0.2, ear);
+  }
+  const legs = [];
+  for (const [x, z, front] of [[-1, 1, 1], [1, 1, 1], [-1, -1, 0], [1, -1, 0]]) {
+    const hip = new THREE.Group(); hip.position.set(x * 0.045, front ? 0.1 : 0.1, front ? 0.1 : -0.06); body.add(hip);
+    if (front) e(0.018, fur, 0, -0.05, 0.01, 1, 2.6, 1, hip);
+    else { e(0.045, fur, 0, -0.03, 0, 0.8, 1.1, 1.4, hip); e(0.02, fur, 0, -0.085, 0.04, 1, 0.6, 2.4, hip); } // muslo y pie largo
+    legs.push({ hip, knee: null, front: !!front, side: x });
+  }
+  const tailG = new THREE.Group(), neckG = new THREE.Group();
+  root.userData = { legs, headG: head, neckG, tailG, body, phase: Math.random() * 6, legLen: 0.1 };
+  return root;
+}
+
 function model(kind, k) {
   switch (kind) {
-    case 'lobo': return quadruped({ len: 1.05, h: 0.42, w: 0.32, legLen: 0.56, color: 0x5c574f, belly: 0xbdb3a0, face: 0x7a7268, head: 0.15, neck: 0.2, tail: 0.45, ears: 'cat' });
-    case 'zorro': return quadruped({ len: 0.6, h: 0.24, w: 0.2, legLen: 0.26, color: 0xb85a24, belly: 0xf2eadf, head: 0.1, neck: 0.1, tail: 0.42, ears: 'cat' });
-    case 'jabali': { const m = quadruped({ len: 1.0, h: 0.55, w: 0.45, legLen: 0.3, color: k ? 0x3b3029 : 0x2a221d, belly: 0x2e2620, head: 0.2, neck: 0, tail: 0.15, ears: 'deer' }); if (k > 2) m.scale.setScalar(0.6); return m; }
-    case 'corzo': return quadruped({ len: 0.9, h: 0.38, w: 0.3, legLen: 0.62, color: 0x8e5f37, belly: 0xe8dcc6, head: 0.12, neck: 0.38, tail: 0.05, ears: 'deer', antlers: k === 0 });
-    case 'conejo': return quadruped({ len: 0.3, h: 0.17, w: 0.15, legLen: 0.1, color: 0x8a7a66, belly: 0xd8cfc0, head: 0.08, neck: 0.03, tail: 0.05, ears: 'deer' });
+    case 'lobo': return wolf();
+    case 'zorro': return fox();
+    case 'jabali': return boar(k > 2);
+    case 'corzo': return roe(k === 0);
+    case 'conejo': return rabbit();
     case 'buitre': return vulture();
   }
 }
@@ -69,8 +100,8 @@ export class Wildlife {
     for (const [k, sp] of elig) { if ((r -= sp.w) <= 0) { kind = k; break; } }
     const sp = SPECIES[kind];
     for (let tries = 0; tries < 12; tries++) {
-      const ang = Math.random() * Math.PI * 2, d = 160 + Math.random() * 200, x = focus.x + Math.cos(ang) * d, z = focus.z + Math.sin(ang) * d;
-      if (!this.ok(x, z) || this.groups.some(g => Math.hypot(g.c.x - x, g.c.z - z) < 120)) continue;
+      const ang = Math.random() * Math.PI * 2, d = this.hidden ? 55 + Math.random() * 90 : 160 + Math.random() * 200, x = focus.x + Math.cos(ang) * d, z = focus.z + Math.sin(ang) * d;
+      if (!this.ok(x, z) || this.groups.some(g => Math.hypot(g.c.x - x, g.c.z - z) < (this.hidden ? 50 : 120))) continue;
       const n = sp.n[0] + Math.floor(Math.random() * (sp.n[1] - sp.n[0] + 1)), g = { kind, c: new THREE.Vector3(x, 0, z), a: [], flee: 0, h: Math.random() * 6 };
       for (let k = 0; k < n; k++) {
         const mesh = model(kind, k); mesh.scale.multiplyScalar(this.scale); this.scene.add(mesh);
@@ -90,7 +121,7 @@ export class Wildlife {
     if (this.t <= 0) {
       this.t = 2.5;
       for (const g of [...this.groups]) if (Math.hypot(g.c.x - focus.x, g.c.z - focus.z) > 650 || (!inHours(SPECIES[g.kind], hour) && Math.hypot(g.c.x - focus.x, g.c.z - focus.z) > 200)) this.#drop(g);
-      if (this.groups.length < this.max) this.#spawn(focus, hour);
+      if (this.groups.length < this.max + (this.hidden ? 2 : 0)) this.#spawn(focus, hour);
     }
     // aullidos de verdad: de los lobos que hay cerca
     this.howl -= dt;
@@ -116,7 +147,7 @@ export class Wildlife {
       // ¿algo los asusta? el jugador (a pie o en coche) o un coche rápido
       let scare = null;
       for (const a of g.a) {
-        if (Math.hypot(a.pos.x - focus.x, a.pos.z - focus.z) < sp.flee) scare = focus;
+        if (!this.hidden && Math.hypot(a.pos.x - focus.x, a.pos.z - focus.z) < sp.flee) scare = focus; // en el mirador no te ven
         for (const c of cars) if (Math.abs(c.speed) > 3 && Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) < sp.flee * 0.8) scare = c.pos;
       }
       if (scare) { if (g.flee <= 0) g.h = Math.atan2(g.c.x - scare.x, g.c.z - scare.z); g.flee = 6 + Math.random() * 2; }

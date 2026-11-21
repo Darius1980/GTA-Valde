@@ -36,8 +36,16 @@ export class Interiors {
       const [cx, cz] = cen(b); let best = null, bd = Infinity;
       for (const r of data.roads) if (r.k !== 'track' && r.k !== 'path') for (const p of r.p) { const d = Math.hypot(p[0] - cx, p[1] - cz); if (d < bd) { bd = d; best = p; } }
       if (!best) return null;
-      const w = colliders.nearest(best[0] + (cx - best[0]) * 0.5, best[1] + (cz - best[1]) * 0.5, 30);
-      return w ? [w.x + w.nx * 1.3, w.z + w.nz * 1.3, Math.atan2(w.nx, w.nz)] : null;
+      // punto del contorno del propio edificio más cercano a la calle, y de ahí hacia fuera (antes se usaba la pared
+      // más cercana de cualquier cosa y a veces caía en un patio interior)
+      let q = null, qd = Infinity;
+      for (let i = 0; i < b.p.length; i++) {
+        const [ax, az] = b.p[i], [bx, bz] = b.p[(i + 1) % b.p.length], ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1;
+        const t = Math.max(0.15, Math.min(0.85, ((best[0] - ax) * ex + (best[1] - az) * ez) / L2)), x = ax + ex * t, z = az + ez * t, d = Math.hypot(best[0] - x, best[1] - z);
+        if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((x - cx) * nx + (z - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [x, z, nx, nz]; }
+      }
+      if (!q) return null;
+      const [x, z, nx, nz] = q; return [x + nx * 1.3, z + nz * 1.3, Math.atan2(nx, nz)];
     };
 
     // --- iglesia: nave de piedra con bancos, retablo dorado y velas

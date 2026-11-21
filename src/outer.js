@@ -108,7 +108,7 @@ export class Outer {
         const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
         // un cauce que va pegado a lo largo de una calle o carretera (en los pueblos suelen ir canalizados por debajo,
         // y en el mapa a veces están corridos unos metros) no se pinta: si no, la calle sale inundada
-        const hid = this.alongRoad(p[0], p[1], dx / L, dz / L, hw);
+        const hid = this.alongRoad(p[0], p[1], dx / L, dz / L, hw) || this.waterAt(p[0], p[1]) != null; // dentro de un embalse el cauce no se pinta: dejaba una raya por el medio
         const y = Math.min(this.terrain.ground(p[0] + nx * hw, p[1] + nz * hw), this.terrain.ground(p[0] - nx * hw, p[1] - nz * hw), this.terrain.ground(p[0], p[1])) + 0.25;
         const o = pos.length / 3; pos.push(p[0] + nx * hw, y, p[1] + nz * hw, p[0] - nx * hw, y, p[1] - nz * hw); flow.push(dx / L * sp, dz / L * sp, dx / L * sp, dz / L * sp);
         if (i && !(hid && prevHid)) idx.push(o - 2, o, o - 1, o - 1, o, o + 1);

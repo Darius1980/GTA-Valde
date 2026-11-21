@@ -5,6 +5,7 @@ import * as THREE from 'three';
 const FORMATS = [['Pantalla', 0], ['16:9', 16 / 9], ['3:2', 1.5], ['4:3', 4 / 3], ['1:1', 1], ['4:5', 0.8], ['9:16', 9 / 16]];
 const FILTERS = [['Normal', 'none'], ['Blanco y negro', 'grayscale(1) contrast(1.12)'], ['Sepia', 'sepia(0.85) contrast(1.05)'],
   ['Cálido', 'sepia(0.22) saturate(1.2) hue-rotate(-6deg)'], ['Frío', 'saturate(0.9) hue-rotate(10deg) brightness(1.03)'], ['Vivo', 'saturate(1.45) contrast(1.1)']];
+const NV_FILTER = 'grayscale(1) sepia(1) hue-rotate(55deg) saturate(2.6) contrast(1.35)';
 const ZMIN = 1, ZMAX = 10, BASE_FOV = 60, RAISE = 0.45; // segundos que tarda en llevarse la cámara a la cara
 
 const CSS = `
@@ -42,6 +43,8 @@ body.touch #photo .keys { display: none; }
 #photo .exit { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); }
 #photo .thumb { position: absolute; right: max(18px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 74px; height: 54px; border-radius: 8px; border: 2px solid #fff; background: #000 center / cover no-repeat; pointer-events: auto; display: none; cursor: pointer; }
 #photo .thumb.on { display: block; }
+#photo .nvm { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+#photo.nv .nvm { display: block; }
 #photo .flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .35s; }
 #photo .flash.on { opacity: .85; transition: none; }
 #photo .view { position: absolute; inset: 0; background: #000d; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: auto; padding: 16px; }
@@ -62,13 +65,13 @@ export class PhotoMode {
     const el = this.el = document.createElement('div'); el.id = 'photo';
     el.innerHTML = `<div class="mask m0"></div><div class="mask m1"></div><div class="mask m2"></div><div class="mask m3"></div>
       <div class="frame"><i></i><i></i><i></i><i></i><div class="grid"></div></div><div class="level"></div><div class="focus"></div>
-      <div class="info"></div><div class="keys">Ratón: encuadrar · rueda o +/−: zoom · Q/E: inclinar · ↑/↓: luz · G: cuadrícula · Z: formato · X: filtro · clic, Espacio o Intro: foto · C: guardar la cámara</div>
+      <div class="info"></div><div class="keys">Ratón: encuadrar · rueda o +/−: zoom · Q/E: inclinar · ↑/↓: luz · G: cuadrícula · Z: formato · X: filtro · V: visión nocturna · clic, Espacio o Intro: foto · C: guardar la cámara</div>
       <button class="exit" data-a="exit" title="Guardar la cámara (C)">✕</button>
-      <div class="bar"><button data-a="grid" title="Cuadrícula (G)">▦</button><button data-a="fmt" title="Formato (Z)">⬚</button><button data-a="filter" title="Filtro (X)">🎨</button>
+      <div class="bar"><button data-a="grid" title="Cuadrícula (G)">▦</button><button data-a="fmt" title="Formato (Z)">⬚</button><button data-a="filter" title="Filtro (X)">🎨</button><button data-a="nv" title="Visión nocturna (V)">🌙</button>
         <button data-a="ev-" title="Menos luz (↓)">☀−</button><button data-a="ev+" title="Más luz (↑)">☀+</button><button data-a="rl" title="Inclinar (Q)">⟲</button><button data-a="rr" title="Inclinar (E)">⟳</button><button data-a="level" title="Enderezar">⊟</button></div>
       <button class="shoot" data-a="shoot" title="Hacer la foto"></button>
       <div class="zoom"><button data-a="z+">＋</button><input type="range" min="0" max="1000" value="0"><button data-a="z-">－</button></div>
-      <div class="thumb" title="Ver la última foto"></div><div class="flash"></div>
+      <canvas class="nvm"></canvas><div class="thumb" title="Ver la última foto"></div><div class="flash"></div>
       <div class="view"><img alt="Última foto"><small></small><div><button data-a="save">⬇ Descargar</button><button data-a="share">↗ Compartir</button><button data-a="close">Seguir</button></div></div>`;
     document.body.appendChild(el);
     this.slider = el.querySelector('.zoom input');
@@ -127,6 +130,7 @@ export class PhotoMode {
     else if (a === 'grid') this.grid = !this.grid;
     else if (a === 'fmt') this.fmt = (this.fmt + 1) % FORMATS.length;
     else if (a === 'filter') this.filter = (this.filter + 1) % FILTERS.length;
+    else if (a === 'nv') { this.nv = !this.nv; if (this.nv) this.toast('🌙 Visión nocturna', 'Se ve en la oscuridad y los animales cercanos salen marcados'); }
     else if (a === 'ev-') this.ev = Math.max(-2, Math.round((this.ev - 0.33) * 3) / 3);
     else if (a === 'ev+') this.ev = Math.min(2, Math.round((this.ev + 0.33) * 3) / 3);
     else if (a === 'rl') this.roll = Math.max(-0.6, this.roll - 0.035);
@@ -151,6 +155,7 @@ export class PhotoMode {
       if (input.wasPressed('KeyG', 'btn:gear')) this.act('grid');
       if (input.wasPressed('KeyZ', 'KeyN')) this.act('fmt');
       if (input.wasPressed('KeyX', 'btn:radio')) this.act('filter');
+      if (input.wasPressed('KeyV')) this.act('nv');
       if (input.wasPressed('ArrowUp')) this.act('ev+');
       if (input.wasPressed('ArrowDown')) this.act('ev-');
       if (input.wasPressed('pad:down', 'KeyL')) this.act('level');
@@ -197,7 +202,27 @@ export class PhotoMode {
     camera.fov = this.fov; camera.near = 0.1; camera.updateProjectionMatrix();
     player.mesh.visible = false;
   }
-  get expMul() { return 2 ** this.ev; }
+  // visión nocturna: mucha más ganancia cuanto más oscuro (dark 0..1 lo pone el juego) y la imagen en verde
+  get expMul() { return 2 ** this.ev * (this.nv ? 1.2 + 3 * (this.dark || 0) : 1); }
+  get css() { return this.nv ? NV_FILTER : FILTERS[this.filter][1]; }
+  // marcas sobre los animales en visión nocturna: recuadro y distancia
+  drawMarks(cam, targets) {
+    const cv = this.el.querySelector('.nvm'); this.el.classList.toggle('nv', !!(this.view && this.nv));
+    if (!this.view || !this.nv) return;
+    const W = innerWidth, H = innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
+    const v = new THREE.Vector3(), cp = cam.position, tanH = Math.tan(cam.fov * Math.PI / 360);
+    g.lineWidth = 2.5; g.font = '700 12px system-ui'; g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 3; const labels = [];
+    for (const t of targets) {
+      v.copy(t.pos); v.y += t.size * 0.4; const d = v.distanceTo(cp); if (d > 350) continue;
+      v.project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) continue;
+      const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H, s = Math.max(14, t.size / (2 * d * tanH) * H * 0.75), a = Math.max(0.35, 1 - d / 350);
+      g.strokeStyle = `rgba(255,240,90,${a})`; g.fillStyle = g.strokeStyle;
+      const c = s * 0.35; // esquinas del recuadro
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(x + sx * s, y + sy * (s - c)); g.lineTo(x + sx * s, y + sy * s); g.lineTo(x + sx * (s - c), y + sy * s); g.stroke(); }
+      if (!labels.some(([lx, ly]) => Math.abs(lx - x) < 60 && Math.abs(ly - y) < 30)) { labels.push([x, y]); g.fillText(`${Math.round(d)} m`, x, y + s + 14); }
+    }
+  }
   // recuadro del formato elegido dentro de la pantalla
   rect() {
     const W = innerWidth, H = innerHeight, f = FORMATS[this.fmt][1] || W / H;
@@ -216,9 +241,10 @@ export class PhotoMode {
     el.querySelector('[data-a=grid]').classList.toggle('on', this.grid);
     el.querySelector('[data-a=filter]').classList.toggle('on', this.filter > 0);
     const ev = this.ev === 0 ? '0' : (this.ev > 0 ? '+' : '−') + Math.abs(this.ev).toFixed(1).replace('.', ',');
-    el.querySelector('.info').innerHTML = `📷 <b>${this.zoom.toFixed(1).replace('.', ',')}×</b> · ${FORMATS[this.fmt][0]} · ${FILTERS[this.filter][0]} · luz ${ev}${Math.abs(this.roll) > 0.004 ? ` · ${Math.round(-this.roll * 180 / Math.PI)}°` : ''}${this.count ? ` · ${this.count} foto${this.count > 1 ? 's' : ''}` : ''}`;
+    el.querySelector('.info').innerHTML = `📷 <b>${this.zoom.toFixed(1).replace('.', ',')}×</b> · ${FORMATS[this.fmt][0]} · ${this.nv ? '🌙 Visión nocturna' : FILTERS[this.filter][0]} · luz ${ev}${Math.abs(this.roll) > 0.004 ? ` · ${Math.round(-this.roll * 180 / Math.PI)}°` : ''}${this.count ? ` · ${this.count} foto${this.count > 1 ? 's' : ''}` : ''}`;
     // el filtro se ve ya en el visor
-    this.renderer.domElement.style.filter = this.view ? FILTERS[this.filter][1] : '';
+    this.renderer.domElement.style.filter = this.view ? this.css : '';
+    el.querySelector('[data-a=nv]').classList.toggle('on', !!this.nv);
   }
   shoot() { if (!this.view || this.pending) return; this.pending = true; }
   // la foto: se vuelve a dibujar la escena a alta resolución, solo el recuadro, con el filtro, y se guarda en JPEG
@@ -235,7 +261,7 @@ export class PhotoMode {
       R.setPixelRatio(1); R.setSize(W, H, false); cam.aspect = W / H; cam.fov = vfov; cam.updateProjectionMatrix();
       R.render(this.scene, cam);
       const out = document.createElement('canvas'); out.width = W; out.height = H;
-      const g = out.getContext('2d'); g.filter = FILTERS[this.filter][1]; g.drawImage(cv, 0, 0, W, H);
+      const g = out.getContext('2d'); g.filter = this.css; g.drawImage(cv, 0, 0, W, H);
       try { this.onShot?.(cam, out); } catch (e) { console.error(e); } // álbum de animales
       this.flash(); this.click();
       const name = 'valde-' + stamp() + '.jpg';

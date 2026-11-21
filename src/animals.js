@@ -5,10 +5,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { makeCharacter, animateCharacter } from './models.js';
 
 export const mat = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-function part(geo, m, x, y, z, parent) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
+export function part(geo, m, x, y, z, parent) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
 
 // junta las piezas de un grupo que comparten material en una sola malla
-function merge(g) {
+export function merge(g) {
   const by = new Map();
   for (const o of [...g.children]) if (o.isMesh) (by.get(o.material) || by.set(o.material, []).get(o.material)).push(o);
   for (const [m, list] of by) {
@@ -19,9 +19,9 @@ function merge(g) {
     const mm = new THREE.Mesh(mg, m); mm.castShadow = true; g.add(mm);
   }
 }
-const ell = (r, m, x, y, z, sx, sy, sz, parent, seg = 12) => { const o = part(new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.7 | 0)), m, x, y, z, parent); o.scale.set(sx, sy, sz); return o; };
+export const ell = (r, m, x, y, z, sx, sy, sz, parent, seg = 12) => { const o = part(new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.7 | 0)), m, x, y, z, parent); o.scale.set(sx, sy, sz); return o; };
 // pata de dos tramos: muslo grueso que se estrecha, caña fina y pezuña o almohadilla; la rodilla se dobla al andar
-function leg(hip, L, thick, m, foot) {
+export function leg(hip, L, thick, m, foot) {
   const up = L * 0.52, lo = L - up;
   const t = part(new THREE.CapsuleGeometry(thick, up - thick, 3, 8), m, 0, -up / 2, 0, hip); t.scale.set(1, 1, 1.25);
   const knee = new THREE.Group(); knee.position.y = -up; hip.add(knee);
