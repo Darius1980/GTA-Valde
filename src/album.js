@@ -21,7 +21,8 @@ export class Album {
     Object.assign(this, { toast, pay, sound, colliders });
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) {}
     this.d = Object.assign({ got: {}, req: null, done: 0 }, d && typeof d === 'object' ? d : {});
-    this.reqT = this.d.req ? 0 : 20; // el primer encargo llega a los pocos segundos
+    this.reqT = this.d.req ? 0 : 20;
+    this.last = {}; // última foto de cada animal en esta partida, para poder cambiar la del álbum // el primer encargo llega a los pocos segundos
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (_) {} }
   get count() { return Object.keys(this.d.got).length; }
@@ -57,6 +58,7 @@ export class Album {
     const msgs = [];
     for (const k of seen.keys()) {
       if (!ALL[k]) continue;
+      this.last[k] = { t: Date.now(), img: mk() };
       if (!this.d.got[k]) {
         this.d.got[k] = { t: Date.now(), img: mk() }; this.pay(PAY[k] || 20);
         msgs.push([`📒 ¡Nuevo en el álbum: ${ALL[k].icon} ${ALL[k].name}!`, `+${PAY[k] || 20} € · llevas ${this.count} de ${this.total} animales`]);
@@ -67,7 +69,7 @@ export class Album {
         msgs.push([`📸 ¡Encargo cumplido!`, `El periódico te paga ${r.pay} € por la foto del ${ALL[k].name.toLowerCase()}`]);
       }
     }
-    if (!msgs.length) { const k = [...seen.keys()][0]; this.toast(`${ALL[k]?.icon || '📷'} ${ALL[k]?.name || 'Animal'}`, 'Ya lo tienes en el álbum'); return; }
+    if (!msgs.length) { const k = [...seen.keys()][0]; this.toast(`${ALL[k]?.icon || '📷'} ${ALL[k]?.name || 'Animal'}`, 'Ya lo tienes. Si te gusta más esta foto, cámbiala en el álbum (menú de pausa)'); return; }
     this.save(); this.sound?.('ok');
     msgs.forEach(([a, b], i) => setTimeout(() => this.toast(a, b), i * 3600));
   }
@@ -79,10 +81,16 @@ export class Album {
       <p>${this.count} de ${this.total} capturados. Sácales una foto con el modo foto (📷 o C): tienen que verse grandes y sin nada delante.</p>
       ${r ? `<p class="req">📸 Encargo: ${ALL[r.k].icon} ${esc(ALL[r.k].name)} · <b>${r.pay} €</b></p>` : ''}
       <div class="ag">${Object.entries(ALL).map(([k, a]) => { const g = this.d.got[k];
-        return `<div class="ac ${g ? 'got' : ''}">${g ? `<img src="${g.img}" alt="">` : `<i>${a.icon}</i>`}<b>${g ? '' : '? '}${esc(a.name)}</b><small>${g ? new Date(g.t).toLocaleDateString('es') : esc(a.hint)}</small></div>`; }).join('')}</div></div>`;
+        const nw = g && this.last[k] && this.last[k].img !== g.img ? this.last[k] : null;
+        return `<div class="ac ${g ? 'got' : ''}" data-k="${k}">${g ? `<img src="${g.img}" alt="">` : `<i>${a.icon}</i>`}<b>${g ? '' : '? '}${esc(a.name)}</b><small>${g ? new Date(g.t).toLocaleDateString('es') : esc(a.hint)}</small>${nw ? `<div class="nw"><img src="${nw.img}" alt=""><button data-use="${k}">Usar la última foto</button></div>` : ''}</div>`; }).join('')}</div></div>`;
     document.body.appendChild(box);
     for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
     for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
+    for (const b of box.querySelectorAll('[data-use]')) b.addEventListener('click', () => {
+      const k = b.dataset.use, card = b.closest('.ac'); this.d.got[k] = { ...this.last[k] }; this.save();
+      card.querySelector(':scope > img').src = this.d.got[k].img; card.querySelector('small').textContent = new Date(this.d.got[k].t).toLocaleDateString('es'); b.parentElement.remove();
+      this.sound?.('ok');
+    });
   }
 }

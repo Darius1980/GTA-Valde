@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { beam } from './missions.js';
 import { makeCharacter, animateCharacter, textTex } from './models.js';
 
+const BAR_ID = '1199301QG3419N'; // el bar de Val, donde lo situó Darío (21/11/2026)
 const std = (c, r = 0.85, m = 0, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: c, emissiveIntensity: e });
 function box(g, w, h, d, m, x, y, z, ry = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry; o.receiveShadow = true; g.add(o); return o; }
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
@@ -82,7 +83,7 @@ export class Interiors {
     }
 
     // --- bar del pueblo: barra, botellas, mesas y tele
-    const bar = data.buildings.filter(b => b.use === 'res' && b.id !== data.church).map(b => [b, Math.hypot(cen(b)[0] - center[0], cen(b)[1] - center[1])]).sort((a, b) => a[1] - b[1])[0]?.[0];
+    const bar = data.buildings.find(b => b.id === BAR_ID) || data.buildings.filter(b => b.use === 'res' && b.id !== data.church).map(b => [b, Math.hypot(cen(b)[0] - center[0], cen(b)[1] - center[1])]).sort((a, b) => a[1] - b[1])[0]?.[0];
     const bDoor = bar && doorOf(bar);
     if (bDoor) {
       const ox = base + 60, oz = 0, W = 9, D = 12, H = 3.4;
@@ -109,6 +110,7 @@ export class Interiors {
       const tv = canvasTex(256, 144, (c, w, h) => { c.fillStyle = '#2a8a3a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(10, 10, w - 20, h - 20); c.beginPath(); c.moveTo(w / 2, 10); c.lineTo(w / 2, h - 10); c.stroke(); c.beginPath(); c.arc(w / 2, h / 2, 20, 0, 7); c.stroke(); c.fillStyle = '#000'; c.fillRect(0, 0, 90, 22); c.fillStyle = '#fff'; c.font = 'bold 15px sans-serif'; c.fillText('ZAM 1 - 0', 6, 16); });
       const tvm = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.8), new THREE.MeshBasicMaterial({ map: tv })); tvm.position.set(ox + W / 2 - 0.05, 2.4, oz); tvm.rotation.y = -Math.PI / 2; g.add(tvm);
       const name = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.5), new THREE.MeshBasicMaterial({ map: textTex('BAR LA PLAZA', '#1e4a32', '#f5c542') })); name.position.set(ox, 2.95, oz - D / 2 + 0.4); g.add(name);
+      this.barIn = { spawn: [ox, oz + D / 2 - 1.2, Math.PI], box: [ox - W / 2, oz - D / 2, ox + W / 2, oz + D / 2], counter: [ox, oz - D / 2 + 3.1], name, bg: '#1e4a32', fg: '#f5c542' };
       // camarero y parroquianos
       this.barman = npc({ shirt: 0xf0f0f0, pants: 0x1a1a1a, hair: 0x2a1e16 }, S); this.barman.position.set(ox + 0.5, 0.02, oz - D / 2 + 1.3); g.add(this.barman);
       for (const [x, z, r] of [[ox - 3.25, oz + 1.5, Math.PI / 2], [ox + 1.75, oz + 4.2, Math.PI / 2], [ox + 3.25, oz + 4.2, -Math.PI / 2]]) { const m = npc({ shirt: [0x6a2e2e, 0x2f4f6f, 0x4a6a3a][Math.random() * 3 | 0], hair: 0x8a8a8a }, S, true); m.position.set(x, 0.02, z); m.rotation.y = r; g.add(m); }
@@ -116,30 +118,64 @@ export class Interiors {
       // rótulo en la fachada de fuera
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.45), new THREE.MeshStandardMaterial({ map: textTex('BAR', '#1e4a32', '#f5c542', 256, 52), emissive: 0xffffff, emissiveIntensity: 0.1 }));
       const [dx, dz, dr] = bDoor; sign.position.set(dx - Math.sin(dr) * 1.25, world.terrain.height(dx, dz) + 3.1, dz - Math.cos(dr) * 1.25); sign.rotation.y = dr; scene.add(sign);
-      this.#addRoom('Bar', '🍷', bDoor, [ox, oz + D / 2 - 1.2, Math.PI], [ox - W / 2, oz - D / 2, ox + W / 2, oz + D / 2], 'bar');
+      this.#addRoom('Bar La Plaza', '🍷', bDoor, this.barIn.spawn, this.barIn.box, 'bar', this.barIn);
+    }
+    // --- tienda (para las tiendas, panaderías, carnicerías y farmacias de los otros pueblos): estanterías y mostrador
+    {
+      const ox = base + 120, oz = 0, W = 8, D = 10, H = 3.2;
+      const floor = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#d8d2c4'; c.fillRect(0, 0, w, h); c.strokeStyle = '#a8a294'; c.lineWidth = 2; for (let i = 0; i <= 4; i++) { c.beginPath(); c.moveTo(i * 32, 0); c.lineTo(i * 32, h); c.moveTo(0, i * 32); c.lineTo(w, i * 32); c.stroke(); } });
+      floor.wrapS = floor.wrapT = THREE.RepeatWrapping; floor.repeat.set(4, 5);
+      room(g, colliders, ox, oz, W, D, H, std(0xf0ead8, 0.9, 0, 0.45), new THREE.MeshStandardMaterial({ map: floor, roughness: 0.5, emissive: 0x202020, emissiveIntensity: 0.5 }), std(0xf4f0e8, 0.9, 0, 0.6));
+      const wood = std(0x8a6038, 0.6, 0, 0.3), white = std(0xe8e8e0, 0.5, 0, 0.3);
+      box(g, 4.5, 1.0, 0.7, wood, ox, 0.5, oz - D / 2 + 2.4); box(g, 4.6, 0.05, 0.8, white, ox, 1.02, oz - D / 2 + 2.4); // mostrador
+      colliders.addSegment(ox - 2.25, oz - D / 2 + 2.4, ox + 2.25, oz - D / 2 + 2.4, 'wall');
+      const cols = [0xc0392b, 0x2e86c1, 0xf1c40f, 0x27ae60, 0xe67e22, 0x8e44ad, 0xecf0f1];
+      for (const sx of [-1, 1]) { // estanterías a los lados con género
+        const x = ox + sx * (W / 2 - 0.35); box(g, 0.6, 2.2, D - 4, wood, x, 1.1, oz + 1);
+        colliders.addSegment(x - sx * 0.3, oz - D / 2 + 2, x - sx * 0.3, oz + D / 2 - 1, 'wall');
+        for (let y = 0; y < 4; y++) for (let k = 0; k < 12; k++) box(g, 0.25, 0.3, 0.42, std(cols[(k + y * 3 + (sx > 0 ? 2 : 0)) % 7], 0.5, 0, 0.35), x - sx * 0.32, 0.45 + y * 0.5, oz - D / 2 + 2.4 + k * 0.48);
+      }
+      box(g, 4.5, 2.0, 0.4, wood, ox, 1.6, oz - D / 2 + 0.2); // estante del fondo
+      for (let i = 0; i < 24; i++) box(g, 0.28, 0.32, 0.25, std(cols[i % 7], 0.5, 0, 0.35), ox - 2 + (i % 12) * 0.36, 1.0 + (i / 12 | 0) * 0.7, oz - D / 2 + 0.5);
+      const keeper = npc({ shirt: 0xf4f4f4, pants: 0x2a3a5a, hair: 0x5a4030 }, S); keeper.position.set(ox, 0.02, oz - D / 2 + 1.4); g.add(keeper); this.keeper = keeper;
+      const name = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.5), new THREE.MeshBasicMaterial({ map: textTex('TIENDA', '#1f5f8b', '#fff6dc') })); name.position.set(ox, 2.85, oz - D / 2 + 0.42); g.add(name);
+      this.shopIn = { spawn: [ox, oz + D / 2 - 1.2, Math.PI], box: [ox - W / 2, oz - D / 2, ox + W / 2, oz + D / 2], counter: [ox, oz - D / 2 + 3.2], name, bg: '#1f5f8b', fg: '#fff6dc' };
     }
     // el terreno de los interiores es plano a cota 0
+    this.boxes = [...new Set(this.rooms.map(r => r.box)), this.shopIn.box];
     const T = world.terrain, h0 = T.height.bind(T);
-    T.height = (x, z, yRef) => { for (const r of this.rooms) { const b = r.box; if (x > b[0] - 2 && x < b[2] + 2 && z > b[1] - 2 && z < b[3] + 2) return 0; } return h0(x, z, yRef); }; // yRef: pasar por debajo de los puentes
+    T.height = (x, z, yRef) => { for (const b of this.boxes) { if (x > b[0] - 2 && x < b[2] + 2 && z > b[1] - 2 && z < b[3] + 2) return 0; } return h0(x, z, yRef); }; // yRef: pasar por debajo de los puentes
   }
-  #addRoom(name, icon, door, spawn, box, kind) {
+  // negocios del plano en los otros pueblos: bares y restaurantes usan el interior del bar, el resto el de la tienda.
+  // La puerta queda delante del letrero, del lado de la calle, para poder entrar andando.
+  addNegocios(list) {
+    for (const n of list || []) {
+      const bar = n.tipo === 'bar' || n.tipo === 'restaurante', In = bar ? this.barIn : this.shopIn;
+      if (!In || n.tipo === 'taller' || n.tipo === 'granja') continue;
+      const [x, z] = n.xy, [fx, fz] = n.at, dx = fx - x, dz = fz - z, d = Math.hypot(dx, dz);
+      const k = d > 3.4 ? (d - 3.4) / d : 0, door = [x + dx * k, z + dz * k, d > 0.5 ? Math.atan2(dx, dz) : 0];
+      this.#addRoom(n.name, n.icon, door, In.spawn, In.box, bar ? 'bar' : 'tienda', In); this.rooms.at(-1).tipo = n.tipo;
+    }
+  }
+  #addRoom(name, icon, door, spawn, box, kind, In) {
     const out = beam(0xffffff); out.scale.set(0.55, 0.08, 0.55); out.position.set(door[0], this.world.terrain.height(door[0], door[1]), door[1]); out.visible = true; this.scene.add(out);
     const inn = beam(0xffffff); inn.scale.set(0.55, 0.08, 0.55); inn.position.set(spawn[0], 0, spawn[1] + 0.6); inn.visible = true; this.scene.add(inn);
-    this.rooms.push({ name, icon, door, spawn, box, kind, out, inn });
+    this.rooms.push({ name, icon, door, spawn, box, kind, out, inn, In });
   }
   // devuelve { enter | exit } cuando el jugador cruza una puerta a pie
   update(dt, player, driving, input) {
     if (this.cool > 0) this.cool -= dt;
     this.hint = '';
     if (this.barman) animateCharacter(this.barman, 0, dt);
+    if (this.keeper) animateCharacter(this.keeper, 0, dt);
     if (driving || this.cool > 0) return null;
     const p = player.pos;
     for (const r of this.rooms) {
-      if (!this.inside && Math.hypot(p.x - r.door[0], p.z - r.door[1]) < 1.3) { this.inside = r; this.cool = 1.5; return { enter: r }; }
+      if (!this.inside && Math.abs(p.x - r.door[0]) < 2 && Math.abs(p.z - r.door[1]) < 2 && Math.hypot(p.x - r.door[0], p.z - r.door[1]) < 1.3) { this.inside = r; this.cool = 1.5; if (r.In) { const t = r.In.name.material.map; r.In.name.material.map = textTex(r.name.toUpperCase(), r.In.bg, r.In.fg, 1024, 110); t.dispose(); } return { enter: r }; }
       if (this.inside === r && Math.hypot(p.x - r.spawn[0], p.z - (r.spawn[1] + 0.6)) < 1.0) { this.inside = null; this.cool = 1.5; return { exit: r }; }
     }
-    if (this.inside?.kind === 'bar' && Math.hypot(p.x - this.counter[0], p.z - this.counter[1]) < 1.6) this.hint = 'Pide algo en la barra (E / 🚪)';
+    const In = this.inside?.In; if (In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = this.inside.kind === 'bar' ? 'Pide algo en la barra (E / 🚪)' : 'Compra algo en el mostrador (E / 🚪)';
     return null;
   }
-  get flags() { return this.rooms.map(r => [r.door[0], r.door[1], r.kind || 'church']); }
+  get flags() { return this.rooms.map(r => [r.door[0], r.door[1], r.kind === 'tienda' ? 'shop' : r.kind || 'church']); }
 }

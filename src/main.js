@@ -305,7 +305,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const fly = new FlySchool({ scene, ground: (x, z) => terrain.height(x, z), toast, sound, pay: (v) => { missions.money += v; } });
   missions.line = () => fly.line() || album.line();
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
-  const interiors = new Interiors({ scene, world, data, center, tex, bellTower });
+  const interiors = new Interiors({ scene, world, data, center, tex, bellTower }); interiors.addNegocios(negocios.list);
   const offerEl = document.getElementById('offer'), offerUI = { id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
   for (const [sel, k] of [['.yes', 'accept'], ['.no', 'reject']]) { const b = offerEl.querySelector(sel); const f = (e) => { e.preventDefault(); e.stopPropagation(); offerUI[k] = true; }; b.addEventListener('click', f); b.addEventListener('touchstart', f, { passive: false }); }
   const fade = document.getElementById('fade'), wxEl = document.getElementById('wx'), minimapEl = document.getElementById('minimap');
@@ -416,9 +416,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         if (driving.mesh.userData.rider) driving.mesh.userData.rider.visible = false;
         driving.driver = false; player.exitCar(driving); driving = null; scene.add(headlight);
       }
-      else if (interiors.inside?.kind === 'bar' && interiors.hint) {
-        const drinks = [['un café con leche', 1], ['un vino de la tierra', 2], ['una caña', 2], ['un pincho de tortilla', 3]], [what, cost] = drinks[Math.random() * drinks.length | 0];
-        if (missions.money >= cost) { missions.money -= cost; toast('🍷 Bar La Plaza', `Te tomas ${what}: -${cost} €`); sound('ok'); } else toast('🍷 Bar La Plaza', 'No te llega ni para un café');
+      else if (interiors.inside?.In && interiors.hint) {
+        const r = interiors.inside, bar = r.kind === 'bar', title = `${r.icon} ${r.name}`;
+        const menu = bar ? [['un café con leche', 1], ['un vino de la tierra', 2], ['una caña', 2], ['un pincho de tortilla', 3]]
+          : ({ panaderia: [['una barra de pan', 1], ['unas magdalenas', 3], ['una rosca', 4]], carniceria: [['un chorizo', 4], ['unas chuletas', 8]], farmacia: [['unas tiritas', 2], ['caramelos para la tos', 2]] })[r.tipo] || [['una botella de agua', 1], ['unas galletas', 2], ['el periódico', 2]];
+        const [what, cost] = menu[Math.random() * menu.length | 0];
+        if (missions.money >= cost) { missions.money -= cost; toast(title, `${bar ? 'Te tomas' : 'Compras'} ${what}: -${cost} €`); sound('ok'); } else toast(title, 'No te llega el dinero');
       }
       else if (!shops.tryBuy(player)) {
         let best = null, bd = 4.5;
