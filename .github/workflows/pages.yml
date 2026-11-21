@@ -42,3 +42,5 @@ jobs:
             **/.git*/**
             ranking_data.php
             presencia_data.php
+            reportes_data.php
+            reportes/**

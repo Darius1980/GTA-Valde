@@ -228,3 +228,13 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 #newsbox button { flex: 1; padding: 11px; border: 0; border-radius: 10px; background: #2b3038; color: #fff; font: 700 15px system-ui, sans-serif; cursor: pointer; }
 #newsbox button.pri { background: #44d46a; color: #08210f; }
 #paused .ver { margin: 6px 0 0; font-size: 11px; opacity: .55; color: #fff; }
+/* reportar fallo */
+.repbox .rk { overflow-y: auto; }
+.repbox .rpw { font-size: 13px; line-height: 1.5; opacity: .85; margin: 0 2px; }
+.repbox .rpi { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.repbox .rpi img { width: 100%; max-height: 180px; object-fit: cover; border-radius: 8px; }
+.repbox .rpi span { display: flex; align-items: center; gap: 6px; }
+.repbox textarea { font: 15px system-ui; padding: 10px; border-radius: 10px; border: 2px solid #f5c542aa; background: #ffffff14; color: #fff; outline: none; resize: vertical; user-select: text; -webkit-user-select: text; }
+.repbox button.go { background: #47d16c; color: #08220f; font: 800 16px system-ui; padding: 10px; }
+.repbox button.go:disabled { opacity: .6; }
+.repbox p.n { color: #ffb4a8; opacity: 1; min-height: 1em; }

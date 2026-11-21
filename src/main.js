@@ -25,6 +25,7 @@ import { Shops, findShopSites, findVillageGas } from './shops.js';
 import { Jobs } from './jobs.js';
 import { Ranking } from './ranking.js';
 import { Online } from './online.js';
+import { Report } from './report.js';
 import { Plaza } from './fiesta.js';
 import { Interiors } from './interiors.js';
 import { Outer } from './outer.js';
@@ -323,7 +324,16 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     try { localStorage.setItem('valde.start', v.name); } catch (_) {}
   };
   const menu = document.getElementById('maps');
-  if (region && region.villages.length > 1) {
+  // ?ir=x,z[,rumbo]: empieza a pie en ese sitio (lo usan los enlaces «Ver en el juego» de los reportes de fallos)
+  const ir = (new URLSearchParams(location.search).get('ir') || '').split(',').map(Number);
+  if (ir.length >= 2 && ir.every(Number.isFinite) && Math.max(Math.abs(ir[0]), Math.abs(ir[1])) < 12000) {
+    const [x, z, h = 0] = ir;
+    player.pos.set(x, terrain.height(x, z), z); player.heading = h;
+    outer?.prime(player.pos, dayNight.far);
+    player.pos.y = terrain.height(x, z) + 0.5;
+    camState.yaw = h + Math.PI; camera.position.copy(player.pos).add(new THREE.Vector3(-Math.sin(h) * 6, 3, -Math.cos(h) * 6));
+    loading.classList.add('done');
+  } else if (region && region.villages.length > 1) {
     let last = null; try { last = localStorage.getItem('valde.start'); } catch (_) {}
     const home = region.villages.find(v => v.main), list = [...region.villages].sort((a, b) => (!!b.main - !!a.main) || (!!b.big - !!a.big) || a.name.localeCompare(b.name, 'es'));
     menu.innerHTML = ''; menu.classList.add('starts'); menu.hidden = false;
@@ -732,7 +742,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     <button data-p="go">▶ Seguir</button><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
-    <button data-p="rank">🏆 Ranking</button><button data-p="help">Controles</button><button data-p="restart">Empezar en otro pueblo</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
+    <button data-p="rank">🏆 Ranking</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="help">Controles</button><button data-p="restart">Empezar en otro pueblo</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}</small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
@@ -782,6 +792,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (a === 'view') { setView(!fp); setPause(false); }
     else if (a === 'full') { if (document.fullscreenElement) { window.__noAutoFull = true; document.exitFullscreen?.(); } else { window.__noAutoFull = false; window.__goFull?.(); } }
     else if (a === 'rank') ranking.show();
+    else if (a === 'bug') report.show();
     else if (a === 'binds') { bindsEl.classList.toggle('on'); drawBinds(); }
     else if (a === 'help') { setPause(false); document.getElementById('help').classList.add('show'); setTimeout(() => document.getElementById('help').classList.remove('show'), 9000); }
     else if (a === 'restart') location.reload();
@@ -802,6 +813,18 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       }
     }
   };
+  // reportar un fallo: dónde está el jugador y una captura pequeña de lo que se ve
+  const report = new Report({
+    touch: input.touch, name: () => ranking.s.name, toast,
+    info: () => { const o = flying ? flying : driving ? driving : player, p = o.mesh?.position || o.pos;
+      return { x: p.x, y: p.y, z: p.z, heading: o.heading || 0, place: placeEl.textContent, mode: flying ? 'avion' : driving ? 'coche' : 'pie', quality, fps: Math.round(1 / Math.max(rafDt, 1e-3)) }; },
+    snap: () => {
+      renderer.render(scene, camera);
+      const cv = renderer.domElement, W = 720, H = Math.round(W * cv.height / cv.width), out = document.createElement('canvas');
+      out.width = W; out.height = H; out.getContext('2d').drawImage(cv, 0, 0, W, H);
+      return out.toDataURL('image/jpeg', 0.72);
+    },
+  });
   for (const b of pauseEl.querySelectorAll('[data-p]')) {
     b.addEventListener('click', () => pAct(b.dataset.p));
   }
