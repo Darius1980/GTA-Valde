@@ -52,9 +52,18 @@ export class Player {
   enterCar(car) { this.inCar = car; this.mesh.visible = false; }
   exitCar(car) {
     this.inCar = null; this.mesh.visible = true;
-    const lx = Math.cos(car.heading), lz = -Math.sin(car.heading);
-    const o = 0.6 + car.s; this.pos.set(car.pos.x + lx * o, 0, car.pos.z + lz * o);
-    this.world.colliders.resolve(this.pos, 0.35);
+    // se baja por el lado libre: ni dentro de un edificio ni al otro lado de una pared (izquierda, derecha, detrás, delante)
+    const C = this.world.colliders, sn = Math.sin(car.heading), cs = Math.cos(car.heading), cx = car.pos.x, cz = car.pos.z;
+    const o = 0.6 + car.s, L = 1.2 + 2.2 * car.s;
+    const tries = [[cs, -sn, o], [-cs, sn, o], [-sn, -cs, L], [sn, cs, L], [cs, -sn, o + 1.5], [-cs, sn, o + 1.5], [-sn, -cs, L + 2]];
+    let ok = false;
+    for (const [dx, dz, d] of tries) {
+      const x = cx + dx * d, z = cz + dz * d;
+      if (C.inside(x, z) || C.raycast(cx, cz, x + dx * 0.4, z + dz * 0.4, null) < 1) continue;
+      this.pos.set(x, 0, z); C.resolve(this.pos, 0.35);
+      if (!C.inside(this.pos.x, this.pos.z)) { ok = true; break; }
+    }
+    if (!ok) { this.pos.set(cx + cs * o, 0, cz - sn * o); C.resolve(this.pos, 0.35); C.expel(this.pos, 0.35); }
     this.pos.y = this.world.terrain.height(this.pos.x, this.pos.z);
     this.heading = car.heading; this.speed = 0;
   }
