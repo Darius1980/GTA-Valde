@@ -68,11 +68,25 @@ body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-heig
   // emisora siguiente o anterior (cruceta del mando)
   async step(d) { await this.load(); const n = this.list.length; if (!n) return; this.play(((this.on ? this.cur : d > 0 ? -1 : 0) + d + n) % n); }
   stop() { this.on = false; this.audio.pause(); this.audio.removeAttribute('src'); this.audio.load(); this.mark(); try { localStorage.setItem('valde.radio', -1); } catch (_) {} }
-  // solo suena dentro del coche; al volver a subir sigue la misma emisora (en directo, no donde se quedó)
+  // suena dentro del coche; al bajarse se sigue oyendo flojito desde fuera (como con la puerta cerrada) hasta
+  // alejarse unos 30 m. Al volver a subir sigue la misma emisora (en directo, no donde se quedó)
   setDriving(on) {
     if (on === this.driving) return; this.driving = on;
-    if (!on) { this.close(); this.audio.pause(); this.audio.removeAttribute('src'); }
-    else if (this.cur >= 0) this.load().then(() => { if (this.driving && this.list[this.cur]) { this.on = true; this.tries = 0; this.url = 0; this.tune(); this.mark(); } });
+    if (!on) {
+      this.close();
+      if (this.on && this.audio.src && !this.paused && this.#canVol()) { this.outside = true; this.audio.volume = 0.2; return; }
+      this.#mute();
+    } else if (this.outside && this.audio.src) { this.outside = false; this.audio.volume = 0.7; this.mark(); }
+    else if (this.cur >= 0) { this.outside = false; this.audio.volume = 0.7; this.load().then(() => { if (this.driving && this.list[this.cur]) { this.on = true; this.tries = 0; this.url = 0; this.tune(); this.mark(); } }); }
   }
-  setPaused(p) { this.paused = p; if (p) this.audio.pause(); else if (this.on && this.driving) this.tune(); }
+  // a pie: distancia hasta el coche donde se quedó puesta la radio
+  outside(dist) {
+    if (!this.outside) return;
+    if (!(dist < 30)) { this.#mute(); return; }
+    const f = 1 - dist / 30; this.audio.volume = Math.max(0, Math.min(1, 0.2 * f * f));
+  }
+  #mute() { this.outside = false; this.audio.pause(); this.audio.removeAttribute('src'); this.audio.volume = 0.7; }
+  // en el iPhone la página no puede bajar el volumen: allí la radio se apaga al bajarse, como antes
+  #canVol() { if (this.volOk == null) { const a = new Audio(); a.volume = 0.5; this.volOk = Math.abs(a.volume - 0.5) < 0.01; } return this.volOk; }
+  setPaused(p) { this.paused = p; if (p) { this.audio.pause(); if (this.outside) this.#mute(); } else if (this.on && this.driving) this.tune(); }
 }

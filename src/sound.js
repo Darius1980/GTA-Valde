@@ -347,10 +347,18 @@ export class Ambient {
 // Avioneta: motor de 4 cilindros a pistón con hélice bipala. El zumbido de la hélice (paso de pala) late
 // contra el escape, más el aire que crece con la velocidad.
 export class PlaneSound {
-  constructor(engine) { this.engine = engine; }
+  // spatial: la avioneta de otro jugador, que suena desde donde está (más floja y apagada cuanto más lejos)
+  constructor(engine, spatial = false) { this.engine = engine; this.spatial = spatial; }
   init() {
     const ctx = this.engine.ctx; if (!ctx) return false; if (this.ctx) return true; this.ctx = ctx;
-    const out = this.out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination);
+    let dest = ctx.destination;
+    if (this.spatial) {
+      const lp = this.dlp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000; lp.connect(ctx.destination);
+      const dg = this.dg = ctx.createGain(); dg.gain.value = 0;
+      if (ctx.createStereoPanner) { this.pan = ctx.createStereoPanner(); dg.connect(this.pan); this.pan.connect(lp); } else dg.connect(lp);
+      dest = dg;
+    }
+    const out = this.out = ctx.createGain(); out.gain.value = 0; out.connect(dest);
     // escape: pulsos de explosión (onda rica en armónicos), saturada y filtrada
     const re = new Float32Array(32), im = new Float32Array(32);
     for (let n = 1; n < 32; n++) im[n] = (n % 2 ? 1 : 0.6) / Math.pow(n, 1.1);
@@ -370,7 +378,7 @@ export class PlaneSound {
     for (let i = 0; i < d.length; i++) { last = (last + 0.05 * (Math.random() * 2 - 1)) / 1.05; d[i] = last * 3; }
     const ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true;
     const nf = this.nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 600; nf.Q.value = 0.5;
-    const ng = this.ng = ctx.createGain(); ng.gain.value = 0; ns.connect(nf); nf.connect(ng); ng.connect(ctx.destination);
+    const ng = this.ng = ctx.createGain(); ng.gain.value = 0; ns.connect(nf); nf.connect(ng); ng.connect(dest);
     for (const o of [exh, prop, lfo, ns]) o.start();
     return true;
   }
@@ -385,5 +393,13 @@ export class PlaneSound {
     this.out.gain.setTargetAtTime(on ? 0.09 + throttle * 0.1 : 0, t, on ? 0.3 : 0.6);
     this.nf.frequency.setTargetAtTime(400 + speed * 18, t, 0.3);
     this.ng.gain.setTargetAtTime(on ? Math.min(0.12, speed * 0.0025) : 0, t, 0.4);
+  }
+  // otra avioneta: dist en metros (con la altura) y pan -1..1 respecto a hacia dónde mira la cámara
+  place(dist, pan) {
+    if (!this.dg) return;
+    const t = this.ctx.currentTime, g = 2.2 / (1 + dist / 25) ** 1.25; // un motor de avioneta se oye desde lejos
+    this.dg.gain.setTargetAtTime(dist > 2500 ? 0 : g, t, 0.25);
+    this.dlp.frequency.setTargetAtTime(250 + 6000 * Math.exp(-dist / 350), t, 0.25);
+    this.pan?.pan.setTargetAtTime(pan, t, 0.25);
   }
 }

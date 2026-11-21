@@ -265,7 +265,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   let rankMoney = missions.money; // lo que se gana (no lo que se gasta) suma al ranking de dinero
   const weather = new Weather({ scene, isMobile }); for (const m of surfaces) weatherize(m, weather.U); outer?.setWeather(weather.U);
   if (saved?.weather) weather.set(saved.weather);
-  online.weather = weather;
+  online.weather = weather; online.engine = engine; // las avionetas de los demás se oyen
   const shops = new Shops({ scene, world, data, center, colliders, spawnVehicle, wallet: missions, toast, sound, sites, owned: (saved?.owned || []).map(v => v.kind) });
   const jobs = new Jobs({ scene, world, data, center, drops: deliveryPoints(data), ui, toast, sound, wallet: missions, personScale: world.personScale });
   // gasolineras en los pueblos de alrededor para poder repostar en ruta
@@ -279,9 +279,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // ¿fuera del casco de Valde? (alguno de los puntos a más de 350 m de la plaza)
   police.far = (...pts) => { for (let i = 0; i < pts.length; i += 2) if (Math.hypot(pts[i] - center[0], pts[i + 1] - center[1]) > 350) return true; return false; };
   police.inTown = (x, z) => { if (Math.hypot(x - center[0], z - center[1]) < 260) return true; const v = region?.villageAt(x, z, 260); return !!v && Math.hypot(v.c[0] - x, v.c[1] - z) < (v.big ? 220 : 140); };
-  const _lisDir = new THREE.Vector3(), _lis = { x: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
-  const radio = new Radio(base, (a, b) => missions.toast(a, b));
-  const ambient = new Ambient(engine), planeSound = new PlaneSound(engine); ambient.loadSamples(base);
+  const _lisDir = new THREE.Vector3(), _lis = { x: 0, y: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
+  const radio = new Radio(base, (a, b) => missions.toast(a, b)); let radioCar = null; // el coche donde se quedó puesta la radio
+  const ambient = new Ambient(engine), planeSound = new PlaneSound(engine); ambient.loadSamples(base); online.lis = _lis;
   const trainSound = rail ? new TrainSound(engine, ambient) : null;
   const photo = new PhotoMode({ renderer, scene, camera, toast, engine, isMobile }); // modo foto (C, 📷 o cruceta ↑)
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
@@ -411,6 +411,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     offerUI.accept = offerUI.reject = false;
     radio.setDriving(!!driving || !!flying); // también suena en la avioneta
+    if (driving || flying) radioCar = driving || flying; else if (radioCar) { const q = radioCar.pos; radio.outside(Math.hypot(player.pos.x - q.x, player.pos.y - q.y, player.pos.z - q.z)); }
     if ((driving || flying) && input.wasPressed('pad:left', 'pad:right')) radio.step(input.wasPressed('pad:right') ? 1 : -1); // cruceta del mando: emisora anterior / siguiente
     if (input.wasPressed('KeyR', 'btn:radio')) { if (driving || flying) radio.toggle(); else toast('📻 Radio', 'Súbete a un coche o a la avioneta para poner la radio'); }
     if (driving && input.wasPressed('KeyQ', 'btn:gear')) driving.gear = driving.gear % 3 + 1;
@@ -554,7 +555,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (toll.t <= 0 && toll.k < toll.n) { const d = Math.hypot(target.x - bellTower.x, target.z - bellTower.z); if (d < 1200) engine.bell(196, (interiors.inside ? 0.12 : 0.4) / (1 + d / 70)); toll.k++; toll.t = 3.2; }
       if (toll.k >= toll.n) toll = null;
     }
-    camera.getWorldDirection(_lisDir); { const l = Math.hypot(_lisDir.x, _lisDir.z) || 1; _lis.x = camera.position.x; _lis.z = camera.position.z; _lis.fx = _lisDir.x / l; _lis.fz = _lisDir.z / l; }
+    camera.getWorldDirection(_lisDir); { const l = Math.hypot(_lisDir.x, _lisDir.z) || 1; _lis.x = camera.position.x; _lis.y = camera.position.y; _lis.z = camera.position.z; _lis.fx = _lisDir.x / l; _lis.fz = _lisDir.z / l; }
     online.update(dt, meState());
     if (missions.money !== rankMoney) { ranking.earn(missions.money - rankMoney); rankMoney = missions.money; } ranking.update();
     ambient.update(dt, { lis: _lis, animals, cabin: driving || flying ? 1 : 0, day: 1 - dayNight.n, night: dayNight.n, rain: interiors.inside ? 0 : weather.cur.rain, wind: interiors.inside ? 0 : Math.max(weather.cur.snow, weather.cur.fog * 0.5), siren: police.siren, music: plaza.musicLevel, inside: !!interiors.inside , hour: dayNight.hour, open: !!outer && Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 500 && !(region?.villageAt(target.x, target.z, 450)), edge: Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 250 });

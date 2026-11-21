@@ -3,6 +3,7 @@
 // y como puntos verdes en el minimapa y el mapa grande. La hora y el tiempo también vienen del servidor
 // y son los mismos para todos: los decide el servidor (el tiempo, al azar); los jugadores no los pueden cambiar.
 import * as THREE from 'three';
+import { PlaneSound } from './sound.js';
 import { makeCharacter, animateCharacter, makeVehicle, textTex } from './models.js';
 import { makePlane } from './plane.js';
 
@@ -40,6 +41,21 @@ export class Online {
       r.label.position.set(r.pos.x, r.pos.y + (r.m === 'pie' ? 2.1 : r.m === 'avion' ? 5 : 2.6), r.pos.z);
       if (now - r.seenAt > 25) this.#drop(r.id);
     }
+    this.#planes();
+  }
+  // las avionetas de los demás se oyen al pasar cerca (las dos más cercanas)
+  #planes() {
+    const L = this.lis, E = this.engine; if (!L || !E?.ctx) return;
+    const near = [...this.remotes.values()].filter(r => r.m === 'avion')
+      .map(r => ({ r, d: Math.hypot(r.pos.x - L.x, r.pos.y - (L.y ?? r.pos.y), r.pos.z - L.z) })).filter(a => a.d < 2500).sort((a, b) => a.d - b.d).slice(0, 2);
+    this.psnd ||= [new PlaneSound(E, true), new PlaneSound(E, true)];
+    this.psnd.forEach((snd, i) => {
+      const a = near[i];
+      if (!a) { if (snd.ctx) snd.update(false, 0, 0); return; }
+      const { r, d } = a, dx = r.pos.x - L.x, dz = r.pos.z - L.z, h = Math.hypot(dx, dz) || 1;
+      const sp = r.v || 0, throttle = Math.min(1, 0.25 + sp / 60);
+      snd.update(true, throttle, sp); snd.place(d, Math.max(-0.9, Math.min(0.9, (dx * -L.fz + dz * L.fx) / h)));
+    });
   }
   async #sync(me) {
     this.busy = true;
