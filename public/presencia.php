@@ -1,5 +1,5 @@
 <?php
-// Jugadores conectados a GTA Valde: cada juego manda aquí su posición cada pocos segundos y recibe la de los demás.
+// Jugadores conectados a GTA Valde: cada juego manda aquí su posición cuatro veces por segundo y recibe la de los demás.
 // Los datos viven en presencia_data.php (no se puede leer desde la web) y se olvidan a los 20 s sin noticias.
 // También guarda la hora y el tiempo del mundo, comunes a todos; el tiempo cambia al azar y nadie lo puede cambiar.
 header('Content-Type: application/json; charset=utf-8');
@@ -71,5 +71,5 @@ ftruncate($h, 0); rewind($h); fwrite($h, GUARD . json_encode($all + ['_w' => $w]
 flock($h, LOCK_UN); fclose($h);
 
 $others = [];
-foreach ($all as $k => $p) if ($k !== $id) { unset($p['h']); $p['id'] = $k; $p['age'] = round($now - $p['t'], 1); unset($p['t']); $others[] = $p; }
+foreach ($all as $k => $p) if ($k !== $id) { unset($p['h']); $p['id'] = $k; $p['age'] = round($now - $p['t'], 2); unset($p['t']); $others[] = $p; }
 out(200, ['players' => $others, 'world' => ['g' => round($w['g'], 4), 'wx' => $w['wx']]]);

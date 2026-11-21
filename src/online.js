@@ -1,4 +1,4 @@
-// Jugadores conectados: cada 1,5 s se manda la posición propia a presencia.php (junto a ranking.php)
+// Jugadores conectados: cada 0,25 s se manda la posición propia a presencia.php (junto a ranking.php)
 // y se reciben las de los demás, que se ven en el juego como fantasmas (sin chocar) con su nombre encima
 // y como puntos verdes en el minimapa y el mapa grande. La hora y el tiempo también vienen del servidor
 // y son los mismos para todos: los decide el servidor (el tiempo, al azar); los jugadores no los pueden cambiar.
@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { makeCharacter, animateCharacter, makeVehicle, textTex } from './models.js';
 import { makePlane } from './plane.js';
 
-const EVERY = 1.5;
+const EVERY = 0.25;
 
 export class Online {
   constructor({ scene, ranking, dayNight, weather, region, personScale = 1, carScale = 1, toast }) {
@@ -31,7 +31,9 @@ export class Online {
     if (now - this.pt > 1) { this.pt = now; this.#drawPanel(me.obj.position); }
     // los demás se mueven suavemente hacia su última posición conocida (con un poco de predicción)
     for (const r of this.remotes.values()) {
-      const k = Math.min(1, dt * 5);
+      // entre dos avisos sigue con la velocidad que llevaba (como mucho 0,6 s), y la figura va detrás suavemente
+      const L = r.last; if (L) r.goal.set(L.x, L.y, L.z).addScaledVector(r.vel, Math.min(0.6, now - L.t));
+      const k = Math.min(1, dt * 10);
       r.pos.lerp(r.goal, k); r.mesh.position.copy(r.pos);
       r.mesh.quaternion.slerp(r.qGoal, k);
       if (r.m === 'pie') animateCharacter(r.mesh, r.v / this.ps, dt, false);
@@ -87,12 +89,21 @@ export class Online {
       mesh.traverse(o => { if (o.isMesh) o.castShadow = false; });
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(p.name, 'rgba(20,90,45,0.85)', '#ffffff', 384, 72), depthTest: false, transparent: true, fog: false }));
       label.scale.set(2.6, 0.5, 1); label.renderOrder = 5;
-      r = { id: p.id, name: p.name, look, m: p.m, mesh, label, pos: new THREE.Vector3(p.x, p.y, p.z), goal: new THREE.Vector3(), qGoal: new THREE.Quaternion(), v: 0, seenAt: 0 };
+      r = { id: p.id, name: p.name, look, m: p.m, mesh, label, pos: new THREE.Vector3(p.x, p.y, p.z), goal: new THREE.Vector3(p.x, p.y, p.z), vel: new THREE.Vector3(), last: null, qGoal: new THREE.Quaternion(), v: 0, seenAt: 0 };
       r.mesh.position.copy(r.pos); r.mesh.quaternion.set(...p.q);
       this.scene.add(mesh); this.scene.add(label); this.remotes.set(p.id, r);
       if (!this.seen.has(p.id)) { this.seen.add(p.id); this.toast?.(`👋 ${p.name} está jugando`, 'Lo ves en verde en el mapa'); }
     }
-    r.goal.set(p.x, p.y, p.z); r.qGoal.set(...p.q).normalize(); r.v = p.v; r.seenAt = performance.now() / 1000; r.name = p.name;
+    const now = performance.now() / 1000, L = r.last, t = now - (p.age || 0); // cuándo mandó el otro esa posición
+    r.seenAt = now; r.name = p.name;
+    if (L && Math.abs(t - L.t) < 0.08) return; // el mismo aviso otra vez: sigue con lo que tenía
+    // velocidad con los dos últimos avisos; un salto grande (teletransporte, cambio de pueblo) se pone de golpe
+    const T = L ? t - L.t : 0;
+    if (L && T > 0.05 && T < 2) { r.vel.set((p.x - L.x) / T, (p.y - L.y) / T, (p.z - L.z) / T); if (r.vel.length() > 120) r.vel.set(0, 0, 0); }
+    else r.vel.set(0, 0, 0);
+    if (Math.hypot(p.x - r.pos.x, p.z - r.pos.z) > 80) { r.pos.set(p.x, p.y, p.z); r.vel.set(0, 0, 0); }
+    r.last = { x: p.x, y: p.y, z: p.z, t };
+    r.qGoal.set(...p.q).normalize(); r.v = p.v; r.seenAt = now; r.name = p.name;
   }
   #drop(id, swap = false) {
     const r = this.remotes.get(id); if (!r) return;
