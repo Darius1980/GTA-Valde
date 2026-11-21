@@ -665,6 +665,9 @@ export function buildRoads(data, terrain, tex, colliders) {
   // arcenes: de la calzada nivelada al terreno de al lado. Una franja estrecha de tierra junto al asfalto y luego un talud suave
   // pintado con el mismo material del terreno (la foto y el suelo del sitio), así se funde con lo de alrededor
   let blend = null;
+  // ¿cae (x, z) sobre la calzada de otra carretera? Ahí no se pinta arcén: la calzada manda
+  const onRoad = (x, z) => { const l = terrain.rl?.get(Math.floor(x / RL_C) * 100003 + Math.floor(z / RL_C)); if (!l) return false;
+    for (const s of l) { const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.hw - 0.1) return true; } return false; };
   if (terrain.rl) { byMat.shoulder = new GeoBuilder(); if (data.groundMat) blend = new GeoBuilder(); for (const r of data.roads) {
     if (r.bridge || NO_LEVEL.has(r.k)) continue;
     const P = densify(r.p, step), hw = r.w / 2, G = 0.7;
@@ -680,11 +683,13 @@ export function buildRoads(data, terrain, tex, colliders) {
           continue;
         }
         const ia = e(a, na, hw), ib = e(b, nb, hw), ga = e(a, na, hw + G), gbb = e(b, nb, hw + G);
+        if (onRoad(ga[0], ga[1]) || onRoad(gbb[0], gbb[1])) continue; // en el cruce con otra calle
         up(byMat.shoulder, [[ia[0], yi(ia), ia[1]], [ga[0], yg(ga) + 0.02, ga[1]], [gbb[0], yg(gbb) + 0.02, gbb[1]], [ib[0], yi(ib), ib[1]]], [[0, 0], [0.2, 0], [0.2, 1], [0, 1]]);
         const N = 4; // talud en 4 tiras: sigue la curva suave de terrain.ground hasta el terreno de verdad
         for (let k = 0; k < N; k++) {
           const o0 = hw + G + (SHOULDER - G) * k / N, o1 = hw + G + (SHOULDER - G) * (k + 1) / N;
           const A0 = e(a, na, o0), B0 = e(b, nb, o0), A1 = e(a, na, o1), B1 = e(b, nb, o1);
+          if (onRoad(A1[0], A1[1]) || onRoad(B1[0], B1[1])) break;
           const yb = (p, kk) => kk === N ? terrain.meshGround(p[0], p[1]) + 0.02 : yg(p);
           up(blend, [[A0[0], yb(A0, k), A0[1]], [A1[0], yb(A1, k + 1), A1[1]], [B1[0], yb(B1, k + 1), B1[1]], [B0[0], yb(B0, k), B0[1]]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
         }
@@ -706,6 +711,14 @@ export function buildRoads(data, terrain, tex, colliders) {
         [0, dist / 4], [us, dist / 4], [us, (dist + L) / 4], [0, (dist + L) / 4]);
       dist += L;
     }
+    // en los extremos (cruces) y en los codos un círculo de asfalto: esquinas redondeadas, sin muescas
+    if (!r.bridge) { const Q = r.p;
+      for (let i = 0; i < Q.length; i++) {
+        if (i > 0 && i < Q.length - 1) { const ux = Q[i][0] - Q[i - 1][0], uz = Q[i][1] - Q[i - 1][1], vx = Q[i + 1][0] - Q[i][0], vz = Q[i + 1][1] - Q[i][1]; if ((ux * vx + uz * vz) / ((Math.hypot(ux, uz) * Math.hypot(vx, vz)) || 1) > 0.97) continue; }
+        const [cx, cz] = Q[i], S = 14, y = (x, z) => terrain.height(x, z, terrain.ground(x, z)) + lift - 0.012, yc = y(cx, cz);
+        for (let k = 0; k < S; k++) { const t0 = k / S * 6.2832, t1 = (k + 1) / S * 6.2832, x0 = cx + Math.cos(t0) * hw, z0 = cz + Math.sin(t0) * hw, x1 = cx + Math.cos(t1) * hw, z1 = cz + Math.sin(t1) * hw;
+          gb.tri([cx, yc, cz], [x1, y(x1, z1), z1], [x0, y(x0, z0), z0], [cx / 4, cz / 4], [x1 / 4, z1 / 4], [x0 / 4, z0 / 4]); }
+      } }
   }
   const group = new THREE.Group();
   const mats = {
