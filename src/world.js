@@ -1161,13 +1161,21 @@ function overpasses(roads, terrain) {
         s0 += l;
       }
     });
+    // cruces con la vía del AVE (fitRailBridges deja [x, z, altura]): también con rampas por las carreteras que llegan
+    // (si el tablero ya va alto por el valle, como un viaducto, no hace falta)
+    for (const c of r.clr || []) if (c.length === 3) {
+      let sb = 0, bd = Infinity, s1 = 0;
+      for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1e-9, t = Math.max(0, Math.min(1, ((c[0] - a[0]) * dx + (c[1] - a[1]) * dz) / (l * l))), d = Math.hypot(c[0] - a[0] - dx * t, c[1] - a[1] - dz * t); if (d < bd) { bd = d; sb = s1 + t * l; } s1 += l; }
+      under.push([c[0], c[1], 8]);
+      if (c[2] > Math.max(ha + (hb - ha) * sb / L, terrain.ground(c[0], c[1])) + 0.5) clr.push([c[0], c[1], c[2], 6]);
+    }
     r.under = under;
     if (typeof r.alto === 'number') { // altura fijada en el plano: sobre el punto más bajo del suelo bajo el puente
       const D = densify(P, 4); let lo = Infinity; for (const [x, z] of D) lo = Math.min(lo, terrain.ground(x, z));
       const m = D[Math.floor(D.length / 2)]; clr.length = 0; clr.push([m[0], m[1], lo + r.alto + 0.9, L / 2]);
     }
     if (!clr.length) return;
-    r.clr = [...(typeof r.alto === 'number' ? [] : r.clr || []), ...clr.map(([x, z, H, w]) => [x, z, H, w, RAMP])];
+    r.clr = clr.map(([x, z, H, w]) => [x, z, H, w, RAMP]);
     // rampas: se toma el tramo de la carretera que llega a cada extremo, lo justo para bajar al suelo
     const top = Math.max(...clr.map(c => c[2]));
     const ext = (end, first) => {
@@ -1186,7 +1194,7 @@ function overpasses(roads, terrain) {
   });
 }
 export function buildBridges(roads, terrain, tex, colliders) {
-  const deck = new GeoBuilder(), wall = new GeoBuilder();
+  const deck = new GeoBuilder(), wall = new GeoBuilder(), bank = new GeoBuilder();
   overpasses(roads, terrain);
   for (const r of roads) {
     if (!r.bridge || r.p.length < 2) continue;
@@ -1199,6 +1207,14 @@ export function buildBridges(roads, terrain, tex, colliders) {
     let a2 = 0; for (let i = 0; i < D.length; i++) { if (i) a2 += Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1]); let y = Math.max(ha + (hb - ha) * a2 / L, terrain.ground(D[i][0], D[i][1])) + 0.1; for (const [cx, cz, H, w = 6, sl = 0.15] of r.clr || []) y = Math.max(y, H - Math.max(0, Math.hypot(D[i][0] - cx, D[i][1] - cz) - w) * sl); Y.push(y); }
     // tramos bajo los que pasa algo (se dejan abiertos, con pilas); el resto de un paso elevado es terraplén con muros hasta el suelo
     const open = (x, z) => !r.ramped || (r.clr || []).some(([cx, cz, , w = 6]) => Math.hypot(x - cx, z - cz) < w + 4);
+    // estribo: donde acaba el terraplén y empieza el vano abierto, una cara de piedra hasta el suelo
+    if (r.ramped) for (let i = 0; i < D.length - 1; i++) {
+      const c0 = !open(D[i][0], D[i][1]), c1 = !open(D[i + 1][0], D[i + 1][1]); if (c0 === c1) continue;
+      const k = c0 ? i : i + 1, n = sideNormal(D, k), y = Y[k] - 0.5, dd = Math.max(0, y - terrain.ground(D[k][0], D[k][1])) * 1.5 + 0.6;
+      const L1 = [D[k][0] + n[0] * hw, D[k][1] + n[1] * hw], R1 = [D[k][0] - n[0] * hw, D[k][1] - n[1] * hw], L2 = [D[k][0] + n[0] * (hw + dd), D[k][1] + n[1] * (hw + dd)], R2 = [D[k][0] - n[0] * (hw + dd), D[k][1] - n[1] * (hw + dd)];
+      const g = (P) => terrain.ground(P[0], P[1]) - 0.3;
+      wall.quad([L2[0], g(L2), L2[1]], [R2[0], g(R2), R2[1]], [R1[0], y, R1[1]], [L1[0], y, L1[1]], [0, 0], [hw + dd, 0], [hw + dd, (y - g(R2)) / 2], [0, (y - g(L2)) / 2]);
+    }
     for (let i = 0; i < D.length - 1; i++) terrain.addDeck(D[i][0], D[i][1], D[i + 1][0], D[i + 1][1], Y[i], Y[i + 1], hw);
     let dist = 0;
     for (let i = 0; i < D.length - 1; i++) {
@@ -1210,8 +1226,16 @@ export function buildBridges(roads, terrain, tex, colliders) {
         const q = (y0a, y1a, y0b, y1b) => side > 0
           ? wall.quad([A[0], y0a, A[1]], [B[0], y0b, B[1]], [B[0], y1b, B[1]], [A[0], y1a, A[1]], [dist / 2, y0a / 2], [(dist + l) / 2, y0b / 2], [(dist + l) / 2, y1b / 2], [dist / 2, y1a / 2])
           : wall.quad([B[0], y0b, B[1]], [A[0], y0a, A[1]], [A[0], y1a, A[1]], [B[0], y1b, B[1]], [(dist + l) / 2, y0b / 2], [dist / 2, y0a / 2], [dist / 2, y1a / 2], [(dist + l) / 2, y1b / 2]);
-        const ga = open(A[0], A[1]) ? ya - bot : Math.min(ya - bot, terrain.ground(A[0], A[1]) - 0.4), gb = open(B[0], B[1]) ? yb - bot : Math.min(yb - bot, terrain.ground(B[0], B[1]) - 0.4);
-        q(ga, ya + 0.8, gb, yb + 0.8);
+        if (open(A[0], A[1]) || open(B[0], B[1])) q(ya - bot, ya + 0.8, yb - bot, yb + 0.8);
+        else { // rampa: terraplén de tierra con talud 1:1,5 hasta el suelo (no un muro de piedra)
+          q(ya - 0.5, ya + 0.8, yb - 0.5, yb + 0.8);
+          const da = Math.max(0, ya - 0.5 - terrain.ground(A[0], A[1])) * 1.5 + 0.6, db = Math.max(0, yb - 0.5 - terrain.ground(B[0], B[1])) * 1.5 + 0.6;
+          const TA = [A[0] + na[0] * side * da, A[1] + na[1] * side * da], TB = [B[0] + nb[0] * side * db, B[1] + nb[1] * side * db];
+          const ta = terrain.ground(TA[0], TA[1]) - 0.3, tb = terrain.ground(TB[0], TB[1]) - 0.3, uv = (P) => [P[0] / 6, P[1] / 6];
+          if (side > 0) bank.quad([A[0], ya - 0.5, A[1]], [TA[0], ta, TA[1]], [TB[0], tb, TB[1]], [B[0], yb - 0.5, B[1]], uv(A), uv(TA), uv(TB), uv(B));
+          else bank.quad([B[0], yb - 0.5, B[1]], [TB[0], tb, TB[1]], [TA[0], ta, TA[1]], [A[0], ya - 0.5, A[1]], uv(B), uv(TB), uv(TA), uv(A));
+          if (colliders && Math.min(da, db) > 2.4) colliders.addSegment(TA[0], TA[1], TB[0], TB[1], 'wall'); // al pie del talud no se pasa por debajo
+        }
         const In = [a[0] + na[0] * (o - side * 0.35), a[1] + na[1] * (o - side * 0.35)], Ib = [b[0] + nb[0] * (o - side * 0.35), b[1] + nb[1] * (o - side * 0.35)];
         wall.quad([In[0], ya + 0.8, In[1]], [A[0], ya + 0.8, A[1]], [B[0], yb + 0.8, B[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
         if (side < 0) wall.quad([B[0], yb + 0.8, B[1]], [A[0], ya + 0.8, A[1]], [In[0], ya + 0.8, In[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
@@ -1232,6 +1256,7 @@ export function buildBridges(roads, terrain, tex, colliders) {
   }
   const g = new THREE.Group();
   if (wall.pos.length) { const m = new THREE.Mesh(wall.build(), new THREE.MeshStandardMaterial({ map: tex.stone, roughness: 0.95, vertexColors: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; g.add(m); }
+  if (bank.pos.length) { const m = new THREE.Mesh(bank.build(), new THREE.MeshStandardMaterial({ map: tex.dirt, color: 0xd9cfb4, roughness: 1, side: THREE.DoubleSide })); m.receiveShadow = true; g.add(m); }
   if (deck.pos.length) g.add(new THREE.Mesh(deck.build(), new THREE.MeshStandardMaterial({ color: 0x7d7568, roughness: 1, side: THREE.DoubleSide })));
   return g;
 }

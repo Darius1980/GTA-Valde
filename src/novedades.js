@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.6', fecha: '21/11/2026', cambios: [
+    'Los puentes sobre la vía del AVE ya tienen su subida y bajada suave desde la carretera: no aparece un escalón de golpe',
+    'Las rampas de los pasos elevados son terraplenes de tierra en vez de grandes muros de piedra',
+  ] },
   { v: '1.5', fecha: '21/11/2026', cambios: [
     'Los demás jugadores se ven moverse mucho más suave: la posición se actualiza cuatro veces por segundo',
   ] },
