@@ -29,6 +29,24 @@ export function flattenAirfield(terrain, af) {
   }
   return f;
 }
+// pistas junto a los otros pueblos (tools/find_airfields_outer.py): allana la rejilla lejana de 40 m
+export function flattenAirfieldOuter(terrain, af) {
+  const f = airfieldFrame(af), o = terrain.o; if (!o) return null;
+  const ha = terrain.outerHeight(f.ax, f.az), hb = terrain.outerHeight(f.bx, f.bz); f.ha = ha; f.hb = hb; f.name = af.name;
+  const n = o.n, h = o.h, R = f.L / 2 + 160, mx = (f.ax + f.bx) / 2, mz = (f.az + f.bz) / 2;
+  const i0 = Math.max(0, Math.floor((mx - R - o.ox) / o.cell)), i1 = Math.min(n - 1, Math.ceil((mx + R - o.ox) / o.cell));
+  const j0 = Math.max(0, Math.floor((mz - R - o.oz) / o.cell)), j1 = Math.min(n - 1, Math.ceil((mz + R - o.oz) / o.cell));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const x = o.ox + i * o.cell, z = o.oz + j * o.cell, dx = x - f.ax, dz = z - f.az;
+    const u = dx * f.ux + dz * f.uz, v = dx * f.nx + dz * f.nz;
+    const t = Math.max(0, Math.min(1, u / f.L)), target = ha + (hb - ha) * t;
+    // la explanada del hangar va a un lado; con celdas de 40 m hace falta más margen
+    const dv = Math.max(0, Math.abs(v) - (v > 0 ? f.w / 2 + 50 : f.w / 2 + 30)), du = Math.max(0, -u - 40, u - f.L - 40);
+    const k = Math.max(0, 1 - Math.hypot(dv, du) / 70), sm = k * k * (3 - 2 * k);
+    h[j * n + i] += (target - h[j * n + i]) * sm;
+  }
+  return f;
+}
 export function onAirfield(f, x, z, pad = 8) {
   const dx = x - f.ax, dz = z - f.az, u = dx * f.ux + dz * f.uz, v = dx * f.nx + dz * f.nz;
   return (u > -pad && u < f.L + pad && Math.abs(v) < f.w / 2 + pad) || (u > 25 && u < 145 && v > 0 && v < f.w / 2 + 36);
@@ -60,7 +78,7 @@ export function buildAirfield(f, terrain, colliders) {
   // local: +x mira a la pista (ahí está la puerta abierta), z = a lo largo de la pista
   box(hg, 0.3, 6, 22, tin, -9, 3, 0); box(hg, 18, 6, 0.3, tin, 0, 3, -11); box(hg, 18, 6, 0.3, tin, 0, 3, 11);
   box(hg, 19, 0.3, 23, red, 0, 6.2, 0); box(hg, 0.2, 1.2, 22, tin, 9, 5.4, 0); box(hg, 17.6, 0.05, 21.6, dark, 0, 0.03, 0);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.4), new THREE.MeshStandardMaterial({ map: textTex('✈ AERÓDROMO VALDE', '#13324d', '#f5c542', 1024, 144), roughness: 0.6, side: THREE.DoubleSide }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.4), new THREE.MeshStandardMaterial({ map: textTex('✈ AERÓDROMO ' + (f.name || 'Valde').toUpperCase(), '#13324d', '#f5c542', 1024, 144), roughness: 0.6, side: THREE.DoubleSide }));
   sign.position.set(9.15, 5.4, 0); sign.rotation.y = Math.PI / 2; hg.add(sign);
   g.add(hg);
   const loc = (lx, lz) => { const c = Math.cos(hg.rotation.y), s = Math.sin(hg.rotation.y); return [hx + lx * c + lz * s, hz - lx * s + lz * c]; };

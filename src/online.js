@@ -9,8 +9,8 @@ import { makePlane } from './plane.js';
 const EVERY = 1.5;
 
 export class Online {
-  constructor({ scene, ranking, dayNight, weather, personScale = 1, carScale = 1, toast }) {
-    this.scene = scene; this.ranking = ranking; this.toast = toast; this.dayNight = dayNight; this.weather = weather;
+  constructor({ scene, ranking, dayNight, weather, region, personScale = 1, carScale = 1, toast }) {
+    this.scene = scene; this.ranking = ranking; this.toast = toast; this.dayNight = dayNight; this.weather = weather; this.region = region;
     this.ev = {}; // cambios pedidos por este jugador que aún no han llegado al servidor
     this.ps = personScale; this.cs = carScale;
     this.url = ranking.srv ? ranking.srv.replace(/ranking\.php$/, 'presencia.php') : null;
@@ -76,8 +76,10 @@ export class Online {
     const icon = { pie: '🚶', coche: '🚗', avion: '✈️' };
     const rows = [...this.remotes.values()].map(r => ({ r, d: Math.hypot(r.pos.x - at.x, r.pos.z - at.z) })).sort((a, b) => a.d - b.d);
     const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const html = `<b>👥 Conectados · ${n + 1}</b><div class="me">🙂 ${esc(this.ranking.name)} <small>tú</small></div>` +
-      rows.map(({ r, d }) => `<div>${icon[r.m] || '🚶'} ${esc(r.name)} <small>${d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'}</small></div>`).join('');
+    // pueblo más cercano, entre paréntesis
+    const near = (x, z) => { const v = this.region?.villageAt(x, z, Infinity); return v ? ` <i>(${esc(v.short || v.name)})</i>` : ''; };
+    const html = `<b>👥 Conectados · ${n + 1}</b><div class="me">🙂 ${esc(this.ranking.name)}${near(at.x, at.z)} <small>tú</small></div>` +
+      rows.map(({ r, d }) => `<div>${icon[r.m] || '🚶'} ${esc(r.name)}${near(r.pos.x, r.pos.z)} <small>${d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'}</small></div>`).join('');
     if (this.panel.innerHTML !== html) this.panel.innerHTML = html;
     if (this.panel.hidden) this.panel.hidden = false;
   }
