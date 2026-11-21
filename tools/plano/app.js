@@ -13,7 +13,7 @@ const push = (undo, alive, redo) => { hist.push({ undo, alive, redo }); if (hist
 const newId = () => Array.from({ length: 20 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.random() * 36 | 0]).join('');
 const editPts = () => sel?.item && sel.item.kind !== 'suelo' && (!$('edit').hidden || !$('shapeBar').hidden);
 const $ = id => document.getElementById(id), status = t => { $('status').textContent = t; };
-const drawing = () => ['wall', 'ruin', 'bld', 'tree', 'untree', 'rock', 'nivel'].includes(mode), area = () => ['bld', 'tree', 'untree', 'rock', 'nivel'].includes(mode);
+const drawing = () => ['wall', 'ruin', 'bld', 'tree', 'untree', 'rock', 'nivel', 'puente'].includes(mode), area = () => ['bld', 'tree', 'untree', 'rock', 'nivel'].includes(mode);
 // pincel de suelo: cada trazo es un documento { kind: 'suelo', mat, r, xy }; la goma ('borrar') devuelve el suelo de la foto
 let paintMat = 'tierra', stroke = null, hover = null;
 const PAINT = { tierra: [176, 140, 98], hierba: [96, 150, 60], monte: [138, 122, 74], bosque: [47, 90, 42], grava: [205, 200, 188] };
@@ -22,8 +22,8 @@ const sueloC = new Image(), sueloF = new Image(); let showSuelo = false; sueloC.
 const TALUD = { suave: 12, medio: 6, fuerte: 3, muro: 1 }, TALUD_TXT = { suave: 'talud suave', medio: 'talud medio', fuerte: 'talud fuerte', muro: 'corte vertical' };
 const dhTxt = v => v > 0 ? 'Subir ' + v + ' m' : v < 0 ? 'Bajar ' + (-v) + ' m' : 'Aplanar';
 const layer = document.createElement('canvas'), lg = layer.getContext('2d');
-const TOOL = { wall: 'Tapia', ruin: 'Ruina', rock: 'Rocas naturales', bld: 'Edificio nuevo', shape: 'Ajustar casa', gone: 'Quitar casa', tree: 'Poner árboles', untree: 'Quitar árboles', paint: 'Pincel de suelo', nivel: 'Desnivel', del: 'Editar lo mío', unwall: 'Quitar tapia del juego', photo: 'Mover foto', molino: 'Molino eólico', negocio: 'Negocio' };
-const HINT = { wall: 'Toca punto a punto y pulsa Guardar', ruin: 'Toca punto a punto y pulsa Guardar', rock: 'Dibuja el contorno de las rocas', bld: 'Toca las esquinas del edificio', shape: 'Toca una casa y arrastra sus esquinas', gone: 'Toca la casa que sobra', tree: 'Dibuja el contorno de la zona', untree: 'Dibuja el contorno de la zona', paint: 'Arrastra para pintar; dos dedos o botón derecho para moverte', nivel: 'Dibuja el contorno de la zona que sube o baja', del: 'Toca algo tuyo para cambiarlo o borrarlo', unwall: 'Toca una tapia blanca discontinua', photo: 'Arrastra la foto o usa las flechas', molino: 'Toca el sitio del molino; aleja el plano para ver los montes', negocio: 'Escribe el nombre y toca la puerta del negocio' };
+const TOOL = { wall: 'Tapia', ruin: 'Ruina', rock: 'Rocas naturales', bld: 'Edificio nuevo', shape: 'Ajustar casa', gone: 'Quitar casa', tree: 'Poner árboles', untree: 'Quitar árboles', paint: 'Pincel de suelo', nivel: 'Desnivel', del: 'Editar lo mío', unwall: 'Quitar tapia del juego', photo: 'Mover foto', molino: 'Molino eólico', negocio: 'Negocio', puente: 'Puente' };
+const HINT = { puente: 'Toca un puente del juego (azul discontinuo) para cogerlo o dibuja uno nuevo punto a punto; elige la altura y pulsa Guardar', wall: 'Toca punto a punto y pulsa Guardar', ruin: 'Toca punto a punto y pulsa Guardar', rock: 'Dibuja el contorno de las rocas', bld: 'Toca las esquinas del edificio', shape: 'Toca una casa y arrastra sus esquinas', gone: 'Toca la casa que sobra', tree: 'Dibuja el contorno de la zona', untree: 'Dibuja el contorno de la zona', paint: 'Arrastra para pintar; dos dedos o botón derecho para moverte', nivel: 'Dibuja el contorno de la zona que sube o baja', del: 'Toca algo tuyo para cambiarlo o borrarlo', unwall: 'Toca una tapia blanca discontinua', photo: 'Arrastra la foto o usa las flechas', molino: 'Toca el sitio del molino; aleja el plano para ver los montes', negocio: 'Escribe el nombre y toca la puerta del negocio' };
 function resize() { const r = map.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0); draw(); }
 const W = () => cv.width / (devicePixelRatio || 1), H = () => cv.height / (devicePixelRatio || 1);
 const toS = (x, z) => [(x - view.cx) * view.s + W() / 2, (z - view.cz) * view.s + H() / 2];
@@ -82,9 +82,18 @@ function draw() {
     g.font = '600 12px "Source Sans 3", system-ui'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 3; const seen = new Set();
     for (const r of DATA.r) if (r.n && !seen.has(r.n)) { seen.add(r.n); const q = r.p[Math.floor(r.p.length / 2)], [a, b] = toS(q[0], q[1]); g.strokeText(r.n, a + 4, b - 4); g.fillText(r.n, a + 4, b - 4); }
   }
+  // puentes: los del juego (azul discontinuo, con su altura si ya la sabe el juego) y los míos (azul lleno)
+  const ALTO_TXT = a => a === 'suelo' ? 'sin puente' : a === 'auto' || a == null ? 'paso elevado' : a + ' m';
+  if (view.s > 0.06) { g.setLineDash([7, 5]); for (const r of DATA.pb || []) { path(r.p); g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,0.45)'; g.stroke(); path(r.p); g.lineWidth = 3.5; g.strokeStyle = '#29b6f6'; g.stroke(); } g.setLineDash([]); }
+  for (const it of items) if (it.kind === 'puente') {
+    const hi = sel && sel.item === it; path(it.p); g.lineWidth = 9; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.stroke(); path(it.p); g.lineWidth = hi ? 8 : 6; g.strokeStyle = hi ? '#4fc3f7' : it.raw.alto === 'suelo' ? '#ff7043' : '#0288d1'; g.stroke();
+    const q = it.p[Math.floor((it.p.length - 1) / 2)], q2 = it.p[Math.ceil((it.p.length - 1) / 2)], [a, b] = toS((q[0] + q2[0]) / 2, (q[1] + q2[1]) / 2), t = '🌉 ' + ALTO_TXT(it.raw.alto);
+    g.font = '700 12px system-ui'; const w = g.measureText(t).width; g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(a + 8, b - 22, w + 8, 17); g.fillStyle = '#fff'; g.fillText(t, a + 12, b - 9);
+  }
   // lo dibujado por Darío
   for (const it of items) {
     const hi = sel && sel.item === it;
+    if (it.kind === 'puente') continue;
     if (it.kind === 'suelo' || it.kind === 'nivel') { if (hi) { path(it.p); g.lineWidth = Math.max(3, 2 * it.r * view.s) + 4; g.strokeStyle = 'rgba(79,195,247,0.6)'; g.stroke(); } continue; }
     if (it.kind === 'grove' || it.kind === 'clear') { path(it.p, true); g.fillStyle = it.kind === 'grove' ? 'rgba(63,209,106,0.3)' : 'rgba(255,59,48,0.18)'; g.fill(); g.setLineDash([8, 5]); g.lineWidth = hi ? 5 : 3; g.strokeStyle = hi ? '#4fc3f7' : (it.kind === 'grove' ? C('--tree') : C('--gone')); g.stroke(); g.setLineDash([]); continue; }
     if (it.kind === 'rocks') { path(it.p, true); g.fillStyle = 'rgba(160,150,135,0.55)'; g.fill(); g.lineWidth = hi ? 5 : 3; g.strokeStyle = hi ? '#4fc3f7' : C('--rock'); g.stroke();
@@ -132,12 +141,12 @@ function draw() {
   $('bSave').textContent = mode === 'bld' ? 'Guardar edificio' : area() ? 'Guardar zona' : 'Guardar línea'; $('bSave').hidden = !drawing();
 }
 function setMode(m) {
-  mode = m; for (const [id, k] of [['bWall', 'wall'], ['bRuin', 'ruin'], ['bBld', 'bld'], ['bGone', 'gone'], ['bDel', 'del'], ['bPhoto', 'photo'], ['bTree', 'tree'], ['bUntree', 'untree'], ['bUnwall', 'unwall'], ['bRock', 'rock'], ['bShape', 'shape'], ['bPaint', 'paint'], ['bNivel', 'nivel'], ['bMolino', 'molino'], ['bNegocio', 'negocio']]) $(id).setAttribute('aria-pressed', String(k === m));
-  $('nudge').hidden = m !== 'photo'; $('paintBar').hidden = m !== 'paint'; if (m === 'paint' && !showSuelo) { showSuelo = $('showSuelo').checked = true; } $('nivelBar').hidden = m !== 'nivel'; $('negBar').hidden = m !== 'negocio'; $('toolName').textContent = TOOL[m]; status(HINT[m]); cv.style.cursor = m === 'paint' ? 'none' : 'crosshair';
+  mode = m; for (const [id, k] of [['bWall', 'wall'], ['bRuin', 'ruin'], ['bBld', 'bld'], ['bGone', 'gone'], ['bDel', 'del'], ['bPhoto', 'photo'], ['bTree', 'tree'], ['bUntree', 'untree'], ['bUnwall', 'unwall'], ['bRock', 'rock'], ['bShape', 'shape'], ['bPaint', 'paint'], ['bNivel', 'nivel'], ['bMolino', 'molino'], ['bNegocio', 'negocio'], ['bPuente', 'puente']]) $(id).setAttribute('aria-pressed', String(k === m));
+  $('nudge').hidden = m !== 'photo'; $('paintBar').hidden = m !== 'paint'; if (m === 'paint' && !showSuelo) { showSuelo = $('showSuelo').checked = true; } $('nivelBar').hidden = m !== 'nivel'; $('negBar').hidden = m !== 'negocio'; $('puenteBar').hidden = m !== 'puente'; $('toolName').textContent = TOOL[m]; status(HINT[m]); cv.style.cursor = m === 'paint' ? 'none' : 'crosshair';
   $('floors').hidden = m !== 'bld'; $('wmat').hidden = m !== 'wall'; $('whigh').hidden = !['wall', 'ruin', 'rock'].includes(m);
   if (!drawing()) cur = []; sel = null; $('confirm').hidden = true; $('edit').hidden = true; $('shapeBar').hidden = true; draw();
 }
-for (const [id, k] of [['bWall', 'wall'], ['bRuin', 'ruin'], ['bBld', 'bld'], ['bGone', 'gone'], ['bDel', 'del'], ['bPhoto', 'photo'], ['bTree', 'tree'], ['bUntree', 'untree'], ['bUnwall', 'unwall'], ['bRock', 'rock'], ['bShape', 'shape'], ['bPaint', 'paint'], ['bNivel', 'nivel'], ['bMolino', 'molino'], ['bNegocio', 'negocio']]) $(id).onclick = () => setMode(k);
+for (const [id, k] of [['bWall', 'wall'], ['bRuin', 'ruin'], ['bBld', 'bld'], ['bGone', 'gone'], ['bDel', 'del'], ['bPhoto', 'photo'], ['bTree', 'tree'], ['bUntree', 'untree'], ['bUnwall', 'unwall'], ['bRock', 'rock'], ['bShape', 'shape'], ['bPaint', 'paint'], ['bNivel', 'nivel'], ['bMolino', 'molino'], ['bNegocio', 'negocio'], ['bPuente', 'puente']]) $(id).onclick = () => setMode(k);
 // ajuste de la foto: flechas de 25 cm (norte arriba) y arrastre
 const showOff = () => { $('offTxt').textContent = (off[0] >= 0 ? '+' : '') + off[0].toFixed(2) + ' E, ' + (-off[1] >= 0 ? '+' : '') + (-off[1]).toFixed(2) + ' N m · ' + (fz * 100).toFixed(1) + ' % · ' + frot.toFixed(1) + '°'; };
 for (const [id, k] of [['zIn', 1.002], ['zOut', 1 / 1.002]]) $(id).onclick = () => { fz *= k; showOff(); draw(); };
@@ -194,13 +203,14 @@ $('showGame').onchange = e => { showGame = e.target.checked; draw(); };
 $('showSuelo').onchange = e => { showSuelo = e.target.checked; draw(); };
 $('bSave').onclick = async () => {
   if (!col || cur.length < (area() ? 3 : 2)) return;
-  const doc = { kind: { ruin: 'ruin', bld: 'building', tree: 'grove', untree: 'clear', rock: 'rocks', nivel: 'nivel' }[mode] || 'wall', xy: cur.flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), at: Date.now() };
+  const doc = { kind: { ruin: 'ruin', bld: 'building', tree: 'grove', untree: 'clear', rock: 'rocks', nivel: 'nivel', puente: 'puente' }[mode] || 'wall', xy: cur.flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), at: Date.now() };
   if (mode === 'bld') doc.floors = +$('floors').value;
   if (mode === 'rock') doc.alto = $('whigh').value;
   if (mode === 'nivel') { doc.dh = +$('dh').value; doc.talud = $('talud').value; }
+  if (mode === 'puente') doc.alto = $('palto').value;
   if (mode === 'wall' || mode === 'ruin') { doc.alto = $('whigh').value; doc.mat = mode === 'ruin' ? 'piedra' : $('wmat').value; }
   const keep = cur; cur = []; draw(); status('Guardando…');
-  try { const id = newId(); await col.doc(id).set(doc); push(() => col.doc(id).delete(), null, () => col.doc(id).set(doc)); status(mode === 'bld' ? 'Edificio guardado' : mode === 'nivel' ? 'Desnivel guardado' : area() ? 'Zona guardada' : 'Línea guardada'); } catch (e) { cur = keep; draw(); status('No se ha podido guardar (' + (e.message || e.code) + '). Vuelve a pulsar Guardar.'); }
+  try { const id = newId(); await col.doc(id).set(doc); push(() => col.doc(id).delete(), null, () => col.doc(id).set(doc)); status(mode === 'bld' ? 'Edificio guardado' : mode === 'puente' ? 'Puente guardado' : mode === 'nivel' ? 'Desnivel guardado' : area() ? 'Zona guardada' : 'Línea guardada'); } catch (e) { cur = keep; draw(); status('No se ha podido guardar (' + (e.message || e.code) + '). Vuelve a pulsar Guardar.'); }
 };
 $('bNo').onclick = () => { sel = null; $('confirm').hidden = true; draw(); };
 $('bYes').onclick = async () => {
@@ -225,13 +235,14 @@ async function resetAll() {
   cur = []; draw(); status(bad ? `Quedan ${bad} cosas sin borrar: vuelve a pulsar Empezar de cero` : 'Plano limpio: empieza de cero');
 }
 // panel de edición de lo mío: cambiar tipo, material, altura o plantas, o borrarlo
-const KINDS = { wall: 'Tapia', ruin: 'Ruina', building: 'Edificio', rocks: 'Rocas', grove: 'Zona de árboles', clear: 'Zona sin árboles', suelo: 'Trazo de suelo', nivel: 'Desnivel', molino: 'Molino', negocio: 'Negocio' };
+const KINDS = { wall: 'Tapia', ruin: 'Ruina', building: 'Edificio', rocks: 'Rocas', grove: 'Zona de árboles', clear: 'Zona sin árboles', suelo: 'Trazo de suelo', nivel: 'Desnivel', molino: 'Molino', negocio: 'Negocio', puente: 'Puente' };
+$('eAlto').innerHTML = $('palto').innerHTML;
 $('eDh').innerHTML = $('dh').innerHTML; $('eTalud').innerHTML = $('talud').innerHTML;
 function openEdit(it) {
   const line = it.kind === 'wall' || it.kind === 'ruin';
   $('eKind').innerHTML = (line ? ['wall', 'ruin'] : it.kind === 'grove' || it.kind === 'clear' ? ['grove', 'clear'] : [it.kind]).map(k => `<option value="${k}"${k === it.kind ? ' selected' : ''}>${KINDS[k]}</option>`).join('');
-  $('eMat').value = it.mat; $('eHigh').value = it.alto; $('eFloors').value = String(it.floors); if (it.kind === 'suelo') $('eSuelo').value = it.mat; if (it.kind === 'nivel') { $('eDh').value = String(it.dh); $('eTalud').value = it.talud; } if (it.kind === 'negocio') { $('eName').value = it.raw.name || ''; $('eTipo').value = it.raw.tipo || 'otro'; }
-  const upd = () => { const k = $('eKind').value; $('eMat').hidden = k !== 'wall'; $('eHigh').hidden = !['wall', 'ruin', 'rocks'].includes(k); $('eFloors').hidden = k !== 'building'; $('eSuelo').hidden = k !== 'suelo'; $('eDh').hidden = $('eTalud').hidden = k !== 'nivel'; $('eName').hidden = $('eTipo').hidden = k !== 'negocio'; };
+  $('eMat').value = it.mat; $('eHigh').value = it.alto; $('eFloors').value = String(it.floors); if (it.kind === 'suelo') $('eSuelo').value = it.mat; if (it.kind === 'nivel') { $('eDh').value = String(it.dh); $('eTalud').value = it.talud; } if (it.kind === 'negocio') { $('eName').value = it.raw.name || ''; $('eTipo').value = it.raw.tipo || 'otro'; } if (it.kind === 'puente') $('eAlto').value = String(it.raw.alto ?? 'auto');
+  const upd = () => { const k = $('eKind').value; $('eMat').hidden = k !== 'wall'; $('eHigh').hidden = !['wall', 'ruin', 'rocks'].includes(k); $('eFloors').hidden = k !== 'building'; $('eSuelo').hidden = k !== 'suelo'; $('eDh').hidden = $('eTalud').hidden = k !== 'nivel'; $('eName').hidden = $('eTipo').hidden = k !== 'negocio'; $('eAlto').hidden = k !== 'puente'; };
   sel.orig = it.p.map(q => q.slice()); it.p = it.p.map(q => q.slice());
   $('eKind').onchange = upd; upd(); $('edit').hidden = false; draw();
 }
@@ -247,6 +258,7 @@ $('eSave').onclick = async () => {
   if (k === 'building') doc.floors = +$('eFloors').value;
   if (k === 'suelo') doc.mat = $('eSuelo').value;
   if (k === 'nivel') { doc.dh = +$('eDh').value; doc.talud = $('eTalud').value; }
+  if (k === 'puente') doc.alto = $('eAlto').value;
   if (k === 'negocio') { doc.name = $('eName').value.trim() || it.raw.name || 'Negocio'; doc.tipo = $('eTipo').value; }
   sel = null; $('edit').hidden = true; draw(); status('Guardando…');
   try { await col.doc(it.id).set(doc); push(() => col.doc(it.id).set(prev), null, () => col.doc(it.id).set(doc)); status('Cambios guardados'); } catch (e) { status('No se ha podido guardar (' + (e.message || e.code) + ')'); }
@@ -332,7 +344,7 @@ function tap(px, py) {
     for (const it of items) if (it.kind === 'molino' || it.kind === 'negocio') { const d = Math.hypot(x - it.p[0][0], z - it.p[0][1]); if (d < Math.max(bd, 16 / view.s)) { bd = d; best = it; } } bd = 14 / view.s;
     for (let k = items.length - 1; k >= 0 && !best; k--) { const it = items[k]; if (it.kind === 'suelo') for (let i = 0; i < it.p.length; i++) { const a = it.p[Math.max(0, i - 1)], b = it.p[i], dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < it.r + 4 / view.s) { best = it; break; } } }
     if (!best) best = items.find(it => !['wall', 'ruin', 'suelo', 'nivel', 'molino', 'negocio'].includes(it.kind) && inside([x, z], it.p)) || items.find(it => it.kind === 'nivel' && inside([x, z], it.p)) || null;
-    if (!best) for (const l of items) if (l.kind === 'wall' || l.kind === 'ruin') for (let i = 0; i < l.p.length - 1; i++) {
+    if (!best) for (const l of items) if (l.kind === 'wall' || l.kind === 'ruin' || l.kind === 'puente') for (let i = 0; i < l.p.length - 1; i++) {
       const a = l.p[i], b = l.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
       if (d < bd) { bd = d; best = l; }
     }
@@ -356,7 +368,16 @@ function tap(px, py) {
     col.doc(id).set(doc).then(() => { push(() => col.doc(id).delete(), null, () => col.doc(id).set(doc)); status('Molino guardado. Toca otro sitio para poner más'); }, e => status('No se ha podido guardar el molino (' + (e.message || e.code) + ')'));
     return;
   }
-  if (Math.abs(x) > EDIT || Math.abs(z) > EDIT) { status('Fuera del plano: se puede dibujar hasta 4 km del pueblo'); return; }
+  if (mode === 'puente' && !cur.length) { // tocar un puente del juego lo coge para ajustarlo
+    let best = null, bd = 14 / view.s;
+    for (const r of DATA.pb || []) for (let i = 0; i < r.p.length - 1; i++) {
+      const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+      if (d < bd) { bd = d; best = r; }
+    }
+    if (best) { cur = best.p.map(q => q.slice()); push(() => { cur = []; }, null, () => { cur = best.p.map(q => q.slice()); }); draw(); status('Puente cogido: arrastra sus puntos si hace falta, elige la altura y pulsa Guardar'); return; }
+  }
+  const lim = mode === 'puente' ? FAR : EDIT;
+  if (Math.abs(x) > lim || Math.abs(z) > lim) { status(mode === 'puente' ? 'Fuera del mapa: el puente tiene que estar a menos de 10 km del pueblo' : 'Fuera del plano: se puede dibujar hasta 4 km del pueblo'); return; }
   const arr = cur, pt = [x, z]; cur.push(pt); push(() => { arr.pop(); }, () => cur === arr && arr.length > 0, () => { arr.push(pt); }); draw();
 }
 // coordenadas bajo el ratón (o el dedo): latitud/longitud y UTM 30N (ETRS89), como los datos del IGN y el Catastro

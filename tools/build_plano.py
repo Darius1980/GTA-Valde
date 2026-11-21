@@ -23,6 +23,7 @@ out = {
     'suelo': [{'mat': d.get('mat', 'tierra'), 'r': d.get('r', 2), 'xy': d['xy']} for d in tr if d['kind'] == 'suelo'],
     'niveles': [{'xy': d['xy'], 'dh': d.get('dh', 0), 'talud': d.get('talud', 'medio')} for d in tr if d['kind'] == 'nivel'],
     'molinos': [d['xy'][:2] for d in tr if d['kind'] == 'molino' and len(d.get('xy', [])) >= 2],
+    'puentes': [{'xy': d['xy'], 'alto': d.get('alto', 'auto')} for d in tr if d['kind'] == 'puente' and len(d.get('xy', [])) >= 4],
     'negocios': [{'xy': d['xy'][:2], 'name': str(d.get('name', 'Negocio'))[:40], 'tipo': d.get('tipo', 'otro')} for d in tr if d['kind'] == 'negocio' and len(d.get('xy', [])) >= 2],
 }
 prev = json.load(open(f'public/world/{m}/plano.json')) if os.path.exists(f'public/world/{m}/plano.json') else {}
