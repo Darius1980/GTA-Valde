@@ -34,11 +34,25 @@ const docId = k => k.replace(/[^A-Za-z0-9_\-.~:@+]/g, '_');
 function inside([x, z], p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }
 const wkey = w => 'w' + Math.round(w.p[0][0] * 10) + '_' + Math.round(w.p[0][1] * 10) + '_' + Math.round(w.p[w.p.length - 1][0] * 10) + '_' + Math.round(w.p[w.p.length - 1][1] * 10);
 const tkey = (x, z) => 't' + Math.round(x * 10) + '_' + Math.round(z * 10);
+// ortofoto media del juego (ortho_m_i_j.jpg: 10 x 10 teselas de 2 km desde -10 km, la fila de arriba es el norte); se cargan al verlas
+const MT = 2000, midTiles = new Map();
+function drawMidTiles() {
+  const vx0 = view.cx - W() / 2 / view.s, vx1 = view.cx + W() / 2 / view.s, vz0 = view.cz - H() / 2 / view.s, vz1 = view.cz + H() / 2 / view.s;
+  for (let i = Math.max(0, Math.floor((vx0 + FAR) / MT)); i <= Math.min(9, Math.floor((vx1 + FAR) / MT)); i++)
+    for (let j = Math.max(0, Math.floor((vz0 + FAR) / MT)); j <= Math.min(9, Math.floor((vz1 + FAR) / MT)); j++) {
+      const x0 = -FAR + i * MT, z0 = -FAR + j * MT; if (x0 >= -PLANO && x0 + MT <= PLANO && z0 >= -PLANO && z0 + MT <= PLANO) continue; // ya la cubre la del plano
+      const k = i + '_' + j; let im = midTiles.get(k); if (!im) { im = new Image(); im.onload = draw; im.src = 'ortho_m_' + k + '.jpg'; midTiles.set(k, im); }
+      if (im.complete && im.naturalWidth) { const [a, b] = toS(x0, z0); g.drawImage(im, a, b, MT * view.s + 1, MT * view.s + 1); }
+    }
+}
 function draw() {
   const parts0 = [];
   const css = getComputedStyle(document.documentElement), C = k => css.getPropertyValue(k).trim();
   g.fillStyle = '#3a3a36'; g.fillRect(0, 0, W(), H());
-  for (const [im, h] of [[imgFar, FAR], [imgPlano, PLANO], [imgMid, MID]]) if (im.complete && im.naturalWidth) { const [a, b] = toS(-h, -h); g.drawImage(im, a, b, 2 * h * view.s, 2 * h * view.s); }
+  for (const [im, h] of [[imgFar, FAR], [imgPlano, PLANO], [imgMid, MID]]) {
+    if (im.complete && im.naturalWidth) { const [a, b] = toS(-h, -h); g.drawImage(im, a, b, 2 * h * view.s, 2 * h * view.s); }
+    if (im === imgFar && view.s > 0.12) drawMidTiles(); // fuera de los 4 km: la ortofoto de 2 m/px del juego, por teselas de 2 km
+  }
   // foto fina (0,25 m/px) de cada pueblo de alrededor, la misma que usa el juego; se carga al verla de cerca
   if (view.s > 0.25) for (const v of DATA.v || []) {
     const [x0, z0, x1, z1] = v.b, vx0 = view.cx - W() / 2 / view.s, vx1 = view.cx + W() / 2 / view.s, vz0 = view.cz - H() / 2 / view.s, vz1 = view.cz + H() / 2 / view.s;
