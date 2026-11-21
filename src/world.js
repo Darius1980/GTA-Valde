@@ -119,6 +119,7 @@ export function levelRoads(terrain, roadSets) {
     const ends = list.map((L, li) => [L.P[0], L.P[L.P.length - 1]].map(p => at(li, p[0], p[1], L.r.w / 2)));
     list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.N); });
   }
+  for (const { r, P, Ys } of list) r.lv = { P, Ys }; // perfil propio: la calzada se dibuja con él, plana de lado a lado
   for (const { r, P, Ys } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2 });
   // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
@@ -625,6 +626,17 @@ function offsetPolygon(pts, d) {
 function norm(v) { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; }
 
 // ---------- carreteras y calles: cintas sobre el terreno ----------
+// altura del perfil propio de la carretera en (x, z) (proyección sobre su eje); null si no tiene
+function profileY(r, x, z) {
+  const L = r.lv; if (!L) return null; const P = L.P; let best = null, bd = Infinity, i0 = 0, i1 = P.length - 1;
+  if (L.cur !== undefined) { i0 = Math.max(0, L.cur - 30); i1 = Math.min(P.length - 1, L.cur + 30); }
+  for (let pass = 0; pass < 2 && bd > 25; pass++) {
+    for (let i = i0; i < i1; i++) { const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = (x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2;
+      if (d < bd) { bd = d; best = L.Ys[i] + (L.Ys[i + 1] - L.Ys[i]) * t; L.cur = i; } }
+    i0 = 0; i1 = P.length - 1;
+  }
+  return best;
+}
 export function buildRoads(data, terrain, tex, colliders) {
   const byMat = { asphalt: new GeoBuilder(), concrete: new GeoBuilder(), dirt: new GeoBuilder(), sidewalk: new GeoBuilder() };
   const urban = data.style === 'urban', lamps = []; let lampsExtra = [];
@@ -690,7 +702,8 @@ export function buildRoads(data, terrain, tex, colliders) {
         }
         const ia = e(a, na, hw), ib = e(b, nb, hw), ga = e(a, na, hw + G), gbb = e(b, nb, hw + G);
         if (onRoad(ga[0], ga[1]) || onRoad(gbb[0], gbb[1])) continue; // en el cruce con otra calle
-        up(byMat.shoulder, [[ia[0], yi(ia), ia[1]], [ga[0], yg(ga) + 0.02, ga[1]], [gbb[0], yg(gbb) + 0.02, gbb[1]], [ib[0], yi(ib), ib[1]]], [[0, 0], [0.2, 0], [0.2, 1], [0, 1]]);
+        const ra = profileY(r, a[0], a[1]), rb = profileY(r, b[0], b[1]), yr = (p) => ((p === ia ? ra : rb) ?? terrain.ground(p[0], p[1])) + lift * 0.9; // pegado al borde de la calzada
+        up(byMat.shoulder, [[ia[0], yr(ia), ia[1]], [ga[0], yg(ga) + 0.02, ga[1]], [gbb[0], yg(gbb) + 0.02, gbb[1]], [ib[0], yr(ib), ib[1]]], [[0, 0], [0.2, 0], [0.2, 1], [0, 1]]);
         const N = 4; // talud en 4 tiras: sigue la curva suave de terrain.ground hasta el terreno de verdad
         for (let k = 0; k < N; k++) {
           const o0 = hw + G + (SHOULDER - G) * k / N, o1 = hw + G + (SHOULDER - G) * (k + 1) / N;
@@ -712,8 +725,10 @@ export function buildRoads(data, terrain, tex, colliders) {
       const pa = [a[0] + na[0] * hw, a[1] + na[1] * hw], qa = [a[0] - na[0] * hw, a[1] - na[1] * hw];
       const pb = [b[0] + nb[0] * hw, b[1] + nb[1] * hw], qb = [b[0] - nb[0] * hw, b[1] - nb[1] * hw];
       const y = (p) => (r.bridge ? terrain.height(p[0], p[1]) : terrain.height(p[0], p[1], terrain.ground(p[0], p[1]))) + lift; // la calle que pasa por debajo no sube al tablero
-      const us = r.w / 4;
-      gb.quad([qa[0], y(qa), qa[1]], [pa[0], y(pa), pa[1]], [pb[0], y(pb), pb[1]], [qb[0], y(qb), qb[1]],
+      const us = r.w / 4, pya = !r.bridge && profileY(r, a[0], a[1]), pyb = !r.bridge && profileY(r, b[0], b[1]); // con perfil propio: llana de lado a lado
+      if (pya !== null && pya !== false && pyb !== null && pyb !== false) gb.quad([qa[0], pya + lift, qa[1]], [pa[0], pya + lift, pa[1]], [pb[0], pyb + lift, pb[1]], [qb[0], pyb + lift, qb[1]],
+        [0, dist / 4], [us, dist / 4], [us, (dist + L) / 4], [0, (dist + L) / 4]);
+      else gb.quad([qa[0], y(qa), qa[1]], [pa[0], y(pa), pa[1]], [pb[0], y(pb), pb[1]], [qb[0], y(qb), qb[1]],
         [0, dist / 4], [us, dist / 4], [us, (dist + L) / 4], [0, (dist + L) / 4]);
       dist += L;
     }
@@ -721,7 +736,7 @@ export function buildRoads(data, terrain, tex, colliders) {
     if (!r.bridge) { const Q = r.p;
       for (let i = 0; i < Q.length; i++) {
         if (i > 0 && i < Q.length - 1) { const ux = Q[i][0] - Q[i - 1][0], uz = Q[i][1] - Q[i - 1][1], vx = Q[i + 1][0] - Q[i][0], vz = Q[i + 1][1] - Q[i][1]; if ((ux * vx + uz * vz) / ((Math.hypot(ux, uz) * Math.hypot(vx, vz)) || 1) > 0.97) continue; }
-        const [cx, cz] = Q[i], S = 14, y = (x, z) => terrain.height(x, z, terrain.ground(x, z)) + lift - 0.012, yc = y(cx, cz);
+        const [cx, cz] = Q[i], S = 14, pc = profileY(r, cx, cz), y = (x, z) => (pc ?? terrain.height(x, z, terrain.ground(x, z))) + lift - 0.012, yc = y(cx, cz);
         for (let k = 0; k < S; k++) { const t0 = k / S * 6.2832, t1 = (k + 1) / S * 6.2832, x0 = cx + Math.cos(t0) * hw, z0 = cz + Math.sin(t0) * hw, x1 = cx + Math.cos(t1) * hw, z1 = cz + Math.sin(t1) * hw;
           gb.tri([cx, yc, cz], [x1, y(x1, z1), z1], [x0, y(x0, z0), z0], [cx / 4, cz / 4], [x1 / 4, z1 / 4], [x0 / 4, z0 / 4]); }
       } }
@@ -744,7 +759,7 @@ export function buildRoads(data, terrain, tex, colliders) {
       for (const off of [-r.w / 2 + 0.3, r.w / 2 - 0.3]) {
         const a = P[i], b = P[i + 1], na = sideNormal(P, i), nb = sideNormal(P, i + 1);
         const A = [a[0] + na[0] * off, a[1] + na[1] * off], B = [b[0] + nb[0] * off, b[1] + nb[1] * off];
-        const w = 0.07, y = (p) => (r.bridge ? terrain.height(p[0], p[1]) : terrain.height(p[0], p[1], terrain.ground(p[0], p[1]))) + lift + 0.02; // las de la carretera de abajo no suben al puente
+        const w = 0.07, ca = profileY(r, a[0], a[1]), cb = profileY(r, b[0], b[1]), y = (p) => (r.bridge ? terrain.height(p[0], p[1]) : r.lv && ca !== null ? (p === A ? ca : cb) : terrain.height(p[0], p[1], terrain.ground(p[0], p[1]))) + lift + 0.02; // las de la carretera de abajo no suben al puente
         lines.quad([A[0] - na[0] * w, y(A), A[1] - na[1] * w], [A[0] + na[0] * w, y(A), A[1] + na[1] * w], [B[0] + nb[0] * w, y(B), B[1] + nb[1] * w], [B[0] - nb[0] * w, y(B), B[1] - nb[1] * w], [0, 0], [1, 0], [1, 1], [0, 1]);
       }
     }
@@ -1254,6 +1269,7 @@ export function buildBridges(roads, terrain, tex, colliders) {
     const D = densify(P, 3), Y = [];
     // sobre la vía: gálibo de la catenaria (cae al 15 %); sobre otra carretera, rampas más suaves
     let a2 = 0; for (let i = 0; i < D.length; i++) { if (i) a2 += Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1]); let y = Math.max(ha + (hb - ha) * a2 / L, terrain.ground(D[i][0], D[i][1])) + 0.1; for (const [cx, cz, H, w = 6, sl = 0.15] of r.clr || []) y = Math.max(y, H - Math.max(0, Math.hypot(D[i][0] - cx, D[i][1] - cz) - w) * sl); Y.push(y); }
+    { const Y0 = Y.slice(); for (let n = 0; n < 40; n++) for (let i = 1; i < Y.length - 1; i++) Y[i] = Math.max(Y0[i], (Y[i - 1] + 2 * Y[i] + Y[i + 1]) / 4); } // tablero liso: sin altibajos del suelo de debajo
     const bi = BR.length; BR.push({ r, D, Y, hw: r.w / 2 + 0.5 });
     D.forEach((p, i) => { const k = hk(p[0], p[1]); if (!hash.has(k)) hash.set(k, []); hash.get(k).push([bi, i]); });
   }

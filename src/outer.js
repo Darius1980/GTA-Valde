@@ -76,7 +76,7 @@ export class Outer {
       let cur = null, curT = null; const RP = r.deckP || r.p; // los pasos elevados, con sus rampas
       for (let i = 0; i < RP.length - 1; i++) {
         const a = RP[i], b = RP[i + 1], T = tile((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-        if (T !== curT) { cur = { ...r, p: [a] }; curT = T; T.roads.push(cur); }
+        if (T !== curT) { cur = { ...r, p: [a], deckP: undefined }; curT = T; T.roads.push(cur); } // deckP: el trozo ya va en p
         cur.p.push(b);
       }
     }
