@@ -83,7 +83,7 @@ export class Input {
         if (t.identifier === stickId) this.#stickMove(t, sx, sy, R, knob);
         else if (t.identifier === lookId && !this.lookBlock) { this.look.dx += (t.clientX - lx) * 1.6; this.look.dy += (t.clientY - ly) * 1.6; lx = t.clientX; ly = t.clientY; }
       }
-      if (!e.target.closest?.('#maps, #radio, #rankbox')) e.preventDefault(); // la lista de pueblos de salida sí se desplaza con el dedo
+      if (!e.target.closest?.('#maps, #radio, #rankbox, #newsbox')) e.preventDefault(); // la lista de pueblos de salida sí se desplaza con el dedo
     }, { passive: false });
     const end = e => {
       for (const t of e.changedTouches) {
