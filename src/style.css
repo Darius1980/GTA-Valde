@@ -238,3 +238,14 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 .repbox button.go { background: #47d16c; color: #08220f; font: 800 16px system-ui; padding: 10px; }
 .repbox button.go:disabled { opacity: .6; }
 .repbox p.n { color: #ffb4a8; opacity: 1; min-height: 1em; }
+/* álbum de animales */
+.albumbox .rk { width: min(640px, 100%); overflow-y: auto; }
+.albumbox p { margin: 0 2px; }
+.albumbox p.req { color: #f5c542; opacity: 1; }
+.albumbox .ag { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.albumbox .ac { display: flex; flex-direction: column; gap: 3px; background: #ffffff0f; border-radius: 10px; padding: 6px; }
+.albumbox .ac img { width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 7px; }
+.albumbox .ac i { font-style: normal; font-size: 40px; display: flex; align-items: center; justify-content: center; aspect-ratio: 16/10; background: #00000040; border-radius: 7px; filter: grayscale(1) brightness(.5); }
+.albumbox .ac b { font-size: 14px; }
+.albumbox .ac.got b { color: #47d16c; }
+.albumbox .ac small { font-size: 11px; opacity: .65; line-height: 1.3; }

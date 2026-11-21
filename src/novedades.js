@@ -2,6 +2,13 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.17', fecha: '21/11/2026', cambios: [
+    'Animales salvajes en el monte, lejos de los pueblos: lobos, zorros, jabalíes, corzos, conejos y buitres, cada uno a sus horas. Si te acercas, huyen',
+    '📒 Álbum de animales (menú de pausa): fotografía cada animal con el modo foto para tenerlo capturado. Cada uno nuevo da dinero',
+    '📸 Encargos del periódico: te piden la foto de un animal concreto y te la pagan',
+    '✈️ Prueba de vuelo: con la avioneta parada en su pista, pasa por los aros en el aire y vuelve a aterrizar antes de que se acabe el tiempo',
+    'Ya no hay misión fija de repartir el pan',
+  ] },
   { v: '1.16', fecha: '21/11/2026', cambios: [
     'Botón 🐞 arriba en la pantalla para reportar un fallo sin entrar en la pausa',
     'Quitado el río que salía pegado a las calles donde no lo hay (como en Ferreras de Arriba)',

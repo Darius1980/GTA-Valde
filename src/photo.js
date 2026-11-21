@@ -236,6 +236,7 @@ export class PhotoMode {
       R.render(this.scene, cam);
       const out = document.createElement('canvas'); out.width = W; out.height = H;
       const g = out.getContext('2d'); g.filter = FILTERS[this.filter][1]; g.drawImage(cv, 0, 0, W, H);
+      try { this.onShot?.(cam, out); } catch (e) { console.error(e); } // álbum de animales
       this.flash(); this.click();
       const name = 'valde-' + stamp() + '.jpg';
       out.toBlob(b => { if (!b) { this.toast('📷 Foto', 'No se ha podido guardar la foto'); return; } this.kept(b, name); }, 'image/jpeg', 0.93);

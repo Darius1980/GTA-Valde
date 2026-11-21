@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCharacter, animateCharacter } from './models.js';
 
-const mat = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+export const mat = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
 function part(geo, m, x, y, z, parent) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
 
 // junta las piezas de un grupo que comparten material en una sola malla
@@ -30,7 +30,7 @@ function leg(hip, L, thick, m, foot) {
   merge(hip); merge(knee); return knee;
 }
 // cuadrúpedo genérico: tronco con pecho y grupa, cuello, cabeza con hocico, ojos y orejas, patas articuladas y cola
-function quadruped({ len, h, w, legLen, color, belly, face, head, neck = 0, tail = 0.3, ears = 'cat', antlers = false, wool = false }) {
+export function quadruped({ len, h, w, legLen, color, belly, face, head, neck = 0, tail = 0.3, ears = 'cat', antlers = false, wool = false }) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const m = mat(color), mb = mat(belly ?? color), mf = face != null ? mat(face) : m, foot = mat(ears === 'cat' || ears === 'dog' ? 0x2a2420 : 0x1e1a16, 0.6), eyeM = mat(ears === 'cat' ? 0x9acd32 : 0x111111, 0.2);
   const y0 = legLen + h / 2;
@@ -71,7 +71,7 @@ function quadruped({ len, h, w, legLen, color, belly, face, head, neck = 0, tail
   return root;
 }
 
-function animate(a, speed, dt, graze = 0) {
+export function animate(a, speed, dt, graze = 0) {
   const u = a.userData; u.phase += dt * (3 + speed * 6 / u.legLen);
   const amp = Math.min(0.7, speed * 0.5);
   for (const l of u.legs) { const q = u.phase + (l.front ? 0 : Math.PI) + (l.side > 0 ? Math.PI / 2 : 0); l.hip.rotation.x = Math.sin(q) * amp; if (l.knee) l.knee.rotation.x = (l.front ? 1 : -1) * Math.max(0, Math.cos(q)) * amp * 0.9; }

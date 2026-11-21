@@ -21,11 +21,11 @@ export class Missions {
     this.state = 'idle'; this.cool = 0; this.money = 0;
     try { this.best = +localStorage.getItem('valde.best') || 0; } catch (_) { this.best = 0; }
     this.place(this.startMarker, start);
-    this.startMarker.visible = true;
+    this.startMarker.visible = false; // el reparto del pan ya no es una misión fija
     this.renderUI();
   }
   place(m, [x, z]) { m.position.set(x, this.terrain.height(x, z), z); m.userData.at = [x, z]; }
-  get target() { return this.state === 'deliver' ? this.dropMarker.userData.at : this.state === 'idle' ? this.start : null; }
+  get target() { return this.state === 'deliver' ? this.dropMarker.userData.at : null; }
 
   begin(from) {
     this.state = 'deliver'; this.left = 3; this.earned = 0; this.startMarker.visible = false;
@@ -46,11 +46,9 @@ export class Missions {
       m.userData.col.material.opacity = 0.22 + 0.1 * Math.sin(t * 3); m.userData.ring.scale.setScalar(1 + 0.15 * Math.sin(t * 4));
     }
     if (this.cool > 0) this.cool -= dt;
-    if (this.state === 'idle') this.startMarker.visible = this.cool <= 0 && !this.busy?.();
     const near = (m) => m.visible && Math.hypot(pos.x - m.userData.at[0], pos.z - m.userData.at[1]) < 3.2;
-    this.startMarker.visible = this.startMarker.visible && !this.busy?.();
     // no empieza solo: ofrece la tarea y el jugador dice sí o no
-    this.offer = this.state === 'idle' && this.cool <= 0 && !this.busy?.() && near(this.startMarker) ? { id: 'pan', text: '🥖 Repartir el pan por el pueblo', go: (at => () => this.begin(at))([pos.x, pos.z]) } : null;
+    this.offer = null;
     if (this.state === 'deliver') {
       this.time -= dt;
       if (near(this.dropMarker)) {
@@ -78,7 +76,7 @@ export class Missions {
   renderUI() {
     const u = this.ui;
     const txt = this.state === 'deliver' ? `🥖 Entrega ${4 - this.left}/3 · <b class="${this.time < 10 ? 'late' : ''}">${Math.max(0, Math.ceil(this.time))} s</b>`
-      : this.startMarker.visible ? '🥖 Ve al <b>círculo amarillo</b> de la plaza para repartir pan' : '';
+      : this.line?.() || ''; // otras tareas (encargos de fotos, prueba de vuelo) ponen aquí su línea
     if (txt !== this._last) { u.mission.innerHTML = txt; this._last = txt; }
     const m = `${this.money} €`; if (m !== this._lm) { u.money.textContent = m; this._lm = m; }
   }
