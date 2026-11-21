@@ -172,6 +172,12 @@ export class Animals {
       dog.scale.setScalar(S); scene.add(dog); this.sheepdog = { mesh: dog, pos: new THREE.Vector3(fx - 10, 0, fz), a: 0 };
     }
   }
+  // no atraviesan paredes; si alguno queda dentro de una casa, sale por donde ha entrado
+  #wall(a, r) {
+    const C = this.world.colliders; C.resolve(a.pos, r);
+    if (C.inside(a.pos.x, a.pos.z)) { if (a.safe) a.pos.set(a.safe[0], a.pos.y, a.safe[1]); a.heading = (a.heading || 0) + Math.PI; }
+    else a.safe = [a.pos.x, a.pos.z];
+  }
   update(dt, focus, cars, dayNight) {
     const T = this.world.terrain;
     for (const a of this.list) {
@@ -195,7 +201,7 @@ export class Animals {
         a.heading += e * Math.min(1, dt * 3); a.speed += ((a.kind === 'cat' ? 0.7 : 1.1) - a.speed) * Math.min(1, dt * 2);
       }
       a.pos.x += Math.sin(a.heading) * a.speed * dt; a.pos.z += Math.cos(a.heading) * a.speed * dt;
-      this.world.colliders.resolve(a.pos, 0.25);
+      this.#wall(a, 0.25);
       for (const c of cars) c.pushOut(a.pos, 0.25);
       a.pos.y = T.height(a.pos.x, a.pos.z);
       a.mesh.position.copy(a.pos); a.mesh.rotation.y = a.heading;
@@ -211,7 +217,7 @@ export class Animals {
       else if (h.t <= 0) { h.t = 1 + Math.random() * 3; h.peck = Math.random() < 0.5 ? 1.2 : 0; const dh = Math.hypot(h.pos.x - h.home[0], h.pos.z - h.home[1]); h.heading = dh > 6 ? Math.atan2(h.home[0] - h.pos.x, h.home[1] - h.pos.z) : h.heading + (Math.random() - 0.5) * 2.5; h.speed = h.peck ? 0 : 0.5; }
       if (h.peck > 0) { h.peck -= dt; h.mesh.userData.headG.rotation.x = Math.max(0, Math.sin(h.peck * 14)) * 0.9; } else h.mesh.userData.headG.rotation.x = 0;
       h.pos.x += Math.sin(h.heading) * h.speed * dt; h.pos.z += Math.cos(h.heading) * h.speed * dt;
-      this.world.colliders.resolve(h.pos, 0.15);
+      this.#wall(h, 0.15);
       h.pos.y = T.height(h.pos.x, h.pos.z) + (h.flee > 0 ? Math.abs(Math.sin(h.flee * 12)) * 0.25 : 0);
       h.mesh.position.copy(h.pos); h.mesh.rotation.y = h.heading;
       for (const l of h.mesh.userData.legs) l.hip.rotation.x = Math.sin(performance.now() / 60 + l.side) * Math.min(0.8, h.speed);
@@ -231,6 +237,7 @@ export class Animals {
           sh.speed += ((sh.walk ? 0.4 : 0) - sh.speed) * Math.min(1, dt * 2);
         }
         sh.pos.x += Math.sin(sh.heading) * sh.speed * dt; sh.pos.z += Math.cos(sh.heading) * sh.speed * dt;
+        this.#wall(sh, 0.4);
         for (const c of cars) c.pushOut(sh.pos, 0.35);
         sh.pos.y = T.height(sh.pos.x, sh.pos.z); sh.mesh.position.copy(sh.pos); sh.mesh.rotation.y = sh.heading;
         animate(sh.mesh, sh.speed, dt, sh.flee > 0 || sh.walk ? 0 : 1);
@@ -242,13 +249,13 @@ export class Animals {
         const s = this.shepherd; s.mesh.visible = show;
         const tx = this.flock[0] + 9, tz = this.flock[1] + 5, d = Math.hypot(tx - s.pos.x, tz - s.pos.z), v = d > 1.5 ? 0.9 : 0;
         if (v) s.heading = Math.atan2(tx - s.pos.x, tz - s.pos.z); else s.heading = Math.atan2(this.flock[0] - s.pos.x, this.flock[1] - s.pos.z);
-        s.pos.x += Math.sin(s.heading) * v * dt; s.pos.z += Math.cos(s.heading) * v * dt; s.pos.y = T.height(s.pos.x, s.pos.z);
+        s.pos.x += Math.sin(s.heading) * v * dt; s.pos.z += Math.cos(s.heading) * v * dt; this.#wall(s, 0.3); s.pos.y = T.height(s.pos.x, s.pos.z);
         s.mesh.position.copy(s.pos); s.mesh.rotation.y = s.heading; animateCharacter(s.mesh, v / this.world.personScale, dt);
       }
       if (this.sheepdog) {
         const g = this.sheepdog; g.mesh.visible = show; g.a += dt * 0.45;
         const tx = this.flock[0] + Math.cos(g.a) * 17, tz = this.flock[1] + Math.sin(g.a) * 17, h = Math.atan2(tx - g.pos.x, tz - g.pos.z), d = Math.hypot(tx - g.pos.x, tz - g.pos.z), v = Math.min(5, d * 1.5);
-        g.pos.x += Math.sin(h) * v * dt; g.pos.z += Math.cos(h) * v * dt; g.pos.y = T.height(g.pos.x, g.pos.z);
+        g.pos.x += Math.sin(h) * v * dt; g.pos.z += Math.cos(h) * v * dt; this.#wall(g, 0.3); g.pos.y = T.height(g.pos.x, g.pos.z);
         g.mesh.position.copy(g.pos); g.mesh.rotation.y = h; animate(g.mesh, v, dt);
       }
     }
@@ -268,6 +275,7 @@ export class Animals {
         d.heading += Math.sin(performance.now() / 5000 + d.home.z) * dt * 0.2;
       }
       d.pos.x += Math.sin(d.heading) * d.speed * dt; d.pos.z += Math.cos(d.heading) * d.speed * dt;
+      this.#wall(d, 0.5);
       d.pos.y = T.height(d.pos.x, d.pos.z);
       d.mesh.position.copy(d.pos); d.mesh.rotation.y = d.heading;
       animate(d.mesh, d.speed, dt, d.flee > 0 ? 0 : 1);

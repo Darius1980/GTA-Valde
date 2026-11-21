@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.18', fecha: '21/11/2026', cambios: [
+    'Los animales ya no se meten dentro de las casas: ovejas, pastor, perros, ciervos y los animales del monte chocan con las paredes',
+  ] },
   { v: '1.17', fecha: '21/11/2026', cambios: [
     'Animales salvajes en el monte, lejos de los pueblos: lobos, zorros, jabalíes, corzos, conejos y buitres, cada uno a sus horas. Si te acercas, huyen',
     '📒 Álbum de animales (menú de pausa): fotografía cada animal con el modo foto para tenerlo capturado. Cada uno nuevo da dinero',

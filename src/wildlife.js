@@ -54,8 +54,8 @@ function model(kind, k) {
 
 export class Wildlife {
   // ok(x, z): si se puede poner un animal ahí (campo abierto); ground(x, z): altura del suelo
-  constructor({ scene, ground, ok, scale = 1, isMobile = false, sound = null }) {
-    Object.assign(this, { scene, ground, ok, scale, sound });
+  constructor({ scene, ground, ok, colliders = null, scale = 1, isMobile = false, sound = null }) {
+    Object.assign(this, { scene, ground, ok, colliders, scale, sound });
     this.groups = []; this.max = isMobile ? 4 : 6; this.t = 0; this.howl = 20;
   }
   get list() { const out = []; for (const g of this.groups) for (const a of g.a) out.push(a); return out; }
@@ -124,7 +124,7 @@ export class Wildlife {
       else { g.h += (Math.random() - 0.5) * dt * 0.4; }
       const gv = g.flee > 0 ? sp.run * 0.95 : sp.walk * 0.3;
       const nx = g.c.x + Math.sin(g.h) * gv * dt, nz = g.c.z + Math.cos(g.h) * gv * dt;
-      if (g.flee > 0 || this.ok(nx, nz)) { g.c.x = nx; g.c.z = nz; } else g.h += Math.PI * (0.5 + Math.random() * 0.5);
+      if (this.ok(nx, nz)) { g.c.x = nx; g.c.z = nz; } else g.h += Math.PI * (0.5 + Math.random() * 0.5) * (Math.random() < 0.5 ? 1 : -1); // ni al pueblo ni contra las casas, ni huyendo
       for (const a of g.a) {
         a.mesh.visible = show; a.t -= dt;
         const ox = g.c.x - a.pos.x, oz = g.c.z - a.pos.z, od = Math.hypot(ox, oz);
@@ -137,7 +137,13 @@ export class Wildlife {
           if (a.t <= 0) { a.t = 2 + Math.random() * 5; a.walk = Math.random() < 0.45; a.heading = od > 9 ? Math.atan2(ox, oz) : a.heading + (Math.random() - 0.5) * 2; }
           a.speed += ((a.walk ? sp.walk : 0) - a.speed) * Math.min(1, dt * 2);
         }
+        const px = a.pos.x, pz = a.pos.z;
         a.pos.x += Math.sin(a.heading) * a.speed * dt; a.pos.z += Math.cos(a.heading) * a.speed * dt;
+        // las paredes de casas, corrales y tapias no se atraviesan
+        if (this.colliders && a.speed > 0) {
+          this.colliders.resolve(a.pos, 0.35 * SPECIES[g.kind].size * this.scale + 0.1);
+          if (this.colliders.inside(a.pos.x, a.pos.z)) { a.pos.x = px; a.pos.z = pz; a.heading += Math.PI * 0.6; }
+        }
         if (!show) continue;
         a.pos.y = this.ground(a.pos.x, a.pos.z) + (g.kind === 'conejo' && a.speed > 1 ? Math.abs(Math.sin(performance.now() / 70)) * 0.15 : 0);
         a.mesh.position.copy(a.pos); a.mesh.rotation.y = a.heading;
