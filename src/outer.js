@@ -73,17 +73,17 @@ export class Outer {
     }
     for (const g of pondGeo) { const m = new THREE.Mesh(g, this.waterMat); m.receiveShadow = true; m.renderOrder = 2; this.group.add(m); }
     for (const r of data.roads) { // cada carretera se trocea por teselas
-      let cur = null, curT = null;
-      for (let i = 0; i < r.p.length - 1; i++) {
-        const a = r.p[i], b = r.p[i + 1], T = tile((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      let cur = null, curT = null; const RP = r.deckP || r.p; // los pasos elevados, con sus rampas
+      for (let i = 0; i < RP.length - 1; i++) {
+        const a = RP[i], b = RP[i + 1], T = tile((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
         if (T !== curT) { cur = { ...r, p: [a] }; curT = T; T.roads.push(cur); }
         cur.p.push(b);
       }
     }
     for (const r of W.rivers) {
-      let cur = null, curT = null;
-      for (let i = 0; i < r.p.length - 1; i++) {
-        const a = r.p[i], b = r.p[i + 1], T = tile((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      let cur = null, curT = null; const RP = r.deckP || r.p; // los pasos elevados, con sus rampas
+      for (let i = 0; i < RP.length - 1; i++) {
+        const a = RP[i], b = RP[i + 1], T = tile((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
         if (T !== curT) { cur = { ...r, p: [a] }; curT = T; (T.rivers = T.rivers || []).push(cur); }
         cur.p.push(b);
       }

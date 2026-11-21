@@ -586,7 +586,7 @@ export function buildRoads(data, terrain, tex, colliders) {
   const step = data.step || 2.5, lift = data.lift ?? 0.08;
   for (const r of data.roads) {
     const gb = byMat[r.s] || byMat.asphalt; const hw = r.w / 2;
-    const P = densify(r.p, step); let dist = 0;
+    const P = densify(r.deckP || r.p, step); let dist = 0;
     for (let i = 0; i < P.length - 1; i++) {
       const a = P[i], b = P[i + 1];
       const na = sideNormal(P, i), nb = sideNormal(P, i + 1);
@@ -1025,16 +1025,70 @@ export function villageMask(data, center, R = 320, size = 1024) {
 }
 
 // ---------- puentes: tablero recto de orilla a orilla, pretiles de piedra y pilas ----------
+// pasos superiores: un puente que cruza otra carretera (la autovía, una nacional...) tiene que pasar por encima con
+// gálibo, aunque el terreno (rejilla de 8 o 40 m) no tenga los terraplenes reales. Se sube el tablero sobre la carretera
+// de abajo y se alarga con rampas por las carreteras que llegan a él, para que no quede un muro en medio.
+const ROAD_CLEAR = 5.6, TRACK_CLEAR = 4, RAMP = 0.075;
+function overpasses(roads, terrain) {
+  const key = (p) => `${Math.round(p[0])},${Math.round(p[1])}`, ends = new Map();
+  roads.forEach((r, i) => { if (r.p.length > 1) for (const p of [r.p[0], r.p[r.p.length - 1]]) { const k = key(p); if (!ends.has(k)) ends.set(k, []); ends.get(k).push(i); } });
+  const box = roads.map(r => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const [x, z] of r.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return [x0, z0, x1, z1]; });
+  roads.forEach((r, bi) => {
+    if (!r.bridge || r.p.length < 2 || r.ramped) return;
+    const P = r.p, [bx0, bz0, bx1, bz1] = box[bi], conn = new Set([...(ends.get(key(P[0])) || []), ...(ends.get(key(P[P.length - 1])) || [])]);
+    const L = P.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - P[i][0], p[1] - P[i][1]), 0); if (L < 8) return;
+    const ha = terrain.ground(P[0][0], P[0][1]), hb = terrain.ground(P[P.length - 1][0], P[P.length - 1][1]);
+    const clr = [];
+    roads.forEach((q, qi) => {
+      if (qi === bi || q.bridge || conn.has(qi) || q.k === 'path' || q.k === 'footway') return;
+      const b = box[qi]; if (b[0] > bx1 || b[2] < bx0 || b[1] > bz1 || b[3] < bz0) return;
+      let s0 = 0;
+      for (let i = 0; i < P.length - 1; i++) {
+        const a = P[i], c = P[i + 1], rx = c[0] - a[0], rz = c[1] - a[1], l = Math.hypot(rx, rz);
+        for (let k = 0; k < q.p.length - 1; k++) {
+          const e = q.p[k], f = q.p[k + 1], sx = f[0] - e[0], sz = f[1] - e[1], den = rx * sz - rz * sx; if (Math.abs(den) < 1e-9) continue;
+          const u = ((e[0] - a[0]) * sz - (e[1] - a[1]) * sx) / den, v = ((e[0] - a[0]) * rz - (e[1] - a[1]) * rx) / den;
+          if (u < 0.02 || u > 0.98 || v < 0 || v > 1) continue;
+          const x = a[0] + rx * u, z = a[1] + rz * u, sb = s0 + u * l, deck = Math.max(ha + (hb - ha) * sb / L, terrain.ground(x, z));
+          const need = terrain.ground(x, z) + (q.k === 'track' ? TRACK_CLEAR : ROAD_CLEAR) + 0.9;
+          if (need > deck + 0.5) clr.push([x, z, need, (q.w || 6) / 2 + 2]);
+        }
+        s0 += l;
+      }
+    });
+    if (!clr.length) return;
+    r.clr = [...(r.clr || []), ...clr.map(([x, z, H, w]) => [x, z, H, w, RAMP])];
+    // rampas: se toma el tramo de la carretera que llega a cada extremo, lo justo para bajar al suelo
+    const top = Math.max(...clr.map(c => c[2]));
+    const ext = (end, first) => {
+      const need = top - terrain.ground(end[0], end[1]) - 0.3; if (need <= 0) return [];
+      let want = need / RAMP - Math.min(...clr.map(c => Math.hypot(c[0] - end[0], c[1] - end[1]))) + 8; if (want <= 0) return [];
+      const qi = [...(ends.get(key(end)) || [])].find(i => i !== bi && !roads[i].bridge); if (qi === undefined) return [];
+      const q = roads[qi], Q = key(q.p[0]) === key(end) ? q.p : [...q.p].reverse(), out = [];
+      for (let i = 1; i < Q.length && want > 0; i++) {
+        const d = Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]);
+        if (d <= want) { out.push(Q[i]); want -= d; } else { const t = want / d; out.push([Q[i - 1][0] + (Q[i][0] - Q[i - 1][0]) * t, Q[i - 1][1] + (Q[i][1] - Q[i - 1][1]) * t]); want = 0; }
+      }
+      return first ? out.reverse() : out;
+    };
+    const a = ext(P[0], true), b = ext(P[P.length - 1], false);
+    r.deckP = [...a, ...P, ...b]; r.ramped = true; // r.p no cambia: el grafo de carreteras sigue unido por sus extremos
+  });
+}
 export function buildBridges(roads, terrain, tex, colliders) {
   const deck = new GeoBuilder(), wall = new GeoBuilder();
+  overpasses(roads, terrain);
   for (const r of roads) {
     if (!r.bridge || r.p.length < 2) continue;
-    const P = r.p, hw = r.w / 2 + 0.5;
+    const P = r.deckP || r.p, hw = r.w / 2 + 0.5;
     let L = 0; const acc = [0]; for (let i = 1; i < P.length; i++) acc.push(L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
     if (L < 3) continue;
     const ha = terrain.ground(P[0][0], P[0][1]), hb = terrain.ground(P[P.length - 1][0], P[P.length - 1][1]);
     const D = densify(P, 3), Y = [];
-    let a2 = 0; for (let i = 0; i < D.length; i++) { if (i) a2 += Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1]); let y = Math.max(ha + (hb - ha) * a2 / L, terrain.ground(D[i][0], D[i][1])) + 0.1; for (const [cx, cz, H] of r.clr || []) y = Math.max(y, H - Math.max(0, Math.hypot(D[i][0] - cx, D[i][1] - cz) - 6) * 0.15); Y.push(y); } // sobre la vía: gálibo de la catenaria
+    // sobre la vía: gálibo de la catenaria (cae al 15 %); sobre otra carretera, rampas más suaves
+    let a2 = 0; for (let i = 0; i < D.length; i++) { if (i) a2 += Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1]); let y = Math.max(ha + (hb - ha) * a2 / L, terrain.ground(D[i][0], D[i][1])) + 0.1; for (const [cx, cz, H, w = 6, sl = 0.15] of r.clr || []) y = Math.max(y, H - Math.max(0, Math.hypot(D[i][0] - cx, D[i][1] - cz) - w) * sl); Y.push(y); }
+    // tramos bajo los que pasa algo (se dejan abiertos, con pilas); el resto de un paso elevado es terraplén con muros hasta el suelo
+    const open = (x, z) => !r.ramped || (r.clr || []).some(([cx, cz, , w = 6]) => Math.hypot(x - cx, z - cz) < w + 4);
     for (let i = 0; i < D.length - 1; i++) terrain.addDeck(D[i][0], D[i][1], D[i + 1][0], D[i + 1][1], Y[i], Y[i + 1], hw);
     let dist = 0;
     for (let i = 0; i < D.length - 1; i++) {
@@ -1046,7 +1100,8 @@ export function buildBridges(roads, terrain, tex, colliders) {
         const q = (y0a, y1a, y0b, y1b) => side > 0
           ? wall.quad([A[0], y0a, A[1]], [B[0], y0b, B[1]], [B[0], y1b, B[1]], [A[0], y1a, A[1]], [dist / 2, y0a / 2], [(dist + l) / 2, y0b / 2], [(dist + l) / 2, y1b / 2], [dist / 2, y1a / 2])
           : wall.quad([B[0], y0b, B[1]], [A[0], y0a, A[1]], [A[0], y1a, A[1]], [B[0], y1b, B[1]], [(dist + l) / 2, y0b / 2], [dist / 2, y0a / 2], [dist / 2, y1a / 2], [(dist + l) / 2, y1b / 2]);
-        q(ya - bot, ya + 0.8, yb - bot, yb + 0.8);
+        const ga = open(A[0], A[1]) ? ya - bot : Math.min(ya - bot, terrain.ground(A[0], A[1]) - 0.4), gb = open(B[0], B[1]) ? yb - bot : Math.min(yb - bot, terrain.ground(B[0], B[1]) - 0.4);
+        q(ga, ya + 0.8, gb, yb + 0.8);
         const In = [a[0] + na[0] * (o - side * 0.35), a[1] + na[1] * (o - side * 0.35)], Ib = [b[0] + nb[0] * (o - side * 0.35), b[1] + nb[1] * (o - side * 0.35)];
         wall.quad([In[0], ya + 0.8, In[1]], [A[0], ya + 0.8, A[1]], [B[0], yb + 0.8, B[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
         if (side < 0) wall.quad([B[0], yb + 0.8, B[1]], [A[0], ya + 0.8, A[1]], [In[0], ya + 0.8, In[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
