@@ -98,13 +98,19 @@ export function levelRoads(terrain, roadSets) {
   const map = new Map();
   // perfil de cada carretera: el terreno alisado a lo largo (unos 15 m de radio, más en las de fuera, de malla basta), sin
   // resaltos. Los extremos se quedan fijos para que casen en los cruces: primero al terreno y luego a la carretera a la que llegan
-  const SM = (Y, a, b, N) => { let A = Y.slice(); A[0] = a; A[A.length - 1] = b; for (let n = 0; n < N; n++) { const B = A.slice(); for (let i = 1; i < A.length - 1; i++) B[i] = (A[i - 1] + 2 * A[i] + A[i + 1]) / 4; A = B; }
-    for (let i = 1; i < A.length - 1; i++) A[i] = Math.max(Y[i] - 2.5, Math.min(Y[i] + 2.5, A[i])); return A; }; // nunca a más de 2,5 m del suelo
+  // alisado que rellena: en cada pasada la carretera no baja del suelo (no se cava) y como mucho sube 1,5 m (terraplén suave
+  // donde el terreno tiene un hoyo o un escalón); los arcenes tapan ese relleno hasta el terreno de al lado
+  const SM = (Y, a, b, N) => { let A = Y.slice(); A[0] = a; A[A.length - 1] = b;
+    for (let n = 0; n < N; n++) { const B = A.slice(); for (let i = 1; i < A.length - 1; i++) B[i] = Math.max(Y[i] - 0.03, Math.min(Y[i] + 1.5, (A[i - 1] + 2 * A[i] + A[i + 1]) / 4)); A = B; }
+    return A; }; // pegada al suelo: nunca por debajo, como mucho 50 cm por encima
   const list = [];
   for (const roads of roadSets) for (const r of roads) {
     if (r.bridge || NO_LEVEL.has(r.k) || r.p.length < 2) continue;
     const P = densify(r.p, 4), Y = P.map(([x, z]) => terrain.meshGround(x, z)), far = Math.max(Math.abs(P[0][0]), Math.abs(P[0][1])) > (terrain.E ?? Infinity) - 150;
-    const N = far ? 50 : 28; list.push({ r, P, Y, N, Ys: SM(Y, Y[0], Y[Y.length - 1], N) });
+    // Y: el suelo en el eje, pero nunca por debajo del de los bordes (sin peralte, la calzada no se mete bajo tierra por el lado alto)
+    for (let i = 0; i < P.length; i++) { const j = Math.min(i, P.length - 2), dx = P[j + 1][0] - P[j][0], dz = P[j + 1][1] - P[j][1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * r.w / 2, nz = dx / l * r.w / 2;
+      Y[i] = Math.max(Y[i], terrain.meshGround(P[i][0] + nx, P[i][1] + nz) - 0.05, terrain.meshGround(P[i][0] - nx, P[i][1] - nz) - 0.05); }
+    const N = far ? 60 : 36; list.push({ r, P, Y, N, Ys: SM(Y, Y[0], Y[Y.length - 1], N) });
   }
   { // los extremos que llegan a otra carretera toman su altura (alisada)
     const C = 12, hash = new Map(), key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
@@ -129,9 +135,9 @@ export function levelRoads(terrain, roadSets) {
     for (const t of [0, 0.5]) for (const o of [-1, -0.5, 0, 0.5, 1]) {
       const x = s.ax + (s.bx - s.ax) * t + nx * s.hw * o, z = s.az + (s.bz - s.az) * t + nz * s.hw * o, y = s.ya + (s.yb - s.ya) * t - 0.06;
       const e = terrain.meshGround(x, z) - y; if (e <= 0.005) continue;
-      const m = Math.max(Math.abs(x), Math.abs(z)), f = terrain.f, inF = f && x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1, d = Math.min(e + 0.02, 2.6);
+      const m = Math.max(Math.abs(x), Math.abs(z)), f = terrain.f, inF = f && x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1, d = Math.min(e + 0.02, 0.3);
       for (const G of grids) {
-        if (G.fine ? !inF : G.outer ? m < E - 150 : m > E || inF) continue;
+        if (G.outer || (G.fine ? !inF : m > E || inF)) continue; // la malla de 40 m no se rebaja: haría zanjas anchas
         lower(G, x, z, d);
       }
     }
