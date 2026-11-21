@@ -112,7 +112,9 @@ export class DayNight {
   get isDusk() { return this.hour > 18.5 && this.hour < 22.5; }
 
   update(dt, focus) {
-    this.advance(dt / 60 / this.minutesPerHour * (this.n > 0.97 ? 2 : 1));
+    // con hora común (jugando en línea) la noche rápida va por horas, igual que en el servidor
+    const fast = this.shared ? (this.hour >= 23 || this.hour < 5) : this.n > 0.97;
+    this.advance(dt / 60 / this.minutesPerHour * (fast ? 2 : 1));
     const s = arc(this.hour); dirFrom(this.sunDir, s);
     const elev = s.elev;
     // luna: sale unas 24·fase horas más tarde que el sol

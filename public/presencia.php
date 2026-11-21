@@ -1,6 +1,7 @@
 <?php
 // Jugadores conectados a GTA Valde: cada juego manda aquí su posición cada pocos segundos y recibe la de los demás.
 // Los datos viven en presencia_data.php (no se puede leer desde la web) y se olvidan a los 20 s sin noticias.
+// También guarda la hora y el tiempo del mundo, comunes a todos: cualquiera puede adelantar la hora o cambiar el tiempo.
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
@@ -39,14 +40,38 @@ rewind($h); $raw = stream_get_contents($h);
 if (strncmp($raw, GUARD, strlen(GUARD)) === 0) $raw = substr($raw, strlen(GUARD));
 $all = json_decode($raw, true); if (!is_array($all)) $all = [];
 $now = microtime(true);
+$w = $all['_w'] ?? null; unset($all['_w']);
 foreach ($all as $k => $p) if ($now - ($p['t'] ?? 0) > TTL) unset($all[$k]);
 $hash = hash('sha256', $key);
 if (isset($all[$id]) && !hash_equals($all[$id]['h'] ?? '', $hash)) { flock($h, LOCK_UN); fclose($h); out(403, ['error' => 'clave incorrecta']); }
+// hora del mundo: horas de juego absolutas (día * 24 + hora). 1 hora = 50 s; de 23 a 5 h pasa el doble de rápido
+const SPH = 50, WX = ['clear', 'cloudy', 'fog', 'rain', 'snow'];
+function advance($g, $dt) {
+  $dt = fmod($dt, 24 * SPH * 2); // si nadie ha jugado en mucho tiempo da igual cuántos días pasaron
+  for ($i = 0; $dt > 1e-6 && $i < 200; $i++) {
+    $h = fmod($g, 24); $fast = $h >= 23 || $h < 5; $rate = ($fast ? 2 : 1) / SPH;
+    $to = $fast ? ($h >= 23 ? 29 - $h : 5 - $h) : 23 - $h; // horas hasta el próximo cambio de ritmo
+    $step = min($dt, $to / $rate); $g += $step * $rate; $dt -= $step;
+  }
+  return $g;
+}
+function pickWx($h) {
+  $wt = ['clear' => 40, 'cloudy' => 22, 'fog' => ($h > 4 && $h < 11) ? 22 : 5, 'rain' => 20, 'snow' => 6];
+  $r = mt_rand() / mt_getrandmax() * array_sum($wt);
+  foreach ($wt as $k => $v) { $r -= $v; if ($r <= 0) return $k; }
+  return 'clear';
+}
+if (!is_array($w)) $w = ['g' => 12, 't' => $now, 'wx' => 'clear', 'until' => $now + 200];
+$w['g'] = advance((float)$w['g'], max(0, $now - (float)$w['t'])); $w['t'] = $now;
+if (!empty($in['skip'])) $w['g'] += max(0, min(12, (int)$in['skip']));
+if (($in['wx'] ?? '') === 'next') { $w['wx'] = WX[(array_search($w['wx'], WX) + 1) % count(WX)]; $w['until'] = $now + 160 + mt_rand(0, 160); }
+elseif ($now >= $w['until']) { $w['wx'] = pickWx(fmod($w['g'], 24)); $w['until'] = $now + 160 + mt_rand(0, 160); }
+
 if (!empty($in['bye'])) unset($all[$id]);
 elseif (isset($all[$id]) || count($all) < MAX) { $row['h'] = $hash; $all[$id] = $row; }
-ftruncate($h, 0); rewind($h); fwrite($h, GUARD . json_encode($all, JSON_UNESCAPED_UNICODE)); fflush($h);
+ftruncate($h, 0); rewind($h); fwrite($h, GUARD . json_encode($all + ['_w' => $w], JSON_UNESCAPED_UNICODE)); fflush($h);
 flock($h, LOCK_UN); fclose($h);
 
 $others = [];
 foreach ($all as $k => $p) if ($k !== $id) { unset($p['h']); $p['id'] = $k; $p['age'] = round($now - $p['t'], 1); unset($p['t']); $others[] = $p; }
-out(200, ['players' => $others]);
+out(200, ['players' => $others, 'world' => ['g' => round($w['g'], 4), 'wx' => $w['wx']]]);

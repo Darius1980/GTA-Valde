@@ -1,6 +1,7 @@
 // Jugadores conectados: cada 1,5 s se manda la posición propia a presencia.php (junto a ranking.php)
 // y se reciben las de los demás, que se ven en el juego como fantasmas (sin chocar) con su nombre encima
-// y como puntos verdes en el minimapa y el mapa grande.
+// y como puntos verdes en el minimapa y el mapa grande. La hora y el tiempo también vienen del servidor
+// y son los mismos para todos: adelantar la hora o cambiar el tiempo lo cambia para todos.
 import * as THREE from 'three';
 import { makeCharacter, animateCharacter, makeVehicle, textTex } from './models.js';
 import { makePlane } from './plane.js';
@@ -8,8 +9,9 @@ import { makePlane } from './plane.js';
 const EVERY = 1.5;
 
 export class Online {
-  constructor({ scene, ranking, personScale = 1, carScale = 1, toast }) {
-    this.scene = scene; this.ranking = ranking; this.toast = toast;
+  constructor({ scene, ranking, dayNight, weather, personScale = 1, carScale = 1, toast }) {
+    this.scene = scene; this.ranking = ranking; this.toast = toast; this.dayNight = dayNight; this.weather = weather;
+    this.ev = {}; // cambios pedidos por este jugador que aún no han llegado al servidor
     this.ps = personScale; this.cs = carScale;
     this.url = ranking.srv ? ranking.srv.replace(/ranking\.php$/, 'presencia.php') : null;
     this.remotes = new Map(); this.t = 0; this.busy = false; this.fails = 0; this.seen = new Set();
@@ -22,6 +24,10 @@ export class Online {
   get count() { return this.remotes.size; }
   // lista para los mapas: [x, z, nombre]
   get dots() { const out = []; for (const r of this.remotes.values()) out.push([r.pos.x, r.pos.z, r.name]); return out; }
+
+  // T / icono del reloj e Y / icono del tiempo: en línea se piden al servidor (y se ven ya aquí)
+  skipHour() { this.dayNight.skip(1); if (this.on) { this.ev.skip = (this.ev.skip || 0) + 1; this.t = 0; } }
+  nextWeather() { this.weather.next(); if (this.on) { this.ev.wx = 'next'; this.t = 0; } }
 
   update(dt, me) {
     if (!this.on) return;
@@ -41,17 +47,28 @@ export class Online {
   async #sync(me) {
     this.busy = true;
     const o = me.obj, q = o.quaternion;
-    const body = { ...this.ranking.cred, name: this.ranking.name, x: +o.position.x.toFixed(2), y: +o.position.y.toFixed(2), z: +o.position.z.toFixed(2),
+    const ev = this.ev; this.ev = {};
+    const body = { ...ev, ...this.ranking.cred, name: this.ranking.name, x: +o.position.x.toFixed(2), y: +o.position.y.toFixed(2), z: +o.position.z.toFixed(2),
       q: [q.x, q.y, q.z, q.w].map(v => +v.toFixed(3)), v: +Math.abs(me.speed || 0).toFixed(1), m: me.mode, k: me.kind || '', c: me.color || 0 };
     try {
       const r = await fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error(r.status);
-      const { players = [] } = await r.json(); this.fails = 0;
+      const { players = [], world } = await r.json(); this.fails = 0;
+      if (world && !Object.keys(this.ev).length) this.#world(world); // si mientras tanto se pidió otro cambio, se espera a la siguiente
       const ids = new Set();
       for (const p of players) { if (p.age > 12) continue; ids.add(p.id); this.#apply(p); }
       for (const id of [...this.remotes.keys()]) if (!ids.has(id)) this.#drop(id);
-    } catch (_) { this.fails++; }
+    } catch (_) { this.fails++; if (ev.skip) this.ev.skip = (this.ev.skip || 0) + ev.skip; if (ev.wx && !this.ev.wx) this.ev.wx = ev.wx; }
     this.busy = false;
+  }
+  #world({ g, wx }) {
+    const dn = this.dayNight, w = this.weather;
+    dn.shared = w.shared = true;
+    if (typeof g === 'number' && isFinite(g)) {
+      const mine = dn.day * 24 + dn.hour;
+      if (Math.abs(g - mine) > 0.01) { dn.day = Math.floor(g / 24); dn.hour = g - dn.day * 24; }
+    }
+    if (wx && wx !== w.kind) w.set(wx);
   }
   #drawPanel(at) {
     const n = this.remotes.size;

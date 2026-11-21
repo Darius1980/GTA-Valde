@@ -65,7 +65,7 @@ export class Weather {
     for (const k of ORDER) { r -= w[k]; if (r <= 0) return this.set(k); }
   }
   update(dt, focus, dayNight, sun, hemi, sky) {
-    this.timer -= dt; if (this.timer <= 0) this.pick(dayNight.hour);
+    if (!this.shared) { this.timer -= dt; if (this.timer <= 0) this.pick(dayNight.hour); } // en línea lo decide el servidor
     const T = KINDS[this.kind], k = Math.min(1, dt / 12);
     for (const key of ['cloud', 'fog', 'rain', 'snow']) this.cur[key] += (T[key] - this.cur[key]) * k;
     const { cloud, fog, rain, snow } = this.cur;

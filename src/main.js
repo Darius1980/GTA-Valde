@@ -239,7 +239,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   race.onRemove = (c) => { scene.remove(c.mesh); c.mesh.traverse(o => o.geometry?.dispose()); for (const sp of c.smoke) { scene.remove(sp); sp.material.dispose(); } const i = cars.indexOf(c); if (i >= 0 && c !== driving) cars.splice(i, 1); };
   race.onPrize = (p) => { missions.money += p; };
   const ranking = new Ranking({ toast: (a, b) => missions.toast(a, b) }); race.onResult = (r) => ranking.result(r);
-  const online = new Online({ scene, ranking, personScale: data.personScale || 1, carScale: data.carScale || 1, toast: (a, b) => missions.toast(a, b) }); // otros jugadores conectados
+  const online = new Online({ scene, ranking, dayNight, personScale: data.personScale || 1, carScale: data.carScale || 1, toast: (a, b) => missions.toast(a, b) }); // otros jugadores conectados
   if (region) race.addInterVillage(region);
   const toast = (a, b) => missions.toast(a, b), sound = k => engine.blip(k);
   // vehículos: los que compras se guardan con la partida
@@ -254,6 +254,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   let rankMoney = missions.money; // lo que se gana (no lo que se gasta) suma al ranking de dinero
   const weather = new Weather({ scene, isMobile }); for (const m of surfaces) weatherize(m, weather.U); outer?.setWeather(weather.U);
   if (saved?.weather) weather.set(saved.weather);
+  online.weather = weather;
   const shops = new Shops({ scene, world, data, center, colliders, spawnVehicle, wallet: missions, toast, sound, sites, owned: (saved?.owned || []).map(v => v.kind) });
   const jobs = new Jobs({ scene, world, data, center, drops: deliveryPoints(data), ui, toast, sound, wallet: missions, personScale: world.personScale });
   // gasolineras en los pueblos de alrededor para poder repostar en ruta
@@ -277,7 +278,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const offerEl = document.getElementById('offer'), offerUI = { id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
   for (const [sel, k] of [['.yes', 'accept'], ['.no', 'reject']]) { const b = offerEl.querySelector(sel); const f = (e) => { e.preventDefault(); e.stopPropagation(); offerUI[k] = true; }; b.addEventListener('click', f); b.addEventListener('touchstart', f, { passive: false }); }
   const fade = document.getElementById('fade'), wxEl = document.getElementById('wx'), minimapEl = document.getElementById('minimap');
-  wxEl.addEventListener('click', () => weather.next()); wxEl.addEventListener('touchstart', e => { weather.next(); e.stopPropagation(); }, { passive: true });
+  wxEl.addEventListener('click', () => online.nextWeather()); wxEl.addEventListener('touchstart', e => { online.nextWeather(); e.stopPropagation(); }, { passive: true });
   wxEl.textContent = weather.info.icon;
   const save = () => writeSave({
     money: missions.money, best: missions.best, hour: dayNight.hour, day: dayNight.day, weather: weather.kind, records: race.records,
@@ -292,7 +293,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   race.busy = () => missions.state === 'deliver' || jobs.active || !!interiors.inside;
   jobs.busy = () => race.active || missions.state === 'deliver' || !!interiors.inside;
   clockEl.textContent = dayNight.clock;
-  clockEl.addEventListener('click', () => dayNight.skip(1)); clockEl.addEventListener('touchstart', e => { dayNight.skip(1); e.stopPropagation(); }, { passive: true });
+  clockEl.addEventListener('click', () => online.skipHour()); clockEl.addEventListener('touchstart', e => { online.skipHour(); e.stopPropagation(); }, { passive: true });
   for (const ev of ['keydown', 'touchstart', 'mousedown']) addEventListener(ev, () => engine.start(), { once: true });
   const camState = { yaw: player.heading + Math.PI, pitch: 0.25, dist: 4.6, pos: new THREE.Vector3() };
   camera.position.copy(player.pos).add(new THREE.Vector3(0, 3, -6));
@@ -391,8 +392,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       }
     }
     offerUI.accept = offerUI.reject = false;
-    if (input.wasPressed('KeyY')) weather.next();
-    if (input.wasPressed('KeyT')) dayNight.skip(1);
+    if (input.wasPressed('KeyY')) online.nextWeather();
+    if (input.wasPressed('KeyT')) online.skipHour();
     radio.setDriving(!!driving || !!flying); // también suena en la avioneta
     if ((driving || flying) && input.wasPressed('pad:left', 'pad:right')) radio.step(input.wasPressed('pad:right') ? 1 : -1); // cruceta del mando: emisora anterior / siguiente
     if (input.wasPressed('KeyR', 'btn:radio')) { if (driving || flying) radio.toggle(); else toast('📻 Radio', 'Súbete a un coche o a la avioneta para poner la radio'); }
