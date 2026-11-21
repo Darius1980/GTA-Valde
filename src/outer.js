@@ -185,7 +185,7 @@ export class Outer {
   build(T) {
     this.colliders.record(true);
     const g = new THREE.Group();
-    if (T.roads.length) g.add(buildRoads({ roads: T.roads, style: 'rural', step: 6, lift: 0.14 }, this.terrain, this.tex, null));
+    if (T.roads.length) g.add(buildRoads({ roads: T.roads, style: 'rural', step: 6, lift: 0.14, groundMat: this.terrainMat }, this.terrain, this.tex, null));
     if (T.rivers) g.add(this.riverMesh(T.rivers));
     if (T.b.length) g.add(buildBuildings({ buildings: T.b, style: 'rural' }, this.terrain, this.tex, this.colliders));
     if (T.trees.length) {

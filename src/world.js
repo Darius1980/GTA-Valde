@@ -86,7 +86,7 @@ export class Terrain {
 // La calzada de cada carretera (asfaltada; no caminos ni pistas) queda horizontal de lado a lado, a la altura de su eje.
 // Donde la rejilla del relieve (8 m cerca, 40 m lejos) asoma por encima de la calzada se rebaja lo justo (como mucho
 // 1,5 m), y Terrain.ground devuelve la altura de la calzada encima de ella; los arcenes (buildRoads) tapan el escalón.
-const SHOULDER = 1.6, RL_C = 20, NO_LEVEL = new Set(['path', 'track', 'footway', 'steps', 'cycleway', 'bridleway', 'pedestrian']);
+const SHOULDER = 4.5, RL_C = 20, NO_LEVEL = new Set(['path', 'track', 'footway', 'steps', 'cycleway', 'bridleway', 'pedestrian']);
 export function levelRoads(terrain, roadSets) {
   const segs = [], add = (s) => {
     const R = s.hw + SHOULDER;
@@ -617,7 +617,7 @@ export function buildRoads(data, terrain, tex, colliders) {
     const P = densify(r.p, 2.5), hw = r.w / 2 + 2.3; let dist = 0;
     for (let i = 0; i < P.length - 1; i++) {
       const a = P[i], b = P[i + 1], na = sideNormal(P, i), nb = sideNormal(P, i + 1), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const y = (p) => terrain.height(p[0], p[1]) + 0.05;
+      const y = (p) => terrain.height(p[0], p[1], terrain.ground(p[0], p[1])) + 0.05;
       const pa = [a[0] + na[0] * hw, a[1] + na[1] * hw], qa = [a[0] - na[0] * hw, a[1] - na[1] * hw];
       const pb = [b[0] + nb[0] * hw, b[1] + nb[1] * hw], qb = [b[0] - nb[0] * hw, b[1] - nb[1] * hw];
       byMat.sidewalk.quad([qa[0], y(qa), qa[1]], [pa[0], y(pa), pa[1]], [pb[0], y(pb), pb[1]], [qb[0], y(qb), qb[1]],
@@ -650,18 +650,32 @@ export function buildRoads(data, terrain, tex, colliders) {
   }
   const step = data.step || 2.5, lift = data.lift ?? 0.08;
   // arcenes: de la calzada nivelada al terreno de al lado (tapan el escalón donde el terreno se rebajó o queda más bajo)
-  if (terrain.rl) { byMat.shoulder = new GeoBuilder(); for (const r of data.roads) {
+  // arcenes: de la calzada nivelada al terreno de al lado. Una franja estrecha de tierra junto al asfalto y luego un talud suave
+  // pintado con el mismo material del terreno (la foto y el suelo del sitio), así se funde con lo de alrededor
+  let blend = null;
+  if (terrain.rl) { byMat.shoulder = new GeoBuilder(); if (data.groundMat) blend = new GeoBuilder(); for (const r of data.roads) {
     if (r.bridge || NO_LEVEL.has(r.k)) continue;
-    const P = densify(r.p, step), hw = r.w / 2;
+    const P = densify(r.p, step), hw = r.w / 2, G = 0.7;
+    const up = (gb, v, uv) => { const [a, b, c] = v, ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]); if (ny < 0) { v = [...v].reverse(); uv = [...uv].reverse(); } gb.quad(...v, ...uv); };
     for (let i = 0; i < P.length - 1; i++) {
       const a = P[i], b = P[i + 1], na = sideNormal(P, i), nb = sideNormal(P, i + 1);
       for (const sd of [1, -1]) {
         const e = (p, n, o) => [p[0] + n[0] * o * sd, p[1] + n[1] * o * sd];
-        const ia = e(a, na, hw), ib = e(b, nb, hw), oa = e(a, na, hw + SHOULDER), ob = e(b, nb, hw + SHOULDER);
-        const yi = (p) => terrain.ground(p[0], p[1]) + lift * 0.9, yo = (p) => terrain.meshGround(p[0], p[1]) + 0.03;
-        const v = [[ia[0], yi(ia), ia[1]], [oa[0], yo(oa), oa[1]], [ob[0], yo(ob), ob[1]], [ib[0], yi(ib), ib[1]]];
-        if (sd < 0) v.reverse();
-        byMat.shoulder.quad(...v, [0, 0], [0.4, 0], [0.4, 1], [0, 1]);
+        const yi = (p) => terrain.ground(p[0], p[1]) + lift * 0.9, yg = (p) => terrain.ground(p[0], p[1]) + 0.03;
+        if (!blend) { // sin material de terreno: la franja de tierra hasta el suelo, como antes
+          const ia = e(a, na, hw), ib = e(b, nb, hw), oa = e(a, na, hw + SHOULDER), ob = e(b, nb, hw + SHOULDER), yo = (p) => terrain.meshGround(p[0], p[1]) + 0.03;
+          up(byMat.shoulder, [[ia[0], yi(ia), ia[1]], [oa[0], yo(oa), oa[1]], [ob[0], yo(ob), ob[1]], [ib[0], yi(ib), ib[1]]], [[0, 0], [0.4, 0], [0.4, 1], [0, 1]]);
+          continue;
+        }
+        const ia = e(a, na, hw), ib = e(b, nb, hw), ga = e(a, na, hw + G), gbb = e(b, nb, hw + G);
+        up(byMat.shoulder, [[ia[0], yi(ia), ia[1]], [ga[0], yg(ga) + 0.02, ga[1]], [gbb[0], yg(gbb) + 0.02, gbb[1]], [ib[0], yi(ib), ib[1]]], [[0, 0], [0.2, 0], [0.2, 1], [0, 1]]);
+        const N = 4; // talud en 4 tiras: sigue la curva suave de terrain.ground hasta el terreno de verdad
+        for (let k = 0; k < N; k++) {
+          const o0 = hw + G + (SHOULDER - G) * k / N, o1 = hw + G + (SHOULDER - G) * (k + 1) / N;
+          const A0 = e(a, na, o0), B0 = e(b, nb, o0), A1 = e(a, na, o1), B1 = e(b, nb, o1);
+          const yb = (p, kk) => kk === N ? terrain.meshGround(p[0], p[1]) + 0.02 : yg(p);
+          up(blend, [[A0[0], yb(A0, k), A0[1]], [A1[0], yb(A1, k + 1), A1[1]], [B1[0], yb(B1, k + 1), B1[1]], [B0[0], yb(B0, k), B0[1]]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        }
       }
     }
   } }
@@ -687,9 +701,10 @@ export function buildRoads(data, terrain, tex, colliders) {
     concrete: new THREE.MeshStandardMaterial({ map: tex.concrete, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 }),
     dirt: new THREE.MeshStandardMaterial({ map: tex.dirt, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, transparent: true, opacity: 0.85 }),
     sidewalk: new THREE.MeshStandardMaterial({ map: tex.sidewalk, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 }),
-    shoulder: new THREE.MeshStandardMaterial({ map: tex.dirt, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
+    shoulder: new THREE.MeshStandardMaterial({ map: tex.dirt, color: 0xc9c0ad, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
   };
   for (const [k, gb] of Object.entries(byMat)) if (gb.pos.length) { const m = new THREE.Mesh(gb.build(), mats[k]); m.receiveShadow = true; group.add(m); }
+  if (blend?.pos.length) { const m = new THREE.Mesh(blend.build(), data.groundMat); m.receiveShadow = true; group.add(m); }
   // líneas de la carretera nacional
   const lines = new GeoBuilder();
   for (const r of data.roads) if (r.lines) {
@@ -698,7 +713,7 @@ export function buildRoads(data, terrain, tex, colliders) {
       for (const off of [-r.w / 2 + 0.3, r.w / 2 - 0.3]) {
         const a = P[i], b = P[i + 1], na = sideNormal(P, i), nb = sideNormal(P, i + 1);
         const A = [a[0] + na[0] * off, a[1] + na[1] * off], B = [b[0] + nb[0] * off, b[1] + nb[1] * off];
-        const w = 0.07, y = (p) => terrain.height(p[0], p[1]) + lift + 0.02;
+        const w = 0.07, y = (p) => (r.bridge ? terrain.height(p[0], p[1]) : terrain.height(p[0], p[1], terrain.ground(p[0], p[1]))) + lift + 0.02; // las de la carretera de abajo no suben al puente
         lines.quad([A[0] - na[0] * w, y(A), A[1] - na[1] * w], [A[0] + na[0] * w, y(A), A[1] + na[1] * w], [B[0] + nb[0] * w, y(B), B[1] + nb[1] * w], [B[0] - nb[0] * w, y(B), B[1] - nb[1] * w], [0, 0], [1, 0], [1, 1], [0, 1]);
       }
     }
@@ -1142,7 +1157,7 @@ function overpasses(roads, terrain) {
     const P = r.p, [bx0, bz0, bx1, bz1] = box[bi], conn = new Set([...(ends.get(key(P[0])) || []), ...(ends.get(key(P[P.length - 1])) || [])]);
     const L = P.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - P[i][0], p[1] - P[i][1]), 0); if (L < 8) return;
     const ha = terrain.ground(P[0][0], P[0][1]), hb = terrain.ground(P[P.length - 1][0], P[P.length - 1][1]);
-    const clr = [], under = [];
+    const clr = [], under = [], uSeg = [];
     roads.forEach((q, qi) => {
       if (qi === bi || q.bridge || conn.has(qi) || q.k === 'path' || q.k === 'footway') return;
       const b = box[qi]; if (b[0] > bx1 || b[2] < bx0 || b[1] > bz1 || b[3] < bz0) return;
@@ -1156,6 +1171,7 @@ function overpasses(roads, terrain) {
           const x = a[0] + rx * u, z = a[1] + rz * u, sb = s0 + u * l, deck = Math.max(ha + (hb - ha) * sb / L, terrain.ground(x, z));
           const need = terrain.ground(x, z) + (q.k === 'track' ? TRACK_CLEAR : ROAD_CLEAR) + 0.9;
           under.push([x, z, (q.w || 6) / 2 + 2]); // sin pilas encima de la carretera de abajo
+          if (!uSeg.some(u => u.p === q.p)) uSeg.push({ p: q.p, hw: (q.w || 6) / 2 }); // la calzada entera: el hueco abierto la cubre aunque cruce en diagonal
           if (need > deck + 0.5) clr.push([x, z, need, (q.w || 6) / 2 + 2]);
         }
         s0 += l;
@@ -1169,7 +1185,7 @@ function overpasses(roads, terrain) {
       under.push([c[0], c[1], 8]);
       if (c[2] > Math.max(ha + (hb - ha) * sb / L, terrain.ground(c[0], c[1])) + 0.5) clr.push([c[0], c[1], c[2], 6]);
     }
-    r.under = under;
+    r.under = under; r.uSeg = uSeg;
     if (typeof r.alto === 'number') { // altura fijada en el plano: sobre el punto más bajo del suelo bajo el puente
       const D = densify(P, 4); let lo = Infinity; for (const [x, z] of D) lo = Math.min(lo, terrain.ground(x, z));
       const m = D[Math.floor(D.length / 2)]; clr.length = 0; clr.push([m[0], m[1], lo + r.alto + 0.9, L / 2]);
@@ -1194,11 +1210,11 @@ function overpasses(roads, terrain) {
   });
 }
 export function buildBridges(roads, terrain, tex, colliders) {
-  const deck = new GeoBuilder(), wall = new GeoBuilder(), bank = new GeoBuilder();
+  const deck = new GeoBuilder(), wall = new GeoBuilder(), bank = new GeoBuilder(), cwall = new GeoBuilder(); // cwall: pasos elevados de hormigón
   overpasses(roads, terrain);
   for (const r of roads) {
     if (!r.bridge || r.p.length < 2) continue;
-    const P = r.deckP || r.p, hw = r.w / 2 + 0.5;
+    const P = r.deckP || r.p, hw = r.w / 2 + 0.5, WB = r.ramped ? cwall : wall;
     let L = 0; const acc = [0]; for (let i = 1; i < P.length; i++) acc.push(L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
     if (L < 3) continue;
     const ha = terrain.ground(P[0][0], P[0][1]), hb = terrain.ground(P[P.length - 1][0], P[P.length - 1][1]);
@@ -1206,14 +1222,27 @@ export function buildBridges(roads, terrain, tex, colliders) {
     // sobre la vía: gálibo de la catenaria (cae al 15 %); sobre otra carretera, rampas más suaves
     let a2 = 0; for (let i = 0; i < D.length; i++) { if (i) a2 += Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1]); let y = Math.max(ha + (hb - ha) * a2 / L, terrain.ground(D[i][0], D[i][1])) + 0.1; for (const [cx, cz, H, w = 6, sl = 0.15] of r.clr || []) y = Math.max(y, H - Math.max(0, Math.hypot(D[i][0] - cx, D[i][1] - cz) - w) * sl); Y.push(y); }
     // tramos bajo los que pasa algo (se dejan abiertos, con pilas); el resto de un paso elevado es terraplén con muros hasta el suelo
-    const open = (x, z) => !r.ramped || (r.clr || []).some(([cx, cz, , w = 6]) => Math.hypot(x - cx, z - cz) < w + 4);
+    // distancia a la calzada de abajo más cercana (con su semiancho descontado)
+    const uDist = (x, z) => { let d = Infinity; for (const u of r.uSeg || []) for (let k = 0; k < u.p.length - 1; k++) d = Math.min(d, segDist(x, z, u.p[k], u.p[k + 1]) - u.hw); return d; };
+    // abierto: sobre la vía, o donde el talud del terraplén (1:1,5) llegaría a la calzada de abajo; los trozos cerrados cortos entre dos
+    // huecos (la mediana de una autovía) también se dejan abiertos, con pila en medio, en vez de un montón de tierra en la mediana
+    const opn = D.map(([x, z], i) => !r.ramped || (r.clr || []).some(([cx, cz, , w = 6]) => w >= 20 && Math.hypot(x - cx, z - cz) < w + 4) || (r.under || []).some(([cx, cz, w]) => Math.hypot(x - cx, z - cz) < w + 6) || uDist(x, z) < 2.5 + Math.max(0, Y[i] - terrain.ground(x, z)) * 1.5);
+    { let i = 0; while (i < D.length) { if (opn[i]) { i++; continue; } let j = i; while (j < D.length && !opn[j]) j++; if (i > 0 && j < D.length && (j - i) * 3 < 40) for (let k = i; k < j; k++) opn[k] = true; i = j; } }
+    // pilas de un paso elevado: en lo más lejos de las calzadas de abajo (la mediana, los lados), separadas al menos 12 m
+    const pil = new Set();
+    if (r.ramped) { const ud = D.map(([x, z]) => uDist(x, z)); let last = -1e9, acc = 0;
+      for (let i = 1; i < D.length - 1; i++) { acc += Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1]);
+        if (!opn[i] || ud[i] < 1.8 || ud[i] < ud[i - 1] || ud[i] < ud[i + 1] || acc - last < 12) continue;
+        if ((r.under || []).some(([cx, cz, w]) => w === 8 && Math.hypot(D[i][0] - cx, D[i][1] - cz) < 11)) continue; // la vía del tren
+        pil.add(i); last = acc; } }
+    const open = (x, z) => { let bi = 0, bd = Infinity; for (let i = 0; i < D.length; i++) { const d = (D[i][0] - x) ** 2 + (D[i][1] - z) ** 2; if (d < bd) { bd = d; bi = i; } } return opn[bi]; };
     // estribo: donde acaba el terraplén y empieza el vano abierto, una cara de piedra hasta el suelo
     if (r.ramped) for (let i = 0; i < D.length - 1; i++) {
-      const c0 = !open(D[i][0], D[i][1]), c1 = !open(D[i + 1][0], D[i + 1][1]); if (c0 === c1) continue;
+      const c0 = !opn[i], c1 = !opn[i + 1]; if (c0 === c1) continue;
       const k = c0 ? i : i + 1, n = sideNormal(D, k), y = Y[k] - 0.5, dd = Math.max(0, y - terrain.ground(D[k][0], D[k][1])) * 1.5 + 0.6;
       const L1 = [D[k][0] + n[0] * hw, D[k][1] + n[1] * hw], R1 = [D[k][0] - n[0] * hw, D[k][1] - n[1] * hw], L2 = [D[k][0] + n[0] * (hw + dd), D[k][1] + n[1] * (hw + dd)], R2 = [D[k][0] - n[0] * (hw + dd), D[k][1] - n[1] * (hw + dd)];
       const g = (P) => terrain.ground(P[0], P[1]) - 0.3;
-      wall.quad([L2[0], g(L2), L2[1]], [R2[0], g(R2), R2[1]], [R1[0], y, R1[1]], [L1[0], y, L1[1]], [0, 0], [hw + dd, 0], [hw + dd, (y - g(R2)) / 2], [0, (y - g(L2)) / 2]);
+      WB.quad([L2[0], g(L2), L2[1]], [R2[0], g(R2), R2[1]], [R1[0], y, R1[1]], [L1[0], y, L1[1]], [0, 0], [hw + dd, 0], [hw + dd, (y - g(R2)) / 2], [0, (y - g(L2)) / 2]);
     }
     for (let i = 0; i < D.length - 1; i++) terrain.addDeck(D[i][0], D[i][1], D[i + 1][0], D[i + 1][1], Y[i], Y[i + 1], hw);
     let dist = 0;
@@ -1224,9 +1253,9 @@ export function buildBridges(roads, terrain, tex, colliders) {
         const ya = Y[i], yb = Y[i + 1], bot = 0.9;
         // pretil (0,8 m) y canto del tablero
         const q = (y0a, y1a, y0b, y1b) => side > 0
-          ? wall.quad([A[0], y0a, A[1]], [B[0], y0b, B[1]], [B[0], y1b, B[1]], [A[0], y1a, A[1]], [dist / 2, y0a / 2], [(dist + l) / 2, y0b / 2], [(dist + l) / 2, y1b / 2], [dist / 2, y1a / 2])
-          : wall.quad([B[0], y0b, B[1]], [A[0], y0a, A[1]], [A[0], y1a, A[1]], [B[0], y1b, B[1]], [(dist + l) / 2, y0b / 2], [dist / 2, y0a / 2], [dist / 2, y1a / 2], [(dist + l) / 2, y1b / 2]);
-        if (open(A[0], A[1]) || open(B[0], B[1])) q(ya - bot, ya + 0.8, yb - bot, yb + 0.8);
+          ? WB.quad([A[0], y0a, A[1]], [B[0], y0b, B[1]], [B[0], y1b, B[1]], [A[0], y1a, A[1]], [dist / 2, y0a / 2], [(dist + l) / 2, y0b / 2], [(dist + l) / 2, y1b / 2], [dist / 2, y1a / 2])
+          : WB.quad([B[0], y0b, B[1]], [A[0], y0a, A[1]], [A[0], y1a, A[1]], [B[0], y1b, B[1]], [(dist + l) / 2, y0b / 2], [dist / 2, y0a / 2], [dist / 2, y1a / 2], [(dist + l) / 2, y1b / 2]);
+        if (opn[i] || opn[i + 1]) q(ya - bot, ya + 0.8, yb - bot, yb + 0.8);
         else { // rampa: terraplén de tierra con talud 1:1,5 hasta el suelo (no un muro de piedra)
           q(ya - 0.5, ya + 0.8, yb - 0.5, yb + 0.8);
           const da = Math.max(0, ya - 0.5 - terrain.ground(A[0], A[1])) * 1.5 + 0.6, db = Math.max(0, yb - 0.5 - terrain.ground(B[0], B[1])) * 1.5 + 0.6;
@@ -1237,8 +1266,8 @@ export function buildBridges(roads, terrain, tex, colliders) {
           if (colliders && Math.min(da, db) > 2.4) colliders.addSegment(TA[0], TA[1], TB[0], TB[1], 'wall'); // al pie del talud no se pasa por debajo
         }
         const In = [a[0] + na[0] * (o - side * 0.35), a[1] + na[1] * (o - side * 0.35)], Ib = [b[0] + nb[0] * (o - side * 0.35), b[1] + nb[1] * (o - side * 0.35)];
-        wall.quad([In[0], ya + 0.8, In[1]], [A[0], ya + 0.8, A[1]], [B[0], yb + 0.8, B[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
-        if (side < 0) wall.quad([B[0], yb + 0.8, B[1]], [A[0], ya + 0.8, A[1]], [In[0], ya + 0.8, In[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
+        WB.quad([In[0], ya + 0.8, In[1]], [A[0], ya + 0.8, A[1]], [B[0], yb + 0.8, B[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
+        if (side < 0) WB.quad([B[0], yb + 0.8, B[1]], [A[0], ya + 0.8, A[1]], [In[0], ya + 0.8, In[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
         if (colliders) colliders.addSegment(A[0], A[1], B[0], B[1], 'wall', Math.min(ya, yb) - 2.2);
       }
       // panza del tablero
@@ -1246,16 +1275,23 @@ export function buildBridges(roads, terrain, tex, colliders) {
       deck.quad([pa[0], Y[i] - 0.9, pa[1]], [qa[0], Y[i] - 0.9, qa[1]], [qb[0], Y[i + 1] - 0.9, qb[1]], [pb[0], Y[i + 1] - 0.9, pb[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
       // pilas donde el tablero va alto
       const gap = Y[i] - terrain.ground(a[0], a[1]);
-      if (gap > 2 && Math.floor((dist + l) / 14) > Math.floor(dist / 14) && !(r.clr || []).some(([cx, cz, , w = 0]) => w < 20 && Math.hypot(a[0] - cx, a[1] - cz) < hw + 8) && !(r.under || []).some(([cx, cz, w]) => Math.hypot(a[0] - cx, a[1] - cz) < w + 3)) { // sin pilas en la vía ni en la carretera de abajo
+      if (gap > 2 && (r.ramped ? pil.has(i) : Math.floor((dist + l) / 14) > Math.floor(dist / 14)) && (r.ramped || !(r.clr || []).some(([cx, cz, , w = 0]) => w < 20 && Math.hypot(a[0] - cx, a[1] - cz) < hw + 8)) && (r.ramped || (!(r.under || []).some(([cx, cz, w]) => Math.hypot(a[0] - cx, a[1] - cz) < w + 3) && uDist(a[0], a[1]) > hw * 0.8 + 1.5))) { // sin pilas en la vía ni en la carretera de abajo
         const g0 = terrain.ground(a[0], a[1]) - 1, w = hw * 0.8, t = 0.8, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+        if (r.ramped) { // pila redonda de hormigón en el eje, como las de la autovía
+          const R = 0.6, S = 10; for (let k = 0; k < S; k++) { const t0 = k / S * 6.2832, t1 = (k + 1) / S * 6.2832, p0 = [a[0] + Math.cos(t0) * R, a[1] + Math.sin(t0) * R], p1 = [a[0] + Math.cos(t1) * R, a[1] + Math.sin(t1) * R];
+            WB.quad([p1[0], g0, p1[1]], [p0[0], g0, p0[1]], [p0[0], Y[i] - 0.9, p0[1]], [p1[0], Y[i] - 0.9, p1[1]], [k / S * 2, 0], [(k + 1) / S * 2, 0], [(k + 1) / S * 2, gap / 2], [k / S * 2, gap / 2]); }
+          if (colliders) colliders.addSegment(a[0] - ux * R, a[1] - uz * R, a[0] + ux * R, a[1] + uz * R, 'wall');
+        } else {
         const c = [[-w, -t], [w, -t], [w, t], [-w, t]].map(([s1, s2]) => [a[0] + na[0] * s1 + ux * s2, a[1] + na[1] * s1 + uz * s2]);
-        for (let k = 0; k < 4; k++) { const p0 = c[k], p1 = c[(k + 1) % 4]; wall.quad([p1[0], g0, p1[1]], [p0[0], g0, p0[1]], [p0[0], Y[i] - 0.9, p0[1]], [p1[0], Y[i] - 0.9, p1[1]], [0, 0], [1, 0], [1, gap / 2], [0, gap / 2]); }
+        for (let k = 0; k < 4; k++) { const p0 = c[k], p1 = c[(k + 1) % 4]; WB.quad([p1[0], g0, p1[1]], [p0[0], g0, p0[1]], [p0[0], Y[i] - 0.9, p0[1]], [p1[0], Y[i] - 0.9, p1[1]], [0, 0], [1, 0], [1, gap / 2], [0, gap / 2]); }
+        }
       }
       dist += l;
     }
   }
   const g = new THREE.Group();
   if (wall.pos.length) { const m = new THREE.Mesh(wall.build(), new THREE.MeshStandardMaterial({ map: tex.stone, roughness: 0.95, vertexColors: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; g.add(m); }
+  if (cwall.pos.length) { const m = new THREE.Mesh(cwall.build(), new THREE.MeshStandardMaterial({ map: tex.concrete, color: 0xe4e0d8, roughness: 0.9, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; g.add(m); }
   if (bank.pos.length) { const m = new THREE.Mesh(bank.build(), new THREE.MeshStandardMaterial({ map: tex.dirt, color: 0xd9cfb4, roughness: 1, side: THREE.DoubleSide })); m.receiveShadow = true; g.add(m); }
   if (deck.pos.length) g.add(new THREE.Mesh(deck.build(), new THREE.MeshStandardMaterial({ color: 0x7d7568, roughness: 1, side: THREE.DoubleSide })));
   return g;

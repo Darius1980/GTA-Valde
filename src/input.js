@@ -10,7 +10,7 @@ export class Input {
     this.look = { dx: 0, dy: 0 };    // giro de cámara acumulado
     this.buttons = { run: false, action: false, brake: false, jump: false, left: false, right: false, gas: false, rev: false };
     this.pressed = new Set();        // pulsaciones de un solo frame
-    this.touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    this.touch = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(any-pointer: fine)').matches); // un portátil con pantalla táctil pero con ratón es PC
 
     addEventListener('keydown', e => {
       if (!this.keys.has(e.code)) this.pressed.add(e.code);

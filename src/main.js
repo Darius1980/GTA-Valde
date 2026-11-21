@@ -112,6 +112,7 @@ async function load(map) {
   const buildings = buildBuildings(data, terrain, tex, colliders); scene.add(buildings);
   scene.add(buildPlaza(data, terrain, colliders));
   let bellTower = null; buildings.traverse(o => { if (o.userData.bellTower) bellTower = o.userData.bellTower; });
+  data.groundMat = ground.material; // los arcenes se pintan con el material del terreno
   const roads = buildRoads(data, terrain, tex, colliders); scene.add(roads);
   // la gasolinera y el concesionario necesitan el terreno libre de árboles
   const sites = findShopSites(data, data.plaza?.start || data.spawn, colliders);
