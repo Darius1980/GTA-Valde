@@ -873,7 +873,14 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else player.pos.copy(flying.pos);
     } else if (driving && driving.speed) driving.update(dt, null);
     online.update(dt, meState());
+    // el mapa de pausa se va actualizando: los demás jugadores (y tú, si sigues rodando o volando) en tiempo real
+    if ((mapT += dt) > 0.25 && bigmap.s) {
+      mapT = 0; const o = meState().obj.position, s = bigmap.s;
+      s.others = online.dots; s.px = o.x; s.pz = o.z; s.heading = flying ? flying.heading : driving ? driving.heading : player.heading;
+      if (online.count || driving?.speed || flying) bigmap.draw();
+    }
   };
+  let mapT = 0;
   function frame(ts) {
     if (ts !== undefined) { rafDt = lastTs ? Math.max(0.001, (ts - lastTs) / 1000) : 1 / 60; lastTs = ts; }
     input.pollPad();

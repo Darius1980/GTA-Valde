@@ -23,7 +23,7 @@ export class Online {
   get on() { return !!this.url && !!this.ranking.cred; }
   get count() { return this.remotes.size; }
   // lista para los mapas: [x, z, nombre]
-  get dots() { const out = []; for (const r of this.remotes.values()) out.push([r.pos.x, r.pos.z, r.name]); return out; }
+  get dots() { const out = []; for (const r of this.remotes.values()) out.push([r.pos.x, r.pos.z, r.name, r.m]); return out; }
 
   update(dt, me) {
     if (!this.on) return;

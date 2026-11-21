@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.14', fecha: '21/11/2026', cambios: [
+    'En el mapa de pausa los demás jugadores se mueven en tiempo real, con 🚗 o ✈️ junto al nombre si van en coche o en avioneta',
+  ] },
   { v: '1.13', fecha: '21/11/2026', cambios: [
     'Las avionetas de los otros jugadores se oyen al pasar cerca: más fuerte cuanto más cerca y por el lado por donde vienen',
     'Al bajarte del coche con la radio puesta se sigue oyendo flojito desde fuera, y se deja de oír al alejarte',
