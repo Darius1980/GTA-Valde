@@ -443,7 +443,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (flying.update(dt, input, toast) === 'crash') { flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; sound('fail'); }
       else player.pos.copy(flying.pos);
     }
-    else if (driving) driving.update(dt, input, camState.yaw); else { player.update(dt, photo.active ? photo.still : input, camState.yaw); if (photo.active) photo.pose(player, camState); }
+    else if (driving) driving.update(dt, input, camState.yaw); else { player.update(dt, photo.active ? photo.walk(input) : input, camState.yaw); if (photo.active) photo.pose(player, camState); }
     molinos.update(dt, dayNight.n, camera);
     for (const pl of planes) if (pl !== flying && (pl.engine || pl.pos.distanceToSquared(player.pos) < 2.25e6)) pl.update(0, null); // la hélice y la postura cuando está aparcada
     for (const c of cars) if (c !== driving && !c.police) {

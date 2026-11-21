@@ -2,6 +2,17 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  // resumen: al arrancar se enseña solo esta entrada en vez de las últimas versiones
+  { v: '1.21', fecha: '21/11/2026', titulo: 'Novedades de hoy', resumen: true, cambios: [
+    '🦊 Animales salvajes en el monte (lobos, zorros, jabalíes, corzos, conejos y buitres) y un mirador para verlos de cerca',
+    '📸 Modo foto con álbum de animales, encargos del periódico, visión nocturna y ahora también se puede andar mientras encuadras',
+    '✈️ Prueba de vuelo con aros para la avioneta; ya no hay misión fija del pan',
+    '🍺 Se puede entrar en los bares, restaurantes y tiendas de los pueblos',
+    '🛣️ Carreteras y puentes más suaves, pegados al terreno y sin baches',
+    '👥 Hora y tiempo comunes para todos, los demás jugadores en el mapa en tiempo real y sus avionetas se oyen',
+    '🐞 Botón para reportar fallos con el sitio exacto y una captura',
+    'Y muchos arreglos: ríos, embalses, radio del coche, animales dentro de las casas…',
+  ] },
   { v: '1.20', fecha: '21/11/2026', cambios: [
     'El bar de Val está ahora en su casa de verdad, y se entra por la calle',
     'Se puede entrar en los bares, restaurantes y tiendas de los otros pueblos: la puerta está junto a su letrero y dentro puedes tomar o comprar algo',
@@ -115,11 +126,11 @@ export async function showNews() {
   }
   const outdated = remote && newer(remote, VERSION);
   if (!outdated && seen === VERSION) return;
-  const items = NOVEDADES.filter(n => !seen || newer(n.v, seen)).slice(0, 3);
+  const items = NOVEDADES[0].resumen ? [NOVEDADES[0]] : NOVEDADES.filter(n => !seen || newer(n.v, seen)).slice(0, 3);
   const box = document.createElement('div'); box.id = 'newsbox';
   box.innerHTML = `<div class="nw"><b>GTA Valde</b><p class="dev">Juego en continuo desarrollo · versión <i>${esc(VERSION)}</i></p>
     ${outdated ? `<p class="up">Hay una versión más nueva (<i>${esc(remote)}</i>). Refresca para jugar con los últimos cambios.</p>` : ''}
-    ${items.length ? `<div class="nl">${items.map(n => `<h4>Versión ${esc(n.v)} · ${esc(n.fecha)}</h4><ul>${n.cambios.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('')}</div>` : ''}
+    ${items.length ? `<div class="nl">${items.map(n => `<h4>${n.titulo ? esc(n.titulo) : `Versión ${esc(n.v)}`} · ${esc(n.fecha)}</h4><ul>${n.cambios.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('')}</div>` : ''}
     <div class="nb"><button data-n="refresh" class="${outdated ? 'pri' : ''}">🔄 Refrescar juego</button><button data-n="ok" class="${outdated ? '' : 'pri'}">Jugar</button></div></div>`;
   document.body.appendChild(box);
   for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => e.stopPropagation());

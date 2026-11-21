@@ -9,7 +9,8 @@ const NV_FILTER = 'grayscale(1) sepia(1) hue-rotate(55deg) saturate(2.6) contras
 const ZMIN = 1, ZMAX = 10, BASE_FOV = 60, RAISE = 0.45; // segundos que tarda en llevarse la cámara a la cara
 
 const CSS = `
-body.photo #hud, body.photo #minimap, body.photo #mission, body.photo #touch, body.photo #place, body.photo #help, body.photo #offer, body.photo #fps,
+body.photo #stick { left: 50%; transform: translateX(-50%); width: 104px; height: 104px; bottom: max(14px, env(safe-area-inset-bottom)); opacity: .8; }
+body.photo #hud, body.photo #minimap, body.photo #mission, body.photo #pedals, body.photo #btns, body.photo #place, body.photo #help, body.photo #offer, body.photo #fps,
 body.photo #radio, body.photo #pausebtn, body.photo #fs, body.photo #paused { display: none !important; }
 #photo { position: fixed; inset: 0; z-index: 6; pointer-events: none; display: none; font: 600 13px system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; }
 #photo.on { display: block; }
@@ -65,7 +66,7 @@ export class PhotoMode {
     const el = this.el = document.createElement('div'); el.id = 'photo';
     el.innerHTML = `<div class="mask m0"></div><div class="mask m1"></div><div class="mask m2"></div><div class="mask m3"></div>
       <div class="frame"><i></i><i></i><i></i><i></i><div class="grid"></div></div><div class="level"></div><div class="focus"></div>
-      <div class="info"></div><div class="keys">Ratón: encuadrar · rueda o +/−: zoom · Q/E: inclinar · ↑/↓: luz · G: cuadrícula · Z: formato · X: filtro · V: visión nocturna · clic, Espacio o Intro: foto · C: guardar la cámara</div>
+      <div class="info"></div><div class="keys">WASD: andar · Ratón: encuadrar · rueda o +/−: zoom · Q/E: inclinar · ↑/↓: luz · G: cuadrícula · Z: formato · X: filtro · V: visión nocturna · clic, Espacio o Intro: foto · C: guardar la cámara</div>
       <button class="exit" data-a="exit" title="Guardar la cámara (C)">✕</button>
       <div class="bar"><button data-a="grid" title="Cuadrícula (G)">▦</button><button data-a="fmt" title="Formato (Z)">⬚</button><button data-a="filter" title="Filtro (X)">🎨</button><button data-a="nv" title="Visión nocturna (V)">🌙</button>
         <button data-a="ev-" title="Menos luz (↓)">☀−</button><button data-a="ev+" title="Más luz (↑)">☀+</button><button data-a="rl" title="Inclinar (Q)">⟲</button><button data-a="rr" title="Inclinar (E)">⟳</button><button data-a="level" title="Enderezar">⊟</button></div>
@@ -178,6 +179,13 @@ export class PhotoMode {
     for (const c of [...P]) if (c !== 'KeyC' && c !== 'pad:up' && c !== 'KeyP') P.delete(c);
   }
   // postura: el personaje mira hacia donde apunta la cámara y la sostiene delante de la cara
+  // andar despacio mientras se encuadra, para acercarse al animal (WASD, joystick o stick izquierdo; las flechas son la luz)
+  walk(input) {
+    if (!this.view || this.viewOpen) return this.still;
+    const k = input.keys, p = input.pad, x = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + input.move.x + (p ? p.lx : 0), y = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) + input.move.y + (p ? p.ly : 0);
+    const c = v => Math.max(-1, Math.min(1, v)) * 0.45;
+    return { ...this.still, axes: () => ({ x: c(x), y: c(y) }) };
+  }
   pose(player, camState) {
     player.heading = camState.yaw + Math.PI; player.mesh.rotation.y = player.heading;
     const p = player.mesh.userData.parts, k = Math.min(1, this.t / RAISE), e = k * k * (3 - 2 * k);
