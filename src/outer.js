@@ -103,18 +103,43 @@ export class Outer {
       const sp = r.w > 6 ? 0.5 : 0.8; // m/s: los arroyos estrechos corren más
       const P = []; for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8)); for (let t = 0; t < k; t++) P.push([a[0] + (b[0] - a[0]) * t / k, a[1] + (b[1] - a[1]) * t / k]); }
       P.push(r.p[r.p.length - 1]);
-      const hw = r.w / 2;
+      const hw = r.w / 2; let prevHid = true;
       P.forEach((p, i) => {
         const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+        // un cauce que va pegado a lo largo de una calle o carretera (en los pueblos suelen ir canalizados por debajo,
+        // y en el mapa a veces están corridos unos metros) no se pinta: si no, la calle sale inundada
+        const hid = this.alongRoad(p[0], p[1], dx / L, dz / L, hw);
         const y = Math.min(this.terrain.ground(p[0] + nx * hw, p[1] + nz * hw), this.terrain.ground(p[0] - nx * hw, p[1] - nz * hw), this.terrain.ground(p[0], p[1])) + 0.25;
         const o = pos.length / 3; pos.push(p[0] + nx * hw, y, p[1] + nz * hw, p[0] - nx * hw, y, p[1] - nz * hw); flow.push(dx / L * sp, dz / L * sp, dx / L * sp, dz / L * sp);
-        if (i) idx.push(o - 2, o, o - 1, o - 1, o, o + 1);
+        if (i && !(hid && prevHid)) idx.push(o - 2, o, o - 1, o - 1, o, o + 1);
+        prevHid = hid;
       });
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2)); g.setIndex(idx); g.computeVertexNormals();
     // la orientación de cada cinta depende del sentido del cauce: normales siempre hacia arriba
     const nr = g.attributes.normal; for (let i = 0; i < nr.count; i++) nr.setXYZ(i, 0, 1, 0);
     const m = new THREE.Mesh(g, this.waterMat); m.renderOrder = 2; return m;
+  }
+  // ¿va este tramo de cauce (dirección ux, uz) a lo largo de una calle o carretera que lo pisa?
+  alongRoad(x, z, ux, uz, hw) {
+    if (!this.rh) { // todas las vías (también caminos y pistas), troceadas en celdas de 20 m
+      this.rh = new Map();
+      for (const r of this.data.roads) for (let i = 0; i < r.p.length - 1; i++) {
+        const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], s = { ax, az, bx, bz, hw: (r.w || 4) / 2 }, n = Math.ceil(Math.hypot(bx - ax, bz - az) / 10);
+        const keys = new Set(); for (let k = 0; k <= n; k++) keys.add(Math.floor((ax + (bx - ax) * k / n) / 20) * 100003 + Math.floor((az + (bz - az) * k / n) / 20));
+        for (const key of keys) { let l = this.rh.get(key); if (!l) this.rh.set(key, l = []); l.push(s); }
+      }
+    }
+    const rl = this.rh;
+    for (let gi = -1; gi <= 1; gi++) for (let gj = -1; gj <= 1; gj++) {
+      const l = rl.get((Math.floor(x / 20) + gi) * 100003 + Math.floor(z / 20) + gj); if (!l) continue;
+      for (const s of l) {
+        const dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L2));
+        if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) > s.hw + hw + 6) continue;
+        if (Math.abs(ux * dx + uz * dz) / Math.sqrt(L2) > 0.7) return true;
+      }
+    }
+    return false;
   }
   // ¿hay agua aquí? (embalses y lagunas): el coche se frena
   waterAt(x, z) {

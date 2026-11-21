@@ -441,6 +441,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (c.wreckT > 5) { if (c === driving && !c.fireWarn) { c.fireWarn = true; toast('🔥 ¡Fuego!', '¡Sal ya, que explota!'); } setFire(c, Math.min(1, (c.wreckT - 5) / 4), dt); }
       if (c.wreckT >= 10) { setFire(c, 0); c.fireWarn = false; explode(c); }
     }
+    for (const c of burning) if (!c.mesh.parent || !c.mesh.visible || !cars.includes(c)) setFire(c, 0);
     updateBlasts(dt);
     const focus = flying ? flying.pos : driving ? driving.pos : player.pos;
     // coches dañados abandonados: a los 5 minutos sin nadie al volante desaparecen y sale uno nuevo
@@ -696,9 +697,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const blastLight = new THREE.PointLight(0xff8a30, 0, 60, 1.6); blastLight.position.set(0, -500, 0); scene.add(blastLight);
   { const warm = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); warm.position.set(0, 0, -1); warm.scale.setScalar(0.001); warm.frustumCulled = false; camera.add(warm); if (!camera.parent) scene.add(camera); }
   // llamas que salen del capó y crecen hasta la explosión
+  const burning = new Set(); // coches con llamas: si el coche desaparece (policía que se va, rival de carrera) se apagan con él
   function setFire(c, k, dt = 0) {
-    if (!k) { if (c.flames) { for (const f of c.flames) scene.remove(f); c.flames = null; } return; }
-    if (!c.flames) { c.flames = []; for (let i = 0; i < 10; i++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.userData.t = i / 10; scene.add(f); c.flames.push(f); } }
+    if (!k) { if (c.flames) { for (const f of c.flames) { scene.remove(f); f.material.dispose(); } c.flames = null; } burning.delete(c); return; }
+    if (!c.flames) { burning.add(c); c.flames = []; for (let i = 0; i < 10; i++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.userData.t = i / 10; scene.add(f); c.flames.push(f); } }
     c.mesh.updateMatrixWorld(); const hood = new THREE.Vector3(0, 1.05, 1.3).applyMatrix4(c.mesh.matrixWorld);
     for (const f of c.flames) {
       const u = f.userData; u.t += dt * (1.6 + Math.random()); if (u.t >= 1) { u.t %= 1; u.ox = (Math.random() - 0.5) * 0.9 * c.s; u.oz = (Math.random() - 0.5) * 1.2 * c.s; }
@@ -826,6 +828,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       return out.toDataURL('image/jpeg', 0.72);
     },
   });
+  { const bb = document.getElementById('bugb'); if (bb) { const go = () => { document.exitPointerLock?.(); report.show(); }; bb.addEventListener('click', go); bb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); go(); }, { passive: false }); } }
   for (const b of pauseEl.querySelectorAll('[data-p]')) {
     b.addEventListener('click', () => pAct(b.dataset.p));
   }

@@ -34,6 +34,7 @@ export class Report {
       <button type="submit" class="go">Enviar reporte</button><p class="n"></p></form>`;
     document.body.appendChild(box);
     for (const ev of ['keydown', 'keyup', 'keypress']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
+    for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true }); // que no mueva el juego de debajo
     const f = box.querySelector('form'), ta = f.querySelector('textarea'), sel = f.querySelector('select'), note = f.querySelector('.n'), send = f.querySelector('.go');
     box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
     if (!this.touch) setTimeout(() => ta.focus(), 50);
