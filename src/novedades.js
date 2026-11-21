@@ -3,7 +3,7 @@
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
   { v: '1.20', fecha: '21/11/2026', cambios: [
-    'El bar de Val está ahora en su sitio, en la casa de la calle de enfrente de la iglesia',
+    'El bar de Val está ahora en su casa de verdad, y se entra por la calle',
     'Se puede entrar en los bares, restaurantes y tiendas de los otros pueblos: la puerta está junto a su letrero y dentro puedes tomar o comprar algo',
     '📒 En el álbum puedes cambiar la foto de un animal por la última que le has sacado (botón «Usar la última foto»)',
   ] },
