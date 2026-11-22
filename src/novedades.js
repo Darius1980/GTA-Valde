@@ -6,6 +6,7 @@ export const NOVEDADES = [
     '🔒 Cuentas con PIN: ponle un PIN a tu nombre (te lo pide al entrar, o en 🏆 Ranking) y tus puntos y tu partida quedan guardados en el servidor',
     '🔑 En otro móvil u ordenador, o si se borra el navegador, entra con tu nombre y tu PIN y sigues donde lo dejaste',
     'Arreglado: el ranking ya no pierde puntuaciones. Los puntos nunca bajan aunque un dispositivo tenga datos viejos, y el servidor guarda copias',
+    'Arreglado: las franjas de rayas en el suelo junto a la carretera nacional y en el borde del mapa de Val (como cerca de Villanueva de Valrojo)',
   ] },
   { v: '1.24', fecha: '22/11/2026', cambios: [
     '🔭 Los teleobjetivos de la tienda de fotos ahora son de 10× y 20× (si ya tenías uno, se cambia por el nuevo)',
