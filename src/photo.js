@@ -215,12 +215,12 @@ export class PhotoMode {
   applyCamera(camera, player, camState, tmp, drone) {
     const cp = Math.cos(camState.pitch), eye = (player.mesh.userData.eye || 1.75) * player.scale;
     tmp.set(-Math.sin(camState.yaw) * cp, -Math.sin(camState.pitch), -Math.cos(camState.yaw) * cp);
-    if (drone) camera.position.set(drone.pos.x, drone.pos.y - 0.08, drone.pos.z); // la cámara del dron
+    if (drone) camera.position.set(drone.pos.x, drone.pos.y - 0.2, drone.pos.z); // la cámara del dron, colgada debajo
     else camera.position.set(player.pos.x + tmp.x * 0.3, player.pos.y + eye, player.pos.z + tmp.z * 0.3);
     camera.up.set(0, 1, 0); camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
     camera.rotateZ(-this.roll);
     camera.fov = this.fov; camera.near = 0.1; camera.updateProjectionMatrix();
-    player.mesh.visible = false;
+    if (!drone) player.mesh.visible = false;
   }
   // visión nocturna: mucha más ganancia cuanto más oscuro (dark 0..1 lo pone el juego) y la imagen en verde
   get expMul() { return 2 ** this.ev * (this.nv ? 1.2 + 3 * (this.dark || 0) : 1); }

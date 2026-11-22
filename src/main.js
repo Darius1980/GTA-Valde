@@ -437,7 +437,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (photo.active) { photo.handle(input, dt); look.dx /= photo.zoom; look.dy /= photo.zoom; }
     if (input.wasPressed('KeyB')) droneToggle();
     const fpFoot = (fp || photo.view || drone.active) && !driving && !flying;
-    camState.yaw -= look.dx * 0.0035; camState.pitch = THREE.MathUtils.clamp(camState.pitch + look.dy * 0.0025, fpFoot ? -1.3 : -0.25, fpFoot ? 1.3 : 1.2);
+    camState.yaw -= look.dx * 0.0035; camState.pitch = THREE.MathUtils.clamp(camState.pitch + look.dy * 0.0025, drone.active && (fp || photo.view) ? 0 : fpFoot ? -1.3 : -0.25, drone.active && (fp || photo.view) ? 1.5 : fpFoot ? 1.3 : 1.2); // la cámara del dron: del frente hacia abajo
     // vista en primera persona (V, el botón 👁 o el stick derecho pulsado): en coche y avioneta se mira desde el asiento
     if (input.wasPressed('KeyV', 'btn:view')) setView(!fp);
     if (fp && (driving || flying)) {
@@ -548,20 +548,32 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       let d = (driving.heading + Math.PI) - camState.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
       camState.yaw += d * Math.min(1, dt * 2.5 * Math.min(1, Math.abs(driving.speed) / 3));
     }
+    if (!flying) {
     const cp = Math.cos(camState.pitch);
     tmp.set(Math.sin(camState.yaw) * cp * dist, Math.sin(camState.pitch) * dist + height, Math.cos(camState.yaw) * cp * dist).add(target);
+    if (drone.active) { // dron: a distancia fija y sin tirones; las paredes solo cuentan si va a la altura de las casas, y se acerca suave
+      const hit = target.y - terrain.height(target.x, target.z) < 12 ? colliders.raycast(target.x, target.z, tmp.x, tmp.z) : 1;
+      const want = hit < 1 ? Math.max(0.15, hit - 0.4 / dist) : 1; camState.dk = (camState.dk ?? 1) + (want - (camState.dk ?? 1)) * (1 - Math.exp(-dt * (want < camState.dk ? 10 : 3)));
+      tmp.x = target.x + (tmp.x - target.x) * camState.dk; tmp.z = target.z + (tmp.z - target.z) * camState.dk;
+      const gy = terrain.height(tmp.x, tmp.z) + 0.6; if (tmp.y < gy) tmp.y = gy;
+      camera.position.copy(tmp);
+    } else {
+    camState.dk = 1;
     const hitT = colliders.raycast(target.x, target.z, tmp.x, tmp.z);
     if (hitT < 1) { const k = Math.max(0.05, hitT - 0.4 / dist); tmp.x = target.x + (tmp.x - target.x) * k; tmp.z = target.z + (tmp.z - target.z) * k; }
     const gy = terrain.height(tmp.x, tmp.z) + 0.6; if (tmp.y < gy) tmp.y = gy;
     camera.position.lerp(tmp, hitT < 1 ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 12));
-    camera.lookAt(target.x, target.y + height, target.z);
-    if (flying) { // cámara de persecución detrás y por encima de la avioneta
-      const fw = flying.forward(new THREE.Vector3()); fw.y *= 0.5;
-      tmp.copy(flying.pos).addScaledVector(fw, -15).add(new THREE.Vector3(0, 4.5, 0));
-      const gy2 = terrain.height(tmp.x, tmp.z) + 1.5; if (tmp.y < gy2) tmp.y = gy2;
-      camera.position.lerp(tmp, 1 - Math.exp(-dt * 6)); camera.lookAt(flying.pos.x + fw.x * 20, flying.pos.y + 2 + fw.y * 20, flying.pos.z + fw.z * 20);
     }
-    if (!player.inCar && !trip.hidden) player.mesh.visible = !fp;
+    camera.lookAt(target.x, target.y + height, target.z);
+    } else { // avioneta: detrás y por encima, a distancia fija; solo la dirección se suaviza (sin acercarse y alejarse)
+      const fw = flying.forward(new THREE.Vector3()); fw.y *= 0.5; fw.normalize();
+      const sf = camState.fw || (camState.fw = fw.clone()); sf.lerp(fw, 1 - Math.exp(-dt * 3)).normalize();
+      tmp.copy(flying.pos).addScaledVector(sf, -15); tmp.y += 4.5;
+      const gy2 = terrain.height(tmp.x, tmp.z) + 1.5; camState.fy = Math.max(gy2, tmp.y); tmp.y = camState.fy;
+      camera.position.copy(tmp); camera.lookAt(flying.pos.x + sf.x * 20, flying.pos.y + 2 + sf.y * 20, flying.pos.z + sf.z * 20);
+    }
+    if (!flying) camState.fw = null;
+    if (!player.inCar && !trip.hidden) player.mesh.visible = !fp || drone.active; // desde el dron te ves a ti mismo
     camera.up.set(0, 1, 0);
     if (fp) {
       const veh = flying || driving;
@@ -580,7 +592,13 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
       }
     }
-    drone.mesh.visible = (drone.active && !photo.view) || drone.parked;
+    const droneCam = drone.active && (photo.active || photo.view || fp);
+    drone.mesh.visible = !!((drone.active && !droneCam) || drone.parked);
+    if (drone.active && fp && !photo.view) { // vista 👁 con el dron: su cámara, debajo, mirando al frente y hacia abajo
+      tmp.set(-Math.sin(camState.yaw) * Math.cos(camState.pitch), -Math.sin(camState.pitch), -Math.cos(camState.yaw) * Math.cos(camState.pitch));
+      camera.position.set(drone.pos.x, drone.pos.y - 0.2, drone.pos.z); camera.up.set(0, 1, 0);
+      camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
+    }
     if (photo.view) { photo.applyCamera(camera, player, camState, tmp, drone.active ? drone : null); photo.dark = dayNight.n; camera.updateMatrixWorld(); photo.drawMarks(camera, animalTargets()); } else if (photo.nv) photo.drawMarks(camera, []);
     if (photo.active) camera.layers.disable(MARK_LAYER); else camera.layers.enable(MARK_LAYER);
     if (shake > 0.01 && !photo.view) { camera.position.x += (Math.random() - 0.5) * shake * 0.6; camera.position.y += (Math.random() - 0.5) * shake * 0.6; shake *= Math.exp(-dt * 4); }

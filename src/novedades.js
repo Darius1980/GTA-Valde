@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.32', fecha: '22/11/2026', cambios: [
+    '✈ La cámara de la avioneta va siempre a la misma distancia, detrás y por encima, y gira suave: sin tirones de acercarse y alejarse',
+    '🛸 La cámara que sigue al dron ya no da golpes al pasar por encima de las casas',
+    '📷 La cámara del dron (modo foto o vista 👁) cuelga debajo del dron: no se ven las hélices y solo mira al frente o hacia abajo',
+  ] },
   { v: '1.31', fecha: '22/11/2026', cambios: [
     '🚕 «Desplazarme a otro pueblo» (en la pausa) en vez de «Empezar en otro pueblo»: llamas a un taxi, te subes y te lleva al pueblo que elijas',
     'El viaje se paga como una carrera de taxi: 3,50 € más 2,20 € por kilómetro de carretera. Durante el viaje ves la ruta y el taxímetro, y lo puedes saltar con «Saltar viaje»',

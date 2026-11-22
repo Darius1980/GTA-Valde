@@ -10,7 +10,7 @@ const SPECS = { base: { range: 300, bat: 240, speed: 11, vspeed: 4, ceil: 120, w
 export class Drone {
   constructor({ scene, terrain, colliders, toast, sound }) {
     Object.assign(this, { scene, terrain, colliders, toast, sound });
-    this.active = false; this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.heading = 0; this.spec = SPECS.base; this.bat = this.spec.bat;
+    this.active = false; this.parked = false; this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.heading = 0; this.spec = SPECS.base; this.bat = this.spec.bat;
     const g = this.mesh = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.5, metalness: 0.3 }), grey = new THREE.MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.4 });
     const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
     add(new THREE.BoxGeometry(0.2, 0.07, 0.3), grey, 0, 0, 0);
