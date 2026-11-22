@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.24', fecha: '22/11/2026', cambios: [
+    '🔭 Los teleobjetivos de la tienda de fotos ahora son de 10× y 20× (si ya tenías uno, se cambia por el nuevo)',
+  ] },
   { v: '1.23', fecha: '22/11/2026', cambios: [
     '📷 Tienda de fotos «Foto Ciervo» en Villardeciervos: compra teleobjetivos, flash, visor nocturno y un dron, y vende las fotos de animales que lleves en el carrete',
     'La cámara de serie llega a 2×: para acercar más hace falta un teleobjetivo. De noche, sin flash o visor nocturno, los animales no salen en la foto',

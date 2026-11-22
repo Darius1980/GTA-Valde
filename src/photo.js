@@ -6,7 +6,7 @@ const FORMATS = [['Pantalla', 0], ['16:9', 16 / 9], ['3:2', 1.5], ['4:3', 4 / 3]
 const FILTERS = [['Normal', 'none'], ['Blanco y negro', 'grayscale(1) contrast(1.12)'], ['Sepia', 'sepia(0.85) contrast(1.05)'],
   ['Cálido', 'sepia(0.22) saturate(1.2) hue-rotate(-6deg)'], ['Frío', 'saturate(0.9) hue-rotate(10deg) brightness(1.03)'], ['Vivo', 'saturate(1.45) contrast(1.1)']];
 const NV_FILTER = 'grayscale(1) sepia(1) hue-rotate(55deg) saturate(2.6) contrast(1.35)';
-const ZMIN = 1, ZMAX = 10, BASE_FOV = 60, RAISE = 0.45; // segundos que tarda en llevarse la cámara a la cara
+const ZMIN = 1, ZMAX = 20, BASE_FOV = 60, RAISE = 0.45; // segundos que tarda en llevarse la cámara a la cara
 
 const CSS = `
 body.photo #stick { left: 50%; transform: translateX(-50%); width: 104px; height: 104px; bottom: max(14px, env(safe-area-inset-bottom)); opacity: .8; }
