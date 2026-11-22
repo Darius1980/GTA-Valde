@@ -167,7 +167,7 @@ body.touch.pad #touch { display: none; } /* con mando no hacen falta los control
 #paused .binds.on { display: flex; }
 #paused .binds button { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; font-size: 13px; }
 #paused .binds em { font-style: normal; font-weight: 800; color: #f5c542; }
-#bugb, #viewb { display: inline-block; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+#bugb, #viewb, #droneb { display: inline-block; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
 /* móvil en vertical: los botones de arriba (foto, vista, radio, tiempo, hora) y el dinero van debajo del minimapa
    para no tapar el nombre del pueblo ni el texto de la misión */
 @media (max-aspect-ratio: 1/1) {
@@ -252,3 +252,14 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 .albumbox .ac .nw { display: flex; flex-direction: column; gap: 3px; margin-top: 3px; padding-top: 5px; border-top: 1px dashed #ffffff30; }
 .albumbox .ac .nw img { opacity: .9; }
 .albumbox .ac .nw button { font: inherit; font-size: 12px; padding: 4px 6px; border-radius: 6px; border: 0; background: #47d16c; color: #08200f; cursor: pointer; }
+.shopbox h4 { margin: 8px 2px 0; font-size: 14px; color: #f5c542; }
+.shopbox .it { display: flex; flex-direction: column; gap: 6px; }
+.shopbox .ii { display: flex; align-items: center; gap: 10px; background: #ffffff0f; border-radius: 10px; padding: 8px; }
+.shopbox .ii i { font-style: normal; font-size: 26px; }
+.shopbox .ii div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.shopbox .ii small { font-size: 11px; opacity: .7; }
+.shopbox .ii span { color: #47d16c; font-size: 12px; white-space: nowrap; }
+.shopbox .ii button, .shopbox [data-sell] { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 0; background: #47d16c; color: #08200f; cursor: pointer; white-space: nowrap; }
+.shopbox button:disabled { background: #555; color: #bbb; cursor: default; }
+.shopbox .rl { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+.shopbox .rl span { background: #ffffff14; padding: 2px 6px; border-radius: 6px; }

@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.23', fecha: '22/11/2026', cambios: [
+    '📷 Tienda de fotos «Foto Ciervo» en Villardeciervos: compra teleobjetivos, flash, visor nocturno y un dron, y vende las fotos de animales que lleves en el carrete',
+    'La cámara de serie llega a 2×: para acercar más hace falta un teleobjetivo. De noche, sin flash o visor nocturno, los animales no salen en la foto',
+    '🛸 Dron (tecla B o 🛸): vuela hasta 300 m de ti y saca fotos desde el aire',
+  ] },
   // resumen: al arrancar se enseña solo esta entrada en vez de las últimas versiones
   { v: '1.22', fecha: '21/11/2026', titulo: 'Novedades de hoy', resumen: true, cambios: [
     '🦊 Animales salvajes en el monte (lobos, zorros, jabalíes, corzos, conejos y buitres) y un mirador abierto, con valla baja, para verlos de cerca',
@@ -126,7 +131,9 @@ export async function showNews() {
   }
   const outdated = remote && newer(remote, VERSION);
   if (!outdated && seen === VERSION) return;
-  const items = NOVEDADES[0].resumen ? [NOVEDADES[0]] : NOVEDADES.filter(n => !seen || newer(n.v, seen)).slice(0, 3);
+  // las versiones nuevas hasta el último resumen (incluido), que ya cuenta lo anterior
+  const cut = NOVEDADES.findIndex(n => n.resumen), list = cut >= 0 ? NOVEDADES.slice(0, cut + 1) : NOVEDADES;
+  const items = list.filter(n => !seen || newer(n.v, seen) || n.resumen).slice(0, 3);
   const box = document.createElement('div'); box.id = 'newsbox';
   box.innerHTML = `<div class="nw"><b>GTA Valde</b><p class="dev">Juego en continuo desarrollo · versión <i>${esc(VERSION)}</i></p>
     ${outdated ? `<p class="up">Hay una versión más nueva (<i>${esc(remote)}</i>). Refresca para jugar con los últimos cambios.</p>` : ''}

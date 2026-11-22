@@ -44,6 +44,7 @@ body.touch #photo .keys { display: none; }
 #photo .exit { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); }
 #photo .thumb { position: absolute; right: max(18px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 74px; height: 54px; border-radius: 8px; border: 2px solid #fff; background: #000 center / cover no-repeat; pointer-events: auto; display: none; cursor: pointer; }
 #photo .thumb.on { display: block; }
+#photo button.lock { opacity: .45; }
 #photo .nvm { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
 #photo.nv .nvm { display: block; }
 #photo .flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .35s; }
@@ -62,13 +63,16 @@ export class PhotoMode {
     this.active = false; this.t = 0; this.zoom = 1; this.roll = 0; this.ev = 0; this.fmt = 0; this.filter = 0; this.grid = true; this.pending = false; this.count = 0;
     this.still = { axes: () => ({ x: 0, y: 0 }), run: false, brake: false, wasPressed: () => false };
     this.lastUrl = null; this.lastBlob = null; this.lastName = '';
+    // equipo comprado en la tienda de fotos (FotoShop lo sustituye por el suyo): sin nada, zoom 2× y sin flash ni visor
+    this.gear = { zoom: 2, nv: false, flash: false }; this.flashOn = false;
+    this.flashLight = new THREE.PointLight(0xffffff, 0, 45, 2); scene.add(this.flashLight); // siempre en la escena (apagada) para no recompilar
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const el = this.el = document.createElement('div'); el.id = 'photo';
     el.innerHTML = `<div class="mask m0"></div><div class="mask m1"></div><div class="mask m2"></div><div class="mask m3"></div>
       <div class="frame"><i></i><i></i><i></i><i></i><div class="grid"></div></div><div class="level"></div><div class="focus"></div>
-      <div class="info"></div><div class="keys">WASD: andar · Ratón: encuadrar · rueda o +/−: zoom · Q/E: inclinar · ↑/↓: luz · G: cuadrícula · Z: formato · X: filtro · V: visión nocturna · clic, Espacio o Intro: foto · C: guardar la cámara</div>
+      <div class="info"></div><div class="keys">WASD: andar · Ratón: encuadrar · rueda o +/−: zoom · Q/E: inclinar · ↑/↓: luz · G: cuadrícula · Z: formato · X: filtro · V: visión nocturna · F: flash · clic, Espacio o Intro: foto · C: guardar la cámara</div>
       <button class="exit" data-a="exit" title="Guardar la cámara (C)">✕</button>
-      <div class="bar"><button data-a="grid" title="Cuadrícula (G)">▦</button><button data-a="fmt" title="Formato (Z)">⬚</button><button data-a="filter" title="Filtro (X)">🎨</button><button data-a="nv" title="Visión nocturna (V)">🌙</button>
+      <div class="bar"><button data-a="grid" title="Cuadrícula (G)">▦</button><button data-a="fmt" title="Formato (Z)">⬚</button><button data-a="filter" title="Filtro (X)">🎨</button><button data-a="nv" title="Visión nocturna (V)">🌙</button><button data-a="flash" title="Flash (F)">⚡</button>
         <button data-a="ev-" title="Menos luz (↓)">☀−</button><button data-a="ev+" title="Más luz (↑)">☀+</button><button data-a="rl" title="Inclinar (Q)">⟲</button><button data-a="rr" title="Inclinar (E)">⟳</button><button data-a="level" title="Enderezar">⊟</button></div>
       <button class="shoot" data-a="shoot" title="Hacer la foto"></button>
       <div class="zoom"><button data-a="z+">＋</button><input type="range" min="0" max="1000" value="0"><button data-a="z-">－</button></div>
@@ -76,7 +80,7 @@ export class PhotoMode {
       <div class="view"><img alt="Última foto"><small></small><div><button data-a="save">⬇ Descargar</button><button data-a="share">↗ Compartir</button><button data-a="close">Seguir</button></div></div>`;
     document.body.appendChild(el);
     this.slider = el.querySelector('.zoom input');
-    this.slider.addEventListener('input', () => { this.zoom = ZMIN * (ZMAX / ZMIN) ** (this.slider.value / 1000); this.ui(); });
+    this.slider.addEventListener('input', () => { this.zoom = ZMIN * (this.zMax / ZMIN) ** (this.slider.value / 1000); this.ui(); });
     this.hold = {};
     for (const b of el.querySelectorAll('button[data-a]')) {
       const a = b.dataset.a, repeat = ['rl', 'rr', 'z+', 'z-', 'ev-', 'ev+'].includes(a);
@@ -110,7 +114,11 @@ export class PhotoMode {
   }
   get view() { return this.active && this.t >= RAISE; }
   get fov() { return 2 * Math.atan(Math.tan(BASE_FOV * Math.PI / 360) / this.zoom) * 180 / Math.PI; }
-  setZoom(z) { this.zoom = Math.max(ZMIN, Math.min(ZMAX, z)); this.slider.value = Math.round(1000 * Math.log(this.zoom / ZMIN) / Math.log(ZMAX / ZMIN)); this.ui(); }
+  get zMax() { return Math.min(ZMAX, this.gear?.zoom || 2); }
+  setZoom(z) {
+    if (z > this.zMax + 0.01 && this.zoom >= this.zMax - 0.01 && !this._zt) { this._zt = 1; setTimeout(() => this._zt = 0, 6000); this.toast('🔭 Zoom al máximo', this.zMax < ZMAX ? 'Para acercar más compra un teleobjetivo en la tienda de fotos de Villardeciervos' : 'Ya tienes el mayor teleobjetivo'); }
+    this.zoom = Math.max(ZMIN, Math.min(this.zMax, z)); this.slider.value = Math.round(1000 * Math.log(this.zoom / ZMIN) / Math.log(this.zMax / ZMIN)); this.ui();
+  }
   // entrar / salir (solo a pie)
   toggle(player, camState, busy) {
     if (!this.active && busy) { this.toast('📷 Modo foto', busy); return; }
@@ -131,7 +139,8 @@ export class PhotoMode {
     else if (a === 'grid') this.grid = !this.grid;
     else if (a === 'fmt') this.fmt = (this.fmt + 1) % FORMATS.length;
     else if (a === 'filter') this.filter = (this.filter + 1) % FILTERS.length;
-    else if (a === 'nv') { this.nv = !this.nv; if (this.nv) this.toast('🌙 Visión nocturna', 'Se ve en la oscuridad y los animales cercanos salen marcados'); }
+    else if (a === 'nv') { if (!this.gear?.nv) { this.nv = false; this.toast('🌙 Visor nocturno', 'No tienes visor nocturno. Se compra en la tienda de fotos de Villardeciervos'); } else { this.nv = !this.nv; if (this.nv) this.toast('🌙 Visión nocturna', 'Se ve en la oscuridad y los animales cercanos salen marcados'); } }
+    else if (a === 'flash') { if (!this.gear?.flash) { this.flashOn = false; this.toast('⚡ Flash', 'No tienes flash. Se compra en la tienda de fotos de Villardeciervos'); } else { this.flashOn = !this.flashOn; this.toast('⚡ Flash', this.flashOn ? 'Encendido: ilumina lo que tengas a menos de 25 m' : 'Apagado'); } }
     else if (a === 'ev-') this.ev = Math.max(-2, Math.round((this.ev - 0.33) * 3) / 3);
     else if (a === 'ev+') this.ev = Math.min(2, Math.round((this.ev + 0.33) * 3) / 3);
     else if (a === 'rl') this.roll = Math.max(-0.6, this.roll - 0.035);
@@ -157,6 +166,7 @@ export class PhotoMode {
       if (input.wasPressed('KeyZ', 'KeyN')) this.act('fmt');
       if (input.wasPressed('KeyX', 'btn:radio')) this.act('filter');
       if (input.wasPressed('KeyV')) this.act('nv');
+      if (input.wasPressed('KeyF')) this.act('flash');
       if (input.wasPressed('ArrowUp')) this.act('ev+');
       if (input.wasPressed('ArrowDown')) this.act('ev-');
       if (input.wasPressed('pad:down', 'KeyL')) this.act('level');
@@ -201,10 +211,11 @@ export class PhotoMode {
     this.prop.rotation.set(this.view ? camState.pitch : 0.3 * (1 - e), 0, 0);
   }
   // cámara del visor: a la altura de los ojos, con zoom e inclinación
-  applyCamera(camera, player, camState, tmp) {
+  applyCamera(camera, player, camState, tmp, drone) {
     const cp = Math.cos(camState.pitch), eye = (player.mesh.userData.eye || 1.75) * player.scale;
     tmp.set(-Math.sin(camState.yaw) * cp, -Math.sin(camState.pitch), -Math.cos(camState.yaw) * cp);
-    camera.position.set(player.pos.x + tmp.x * 0.3, player.pos.y + eye, player.pos.z + tmp.z * 0.3);
+    if (drone) camera.position.set(drone.pos.x, drone.pos.y - 0.08, drone.pos.z); // la cámara del dron
+    else camera.position.set(player.pos.x + tmp.x * 0.3, player.pos.y + eye, player.pos.z + tmp.z * 0.3);
     camera.up.set(0, 1, 0); camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
     camera.rotateZ(-this.roll);
     camera.fov = this.fov; camera.near = 0.1; camera.updateProjectionMatrix();
@@ -249,10 +260,11 @@ export class PhotoMode {
     el.querySelector('[data-a=grid]').classList.toggle('on', this.grid);
     el.querySelector('[data-a=filter]').classList.toggle('on', this.filter > 0);
     const ev = this.ev === 0 ? '0' : (this.ev > 0 ? '+' : '−') + Math.abs(this.ev).toFixed(1).replace('.', ',');
-    el.querySelector('.info').innerHTML = `📷 <b>${this.zoom.toFixed(1).replace('.', ',')}×</b> · ${FORMATS[this.fmt][0]} · ${this.nv ? '🌙 Visión nocturna' : FILTERS[this.filter][0]} · luz ${ev}${Math.abs(this.roll) > 0.004 ? ` · ${Math.round(-this.roll * 180 / Math.PI)}°` : ''}${this.count ? ` · ${this.count} foto${this.count > 1 ? 's' : ''}` : ''}`;
+    el.querySelector('.info').innerHTML = `📷 <b>${this.zoom.toFixed(1).replace('.', ',')}×</b> · ${FORMATS[this.fmt][0]} · ${this.nv ? '🌙 Visión nocturna' : FILTERS[this.filter][0]}${this.flashOn ? ' · ⚡ flash' : ''} · luz ${ev}${Math.abs(this.roll) > 0.004 ? ` · ${Math.round(-this.roll * 180 / Math.PI)}°` : ''}${this.count ? ` · ${this.count} foto${this.count > 1 ? 's' : ''}` : ''}`;
     // el filtro se ve ya en el visor
     this.renderer.domElement.style.filter = this.view ? this.css : '';
-    el.querySelector('[data-a=nv]').classList.toggle('on', !!this.nv);
+    el.querySelector('[data-a=nv]').classList.toggle('on', !!this.nv); el.querySelector('[data-a=nv]').classList.toggle('lock', !this.gear?.nv);
+    el.querySelector('[data-a=flash]').classList.toggle('on', !!this.flashOn); el.querySelector('[data-a=flash]').classList.toggle('lock', !this.gear?.flash);
   }
   shoot() { if (!this.view || this.pending) return; this.pending = true; }
   // la foto: se vuelve a dibujar la escena a alta resolución, solo el recuadro, con el filtro, y se guarda en JPEG
@@ -267,7 +279,8 @@ export class PhotoMode {
     let blobUrl = null;
     try {
       R.setPixelRatio(1); R.setSize(W, H, false); cam.aspect = W / H; cam.fov = vfov; cam.updateProjectionMatrix();
-      R.render(this.scene, cam);
+      const fl = this.flashOn && this.gear?.flash; if (fl) { cam.getWorldPosition(this.flashLight.position); this.flashLight.intensity = 120; }
+      R.render(this.scene, cam); this.flashLight.intensity = 0;
       const out = document.createElement('canvas'); out.width = W; out.height = H;
       const g = out.getContext('2d'); g.filter = this.css; g.drawImage(cv, 0, 0, W, H);
       try { this.onShot?.(cam, out); } catch (e) { console.error(e); } // álbum de animales
