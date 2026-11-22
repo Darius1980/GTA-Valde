@@ -4,7 +4,7 @@
 export const NOVEDADES = [
   { v: '1.29', fecha: '22/11/2026', cambios: [
     'Arreglado: el choque contra un muro invisible al pasar por encima de algunos puentes (las pilas de debajo frenaban el coche en el tablero)',
-    'Arreglado: el paso elevado de la autovía junto a Rionegro del Puente, donde el ramal y la carretera salen juntos, ya no tiene pretiles cruzados en medio de la calzada',
+    'Arreglado: el paso elevado de la autovía junto a Rionegro del Puente, donde el ramal y la carretera salen juntos, ya no tiene pretiles cruzados en medio de la calzada ni un escalón al subir la rampa desde el norte',
   ] },
   { v: '1.28', fecha: '22/11/2026', cambios: [
     '▶ Si el móvil cierra el juego en segundo plano, al volver sigues donde estabas (y en tu coche) en vez de empezar de cero',
