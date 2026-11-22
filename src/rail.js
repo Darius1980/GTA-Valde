@@ -167,7 +167,7 @@ export class Rail {
           if (top - g > 2) {
             const n = A.nrm[k], u = [n[1], -n[0]], w = Math.min(hw - 0.5, 4.5), d = 1.6;
             const cr = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([a, b]) => [x + n[0] * a + u[0] * b, z + n[1] * a + u[1] * b]);
-            for (let i = 0; i < 4; i++) { const p0 = cr[i], p1 = cr[(i + 1) % 4]; colliders?.addSegment(p0[0], p0[1], p1[0], p1[1], 'wall'); conc.quad([p1[0], g, p1[1]], [p0[0], g, p0[1]], [p0[0], top, p0[1]], [p1[0], top, p1[1]], [0, 0], [1, 0], [1, (top - g) / 8], [0, (top - g) / 8]); }
+            for (let i = 0; i < 4; i++) { const p0 = cr[i], p1 = cr[(i + 1) % 4]; colliders?.addSegment(p0[0], p0[1], p1[0], p1[1], 'wall', undefined, top); conc.quad([p1[0], g, p1[1]], [p0[0], g, p0[1]], [p0[0], top, p0[1]], [p1[0], top, p1[1]], [0, 0], [1, 0], [1, (top - g) / 8], [0, (top - g) / 8]); }
           }
         }
       }

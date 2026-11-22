@@ -1273,7 +1273,12 @@ function overpasses(roads, terrain) {
       return first ? out.reverse() : out;
     };
     const a = ext(P[0], true), b = ext(P[P.length - 1], false);
-    r.deckP = [...a, ...P, ...b]; r.ramped = true; // r.p no cambia: el grafo de carreteras sigue unido por sus extremos
+    r.deckP = [...a, ...P, ...b];
+    // si la carretera que llega es corta (acaba en un cruce enseguida), la rampa se hace más empinada para llegar al suelo
+    // en vez de dejar un escalón de varios metros al principio del puente
+    const fit = (E) => { const av = Math.min(...clr.map(c => Math.hypot(c[0] - E[0], c[1] - E[1]) - c[3])); return av > 1 ? (top - terrain.ground(E[0], E[1]) - 0.2) / av : 0; };
+    const sl = Math.min(0.25, Math.max(RAMP, fit(r.deckP[0]), fit(r.deckP[r.deckP.length - 1])));
+    if (sl > RAMP) r.clr = clr.map(([x, z, H, w]) => [x, z, H, w, sl]); r.ramped = true; // r.p no cambia: el grafo de carreteras sigue unido por sus extremos
   });
 }
 export function buildBridges(roads, terrain, tex, colliders) {
@@ -1303,6 +1308,15 @@ export function buildBridges(roads, terrain, tex, colliders) {
       const m = sideNormal(o.D, j); if (Math.abs(n[0] * m[0] + n[1] * m[1]) < 0.85) continue; bd = gap; best = { bj, j, q, gap };
     }
     return best;
+  };
+  // borde que cae encima del tablero de otro puente a la misma altura (un ramal pegado a la calzada, que arrancan juntos):
+  // ahí no va ni pretil ni talud, los dos tableros forman uno solo más ancho
+  const inside = (bi, x, z, y) => {
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [bj, j] of hash.get(hk(x + a * HC, z + b * HC)) || []) {
+      if (bj === bi) continue; const o = BR[bj];
+      for (const k of [j - 1, j]) if (k >= 0 && k + 1 < o.D.length && segDist(x, z, o.D[k], o.D[k + 1]) < o.hw - 0.3 && Math.abs(o.Y[j] - y) < 1.5) return true;
+    }
+    return false;
   };
   for (let bi = 0; bi < BR.length; bi++) {
     const { r, D, Y, hw } = BR[bi], WB = r.ramped ? cwall : wall;
@@ -1335,6 +1349,7 @@ export function buildBridges(roads, terrain, tex, colliders) {
       const a = D[i], b = D[i + 1], na = sideNormal(D, i), nb = sideNormal(D, i + 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       for (const side of [1, -1]) {
         const o = side * hw, A = [a[0] + na[0] * o, a[1] + na[1] * o], B = [b[0] + nb[0] * o, b[1] + nb[1] * o];
+        if (inside(bi, A[0], A[1], Y[i]) && inside(bi, B[0], B[1], Y[i + 1])) continue;
         const ta = twin(bi, i, side), tb = twin(bi, i + 1, side);
         if (ta || tb) { // entre las dos calzadas: el hueco se cierra con un tablero al mismo nivel, sin muro
           const t1 = ta || tb, t2 = tb || ta;
@@ -1378,7 +1393,7 @@ export function buildBridges(roads, terrain, tex, colliders) {
         if (r.ramped) { // pila redonda de hormigón en el eje, como las de la autovía
           const R = 0.6, S = 10; for (let k = 0; k < S; k++) { const t0 = k / S * 6.2832, t1 = (k + 1) / S * 6.2832, p0 = [a[0] + Math.cos(t0) * R, a[1] + Math.sin(t0) * R], p1 = [a[0] + Math.cos(t1) * R, a[1] + Math.sin(t1) * R];
             WB.quad([p1[0], g0, p1[1]], [p0[0], g0, p0[1]], [p0[0], Y[i] - 0.9, p0[1]], [p1[0], Y[i] - 0.9, p1[1]], [k / S * 2, 0], [(k + 1) / S * 2, 0], [(k + 1) / S * 2, gap / 2], [k / S * 2, gap / 2]); }
-          if (colliders) colliders.addSegment(a[0] - ux * R, a[1] - uz * R, a[0] + ux * R, a[1] + uz * R, 'wall');
+          if (colliders) colliders.addSegment(a[0] - ux * R, a[1] - uz * R, a[0] + ux * R, a[1] + uz * R, 'wall', undefined, Y[i] - 0.9); // solo abajo: por el tablero de encima se pasa
         } else {
         const c = [[-w, -t], [w, -t], [w, t], [-w, t]].map(([s1, s2]) => [a[0] + na[0] * s1 + ux * s2, a[1] + na[1] * s1 + uz * s2]);
         for (let k = 0; k < 4; k++) { const p0 = c[k], p1 = c[(k + 1) % 4]; WB.quad([p1[0], g0, p1[1]], [p0[0], g0, p0[1]], [p0[0], Y[i] - 0.9, p0[1]], [p1[0], Y[i] - 0.9, p1[1]], [0, 0], [1, 0], [1, gap / 2], [0, gap / 2]); }
