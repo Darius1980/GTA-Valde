@@ -40,7 +40,8 @@ jobs:
           exclude: |
             **/.git*
             **/.git*/**
-            ranking_data.php
+            ranking_data*
+            partidas/**
             presencia_data.php
             reportes_data.php
             reportes/**

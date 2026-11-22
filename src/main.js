@@ -78,7 +78,8 @@ const progress = (f, msg) => { bar.style.width = `${Math.round(f * 100)}%`; if (
 async function load(map) {
   const base = import.meta.env.BASE_URL + 'world/' + map + '/';
   progress(0.05, 'Cargando mapa…');
-  const [data, hbuf, plano] = await Promise.all([fetch(base + 'world.json').then(r => r.json()), fetch(base + 'terrain.json').then(r => r.json()),
+  const pullP = Ranking.pull(); // con cuenta: la partida más nueva del servidor (por si se jugó en otro dispositivo)
+  const [, data, hbuf, plano] = await Promise.all([pullP, fetch(base + 'world.json').then(r => r.json()), fetch(base + 'terrain.json').then(r => r.json()),
     fetch(base + 'plano.json').then(r => r.ok ? r.json() : null).catch(() => null)]); // lo que Darío dibujó en el plano
   if (plano) applyPlano(data, plano);
   progress(0.3, 'Cargando ortofoto…');
@@ -328,7 +329,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   });
   race.onRecord = save; shops.onBuy = save;
   shops.onRepair = (c) => { if (c === driving) { c.mesh.add(headlight); } };
-  addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); ranking.push(true, true); } }); // con cuenta, la partida también al servidor
   let saveT = 10, lastHour = Math.floor(dayNight.hour), toll = null;
   race.onStart = (c) => { camState.yaw = c.heading + Math.PI; camState.pitch = 0.18; camera.position.set(c.pos.x - Math.sin(c.heading) * 7, c.pos.y + 3, c.pos.z - Math.cos(c.heading) * 7); };
   missions.busy = () => race.active || jobs.active || !!interiors.inside;

@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.25', fecha: '22/11/2026', cambios: [
+    '🔒 Cuentas con PIN: ponle un PIN a tu nombre (te lo pide al entrar, o en 🏆 Ranking) y tus puntos y tu partida quedan guardados en el servidor',
+    '🔑 En otro móvil u ordenador, o si se borra el navegador, entra con tu nombre y tu PIN y sigues donde lo dejaste',
+    'Arreglado: el ranking ya no pierde puntuaciones. Los puntos nunca bajan aunque un dispositivo tenga datos viejos, y el servidor guarda copias',
+  ] },
   { v: '1.24', fecha: '22/11/2026', cambios: [
     '🔭 Los teleobjetivos de la tienda de fotos ahora son de 10× y 20× (si ya tenías uno, se cambia por el nuevo)',
   ] },
