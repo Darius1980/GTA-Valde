@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.28', fecha: '22/11/2026', cambios: [
+    '▶ Si el móvil cierra el juego en segundo plano, al volver sigues donde estabas (y en tu coche) en vez de empezar de cero',
+    '🚕 Taxi con taxímetro: cobra por los kilómetros que llevas al pasajero, da un extra si llegas rápido y cada golpe baja la carrera un 15 %',
+    '🧱 Ahora se pueden saltar las tapias bajas y las rocas pequeñas: acércate y salta',
+    '🐞 Nueva categoría «Jugabilidad» al reportar un fallo',
+  ] },
   { v: '1.27', fecha: '22/11/2026', cambios: [
     'Arreglado: la 1.25 dejaba sin suelo ni texturas parte del pueblo y el campo de alrededor',
   ] },

@@ -324,10 +324,20 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   for (const [sel, k] of [['.yes', 'accept'], ['.no', 'reject']]) { const b = offerEl.querySelector(sel); const f = (e) => { e.preventDefault(); e.stopPropagation(); offerUI[k] = true; }; b.addEventListener('click', f); b.addEventListener('touchstart', f, { passive: false }); }
   const fade = document.getElementById('fade'), wxEl = document.getElementById('wx'), minimapEl = document.getElementById('minimap');
   wxEl.textContent = weather.info.icon;
-  const save = () => writeSave({
+  // dónde estaba el jugador: si el móvil cierra el juego en segundo plano (Android lo hace para liberar memoria), al volver
+  // se sigue en el mismo sitio y en el mismo coche en vez de empezar de cero
+  const saveResume = () => {
+    if (interiors.inside || window.__valdeFrozen || window.__valdeNoResume) return;
+    const o = driving || flying, p = o ? o.pos : player.pos, h = o ? o.heading : player.heading;
+    if (![p.x, p.z, h].every(Number.isFinite)) return;
+    const car = driving && !driving.racer && !driving.police ? { kind: driving.kind, color: driving.color, owned: !!driving.owned } : null;
+    try { localStorage.setItem('valde.resume', JSON.stringify({ t: Date.now(), x: +p.x.toFixed(1), z: +p.z.toFixed(1), h: +(h || 0).toFixed(2), car })); } catch (_) {}
+  };
+  const save = () => { saveResume(); return writeSave({
     money: missions.money, best: missions.best, hour: dayNight.hour, day: dayNight.day, weather: weather.kind, records: race.records,
     owned: cars.filter(c => c.owned).map(c => ({ kind: c.kind, color: c.color, x: +c.pos.x.toFixed(1), z: +c.pos.z.toFixed(1), h: +c.heading.toFixed(2), fuel: +c.fuel.toFixed(3), health: Math.round(c.health) })),
-  });
+ 
+  }); };
   race.onRecord = save; shops.onBuy = save;
   shops.onRepair = (c) => { if (c === driving) { c.mesh.add(headlight); } };
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); ranking.push(true, true); } }); // con cuenta, la partida también al servidor
@@ -358,6 +368,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     try { localStorage.setItem('valde.start', v.name); } catch (_) {}
   };
   const menu = document.getElementById('maps');
+  // vuelta tras cerrarse en segundo plano (o recargar) hace menos de 30 min: se sigue donde estaba
+  const resume = (() => { try { const r = JSON.parse(localStorage.getItem('valde.resume') || 'null'); return r && Date.now() - r.t < 30 * 60e3 && Number.isFinite(r.x) && Number.isFinite(r.z) && Math.max(Math.abs(r.x), Math.abs(r.z)) < 12000 ? r : null; } catch (_) { return null; } })();
   // ?ir=x,z[,rumbo]: empieza a pie en ese sitio (lo usan los enlaces «Ver en el juego» de los reportes de fallos)
   const ir = (new URLSearchParams(location.search).get('ir') || '').split(',').map(Number);
   if (ir.length >= 2 && ir.every(Number.isFinite) && Math.max(Math.abs(ir[0]), Math.abs(ir[1])) < 12000) {
@@ -367,6 +379,20 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     player.pos.y = terrain.height(x, z) + 0.5;
     camState.yaw = h + Math.PI; camera.position.copy(player.pos).add(new THREE.Vector3(-Math.sin(h) * 6, 3, -Math.cos(h) * 6));
     loading.classList.add('done');
+  } else if (resume) {
+    const { x, z, h = 0 } = resume;
+    player.pos.set(x, terrain.height(x, z), z); player.heading = h;
+    outer?.prime(player.pos, dayNight.far);
+    player.pos.y = terrain.height(x, z) + 0.5;
+    if (resume.car) {
+      let c = resume.car.owned ? cars.find(k => k.owned && k.kind === resume.car.kind && Math.hypot(k.pos.x - x, k.pos.z - z) < 8) : null;
+      if (!c) c = spawnVehicle(resume.car.kind || 'sedan', resume.car.color ?? palette[0], x, z, h);
+      driving = c; c.driver = true; c.ai = null; c.mesh.add(headlight); player.enterCar(c);
+      if (c.mesh.userData.rider) c.mesh.userData.rider.visible = true;
+    }
+    camState.yaw = h + Math.PI; camera.position.copy(player.pos).add(new THREE.Vector3(-Math.sin(h) * 6, 3, -Math.cos(h) * 6));
+    loading.classList.add('done');
+    setTimeout(() => toast('▶ Partida', 'Sigues donde lo dejaste'), 1500);
   } else if (region && region.villages.length > 1) {
     let last = null; try { last = localStorage.getItem('valde.start'); } catch (_) {}
     const home = region.villages.find(v => v.main), list = [...region.villages].sort((a, b) => (!!b.main - !!a.main) || (!!b.big - !!a.big) || a.name.localeCompare(b.name, 'es'));
@@ -851,7 +877,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (a === 'album') album.show();
     else if (a === 'binds') { bindsEl.classList.toggle('on'); drawBinds(); }
     else if (a === 'help') { setPause(false); document.getElementById('help').classList.add('show'); setTimeout(() => document.getElementById('help').classList.remove('show'), 9000); }
-    else if (a === 'restart') location.reload();
+    else if (a === 'restart') { window.__valdeNoResume = true; try { localStorage.removeItem('valde.resume'); } catch (_) {} location.reload(); } // reiniciar: al menú de salida
     else if (a === 'update') { // borra lo guardado y recarga desde la red
       toast('🔄 Actualizando', 'Descargando la última versión…'); refresh();
     }

@@ -152,8 +152,9 @@ export class Colliders {
   constructor(cell = 8) { this.cell = cell; this.map = new Map(); }
   key(i, j) { return i * 100003 + j; }
   // y0: si se da, el muro solo existe por encima de esa altura (pretil de un puente: por debajo se pasa)
-  addSegment(ax, az, bx, bz, kind = 'wall', y0) {
-    const seg = { ax, az, bx, bz, kind }; if (y0 !== undefined) seg.y0 = y0;
+  // top: altura de arriba de un muro bajo o una roca; por encima se pasa (saltando)
+  addSegment(ax, az, bx, bz, kind = 'wall', y0, top) {
+    const seg = { ax, az, bx, bz, kind }; if (y0 !== undefined) seg.y0 = y0; if (top !== undefined) seg.top = top;
     const c = this.cell;
     const i0 = Math.floor(Math.min(ax, bx) / c), i1 = Math.floor(Math.max(ax, bx) / c);
     const j0 = Math.floor(Math.min(az, bz) / c), j1 = Math.floor(Math.max(az, bz) / c);
@@ -239,6 +240,18 @@ export class Colliders {
     return best;
   }
   // Empuja un círculo fuera de los segmentos cercanos. Devuelve la normal acumulada (o null).
+  // lo más alto de los muros bajos y rocas que hay en un radio (para saltarlos); null si no hay ninguno
+  lowTop(x, z, r) {
+    const c = this.cell; let best = null;
+    for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) {
+      for (const s of this.map.get(this.key(i, j)) || []) {
+        if (s.top === undefined) continue;
+        const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1e-9)));
+        if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < r && (best === null || s.top > best)) best = s.top;
+      }
+    }
+    return best;
+  }
   resolve(pos, r) {
     const c = this.cell, seen = new Set(); let hit = null;
     for (let it = 0; it < 3; it++) {
@@ -249,6 +262,7 @@ export class Colliders {
         for (const s of list) {
           if (seen.has(s)) continue; seen.add(s);
           if (s.y0 !== undefined && pos.y < s.y0) continue; // por debajo del puente
+          if (s.top !== undefined && pos.y > s.top - 0.12) continue; // saltando por encima del muro bajo o la roca
           const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz || 1e-9;
           let t = ((pos.x - s.ax) * dx + (pos.z - s.az) * dz) / L; t = Math.max(0, Math.min(1, t));
           const qx = s.ax + dx * t, qz = s.az + dz * t; let nx = pos.x - qx, nz = pos.z - qz;
@@ -948,7 +962,7 @@ export function buildWalls(data, terrain, tex, colliders) {
         const e = i === 0 ? a : b, ye = i === 0 ? ya : yb, he = i === 0 ? ha : hb, E1 = [e[0] + n[0] * t, e[1] + n[1] * t], E2 = [e[0] - n[0] * t, e[1] - n[1] * t];
         gb.quad([E1[0], ye, E1[1]], [E2[0], ye, E2[1]], [E2[0], ye + he, E2[1]], [E1[0], ye + he, E1[1]], [0, 0], [0.17, 0], [0.17, he / 3], [0, he / 3]);
       }
-      colliders.addSegment(a[0], a[1], b[0], b[1], 'wall');
+      colliders.addSegment(a[0], a[1], b[0], b[1], 'wall', undefined, h <= 1.6 ? Math.max(ya + ha, yb + hb) : undefined); // las tapias bajas se saltan
       dist += L;
     }
   }
@@ -1499,7 +1513,8 @@ export function buildRocks(plano, terrain, tex, colliders) {
     sc.set(r * (0.9 + rnd() * 0.4), r * (0.7 + rnd() * 0.4), r * (0.9 + rnd() * 0.4));
     p.set(x, terrain.height(x, z) - r * 0.25, z); m.compose(p, q, sc); im.setMatrixAt(i, m);
     const k = 0.62 + rnd() * 0.22; col.setRGB(k, k, k * (0.97 + rnd() * 0.04)); im.setColorAt(i, col); // gris, cada bolo un poco distinto
-    const cr = r * 0.85; colliders.addSegment(x - cr, z, x + cr, z, 'wall'); colliders.addSegment(x, z - cr, x, z + cr, 'wall');
+    const cr = r * 0.85, top = r * 0.85 < 1.6 ? terrain.height(x, z) + r * 0.85 : undefined; // las rocas bajas se saltan
+    colliders.addSegment(x - cr, z, x + cr, z, 'wall', undefined, top); colliders.addSegment(x, z - cr, x, z + cr, 'wall', undefined, top);
   });
   group.add(im); return group;
 }

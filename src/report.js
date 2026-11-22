@@ -4,7 +4,7 @@
 import { VERSION } from './novedades.js';
 const REPORT_URL = 'https://valdesantamaria.com/gta-valde/reportes.php';
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const TIPOS = ['Carretera o puente', 'Edificio o terreno', 'Coche o tráfico', 'Personaje', 'Controles', 'Va lento o se cuelga', 'Misiones y carreras', 'Otro'];
+const TIPOS = ['Carretera o puente', 'Edificio o terreno', 'Coche o tráfico', 'Personaje', 'Controles', 'Jugabilidad', 'Va lento o se cuelga', 'Misiones y carreras', 'Otro'];
 
 export function origin() {
   if (window.Capacitor) return 'App de Android';

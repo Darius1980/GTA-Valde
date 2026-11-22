@@ -32,7 +32,11 @@ export class Player {
     for (const c of cars) c.pushOut(this.pos, 0.35);
 
     const gy = terrain.height(this.pos.x, this.pos.z, this.pos.y);
-    if (this.grounded && (input.wasPressed('Space', 'btn:jump'))) { this.vy = 4.8; this.grounded = false; }
+    if (this.grounded && (input.wasPressed('Space', 'btn:jump'))) {
+      // delante un muro bajo o una roca: salta lo justo para pasar por encima (hasta 1,6 m)
+      const ax = this.pos.x + Math.sin(this.heading) * 0.9, az = this.pos.z + Math.cos(this.heading) * 0.9, top = colliders.lowTop?.(ax, az, 0.8), up = top === null || top === undefined ? 0 : top - this.pos.y;
+      this.vy = up > 0.4 && up < 1.7 ? Math.sqrt(30 * (up + 0.35)) : 4.8; this.grounded = false;
+    }
     this.vy -= 15 * dt; this.pos.y += this.vy * dt;
     if (this.pos.y <= gy) { this.pos.y = gy; this.vy = 0; this.grounded = true; }
     else if (this.grounded && this.pos.y - gy < 0.4) this.pos.y = gy; // pegado a la pendiente al bajar

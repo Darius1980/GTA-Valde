@@ -69,7 +69,7 @@ export class Jobs {
     this.fare.position.set(p[0] + 1.6, this.world.terrain.height(p[0], p[1]), p[1]); this.fare.rotation.y = Math.random() * 6;
   }
   begin(d, pos) {
-    this.job = d; this.state = 'go'; this.earned = 0; this.hits = 0;
+    this.job = d; this.state = 'go'; this.earned = 0; this.hits = 0; this.km = 0; this._lp = null; this.time0 = 0;
     if (d.id === 'leche') {
       this.left = 1; this.toast('🥛 La leche de la granja', 'Lleva las cántaras a la cooperativa de la plaza sin darte golpes');
       this.setDrop(this.dairy, pos, 3.5);
@@ -149,9 +149,11 @@ export class Jobs {
       return;
     }
     const d = this.job; this.time -= dt;
+    if (!this.time0) this.time0 = this.time + dt;
+    if (d.id === 'taxi' && driving) { if (this._lp) this.km += Math.min(50, Math.hypot(pos.x - this._lp[0], pos.z - this._lp[1])) / 1000; this._lp = [pos.x, pos.z]; }
     if (d.needsCar && driving) { // golpes con la carga
       if (this._h0 === undefined) this._h0 = driving.health;
-      if (driving.health < this._h0 - 2) { this.hits++; this._h0 = driving.health; if (d.id === 'leche') this.toast('🥛 ¡Cuidado!', 'Se ha derramado algo de leche: -10 €'); if (d.id === 'taxi') this.toast('🚕 ¡Ay!', 'Al pasajero no le ha gustado el golpe'); if (d.id === 'neg') this.toast('📦 ¡Cuidado!', 'Se ha roto algo del pedido: -5 €'); }
+      if (driving.health < this._h0 - 2) { this.hits++; this._h0 = driving.health; if (d.id === 'leche') this.toast('🥛 ¡Cuidado!', 'Se ha derramado algo de leche: -10 €'); if (d.id === 'taxi') this.toast('🚕 ¡Ay!', 'Al pasajero no le ha gustado el golpe: la carrera baja un 15 %'); if (d.id === 'neg') this.toast('📦 ¡Cuidado!', 'Se ha roto algo del pedido: -5 €'); }
     }
     // fuera del coche del trabajo: 20 s para volver a subir antes de que se cancele
     if (d.needsCar && driving && !this.jobCar) this.jobCar = driving;
@@ -167,8 +169,8 @@ export class Jobs {
       if (d.id === 'leche') pay = Math.max(15, 70 + Math.round(Math.max(0, this.time)) - this.hits * 10);
       else if (d.id === 'correo') pay = 12 + Math.max(0, Math.round(this.time / 2));
       else if (d.id === 'neg') pay = Math.round(18 + Math.min(this.fareDist, 1500) * 0.05 + Math.max(0, this.fareDist - 1500) * 0.025 + Math.max(0, this.time) * 0.5 - this.hits * 5);
-      else pay = Math.round(15 + Math.min(this.fareDist, 1500) * 0.06 + Math.max(0, this.fareDist - 1500) * 0.03 + Math.max(0, this.time) * 0.6 - this.hits * 5);
-      pay = Math.max(5, pay); this.wallet.money += pay; this.earned += pay; this.left--; this.sound?.('ok');
+      else pay = this.taxiFare(true);
+      pay = Math.max(d.id === 'taxi' ? 2 : 5, pay); this.wallet.money += pay; this.earned += pay; this.left--; this.sound?.('ok');
       if (this.left > 0) { this.toast(`+${pay} €`, `Quedan ${this.left} cartas`); this.nextLetter(pos); }
       else {
         if (d.id === 'taxi') { const [x, z] = this.dropM.userData.at; this.fare.position.set(x + 1.5, this.world.terrain.height(x, z), z); this.fare.visible = true; this.fareWalk = 5; }
@@ -183,8 +185,17 @@ export class Jobs {
     }
     const left = this.destName ? ` a ${this.destName} · ${(Math.hypot(this.dropM.userData.at[0] - pos.x, this.dropM.userData.at[1] - pos.z) / 1000).toFixed(1)} km` : '';
     const label = d.id === 'correo' ? `✉️ Carta ${5 - this.left}/4` : `${d.icon} ${d.id === 'taxi' ? 'Lleva al pasajero' + left : d.id === 'neg' ? 'Lleva el pedido' + left : 'A la cooperativa'}`;
-    const txt = `${label} · <b class="${this.time < 10 ? 'late' : ''}">${Math.max(0, Math.ceil(this.time))} s</b>` + (this.away ? ` · <b class="late">🚗 vuelve: ${Math.ceil(20 - this.away)} s</b>` : '');
+    const txt = `${label}${d.id === 'taxi' ? ` · 🧾 <b>${this.taxiFare(false).toFixed(2).replace('.', ',')} €</b>` : ''} · <b class="${this.time < 10 ? 'late' : ''}">${Math.max(0, Math.ceil(this.time))} s</b>` + (this.away ? ` · <b class="late">🚗 vuelve: ${Math.ceil(20 - this.away)} s</b>` : '');
     if (this.ui.mission.innerHTML !== txt) this.ui.mission.innerHTML = txt;
+  }
+  // taxímetro: bajada de bandera + kilómetros recorridos con el pasajero (como mucho 1,4 veces el camino, para no dar vueltas),
+  // un extra por rapidez al llegar (hasta +40 % según el tiempo que sobre) y cada golpe baja la carrera un 15 %
+  taxiFare(final) {
+    const km = Math.min(this.km, Math.max(0.3, (this.fareDist || 0) * 1.4 / 1000));
+    let f = 3.5 + 2.2 * km;
+    if (final) f *= 1 + 0.4 * Math.max(0, Math.min(1, this.time / Math.max(1, this.time0)));
+    f *= Math.pow(0.85, this.hits);
+    return final ? Math.round(f) : f;
   }
   // el pasajero se va andando tras bajarse
   tick(dt) {
