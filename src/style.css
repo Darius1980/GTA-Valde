@@ -271,3 +271,10 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 .shopbox button:disabled { background: #555; color: #bbb; cursor: default; }
 .shopbox .rl { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
 .shopbox .rl span { background: #ffffff14; padding: 2px 6px; border-radius: 6px; }
+
+/* botón de acción solo cuando sirve; a pie se corre con el joystick hasta el borde; con el dron ▲ / ▼ para subir y bajar */
+#btns .btn.off { display: none; }
+#btns .btn.dr { display: none; }
+body.touch:not(.driving) #btns [data-btn="run"] { display: none; }
+body.drone #btns [data-btn="jump"] { display: none; }
+body.drone #btns .btn.dr { display: flex; }

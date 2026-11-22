@@ -2,6 +2,13 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.30', fecha: '22/11/2026', cambios: [
+    '🛰️ Dron de largo alcance en Foto Ciervo (Villardeciervos): 2 horas de batería, hasta 5 km de ti, más rápido y más alto',
+    '🛸 El dron sube y baja con los botones ▲ y ▼ en el móvil (en el ordenador, Espacio / Mayús o Re Pág / Av Pág)',
+    'El botón 🚪 solo sale cuando puedes subir o bajar de un vehículo; en las tiendas y para comprar coches sale 🛒 y en el bar 🍺',
+    'A pie en el móvil ya no sale el botón 🏃: se corre llevando el joystick hasta el borde',
+    'Arreglado: dentro de las tiendas y bares el nombre del pueblo de arriba era el de otro pueblo (en Foto Ciervo decía Villar de Farfón)',
+  ] },
   { v: '1.29', fecha: '22/11/2026', cambios: [
     'Arreglado: el choque contra un muro invisible al pasar por encima de algunos puentes (las pilas de debajo frenaban el coche en el tablero)',
     'Arreglado: el paso elevado de la autovía junto a Rionegro del Puente, donde el ramal y la carretera salen juntos, ya no tiene pretiles cruzados en medio de la calzada ni un escalón al subir la rampa desde el norte',

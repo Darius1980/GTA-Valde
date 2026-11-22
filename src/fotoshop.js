@@ -9,6 +9,7 @@ const ITEMS = [
   { id: 'z20', icon: '🔭', name: 'Teleobjetivo 20×', desc: 'Hasta 20 aumentos, para los animales más desconfiados', price: 400, has: g => g.zoom >= 20, buy: g => { g.zoom = 20; }, needs: g => g.zoom >= 10 },
   { id: 'flash', icon: '⚡', name: 'Flash', desc: 'De noche ilumina lo que tengas a menos de 25 m (tecla F o ⚡)', price: 80, has: g => g.flash, buy: g => { g.flash = true; } },
   { id: 'drone', icon: '🛸', name: 'Dron', desc: 'Vuela hasta 300 m de ti con la cámara: fotos desde el aire sin que los animales te vean (tecla B o 🛸)', price: 600, has: g => g.drone, buy: g => { g.drone = true; document.getElementById('droneb')?.style.removeProperty('display'); } },
+  { id: 'dronexl', icon: '🛰️', name: 'Dron de largo alcance', desc: 'Vuela hasta 5 km de ti durante 2 horas, más rápido y más alto: para recorrer la comarca desde el aire (tecla B o 🛸)', price: 2500, has: g => g.droneXL, buy: g => { g.drone = g.droneXL = true; document.getElementById('droneb')?.style.removeProperty('display'); } },
   { id: 'nv', icon: '🌙', name: 'Visor nocturno', desc: 'Ves en la oscuridad a cualquier distancia y marca los animales cercanos (tecla V o 🌙)', price: 350, has: g => g.nv, buy: g => { g.nv = true; } },
 ];
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19,7 +20,7 @@ export class FotoShop {
   constructor({ album, money, toast, sound }) {
     Object.assign(this, { album, money, toast, sound });
     let g = null; try { g = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) {}
-    this.gear = Object.assign({ zoom: 2, nv: false, flash: false, drone: false }, g && typeof g === 'object' ? g : {});
+    this.gear = Object.assign({ zoom: 2, nv: false, flash: false, drone: false, droneXL: false }, g && typeof g === 'object' ? g : {});
     if ((this.gear.zv || 1) < 2) { this.gear.zoom = this.gear.zoom >= 10 ? 20 : this.gear.zoom >= 5 ? 10 : this.gear.zoom; this.gear.zv = 2; this.save(); } // antes eran de 5× y 10×
     if (this.gear.drone) document.getElementById('droneb')?.style.removeProperty('display');
   }

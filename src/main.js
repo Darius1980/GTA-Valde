@@ -190,6 +190,7 @@ function waitForMap() {
     res(b.dataset.map);
   }));
 }
+const actBtn = document.querySelector('#btns [data-btn=action]');
 const hud = { mode: document.getElementById('mode'), speed: document.getElementById('speed'), hint: document.getElementById('hint'), place: document.getElementById('place') };
 
 waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, trees, oFull, lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, airfields, molinos, plano, rail }) => {
@@ -302,7 +303,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (drone.active) { drone.land('Recogido'); return; }
     if (!fotoShop.gear.drone) { toast('🛸 Dron', 'No tienes dron. Se compra en la tienda de fotos de Villardeciervos'); return; }
     if (driving || flying || interiors.inside) { toast('🛸 Dron', driving || flying ? 'Bájate del vehículo para sacar el dron' : 'Sal a la calle para sacar el dron'); return; }
-    drone.launch(player);
+    drone.setXL(fotoShop.gear.droneXL); drone.launch(player);
   };
   { const db = document.getElementById('droneb'); if (db) { db.addEventListener('click', droneToggle); db.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); droneToggle(); }, { passive: false }); } }
   photo.gear = fotoShop.gear; album.ctx = () => ({ dark: dayNight.n, nv: photo.nv, flash: photo.flashOn && photo.gear.flash });
@@ -489,7 +490,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (drone.active) {
       player.update(dt, photo.still, camState.yaw); if (photo.active) photo.pose(player, camState);
       const k = input.keys, b = input.buttons, pd = input.pad, ax = photo.active ? photo.walk(input).axes() : input.axes();
-      const up = photo.active ? 0 : (k.has('Space') || b.jump || pd?.brake ? 1 : 0) - (k.has('ShiftLeft') || k.has('ShiftRight') || b.run || pd?.run ? 1 : 0);
+      const up = photo.active ? 0 : (k.has('Space') || k.has('PageUp') || b.jump || b.dup || pd?.brake ? 1 : 0) - (k.has('ShiftLeft') || k.has('ShiftRight') || k.has('PageDown') || b.run || b.ddown || pd?.run ? 1 : 0);
       drone.update(dt, photo.active ? { x: ax.x * 2, y: ax.y * 2 } : ax, up, camState.yaw);
     }
     else { player.update(dt, photo.active ? photo.walk(input) : input, camState.yaw); if (photo.active) photo.pose(player, camState); }
@@ -590,8 +591,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       // en el agua el coche se hunde y frena
       if (driving && (frameNo & 3) === 0) { const wy = outer.waterAt(p.x, p.z); if (wy != null && p.y < wy + 0.3) { driving.speed *= 0.7; if (Math.abs(driving.speed) < 0.5 && (frameNo & 127) === 0) toast('¡Al agua!', 'Los coches no flotan: sal marcha atrás'); } }
       if ((frameNo & 31) === 0) { // el pueblo más cercano; fuera del casco, con la distancia
-        const v = region?.villageAt(target.x, target.z, Infinity), d = v ? Math.hypot(v.c[0] - target.x, v.c[1] - target.z) : 0;
-        const nm = !v ? (outer.placeName(target.x, target.z) || data.title) : d < 650 ? v.name : `${v.name} · ${(d / 1000).toFixed(1).replace('.', ',')} km`;
+        // dentro de un bar o tienda el cuarto está en otro sitio del mapa: cuenta el pueblo de la puerta
+        const dr = interiors.inside?.door, tx = dr ? dr[0] : target.x, tz = dr ? dr[1] : target.z;
+        const v = region?.villageAt(tx, tz, Infinity), d = v ? Math.hypot(v.c[0] - tx, v.c[1] - tz) : 0;
+        const nm = !v ? (outer.placeName(tx, tz) || data.title) : d < 650 ? v.name : `${v.name} · ${(d / 1000).toFixed(1).replace('.', ',')} km`;
         if (placeEl.textContent !== nm) placeEl.textContent = nm;
       }
     }
@@ -725,7 +728,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       || (flying ? (flying.onGround ? (flying.canExit ? (input.touch ? 'Pulsa 🚪 para bajar · ▲ da gas para despegar' : input.pad ? 'Gatillo derecho: gas para despegar' : 'E para bajar · Shift da gas para despegar') : 'Rodando…') : '') : '')
       || (!driving && nearPlane() ? (input.touch ? 'Pulsa 🚪 para subir a la avioneta' : 'E para subir a la avioneta') : '')
       || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
+    // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
+    const act = flying ? (flying.onGround && flying.canExit ? '🚪' : '') : driving ? '🚪'
+      : interiors.hint ? (interiors.inside?.kind === 'bar' ? '🍺' : '🛒') : shopHint?.startsWith('Comprar') ? '🛒' : near || nearPlane() ? '🚪' : '';
+    if (actBtn && actBtn.dataset.ic !== act) { actBtn.dataset.ic = act; actBtn.textContent = act; actBtn.classList.toggle('off', !act); }
     document.body.classList.toggle('driving', !!driving || !!flying);
+    document.body.classList.toggle('drone', drone.active);
     input.driving = !!driving;
     input.endFrame();
     if (photo.view) renderer.toneMappingExposure *= photo.expMul;
