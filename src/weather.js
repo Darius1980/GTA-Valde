@@ -13,6 +13,7 @@ const ORDER = ['clear', 'cloudy', 'fog', 'rain', 'snow'];
 
 // suelo mojado y nevado en cualquier material: se inyecta en el shader
 export function weatherize(mat, U) {
+  if (mat.userData.weather) return; mat.userData.weather = true; // dos veces declaraba uWet dos veces y el sombreador no compilaba (suelo invisible)
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);

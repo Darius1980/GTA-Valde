@@ -2,8 +2,8 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
-  { v: '1.26', fecha: '22/11/2026', cambios: [
-    'Arreglado: en algunos móviles la 1.25 dejaba el suelo de Val sin texturas',
+  { v: '1.27', fecha: '22/11/2026', cambios: [
+    'Arreglado: la 1.25 dejaba sin suelo ni texturas parte del pueblo y el campo de alrededor',
   ] },
   { v: '1.25', fecha: '22/11/2026', cambios: [
     '🔒 Cuentas con PIN: ponle un PIN a tu nombre (te lo pide al entrar, o en 🏆 Ranking) y tus puntos y tu partida quedan guardados en el servidor',
