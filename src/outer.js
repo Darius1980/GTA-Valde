@@ -27,8 +27,6 @@ export class Outer {
     this.lc = this.mid?.lc ? { full: this.mid.lc.tex, fullB: this.mid.bounds, center: { value: null }, centerB: { value: new THREE.Vector4(9e5, 9e5, 9e5 + 1, 9e5 + 1) } } : null;
     const mat = terrainMaterial(ortho, ortho, data.ortho.bounds, [9e5, 9e5, 9e5 + 1, 9e5 + 1], tex, null, null, this.mid, this.lc);
     this.terrainMat = mat; this.surfaces.push(mat);
-    // el borde del mapa del pueblo usa estas mismas fotos (ver terrainMaterial)
-    const far = mainMat?.userData.far; if (far) { far.tO.value = ortho; far.oB.value.set(...data.ortho.bounds); if (this.mid) { far.tM.value = this.mid.tex.value; far.mB.value = this.mid.bounds.value; } }
     this.chunks = [];
     const H = (i, j) => h[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
     for (let cj = 0; cj < n - 1; cj += C) for (let ci = 0; ci < n - 1; ci += C) {

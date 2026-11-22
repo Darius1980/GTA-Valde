@@ -1054,14 +1054,10 @@ export function buildTerrain(meta, terrain, orthoFull, orthoCenter, tex, mask = 
 export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null, paint = null, mid = null, lc = null) {
   const mat = new THREE.MeshStandardMaterial({ map: orthoFull, roughness: 1 });
   mat.userData.tV = { value: null }; mat.userData.vB = { value: new THREE.Vector4(9e5, 9e5, 9e5 + 1, 9e5 + 1) }; // foto fina de otro pueblo (la pone Outer)
-  // la malla del pueblo llega unos metros más allá de su foto: ahí se usan las fotos de la comarca (las pone Outer); antes la
-  // foto se estiraba en una franja de rayas por los cuatro lados del mapa del pueblo
-  const far = mid ? null : (mat.userData.far = { tO: { value: null }, oB: { value: new THREE.Vector4(9e5, 9e5, 9e5 + 1, 9e5 + 1) }, tM: { value: null }, mB: { value: new THREE.Vector4(9e5, 9e5, 9e5 + 1, 9e5 + 1) } });
   mat.onBeforeCompile = (sh) => { mat.userData.sh = sh;
     sh.uniforms.tCenter = mat.userData.tC || (mat.userData.tC = { value: orthoCenter }); sh.uniforms.tDetail = { value: tex.detail };
     sh.uniforms.tMask = { value: mask?.tex || null }; sh.uniforms.maskB = { value: mask?.bounds || new THREE.Vector4(0, 0, 1, 1) }; sh.uniforms.tAsph = { value: tex.asphalt }; sh.uniforms.tConc = { value: tex.concrete }; sh.uniforms.tDirt = { value: tex.dirt }; sh.uniforms.tGrass = { value: tex.grass }; sh.uniforms.tGravel = { value: tex.gravel }; sh.uniforms.tPaint = { value: paint?.tex || null }; sh.uniforms.paintB = { value: paint?.bounds || new THREE.Vector4(0, 0, 1, 1) };
     if (mid) { sh.uniforms.tMid = mid.tex; sh.uniforms.midB = mid.bounds; }
-    if (far) { sh.uniforms.tFarO = far.tO; sh.uniforms.farOB = far.oB; sh.uniforms.tFarM = far.tM; sh.uniforms.farMB = far.mB; }
     if (lc) { // mapa de suelo: el grande y el de detalle, cada uno con sus límites (en la comarca cambian al moverse)
       sh.uniforms.tLcF = lc.full.isTexture ? { value: lc.full } : lc.full; sh.uniforms.tLcC = lc.center.isTexture ? { value: lc.center } : lc.center;
       sh.uniforms.lcFB = lc.fullB || { value: new THREE.Vector4(...fb) }; sh.uniforms.lcCB = lc.centerB || { value: new THREE.Vector4(...cb) }; sh.uniforms.tMonte = { value: tex.monte }; sh.uniforms.tBosque = { value: tex.bosque }; }
@@ -1070,17 +1066,13 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWPos; uniform sampler2D tCenter; uniform sampler2D tDetail; uniform vec4 fullB; uniform vec4 centerB; uniform sampler2D tVil; uniform vec4 vilB;${far ? ' uniform sampler2D tFarO; uniform vec4 farOB; uniform sampler2D tFarM; uniform vec4 farMB;' : ''}
+      varying vec3 vWPos; uniform sampler2D tCenter; uniform sampler2D tDetail; uniform vec4 fullB; uniform vec4 centerB; uniform sampler2D tVil; uniform vec4 vilB;
       uniform sampler2D tMask; uniform sampler2D tAsph; uniform sampler2D tConc; uniform sampler2D tDirt; uniform vec4 maskB; uniform sampler2D tGrass; uniform sampler2D tGravel; uniform sampler2D tPaint; uniform vec4 paintB;${lc ? ' uniform sampler2D tLcF; uniform sampler2D tLcC; uniform vec4 lcFB; uniform vec4 lcCB; uniform sampler2D tMonte; uniform sampler2D tBosque;' : ''}${mid ? ' uniform sampler2D tMid; uniform vec4 midB;' : ''}`)
       .replace('#include <map_fragment>', `
       vec2 uvF = vec2((vWPos.x - fullB.x) / (fullB.z - fullB.x), (vWPos.z - fullB.y) / (fullB.w - fullB.y));
-      vec4 col = texture2D(map, uvF);
-      ${far ? `if (uvF.x < 0.0 || uvF.x > 1.0 || uvF.y < 0.0 || uvF.y > 1.0) { // fuera de la foto del pueblo: la de la comarca
-        vec2 uvO = vec2((vWPos.x - farOB.x) / (farOB.z - farOB.x), (vWPos.z - farOB.y) / (farOB.w - farOB.y));
-        if (uvO.x > 0.0 && uvO.x < 1.0 && uvO.y > 0.0 && uvO.y < 1.0) col = texture2D(tFarO, uvO);
-        vec2 uvQ = vec2((vWPos.x - farMB.x) / (farMB.z - farMB.x), (vWPos.z - farMB.y) / (farMB.w - farMB.y));
-        if (uvQ.x > 0.0 && uvQ.x < 1.0 && uvQ.y > 0.0 && uvQ.y < 1.0) { vec4 mq = texture2D(tFarM, uvQ); col.rgb = mix(col.rgb, mq.rgb, mq.a); }
-      }` : ''}
+      // la malla del pueblo llega unos metros más allá de su foto: ahí la foto se refleja en espejo en vez de estirarse en rayas
+      // (sin texturas nuevas: en el móvil el sombreador ya va al límite de texturas y con una más el suelo no se dibujaba)
+      vec4 col = texture2D(map, 1.0 - abs(1.0 - abs(uvF)));
       ${mid ? `vec2 uvMd = vec2((vWPos.x - midB.x) / (midB.z - midB.x), (vWPos.z - midB.y) / (midB.w - midB.y));
       if (uvMd.x > 0.0 && uvMd.x < 1.0 && uvMd.y > 0.0 && uvMd.y < 1.0) { // ortofoto media (2 m/px) alrededor del jugador
         vec4 mc = texture2D(tMid, uvMd); vec2 em = min(uvMd, 1.0 - uvMd);
@@ -1131,7 +1123,7 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
       }` : ''}
       diffuseColor *= col;`);
   };
-  mat.customProgramCacheKey = () => 'terrain' + (mask ? 'm' : '') + (paint ? 'p' : '') + (mid ? 'd' : 'f') + (lc ? 'l' : '');
+  mat.customProgramCacheKey = () => 'terrain' + (mask ? 'm' : '') + (paint ? 'p' : '') + (mid ? 'd' : '') + (lc ? 'l' : '');
   return mat;
 }
 
