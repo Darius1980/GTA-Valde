@@ -278,3 +278,12 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 body.touch:not(.driving) #btns [data-btn="run"] { display: none; }
 body.drone #btns [data-btn="jump"] { display: none; }
 body.drone #btns .btn.dr { display: flex; }
+
+/* viaje en taxi a otro pueblo */
+#tripov { position: fixed; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; background: rgba(8,12,18,.92); opacity: 0; padding: 16px; }
+#tripov .tb { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #fff; font: 600 15px system-ui; width: min(380px, 100%); }
+#tripov .tb > b { font: 900 24px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: 1px; text-align: center; }
+#tripov canvas { width: min(360px, 80vw, 55vh); height: auto; aspect-ratio: 1; border-radius: 14px; }
+#tripov .tm { display: flex; gap: 18px; font-size: 18px; }
+#tripov .fare { color: #47d16c; }
+#tripov button { border: 0; border-radius: 10px; padding: 10px 18px; font: 700 15px system-ui; background: #ffffff26; color: #fff; cursor: pointer; }

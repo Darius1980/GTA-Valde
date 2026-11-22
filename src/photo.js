@@ -175,7 +175,8 @@ export class PhotoMode {
     const roll = (k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') ? 1 : 0);
     if (roll) { this.roll = Math.max(-0.6, Math.min(0.6, this.roll + roll * dt * 0.5)); this.ui(); }
     const p = input.pad; if (p) {
-      const z = (p.rt || 0) - (p.lt || 0); if (Math.abs(z) > 0.05) this.setZoom(this.zoom * Math.exp(z * dt * 1.6));
+      // con el dron los gatillos lo suben y bajan: el zoom va en los botones superiores (RB acerca, LB aleja)
+      const z = (this.droneMode ? 0 : (p.rt || 0) - (p.lt || 0)) + (p.rb ? 1 : 0) - (p.lb ? 1 : 0); if (Math.abs(z) > 0.05) this.setZoom(this.zoom * Math.exp(z * dt * 1.6));
     }
     if (input.wasPressed('pad:left')) this.act('rl'); if (input.wasPressed('pad:right')) this.act('rr');
     const zk = (k.has('Equal') || k.has('NumpadAdd') ? 1 : 0) - (k.has('Minus') || k.has('NumpadSubtract') ? 1 : 0); if (zk) this.setZoom(this.zoom * Math.exp(zk * dt * 1.6));

@@ -4,6 +4,7 @@
 // llega a 5 km, vuela 2 horas, va más rápido y sube más.
 import * as THREE from 'three';
 
+const IDLE = 600; // segundos en espera antes de volver solo
 const SPECS = { base: { range: 300, bat: 240, speed: 11, vspeed: 4, ceil: 120, warn: 30, charge: 2 }, xl: { range: 5000, bat: 7200, speed: 22, vspeed: 8, ceil: 400, warn: 300, charge: 24 } };
 
 export class Drone {
@@ -27,10 +28,29 @@ export class Drone {
   setXL(xl) { const s = xl ? SPECS.xl : SPECS.base; if (s !== this.spec) { this.bat = this.bat / this.spec.bat * s.bat; this.spec = s; } }
   launch(player) {
     const h = player.heading; this.pos.set(player.pos.x + Math.sin(h) * 1.5, player.pos.y + 1.2, player.pos.z + Math.cos(h) * 1.5);
-    this.home = player.pos.clone(); this.heading = h; this.vel.set(0, 0, 0); this.bat = Math.max(this.bat, 20); this.active = true; this.mesh.visible = true;
+    this.home = player.pos.clone(); this.who = player.pos; this.far = false; this.heading = h; this.vel.set(0, 0, 0); this.bat = Math.max(this.bat, 20); this.active = true; this.mesh.visible = true;
     this.toast('🛸 Dron en el aire', `Joystick o WASD para moverlo, ▲ / ▼ (Espacio / Mayús) para subir y bajar. Alcance ${this.spec.range >= 1000 ? this.spec.range / 1000 + ' km' : this.spec.range + ' m'}. B o 🛸 para recogerlo`);
   }
-  land(msg) { this.active = false; this.mesh.visible = false; if (msg) this.toast('🛸 Dron', msg); }
+  land(msg) { this.active = this.parked = this.homing = false; this.mesh.visible = false; if (msg) this.toast('🛸 Dron', msg); }
+  // volver a manejar a la persona: el dron se queda quieto en el aire donde está (1.31)
+  park() { this.active = false; this.parked = true; this.idleT = 0; this.homing = false; this.vel.set(0, 0, 0);
+    this.toast('🛸 Dron en espera', 'Se queda en el aire. B o 🛸 para volver a manejarlo; si no lo atiendes en 10 minutos vuelve solo contigo'); }
+  resume(player) { this.active = true; this.parked = this.homing = false; this.home = player.pos.clone(); this.toast('🛸 Dron', 'Vuelves a manejar el dron'); }
+  // mientras está en espera: gasta batería y, a los 10 minutos o con poca batería, vuelve solo hasta el jugador
+  idle(dt, to) {
+    if (!this.parked) { this.update(dt); return; }
+    this.bat -= dt; this.idleT += dt;
+    if (!this.homing && (this.idleT > IDLE || this.bat < Math.min(this.spec.warn, 60))) { this.homing = true; this.toast('🛸 Dron', this.bat < 60 ? 'Batería baja: vuelve contigo' : 'Llevaba 10 minutos esperando: vuelve contigo'); }
+    if (this.homing) {
+      const dx = to.x - this.pos.x, dz = to.z - this.pos.z, d = Math.hypot(dx, dz), v = Math.min(this.spec.speed * 1.5, d / Math.max(dt, 1e-3));
+      if (d < 2) { this.land('Ha vuelto contigo'); return; }
+      this.pos.x += dx / d * v * dt; this.pos.z += dz / d * v * dt; this.heading = Math.atan2(dx, dz);
+      const gy = this.terrain.height(this.pos.x, this.pos.z), want = d > 40 ? gy + 30 : to.y + 1.6; // vuelve alto, por encima de las casas, y baja al llegar
+      this.pos.y += (Math.max(gy + 0.4, want) - this.pos.y) * Math.min(1, dt * 1.5);
+    } else if (this.bat <= 0) { this.land('Sin batería: ha vuelto contigo'); return; }
+    this.mesh.position.copy(this.pos); this.mesh.position.y += Math.sin(performance.now() / 600) * 0.05; this.mesh.rotation.set(this.homing ? 0.2 : 0, this.heading, 0, 'YXZ');
+    for (const r of this.rotors) r.rotation.y += dt * 60;
+  }
   // ax: {x, y} del joystick, up: -1..1, yaw: hacia donde mira la cámara
   update(dt, ax, up, yaw) {
     if (!this.active) { this.bat = Math.min(this.spec.bat, this.bat + dt * this.spec.charge); return; } // se recarga mientras está guardado
@@ -51,6 +71,7 @@ export class Drone {
     if (ok && ny - gy < 9 && this.colliders.raycast(this.pos.x, this.pos.z, nx, nz) < 1) ok = false;
     if (ok) { this.pos.x = nx; this.pos.z = nz; } else { this.vel.x = this.vel.z = 0; }
     ny = Math.max(gy, Math.min(gy + this.spec.ceil, ny)); this.pos.y = ny;
+    { const pd = Math.hypot(this.pos.x - (this.who?.x ?? this.home.x), this.pos.z - (this.who?.z ?? this.home.z)); if (pd > 12) this.far = true; else if (this.far && pd < 2.5 && ny - gy < 2.5) { this.land('Recogido: lo has traído de vuelta'); return 'back'; } }
     if (Math.hypot(this.vel.x, this.vel.z) > 0.5) this.heading = Math.atan2(this.vel.x, this.vel.z);
     this.mesh.position.copy(this.pos); this.mesh.rotation.set(THREE.MathUtils.clamp(this.vel.length() * 0.02, 0, 0.25), this.heading, 0, 'YXZ');
     for (const r of this.rotors) r.rotation.y += dt * 60;

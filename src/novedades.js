@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.31', fecha: '22/11/2026', cambios: [
+    '🚕 «Desplazarme a otro pueblo» (en la pausa) en vez de «Empezar en otro pueblo»: llamas a un taxi, te subes y te lleva al pueblo que elijas',
+    'El viaje se paga como una carrera de taxi: 3,50 € más 2,20 € por kilómetro de carretera. Durante el viaje ves la ruta y el taxímetro, y lo puedes saltar con «Saltar viaje»',
+    '🛸 Con B o 🛸 en pleno vuelo vuelves a manejar a la persona y el dron se queda quieto en el aire. Pulsa otra vez para seguir volándolo; si no lo atiendes en 10 minutos (o le queda poca batería) vuelve solo contigo. Para recogerlo antes, tráelo volando hasta ti',
+    '🎮 En el mando, el dron sube con el gatillo derecho y baja con el izquierdo; en modo foto con el dron, el zoom pasa a RB (acerca) y LB (aleja)',
+  ] },
   { v: '1.30', fecha: '22/11/2026', cambios: [
     '🛰️ Dron de largo alcance en Foto Ciervo (Villardeciervos): 2 horas de batería, hasta 5 km de ti, más rápido y más alto',
     '🛸 El dron sube y baja con los botones ▲ y ▼ en el móvil (en el ordenador, Espacio / Mayús o Re Pág / Av Pág)',
