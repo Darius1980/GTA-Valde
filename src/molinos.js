@@ -72,6 +72,31 @@ export class Molinos {
         for (let k = 0; k < 8; k++) colliders.addSegment(pts[k][0], pts[k][1], pts[(k + 1) % 8][0], pts[(k + 1) % 8][1], 'building');
         colliders.addArea?.(pts); }
     }
+    this.cartel(list, terrain, colliders);
+  }
+  // Cartel grande de protesta (lo pidió Darío) junto al molino más cercano a Val, mirando hacia el pueblo
+  cartel(list, terrain, colliders) {
+    const [mx, mz] = list.reduce((a, b) => Math.hypot(b[0], b[1]) < Math.hypot(a[0], a[1]) ? b : a);
+    const d = Math.hypot(mx, mz) || 1, ux = -mx / d, uz = -mz / d; // hacia Val
+    const x = mx + ux * 45, z = mz + uz * 45, W = 18, H = 9, LEG = 4;
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const g = cv.getContext('2d');
+    g.fillStyle = '#f4f1e8'; g.fillRect(0, 0, 1024, 512); g.strokeStyle = '#c0161b'; g.lineWidth = 22; g.strokeRect(11, 11, 1002, 490);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1b1b1b'; g.font = 'bold 54px system-ui, sans-serif';
+    g.fillText('Estos son los molinos que el', 512, 92); g.fillText('Ayto. de Otero quiere implantar.', 512, 160);
+    g.fillStyle = '#c0161b'; g.font = 'bold 84px system-ui, sans-serif'; g.fillText('¡¡¡NO AL PROYECTO', 512, 300); g.fillText('EÓLICO!!!', 512, 400);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const root = new THREE.Group(), y = Math.min(terrain.ground(x - 6, z), terrain.ground(x + 6, z), terrain.ground(x, z - 6), terrain.ground(x, z + 6));
+    root.position.set(x, y, z); root.rotation.y = Math.atan2(ux, uz);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+    face.position.set(0, LEG + 1 + H / 2, 0.16); root.add(face);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, H + 0.4, 0.3), new THREE.MeshStandardMaterial({ color: 0x6e7378, roughness: 0.7, metalness: 0.3 }));
+    back.position.set(0, LEG + 1 + H / 2, 0); back.castShadow = true; root.add(back);
+    const postM = new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: 0.6, metalness: 0.4 });
+    for (const px of [-W / 3, W / 3]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.5, LEG + 1 + H + 1, 0.5), postM); post.position.set(px, (LEG + H) / 2, -0.4); post.castShadow = true; root.add(post);
+      if (colliders) { const c = Math.cos(root.rotation.y), sn = Math.sin(root.rotation.y), wx = x + px * c, wz = z - px * sn, r = 0.4;
+        colliders.addSegment(wx - r, wz - r, wx + r, wz - r, 'building'); colliders.addSegment(wx + r, wz - r, wx + r, wz + r, 'building');
+        colliders.addSegment(wx + r, wz + r, wx - r, wz + r, 'building'); colliders.addSegment(wx - r, wz + r, wx - r, wz - r, 'building'); } }
+    this.group.add(root); this.sign = { x, z, y };
   }
   // giro de las palas (sentido horario visto de frente) y la baliza que parpadea de noche, todas a la vez
   update(dt, night = 0, camera = null) {

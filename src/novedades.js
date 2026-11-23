@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.37', fecha: '23/11/2026', cambios: [
+    'Cartel grande junto a los molinos: «Estos son los molinos que el Ayto. de Otero quiere implantar. ¡¡¡NO AL PROYECTO EÓLICO!!!»',
+  ] },
   { v: '1.36', fecha: '23/11/2026', cambios: [
     'Más detalles del plano: tapias, casas, arboledas, rocas y desniveles nuevos en Villanueva de Valrojo, Los Blancos, Valmuñón y la zona del Castillote',
   ] },
