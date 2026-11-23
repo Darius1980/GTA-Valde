@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.25', fecha: '23/11/2026', cambios: [
+    '12 tapias de piedra bajas nuevas en Villanueva de Valrojo, sacadas del plano',
+  ] },
   { v: '1.24', fecha: '22/11/2026', cambios: [
     '🔭 Los teleobjetivos de la tienda de fotos ahora son de 10× y 20× (si ya tenías uno, se cambia por el nuevo)',
   ] },
