@@ -112,6 +112,55 @@ export class Ranking {
     this.#save(); this.push(true);
   }
   setName(n) { this.s.name = n.trim().slice(0, 20); this.#save(); this.push(true); }
+  // cambia el nombre comprobando en el servidor que no es el de otra cuenta. Devuelve null si va bien,
+  // o { msg, taken } si no se puede (taken: es el nombre de una cuenta con PIN, que puede ser la suya)
+  async rename(n) {
+    n = n.trim().slice(0, 20);
+    if (this.srv && this.cred) {
+      try {
+        const ctl = new AbortController(); setTimeout(() => ctl.abort(), 7000);
+        const { ok, status, j } = await post(this.srv, { op: 'rename', id: this.cred.id, key: this.cred.key, name: n }, { signal: ctl.signal });
+        if (status === 409) return { msg: j.msg || 'Ese nombre es de otra cuenta', taken: true };
+        if (!ok && status !== 404 && status < 500) return { msg: j.error || 'No se ha podido cambiar el nombre' };
+      } catch (_) {} // sin conexión: se cambia aquí y se sube después
+    }
+    this.setName(n); return null;
+  }
+  // salir de la cuenta en este dispositivo: la partida y los puntos quedan en el servidor; aquí se empieza de cero
+  logout() {
+    this.frozen = true; window.__valdeFrozen = true;
+    for (const k of [KEY, 'valde.rid', 'valde.pinask', 'valde.resume', ...PARTIDA]) ls.set(k, null);
+    setTimeout(() => location.reload(), 600);
+  }
+  // ventana «Jugador» (menú de pausa): quién eres y cómo cambiarlo
+  player() {
+    document.getElementById('namebox')?.remove();
+    const box = document.createElement('div'); box.id = 'namebox';
+    const acc = this.cuenta, srv = !!this.srv;
+    box.innerHTML = `<form><b>👤 Jugador</b>
+      <span>Juegas como <b class="nm">${esc(this.s.name || '—')}</b>${acc ? ' 🔒' : ''}<br>${!srv ? 'Esta versión no tiene ranking compartido.' : acc ? 'Tienes cuenta con PIN: tus puntos y tu partida están guardados en el servidor.' : 'Sin PIN: tus puntos y tu partida solo están en este navegador.'}</span>
+      <button type="button" data-a="name">✏️ Cambiar nombre</button>
+      ${srv ? `<button type="button" data-a="login" class="alt">🔑 ${acc ? 'Entrar con otra cuenta' : 'Entrar con mi cuenta (nombre y PIN)'}</button>` : ''}
+      ${srv && !acc && this.s.name ? '<button type="button" data-a="pin" class="alt">🔒 Ponerle un PIN a este nombre</button>' : ''}
+      ${acc ? '<button type="button" data-a="out" class="alt">🚪 Salir de la cuenta en este dispositivo</button>' : ''}
+      <em class="err"></em>
+      <div class="nbl"><span></span><a href="#" data-a="x">Cerrar</a></div></form>`;
+    document.body.appendChild(box);
+    const err = box.querySelector('.err');
+    box.querySelector('form').addEventListener('submit', e => e.preventDefault());
+    box.addEventListener('click', async e => {
+      const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; e.preventDefault();
+      if (a === 'x') box.remove();
+      else if (a === 'name') { box.remove(); const old = this.s.name; await this.ask(true); if (this.s.name !== old) this.toast?.('Nombre cambiado', this.s.name); }
+      else if (a === 'login') { box.remove(); this.account('login'); }
+      else if (a === 'pin') { box.remove(); this.account('pin'); }
+      else if (a === 'out') {
+        const b = e.target.closest('button');
+        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '🚪 Pulsa otra vez para salir'; err.textContent = 'Tu partida sigue guardada en la cuenta: vuelves a ella entrando con tu nombre y PIN. Aquí empezarás como jugador nuevo.'; return; }
+        box.querySelector('form').innerHTML = '<b>🚪 Has salido</b><span>Volviendo a empezar…</span>'; this.logout();
+      }
+    });
+  }
 
   // cuenta: poner un PIN al jugador de este dispositivo
   async setPin(pin) {
@@ -139,7 +188,7 @@ export class Ranking {
   }
 
   // caja de cuenta: crear PIN o entrar con nombre y PIN
-  account(mode = this.cuenta ? 'login' : 'pin') {
+  account(mode = this.cuenta ? 'login' : 'pin', preName = null) {
     return new Promise(res => {
       document.getElementById('namebox')?.remove();
       const box = document.createElement('div'); box.id = 'namebox';
@@ -148,7 +197,7 @@ export class Ranking {
         box.innerHTML = `<form><b>${pinMode ? '🔒 Protege tus puntos' : '🔑 Entrar con tu cuenta'}</b>
           <span>${pinMode ? `Ponle un PIN a <b class="nm">${esc(this.s.name)}</b>. Así no pierdes el dinero, las carreras ni la partida aunque se borre el navegador, y puedes seguir en otro móvil u ordenador entrando con tu nombre y tu PIN.`
             : 'Pon el nombre y el PIN de tu cuenta. Este dispositivo seguirá la partida de la cuenta, y lo que hayas ganado aquí se suma a ella.'}</span>
-          ${pinMode ? '' : `<input name="n" maxlength="20" autocomplete="username" placeholder="Tu nombre" value="${esc(this.s.name)}">`}
+          ${pinMode ? '' : `<input name="n" maxlength="20" autocomplete="username" placeholder="Tu nombre" value="${esc(preName ?? this.s.name)}">`}
           <input name="p" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="${pinMode ? 'new-password' : 'current-password'}" placeholder="PIN (4 a 8 cifras)">
           <em class="err"></em>
           <button>${pinMode ? 'Crear cuenta' : 'Entrar'}</button>
@@ -185,16 +234,27 @@ export class Ranking {
     return new Promise(res => {
       const box = document.createElement('div'); box.id = 'namebox';
       box.innerHTML = `<form><b>${change ? 'Cambiar nombre' : '¿Cómo te llamas?'}</b><span>Es el nombre con el que sales en el ranking de carreras y dinero.</span>
-        <input maxlength="20" autocomplete="nickname" placeholder="Tu nombre" value="${esc(this.s.name)}"><button>Jugar</button>
-        ${this.srv && !change && !this.cuenta ? '<div class="nbl"><a href="#" data-m="login">Ya tengo cuenta: entrar con mi PIN</a></div>' : ''}</form>`;
+        <input maxlength="20" autocomplete="nickname" placeholder="Tu nombre" value="${esc(this.s.name)}"><em class="err"></em><button>${change ? 'Cambiar' : 'Jugar'}</button>
+        <div class="nbl">${this.srv && !this.cuenta ? '<a href="#" data-m="login">Ya tengo cuenta: entrar con mi PIN</a>' : '<span></span>'}${change ? '<a href="#" data-m="x">Cancelar</a>' : ''}</div></form>`;
       document.body.appendChild(box);
       const inp = box.querySelector('input'), f = box.querySelector('form');
       for (const ev of ['keydown', 'keyup']) inp.addEventListener(ev, e => e.stopPropagation());
       setTimeout(() => inp.focus(), 50);
-      box.querySelector('[data-m=login]')?.addEventListener('click', e => { e.preventDefault(); box.remove(); this.account('login').then(ok => { if (!ok) this.ask(change).then(res); }); });
-      f.addEventListener('submit', e => {
+      const err = box.querySelector('.err'), btn = box.querySelector('button');
+      const toLogin = (n) => { box.remove(); this.account('login', n).then(ok => { if (!ok) this.ask(change).then(res); }); };
+      box.querySelector('[data-m=login]')?.addEventListener('click', e => { e.preventDefault(); toLogin(null); });
+      box.querySelector('[data-m=x]')?.addEventListener('click', e => { e.preventDefault(); box.remove(); res(this.s.name); });
+      f.addEventListener('submit', async e => {
         e.preventDefault(); const v = inp.value.trim(); if (!v) { inp.focus(); return; }
-        this.setName(v); box.remove();
+        if (v === this.s.name && change) { box.remove(); res(v); return; }
+        btn.disabled = true; err.textContent = '';
+        const r = await this.rename(v); btn.disabled = false;
+        if (r) {
+          err.textContent = r.msg;
+          if (r.taken) { const a = document.createElement('a'); a.href = '#'; a.textContent = ' Es mi cuenta: entrar'; a.style.color = '#f5c542'; a.addEventListener('click', ev => { ev.preventDefault(); toLogin(v); }); err.appendChild(a); }
+          return;
+        }
+        box.remove();
         if (!change && this.srv && !this.cuenta) { ls.set('valde.pinask', '1'); this.account('pin').then(() => res(v)); } else res(v);
       });
     });
@@ -206,7 +266,7 @@ export class Ranking {
     box.innerHTML = `<div class="rk"><div class="rkh"><b>🏆 Ranking</b><button data-r="x">✕</button></div>
       <div class="rkt"><button data-t="earned" class="on">Dinero ganado</button><button data-t="wins">Carreras ganadas</button><button data-t="best">Récords</button></div>
       <select hidden></select><div class="rkl">Cargando…</div>
-      <div class="rkf"><span>Juegas como <b>${esc(this.s.name || '—')}</b>${this.cuenta ? ' 🔒' : ''}</span><button data-r="name">Cambiar nombre</button></div>
+      <div class="rkf"><span>Juegas como <b>${esc(this.s.name || '—')}</b>${this.cuenta ? ' 🔒' : ''}</span><button data-r="name">👤 Cambiar jugador</button></div>
       ${this.srv ? `<div class="rkf rka"><span>${this.cuenta ? 'Tu cuenta tiene PIN: tus puntos y tu partida están guardados en el servidor.' : 'Sin PIN, tus puntos solo están en este navegador.'}</span>
         <button data-r="acc">${this.cuenta ? '🔑 Entrar con otra cuenta' : '🔒 Crear PIN'}</button>${this.cuenta ? '' : '<button data-r="login">🔑 Entrar</button>'}</div>` : ''}</div>`;
     document.body.appendChild(box);
@@ -245,7 +305,7 @@ export class Ranking {
     sel.addEventListener('change', draw);
     for (const b of box.querySelectorAll('[data-t]')) b.addEventListener('click', () => { tab = b.dataset.t; box.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
     box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
-    box.querySelector('[data-r=name]').addEventListener('click', async () => { box.remove(); await this.ask(true); this.toast?.('Nombre cambiado', this.s.name); });
+    box.querySelector('[data-r=name]').addEventListener('click', () => { box.remove(); this.player(); });
     box.querySelector('[data-r=acc]')?.addEventListener('click', () => { box.remove(); this.account(); });
     box.querySelector('[data-r=login]')?.addEventListener('click', () => { box.remove(); this.account('login'); });
   }

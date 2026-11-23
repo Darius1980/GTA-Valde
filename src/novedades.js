@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.34', fecha: '23/11/2026', cambios: [
+    '👤 Nuevo botón «Jugador» en la pausa: cambia tu nombre, entra con tu cuenta (nombre y PIN) o sal de la cuenta en este dispositivo',
+    'Si el nombre que pones es el de una cuenta con PIN, te lo dice y te deja entrar en ella, en vez de dejarte el nombre de antes sin avisar',
+    '12 tapias de piedra bajas nuevas en Villanueva de Valrojo',
+  ] },
   { v: '1.33', fecha: '23/11/2026', cambios: [
     '👥 En la pausa se ve quién está jugando ahora y los 5 últimos jugadores que se fueron, con cuánto hace (por ejemplo, «Paquito estuvo hace 5 horas»)',
   ] },

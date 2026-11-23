@@ -859,7 +859,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     <button data-p="go">▶ Seguir</button><div class="lastp" hidden></div><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
-    <button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="help">Controles</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
+    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="help">Controles</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}</small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
@@ -882,7 +882,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   online.onLast = () => { if (paused) drawLast(); };
   const setPause = (p) => {
     paused = p; pauseEl.classList.toggle('on', p); radio.setPaused(p);
-    if (p) { drawLast(); online.wantLast = true; online.t = 0; }
+    if (p) { drawLast(); online.wantLast = true; online.t = 0; const pn = pauseEl.querySelector('.pname'); if (pn) pn.textContent = ranking.s.name || '—'; }
     if (p && mapState) bigmap.open(mapState);
     if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); lastTs = 0; }
   };
@@ -920,6 +920,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (a === 'view') { setView(!fp); setPause(false); }
     else if (a === 'full') { if (document.fullscreenElement) { window.__noAutoFull = true; document.exitFullscreen?.(); } else { window.__noAutoFull = false; window.__goFull?.(); } }
     else if (a === 'rank') ranking.show();
+    else if (a === 'player') ranking.player();
     else if (a === 'bug') report.show();
     else if (a === 'album') album.show();
     else if (a === 'binds') { bindsEl.classList.toggle('on'); drawBinds(); }

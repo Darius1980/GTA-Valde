@@ -9,14 +9,9 @@
 //      + partida:{...}                  -> además guarda la partida (solo jugadores con cuenta), en partidas/<id>.php
 // POST {op:'get', id,key}               -> mis datos y mi partida guardada (para seguir en otro dispositivo)
 // POST {op:'pin', id,key,pin}           -> crea la cuenta (pone PIN al jugador). El nombre no puede tenerlo otra cuenta.
+// POST {op:'rename', id,key,name}   -> cambia mi nombre (o lo pone la primera vez). No vale el nombre de otra cuenta.
 // POST {op:'login', name,pin, from?:{id,key}} -> entra en la cuenta: clave nueva, datos y partida. Lo que tenía el
 //                                          dispositivo con 'from' (si no era una cuenta) se suma a la cuenta y se borra.
-header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-header('Cache-Control: no-store');
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') exit;
 
 const FILE = __DIR__ . '/ranking_data.php';
 const LOCK = __DIR__ . '/ranking_data.lock';
@@ -85,6 +80,18 @@ function write_save($id, $partida) {
   if (file_put_contents($tmp, $data) === strlen($data) && rename($tmp, $f)) return $t;
   @unlink($tmp); return 0;
 }
+// nombre ya usado por otra cuenta con PIN (o null)
+function account_named($all, $nn, $except) { foreach ($all as $i => $q) if ($i !== $except && !empty($q['pin']) && ($q['nn'] ?? '') === $nn) return $i; return null; }
+// admin.php usa estas mismas funciones (y los mismos archivos) sin pasar por la parte de abajo
+if (defined('VALDE_ADMIN')) return;
+
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+header('Cache-Control: no-store');
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') exit;
+
 $clean_id = fn($v) => preg_replace('/[^a-z0-9]/', '', strtolower((string)$v));
 $valid_cred = fn($id, $key) => strlen($id) >= 12 && strlen($id) <= 40 && strlen($key) >= 16 && strlen($key) <= 80;
 
@@ -134,6 +141,16 @@ if ($op === 'get') { // al arrancar, una cuenta mira si hay una partida más nue
   if (!$p) out(404, ['error' => 'no existe']);
   $save = !empty($p['pin']) ? read_save($id) : null;
   out(200, ['ok' => true, 'me' => pub($p, $id), 'partida' => $save['d'] ?? null, 'pt' => $save['t'] ?? 0]);
+}
+
+if ($op === 'rename') {
+  $name = clean_name($in['name'] ?? ''); $nn = norm($name);
+  if ($nn === '') out(400, ['error' => 'pon un nombre']);
+  if (account_named($all, $nn, $id) !== null) out(409, ['error' => 'taken', 'msg' => "«{$name}» ya es el nombre de una cuenta con PIN. Si es la tuya, entra con tu PIN; si no, elige otro nombre."]);
+  if (!$p) { if (count($all) >= MAX_PLAYERS) out(507, ['error' => 'ranking lleno']); $p = ['ks' => [hash('sha256', $key)], 'earned' => 0, 'races' => 0, 'wins' => 0, 'podiums' => 0, 'best' => []]; }
+  $p['name'] = $name; if (!empty($p['pin'])) $p['nn'] = $nn; $p['t'] = time();
+  $all[$id] = $p; write_all($all);
+  out(200, ['ok' => true, 'me' => pub($p, $id)]);
 }
 
 if ($op === 'pin') {

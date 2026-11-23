@@ -191,6 +191,7 @@ body.touch.pad #touch { display: none; } /* con mando no hacen falta los control
 #namebox .err:empty { display: none; }
 #namebox b.nm { font: 700 13px system-ui; color: #fff; letter-spacing: 0; }
 #namebox button:disabled { opacity: .5; }
+#namebox button.alt { background: #ffffff1a; color: #fff; font-weight: 700; font-size: 15px; }
 #rankbox .rka { font-size: 12px; opacity: .9; flex-wrap: wrap; }
 #rankbox .rka span { flex: 1 1 200px; }
 #rankbox .rk { display: flex; flex-direction: column; gap: 10px; width: min(460px, 100%); max-height: 100%; background: #0a0e14f0; border-radius: 14px; padding: 14px; box-shadow: 0 6px 24px #0008; }
