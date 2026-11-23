@@ -62,16 +62,24 @@ export class Online {
     const o = me.obj, q = o.quaternion;
     const body = { ...this.ranking.cred, name: this.ranking.name, x: +o.position.x.toFixed(2), y: +o.position.y.toFixed(2), z: +o.position.z.toFixed(2),
       q: [q.x, q.y, q.z, q.w].map(v => +v.toFixed(3)), v: +Math.abs(me.speed || 0).toFixed(1), m: me.mode, k: me.kind || '', c: me.color || 0 };
+    const askLast = this.wantLast || !this.lastAt || performance.now() - this.lastAt > 20000; if (askLast) { body.last = 1; this.wantLast = false; }
     try {
       const r = await fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error(r.status);
-      const { players = [], world } = await r.json(); this.fails = 0;
+      const { players = [], world, last } = await r.json(); this.fails = 0;
+      if (Array.isArray(last)) { this.last = last; this.lastAt = performance.now(); this.onLast?.(); }
       if (world) this.#world(world);
       const ids = new Set();
       for (const p of players) { if (p.age > 12) continue; ids.add(p.id); this.#apply(p); }
       for (const id of [...this.remotes.keys()]) if (!ids.has(id)) this.#drop(id);
     } catch (_) { this.fails++; }
     this.busy = false;
+  }
+  // los últimos que han jugado (ya desconectados): [[nombre, 'hace 5 horas']]
+  get lastList() {
+    const extra = this.lastAt ? (performance.now() - this.lastAt) / 1000 : 0;
+    const ago = (s) => s < 90 ? 'hace un momento' : s < 3600 ? `hace ${Math.round(s / 60)} min` : s < 86400 ? (s < 5400 ? 'hace 1 hora' : `hace ${Math.round(s / 3600)} horas`) : (s < 129600 ? 'hace 1 día' : `hace ${Math.round(s / 86400)} días`);
+    return (this.last || []).map(p => [p.name, ago(p.ago + extra)]);
   }
   #world({ g, wx }) {
     const dn = this.dayNight, w = this.weather;

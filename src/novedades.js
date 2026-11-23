@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.33', fecha: '23/11/2026', cambios: [
+    '👥 En la pausa se ve quién está jugando ahora y los 5 últimos jugadores que se fueron, con cuánto hace (por ejemplo, «Paquito estuvo hace 5 horas»)',
+  ] },
   { v: '1.32', fecha: '22/11/2026', cambios: [
     '✈ La cámara de la avioneta va siempre a la misma distancia, detrás y por encima, y gira suave: sin tirones de acercarse y alejarse',
     '🛸 La cámara que sigue al dron ya no da golpes al pasar por encima de las casas',

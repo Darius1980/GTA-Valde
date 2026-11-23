@@ -856,7 +856,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // menú de pausa: mapa grande (se arrastra y se acerca) y opciones
   const pauseEl = document.createElement('div'); pauseEl.id = 'paused';
   pauseEl.innerHTML = `<canvas id="bigmap"></canvas><div class="pmenu"><b>PAUSA</b>
-    <button data-p="go">▶ Seguir</button><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
+    <button data-p="go">▶ Seguir</button><div class="lastp" hidden></div><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
     <button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="help">Controles</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
@@ -870,8 +870,19 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     waypoint = { at: [x, z], route: r && r.length > 1 ? [...r, [x, z]] : null }; bigmap.way = waypoint.at; p.route = race.route || jobs.route || waypoint.route; bigmap.draw();
     toast('📍 Destino marcado', `${(Math.hypot(x - p.px, z - p.pz) / 1000).toFixed(1).replace('.', ',')} km en línea recta · toca el punto otra vez para quitarlo`);
   };
+  // quién ha jugado: los conectados ahora y los 5 últimos que se fueron («Paquito · hace 5 horas»)
+  const drawLast = () => {
+    const el = pauseEl.querySelector('.lastp'); if (!el) return;
+    const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const now = [...online.remotes.values()].map(r => r.name), last = online.lastList.filter(([n]) => !now.includes(n));
+    el.hidden = !now.length && !last.length;
+    el.innerHTML = (now.length ? `<p><strong>🟢 Jugando ahora:</strong> ${now.map(esc).join(', ')}</p>` : '')
+      + (last.length ? `<p><strong>👥 Últimos jugadores</strong></p>${last.map(([n, a]) => `<p><span>${esc(n)}</span> estuvo ${a}</p>`).join('')}` : '');
+  };
+  online.onLast = () => { if (paused) drawLast(); };
   const setPause = (p) => {
     paused = p; pauseEl.classList.toggle('on', p); radio.setPaused(p);
+    if (p) { drawLast(); online.wantLast = true; online.t = 0; }
     if (p && mapState) bigmap.open(mapState);
     if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); lastTs = 0; }
   };

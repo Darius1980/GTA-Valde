@@ -287,3 +287,9 @@ body.drone #btns .btn.dr { display: flex; }
 #tripov .tm { display: flex; gap: 18px; font-size: 18px; }
 #tripov .fare { color: #47d16c; }
 #tripov button { border: 0; border-radius: 10px; padding: 10px 18px; font: 700 15px system-ui; background: #ffffff26; color: #fff; cursor: pointer; }
+
+/* pausa: quién está jugando y los últimos que se fueron */
+#paused .lastp { background: #ffffff12; border-radius: 10px; padding: 8px 10px; font: 13px system-ui; color: #fff; text-align: left; }
+#paused .lastp p { margin: 2px 0; }
+#paused .lastp span { color: #f5c542; font-weight: 700; }
+#paused .lastp strong { font: 700 13px system-ui; color: #fff; }

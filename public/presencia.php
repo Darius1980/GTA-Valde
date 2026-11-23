@@ -41,6 +41,7 @@ if (strncmp($raw, GUARD, strlen(GUARD)) === 0) $raw = substr($raw, strlen(GUARD)
 $all = json_decode($raw, true); if (!is_array($all)) $all = [];
 $now = microtime(true);
 $w = $all['_w'] ?? null; unset($all['_w']);
+$seen = $all['_l'] ?? []; unset($all['_l']); if (!is_array($seen)) $seen = []; // última vez que se vio a cada nombre: [nombre, hora]
 foreach ($all as $k => $p) if ($now - ($p['t'] ?? 0) > TTL) unset($all[$k]);
 $hash = hash('sha256', $key);
 if (isset($all[$id]) && !hash_equals($all[$id]['h'] ?? '', $hash)) { flock($h, LOCK_UN); fclose($h); out(403, ['error' => 'clave incorrecta']); }
@@ -65,11 +66,22 @@ if (!is_array($w)) $w = ['g' => 12, 't' => $now, 'wx' => 'clear', 'until' => $no
 $w['g'] = advance((float)$w['g'], max(0, $now - (float)$w['t'])); $w['t'] = $now;
 if ($now >= $w['until']) { $w['wx'] = pickWx(fmod($w['g'], 24)); $w['until'] = $now + 160 + mt_rand(0, 160); }
 
+// la última vez que se vio a cada jugador (por su nombre), para la lista de «últimos conectados»
+$nk = mb_strtolower($row['name']);
+if ($row['name'] !== 'Anónimo') { $seen[$nk] = [$row['name'], $now]; if (count($seen) > 60) { uasort($seen, fn($a, $b) => $b[1] <=> $a[1]); $seen = array_slice($seen, 0, 40, true); } }
 if (!empty($in['bye'])) unset($all[$id]);
 elseif (isset($all[$id]) || count($all) < MAX) { $row['h'] = $hash; $all[$id] = $row; }
-ftruncate($h, 0); rewind($h); fwrite($h, GUARD . json_encode($all + ['_w' => $w], JSON_UNESCAPED_UNICODE)); fflush($h);
+ftruncate($h, 0); rewind($h); fwrite($h, GUARD . json_encode($all + ['_w' => $w, '_l' => $seen], JSON_UNESCAPED_UNICODE)); fflush($h);
 flock($h, LOCK_UN); fclose($h);
 
 $others = [];
 foreach ($all as $k => $p) if ($k !== $id) { unset($p['h']); $p['id'] = $k; $p['age'] = round($now - $p['t'], 2); unset($p['t']); $others[] = $p; }
-out(200, ['players' => $others, 'world' => ['g' => round($w['g'], 4), 'wx' => $w['wx']]]);
+$res = ['players' => $others, 'world' => ['g' => round($w['g'], 4), 'wx' => $w['wx']]];
+// a petición (cada pocos segundos): los 5 últimos que han jugado y ya no están, con cuánto hace que se fueron
+if (!empty($in['last'])) {
+  $on = [$nk => 1]; foreach ($all as $p) $on[mb_strtolower($p['name'])] = 1;
+  uasort($seen, fn($a, $b) => $b[1] <=> $a[1]); $last = [];
+  foreach ($seen as $k => $v) { if (isset($on[$k])) continue; $last[] = ['name' => $v[0], 'ago' => (int)round($now - $v[1])]; if (count($last) >= 5) break; }
+  $res['last'] = $last;
+}
+out(200, $res);
