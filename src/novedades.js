@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.36', fecha: '23/11/2026', cambios: [
+    'Más detalles del plano: tapias, casas, arboledas, rocas y desniveles nuevos en Villanueva de Valrojo, Los Blancos, Valmuñón y la zona del Castillote',
+  ] },
   { v: '1.35', fecha: '23/11/2026', cambios: [
     'Más detalles del plano: tapias, casas, arboledas y rocas nuevas en Villanueva de Valrojo y alrededores, y rocas en la zona del Castillote',
   ] },
