@@ -10,13 +10,14 @@ require __DIR__ . '/ranking.php'; // funciones y archivos del ranking (read_all,
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
-header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
+header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
 header('Referrer-Policy: no-referrer');
 header('X-Robots-Tag: noindex');
 
 const CONF = __DIR__ . '/admin_config.php';
 const UNDO = __DIR__ . '/ranking_data.bak-admin.php';
 const PRES = __DIR__ . '/presencia_data.php';
+const RFILE = __DIR__ . '/reportes_data.php', RIMG = __DIR__ . '/reportes';
 const ADMIN_FAILS = 5, ADMIN_LOCK = 900;
 
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
@@ -114,6 +115,11 @@ function pres_edit($fn) {
   if (is_array($new)) { $all['_l'] = $new; ftruncate($hd, 0); rewind($hd); fwrite($hd, GUARD . json_encode($all, JSON_UNESCAPED_UNICODE)); fflush($hd); }
   flock($hd, LOCK_UN); fclose($hd); return $seen;
 }
+function rep_load($hd) {
+  rewind($hd); $raw = stream_get_contents($hd);
+  if (strncmp($raw, GUARD, strlen(GUARD)) === 0) $raw = substr($raw, strlen(GUARD));
+  $d = json_decode($raw, true); return is_array($d) ? $d + ['list' => [], 'ips' => []] : ['list' => [], 'ips' => []];
+}
 $clean_id = fn($v) => preg_replace('/[^a-z0-9]/', '', strtolower((string)$v));
 
 if ($post) {
@@ -138,6 +144,18 @@ if ($post) {
     $names = array_map('strval', (array)($_POST['seen'] ?? []));
     pres_edit(function ($seen) use ($names) { foreach ($names as $k) unset($seen[$k]); return $seen; });
     flash(count($names) . ' nombre(s) quitados de «Últimos jugadores».'); go('#ultimos');
+  }
+  if ($a === 'delrep') { // borrar reportes de fallos (y sus capturas)
+    $ids = array_flip(array_map($clean_id, (array)($_POST['rids'] ?? [])));
+    if (!$ids) { flash('No has marcado ningún reporte.'); go('rep=1'); }
+    $hd = @fopen(RFILE, 'c+'); if (!$hd || !flock($hd, LOCK_EX)) { flash('No se han podido abrir los reportes.'); go('rep=1'); }
+    $d = rep_load($hd); $n = 0;
+    $d['list'] = array_values(array_filter($d['list'], function ($r) use ($ids, &$n) {
+      if (!isset($ids[$r['id'] ?? ''])) return true;
+      if (!empty($r['img']) && preg_match('/^[a-z0-9]+\.jpg$/', $r['img'])) @unlink(RIMG . '/' . $r['img']);
+      $n++; return false; }));
+    ftruncate($hd, 0); rewind($hd); fwrite($hd, GUARD . json_encode($d, JSON_UNESCAPED_UNICODE)); fflush($hd); flock($hd, LOCK_UN); fclose($hd);
+    flash($n . ' reporte(s) borrado(s).'); go('rep=1');
   }
   $lk = lock_rank(); $all = read_all();
   if ($a === 'delete') {
@@ -192,7 +210,7 @@ $ago = function ($t) { if (!$t) return '—'; $s = time() - $t; if ($s < 3600) r
 $top = function ($title) use ($csrf, $flash) {
   page_top('GTA Valde · ' . $title);
   echo '<div class="top"><div><h1>GTA VALDE</h1><div class="mut">Panel de administración</div></div><div class="row">'
-    . '<a href="admin.php">Jugadores</a><a href="reportes.php" target="_blank" rel="noopener">Reportes</a>'
+    . '<a href="admin.php">Jugadores</a><a href="admin.php?rep=1">Reportes de fallos</a>'
     . '<form method="post">' . hidden($csrf) . '<input type="hidden" name="a" value="undo"><button title="Vuelve a como estaba antes del último cambio">↶ Deshacer último cambio</button></form>'
     . '<form method="post">' . hidden($csrf) . '<input type="hidden" name="a" value="logout"><button>Salir</button></form></div></div>';
   if ($flash) echo '<div class="flash">' . h($flash) . '</div>';
@@ -231,6 +249,35 @@ if ($eid !== '' && isset($all[$eid])) {
   foreach ($opts as $i => $q) echo '<option value="' . h($i) . '">' . h($q['name']) . (!empty($q['pin']) ? ' 🔒' : '') . ' · ' . h($fmtE($q['earned'] ?? 0)) . ' · ' . h($ago($q['t'] ?? 0)) . '</option>';
   echo '</select><button>Juntar</button></form></div>';
   echo '<div class="card"><h2 style="margin-top:0">Borrar</h2><form method="post" onsubmit="return confirm(\'¿Borrar a «' . h(addslashes($p['name'] ?? '')) . '» del ranking?\')">' . hidden($csrf) . '<input type="hidden" name="a" value="delete"><input type="hidden" name="ids[]" value="' . h($eid) . '"><button class="bad">Borrar este jugador</button></form></div>';
+  page_end();
+}
+
+// reportes de fallos: verlos y borrar los que no interesen
+if (isset($_GET['rep'])) {
+  $top('Reportes de fallos');
+  $list = []; if (file_exists(RFILE) && ($hd = @fopen(RFILE, 'r'))) { flock($hd, LOCK_SH); $list = array_reverse(rep_load($hd)['list']); flock($hd, LOCK_UN); fclose($hd); }
+  $tipos = array_count_values(array_map(fn($r) => (string)($r['tipo'] ?? ''), $list));
+  echo '<style>.rp{display:grid;grid-template-columns:28px 220px 1fr;gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}.rp:last-child{border:0}.rp img{width:100%;border-radius:8px;display:block}.rp .noimg{aspect-ratio:16/9;border-radius:8px;background:#ffffff0d;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px}.rp .m{white-space:pre-wrap;margin:4px 0 6px}.rp small{display:block;color:var(--mut);font-size:12px}.f button.on{background:var(--acc);color:#1a1306}@media(max-width:640px){.rp{grid-template-columns:28px 1fr}.rp>div:nth-child(2){grid-column:2}.rp>div:nth-child(3){grid-column:2}}</style>';
+  echo '<p class="mut">' . count($list) . ' reportes enviados desde el juego, el más nuevo arriba. Marca los que no interesen y pulsa «Borrar los marcados» (se borran también sus capturas; no se puede deshacer).</p>';
+  if (!$list) { echo '<p>No hay reportes.</p>'; page_end(); }
+  echo '<div class="row f"><button type="button" class="on" data-t="">Todos (' . count($list) . ')</button>';
+  foreach ($tipos as $t => $n) echo '<button type="button" data-t="' . h($t) . '">' . h($t) . ' (' . $n . ')</button>';
+  echo '</div><form method="post" onsubmit="var n=this.querySelectorAll(\'input[name=&quot;rids[]&quot;]:checked\').length;return n>0&&confirm(\'¿Borrar \'+n+\' reporte(s)? No se puede deshacer.\')">' . hidden($csrf) . '<input type="hidden" name="a" value="delrep">'
+    . '<p class="row"><label class="row"><input type="checkbox" id="all"> Marcar todos los que se ven</label><button class="bad">Borrar los marcados</button></p><div class="card">';
+  foreach ($list as $r) {
+    $img = (string)($r['img'] ?? ''); $ok = $img !== '' && preg_match('/^[a-z0-9]+\.jpg$/', $img);
+    $ir = './?ir=' . rawurlencode(($r['x'] ?? 0) . ',' . ($r['z'] ?? 0) . ',' . ($r['rumbo'] ?? 0));
+    $modo = ($r['modo'] ?? '') === 'coche' ? 'en coche' : (($r['modo'] ?? '') === 'avion' ? 'en avioneta' : 'a pie');
+    echo '<label class="rp" data-t="' . h($r['tipo'] ?? '') . '"><div><input type="checkbox" name="rids[]" value="' . h($r['id'] ?? '') . '"></div>'
+      . '<div>' . ($ok ? '<a href="reportes/' . h($img) . '" target="_blank" rel="noopener"><img loading="lazy" src="reportes/' . h($img) . '" alt="captura"></a>' : '<div class="noimg">sin captura</div>') . '</div>'
+      . '<div><b style="color:var(--acc)">' . h($r['tipo'] ?? '') . '</b> · ' . h(date('d/m/Y H:i', (int)($r['t'] ?? 0))) . ' · ' . h(($r['nombre'] ?? '') ?: 'sin nombre')
+      . '<div class="m">' . h($r['motivo'] ?? '') . '</div>'
+      . '<small>📍 ' . h($r['lugar'] ?? '') . ' · x ' . h($r['x'] ?? '') . ', z ' . h($r['z'] ?? '') . ' · ' . $modo . ' · <a href="' . h($ir) . '" target="_blank" rel="noopener">Ver en el juego</a></small>'
+      . '<small>📱 ' . h($r['origen'] ?? '') . ' · ' . (($r['dispositivo'] ?? '') === 'pc' ? 'ordenador' : 'móvil o tablet') . ' · versión ' . h($r['version'] ?? '') . ' · ' . h($r['fps'] ?? '') . ' fps</small></div></label>';
+  }
+  echo '</div><button class="bad">Borrar los marcados</button></form>';
+  echo '<script>var B=document.querySelectorAll(".f button");B.forEach(function(b){b.onclick=function(){B.forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".rp").forEach(function(r){r.hidden=!!b.dataset.t&&r.dataset.t!==b.dataset.t;if(r.hidden)r.querySelector("input").checked=false})}});'
+    . 'document.getElementById("all").onchange=function(){var c=this.checked;document.querySelectorAll(".rp").forEach(function(r){if(!r.hidden)r.querySelector("input").checked=c})};</script>';
   page_end();
 }
 
