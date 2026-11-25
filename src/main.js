@@ -233,7 +233,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // red de carreteras de toda la comarca y tráfico en los otros pueblos y carreteras
   const region = outer ? new Region({ roads: data.roads, outerRoads: outer.data.roads, places: outer.places, center: data.plaza?.start || data.spawn, title: data.title }) : null;
   const regionTraffic = region ? new RegionTraffic({
-    region, outerRoads: outer.data.roads, inner: 1500, count: isMobile ? 4 : 7, parked: isMobile ? 8 : 14,
+    region, outerRoads: outer.data.roads, innerRoads: data.roads, inner: 1500, count: isMobile ? 4 : 7, parked: isMobile ? 8 : 14,
     makeCar: (i) => { const c = new Car(world, aiColors[(i + 2) % aiColors.length], i % 4 === 3 ? 'suv' : 'sedan', data.carScale || 1); scene.add(c.mesh); cars.push(c); return c; },
   }) : null;
   // vecinos paseando
@@ -560,7 +560,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     for (const c of cars) if (c !== driving && !c.police) {
       c.update(dt, null);
       // los coches que llegan a un callejón sin salida o al borde del mapa reaparecen lejos del jugador
-      if (c.ai?.f?.deadEnd && c.pos.distanceTo(player.inCar ? player.inCar.pos : player.pos) > 90) aiSpawn(c);
+      if (c.ai?.f?.deadEnd && c.pos.distanceTo(player.inCar ? player.inCar.pos : player.pos) > 180) aiSpawn(c); // (1.43) antes a 90 m: se veía desaparecer
     }
     // coche con avería grave: a los 10 s explota (sale el conductor despedido si sigue dentro)
     for (const c of cars) {

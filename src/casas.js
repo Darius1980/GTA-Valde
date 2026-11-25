@@ -6,6 +6,9 @@ import { textTex } from './models.js';
 import { beam } from './missions.js';
 
 const KEY = 'valde.casas';
+const TIPO = { casa: ['Casa', 'la casa', 'a'], local: ['Local', 'el local', 'o'], garaje: ['Garaje', 'el garaje', 'o'] };
+const tipoOf = (t) => TIPO[t] || TIPO.casa;
+const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, zi] = p[i], [xj, zj] = p[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 const ROADS_OK = (r) => r.k !== 'track' && r.k !== 'path' && r.k !== 'footway' && !r.bridge;
 const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, z0] = p[i], [x1, z1] = p[(i + 1) % p.length]; a += x0 * z1 - x1 * z0; } return Math.abs(a) / 2; };
 const cen = (p) => { let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } return [x / p.length, z / p.length]; };
@@ -83,6 +86,26 @@ export class Casas {
         }
       }
     }
+    // (1.43) lo que Darío marca en el plano como en venta (casa, local o garaje, con su precio): en esa zona (600 m) manda eso
+    // y se quitan las elegidas al azar, salvo las que ya tengas compradas
+    const marks = (plano?.venta || []).filter(m => Array.isArray(m.xy) && m.xy.length >= 2);
+    if (marks.length) {
+      const own = new Set(this.state.own);
+      const blds = [...data.buildings, ...(outer?.data?.groups || []).flatMap(g => g.b || [])], roads = [...data.roads, ...(outer?.data?.roads || [])];
+      const places = outer?.places || [];
+      const placed = [], auto = list.length;
+      for (const m of marks) {
+        const [x, z] = m.xy; let b = null, bd = 40;
+        for (const o of blds) { const c = cen(o.p); if (Math.abs(c[0] - x) > 80 || Math.abs(c[1] - z) > 80) continue; if (inPoly(x, z, o.p)) { b = o; break; } const d = Math.min(...o.p.map(q => Math.hypot(q[0] - x, q[1] - z))); if (d < bd) { bd = d; b = o; } }
+        const near = roads.filter(r => ROADS_OK(r) && r.p.some(q => Math.abs(q[0] - x) < 250 && Math.abs(q[1] - z) < 250));
+        const d = b && doorOf(b.p, near); if (!d) continue;
+        let pn = 'Val', pd = Math.hypot(x, z) < 900 ? 0 : Infinity; for (const pl of places) { const dd = Math.hypot(pl.c[0] - x, pl.c[1] - z); if (dd < pd && dd < 1500) { pd = dd; pn = pl.name; } }
+        const tipo = TIPO[m.tipo] ? m.tipo : 'casa';
+        placed.push([x, z]);
+        list.push({ id: 'm' + hash(Math.round(x) + ',' + Math.round(z)), tipo, name: `${tipoOf(tipo)[0]} en ${pn}`, c: cen(b.p), ...d, price: Math.max(50, Math.round(+m.precio || 2500)), cap: tipo === 'garaje' ? 1 : 2 });
+      }
+      for (let i = auto - 1; i >= 0; i--) if (!own.has(list[i].id) && placed.some(([x, z]) => Math.hypot(x - list[i].c[0], z - list[i].c[1]) < 600)) list.splice(i, 1);
+    }
     this.list = list;
     for (const p of list) this.#marks(p);
     this.hint = ''; this.offer = null;
@@ -108,7 +131,7 @@ export class Casas {
     const c = document.createElement('canvas'); c.width = 256; c.height = 122; const g = c.getContext('2d');
     g.fillStyle = '#c8261e'; g.fillRect(0, 0, 256, 122); g.fillStyle = '#fff'; g.fillRect(6, 6, 244, 110);
     g.fillStyle = '#c8261e'; g.textAlign = 'center'; g.font = 'bold 46px system-ui, sans-serif'; g.fillText('SE VENDE', 128, 52);
-    g.fillStyle = '#222'; g.font = 'bold 30px system-ui, sans-serif'; g.fillText(`${p.tipo === 'garaje' ? 'Garaje' : 'Casa'} · ${p.price} €`, 128, 96);
+    g.fillStyle = '#222'; g.font = 'bold 30px system-ui, sans-serif'; g.fillText(`${tipoOf(p.tipo)[0]} · ${p.price} €`, 128, 96);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   get flags() { return this.list.map(p => this.own(p) ? [p.spot[0], p.spot[1], 'micasa'] : [p.door[0], p.door[1], 'casa']); }
@@ -127,7 +150,7 @@ export class Casas {
       if (!this.own(p) && Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6) {
         if (this.wallet.money < p.price) { this.toast(`🏠 ${p.name}`, `Cuesta ${p.price} € y tienes ${this.wallet.money} €`); this.sound?.('fail'); return true; }
         this.wallet.money -= p.price; this.state.own.push(p.id); this.save(); this.#marks(p); this.sound?.('ok');
-        this.toast(`🔑 ¡${p.tipo === 'garaje' ? 'Garaje' : 'Casa'} comprad${p.tipo === 'garaje' ? 'o' : 'a'}!`, `-${p.price} € · Trae un coche a la plaza verde de delante para guardarlo (cabe${p.cap > 1 ? 'n ' + p.cap : ' 1'}). Si uno tuyo explota o lo dejas tirado, la grúa lo trae aquí`);
+        this.toast(`🔑 ¡${tipoOf(p.tipo)[0]} comprad${tipoOf(p.tipo)[2]}!`, `-${p.price} € · Trae un coche a la plaza verde de delante para guardarlo (cabe${p.cap > 1 ? 'n ' + p.cap : ' 1'}). Si uno tuyo explota o lo dejas tirado, la grúa lo trae aquí`);
         return true;
       }
       if (this.own(p) && this.carsIn(p).length && (Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6 || Math.hypot(P.x - p.spot[0], P.z - p.spot[1]) < 3)) {
@@ -148,7 +171,7 @@ export class Casas {
       if (p.beam) p.beam.userData.col.material.opacity = 0.2 + 0.08 * Math.sin(t * 3);
       if (Math.abs(P.x - p.spot[0]) > 30 || Math.abs(P.z - p.spot[1]) > 30) continue;
       if (!driving) {
-        if (!this.own(p) && Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6) this.hint = `🏠 Comprar ${p.tipo === 'garaje' ? 'el garaje' : 'la casa'} por ${p.price} € (E / 🚪)`;
+        if (!this.own(p) && Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6) this.hint = `🏠 Comprar ${tipoOf(p.tipo)[1]} por ${p.price} € (E / 🚪)`;
         else if (this.own(p) && (Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6 || Math.hypot(P.x - p.spot[0], P.z - p.spot[1]) < 3)) {
           const n = this.carsIn(p).length; this.hint = n ? `🏠 Sacar un coche del garaje (${n} dentro) (E / 🚪)` : '🏠 Tu garaje está vacío: trae un coche a la plaza verde';
         }

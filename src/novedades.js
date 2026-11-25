@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.43', fecha: '25/11/2026', cambios: [
+    '🌉 Puentes arreglados: en algunas juntas el asfalto se hundía hasta el suelo de debajo (como el paso sobre la vía junto a Rionegro del Puente)',
+    '⛰️ En las carreteras de ladera el monte ya no asoma por encima del asfalto: queda un arcén a nivel',
+    '🚗 En Villanueva de Valrojo los coches ya no dan media vuelta ni desaparecen en la entrada del pueblo, y en general ya no desaparecen a la vista',
+    '🏷️ Las casas, locales y garajes en venta se pueden marcar en el plano con su precio',
+  ] },
   { v: '1.42', fecha: '25/11/2026', cambios: [
     '🛸 Drones nuevos: el normal es blanco y compacto, de cuatro hélices; el de largo alcance es grande, gris grafito, de seis hélices, con patas y cámara con estabilizador',
     '🔴 Vídeo desde el dron: con el dron en el aire, el botón 🔴 (o la tecla G) graba lo que ve su cámara, hasta 3 minutos, y lo guarda en Descargas',

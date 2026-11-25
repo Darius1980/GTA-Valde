@@ -126,8 +126,11 @@ export function rerouteIfOff(holder, key, region, x, z, dest, toast) {
 }
 
 export class RegionTraffic {
-  constructor({ region, outerRoads, inner, makeCar, count, parked = 0 }) {
-    Object.assign(this, { region, roads: outerRoads, inner, makeCar });
+  constructor({ region, outerRoads, innerRoads = [], inner, makeCar, count, parked = 0 }) {
+    // (1.43) con las calles del mapa de Val que quedan fuera de su tráfico (Villanueva de Valrojo cae a caballo del borde): sin
+    // ellas la carretera de fuera acababa en seco en el borde y los coches daban media vuelta allí
+    const extra = innerRoads.filter(r => r.p.some(p => Math.max(Math.abs(p[0]), Math.abs(p[1])) > inner - 100));
+    Object.assign(this, { region, roads: [...outerRoads, ...extra], inner, makeCar });
     this.cars = []; this.area = null; this.nets = new Map();
     for (let i = 0; i < count; i++) {
       const c = makeCar(i); c.aiKind = 'region'; c.aiRespawn = () => this.spawn(c, this.focus || c.pos); this.sleep(c); this.cars.push(c);
@@ -217,7 +220,7 @@ export class RegionTraffic {
       if (!c.ai && !c.asleep) continue; // el jugador lo ha dejado aparcado: se queda donde está
       const d = Math.hypot(c.pos.x - focus.x, c.pos.z - focus.z);
       if (!this.area) { if (!c.asleep && d > 250) this.sleep(c); continue; }
-      if (c.asleep || (!same && d > 250) || d > 2200 || !c.ai.f.net.inArea(c.pos.x, c.pos.z)) this.spawn(c, focus);
+      if (c.asleep || (!same && d > 250) || d > 2200 || (!c.ai.f.net.inArea(c.pos.x, c.pos.z) && d > 200)) this.spawn(c, focus); // (1.43) a la vista no desaparece
     }
   }
 }

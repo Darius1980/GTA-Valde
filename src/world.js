@@ -34,13 +34,24 @@ export class Terrain {
     for (const s of list) {
       const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz || 1, tr = ((x - s.ax) * dx + (z - s.az) * dz) / L, t = Math.max(0, Math.min(1, tr));
       if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.hw) { const y = s.ya + (s.yb - s.ya) * t; if (yRef < y - 2.2) continue;
-        if (t === tr) { best = Math.max(best, y); inside = true; } else edge = Math.max(edge, y); }
+        if (Math.abs(t - tr) * Math.sqrt(L) < 0.3) { best = Math.max(best, y); inside = true; } else edge = Math.max(edge, y); } // (1.43) 30 cm de margen: justo en la junta de dos tramos el redondeo los dejaba fuera de los dos y mandaba la vía de debajo
     }
     return inside ? best : Math.max(best, edge);
   }
   // suelo: con las carreteras niveladas (levelRoads), la calzada va a la altura de su eje, sin peralte
   ground(x, z) {
-    const g = this.meshGround(x, z); if (!this.rl) return g;
+    let g = this.meshGround(x, z); if (!this.rl) return g;
+    // (1.43) fuera del pueblo, en ladera: la malla de 8 m no puede subir a menos de una celda de la calzada (si no, sus
+    // triángulos asomaban por encima del asfalto: «el monte invade la carretera»). Queda un arcén a nivel y luego el desmonte
+    const m = Math.max(Math.abs(x), Math.abs(z));
+    if (this.o && m > 500 && m < this.E) {
+      const list = this.rl.get(Math.floor(x / RL_C) * 100003 + Math.floor(z / RL_C));
+      if (list) for (const s of list) {
+        const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)));
+        const e = Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) - s.hw; if (e <= 0 || e > SHOULDER + CUT) continue;
+        g = Math.min(g, s.ya + (s.yb - s.ya) * t + 0.04 * e + Math.max(0, e - CUT) * 1.5);
+      }
+    }
     const r = this.roadAt(x, z); if (!r) return g;
     if (r.d <= r.hw) return r.y;
     const k = (r.d - r.hw) / SHOULDER, s = k * k * (3 - 2 * k); return r.y + (g - r.y) * s;
@@ -91,10 +102,10 @@ export class Terrain {
 // La calzada de cada carretera (asfaltada; no caminos ni pistas) queda horizontal de lado a lado, a la altura de su eje.
 // Donde la rejilla del relieve (8 m cerca, 40 m lejos) asoma por encima de la calzada se rebaja lo justo (como mucho
 // 1,5 m), y Terrain.ground devuelve la altura de la calzada encima de ella; los arcenes (buildRoads) tapan el escalón.
-const SHOULDER = 4.5, RL_C = 20, NO_LEVEL = new Set(['path', 'track', 'footway', 'steps', 'cycleway', 'bridleway', 'pedestrian']);
+const SHOULDER = 4.5, CUT = 8.5, RL_C = 20, NO_LEVEL = new Set(['path', 'track', 'footway', 'steps', 'cycleway', 'bridleway', 'pedestrian']);
 export function levelRoads(terrain, roadSets) {
   const segs = [], add = (s) => {
-    const R = s.hw + SHOULDER;
+    const R = s.hw + SHOULDER + CUT; // CUT: el arcén a nivel de las laderas (ground)
     for (let i = Math.floor((Math.min(s.ax, s.bx) - R) / RL_C); i <= Math.floor((Math.max(s.ax, s.bx) + R) / RL_C); i++)
       for (let j = Math.floor((Math.min(s.az, s.bz) - R) / RL_C); j <= Math.floor((Math.max(s.az, s.bz) + R) / RL_C); j++) {
         const k = i * 100003 + j; let l = map.get(k); if (!l) map.set(k, l = []); l.push(s);
@@ -138,13 +149,17 @@ export function levelRoads(terrain, roadSets) {
   };
   for (let pass = 0; pass < 2; pass++) for (const s of segs) {
     const L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L;
-    for (const t of [0, 0.5]) for (const o of [-1, -0.5, 0, 0.5, 1]) {
+    for (const t of [0, 0.25, 0.5, 0.75]) for (const o of [-1.4, -1.2, -1, -0.5, 0, 0.5, 1, 1.2, 1.4]) {
       const x = s.ax + (s.bx - s.ax) * t + nx * s.hw * o, z = s.az + (s.bz - s.az) * t + nz * s.hw * o, y = s.ya + (s.yb - s.ya) * t - 0.06;
       const e = terrain.meshGround(x, z) - y; if (e <= 0.005) continue;
-      const m = Math.max(Math.abs(x), Math.abs(z)), inF = terrain.fAt(x, z), d = Math.min(e + 0.02, 0.3);
+      const m = Math.max(Math.abs(x), Math.abs(z)), inF = terrain.fAt(x, z);
+      // (1.43) fuera del pueblo, en ladera, la malla de 8 m asomaba por encima de la calzada (el monte «invadía» la carretera):
+      // ahí se rebaja lo que haga falta (desmonte). Cerca del borde del mapa la malla se funde con la de fuera: se compensa
+      const tb = (m - (E - 150)) / 150, kb = tb <= 0 ? 0 : tb >= 1 ? 1 : tb * tb * (3 - 2 * tb);
+      const d = m > 500 ? Math.min((e + 0.03) / Math.max(0.1, 1 - kb), 4) : Math.min(e + 0.02, 0.3);
       for (const G of grids) {
         if (G.outer || (G.fine ? inF !== G.fine : m > E || inF)) continue; // la malla de 40 m no se rebaja: haría zanjas anchas
-        lower(G, x, z, d);
+        lower(G, x, z, G.fine ? Math.min(e + 0.02, 0.3) : d);
       }
     }
   }
@@ -1348,7 +1363,9 @@ export function buildBridges(roads, terrain, tex, colliders) {
       const c0 = !opn[i], c1 = !opn[i + 1]; if (c0 === c1) continue;
       const k = c0 ? i : i + 1, n = sideNormal(D, k), y = Y[k] - 0.5, dd = Math.max(0, y - terrain.ground(D[k][0], D[k][1])) * 1.5 + 0.6;
       const L1 = [D[k][0] + n[0] * hw, D[k][1] + n[1] * hw], R1 = [D[k][0] - n[0] * hw, D[k][1] - n[1] * hw], L2 = [D[k][0] + n[0] * (hw + dd), D[k][1] + n[1] * (hw + dd)], R2 = [D[k][0] - n[0] * (hw + dd), D[k][1] - n[1] * (hw + dd)];
-      const g = (P) => terrain.ground(P[0], P[1]) - 0.3;
+      // (1.43) el pie de la cara, a la altura más baja de sus cuatro esquinas: junto a la vía hay montecitos y, si cada esquina
+      // tomaba su suelo, la cara salía torcida, como alas o una caja hundida al lado del tablero («asfalto roto»)
+      const gb = Math.min(...[L1, R1, L2, R2].map(P => terrain.ground(P[0], P[1]))) - 0.3, g = () => gb;
       WB.quad([L2[0], g(L2), L2[1]], [R2[0], g(R2), R2[1]], [R1[0], y, R1[1]], [L1[0], y, L1[1]], [0, 0], [hw + dd, 0], [hw + dd, (y - g(R2)) / 2], [0, (y - g(L2)) / 2]);
     }
     for (let i = 0; i < D.length - 1; i++) terrain.addDeck(D[i][0], D[i][1], D[i + 1][0], D[i + 1][1], Y[i], Y[i + 1], hw);
