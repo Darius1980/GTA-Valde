@@ -90,15 +90,16 @@ export class Casas {
   own(p) { return this.state.own.includes(p.id); }
   carsIn(p) { return this.state.cars[p.id] || (this.state.cars[p.id] = []); }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); }
-  // cartel de «SE VENDE» junto a la puerta, o la plaza del garaje (verde) si ya es tuya
+  // cartel de «SE VENDE» en la fachada junto a la puerta, o la plaza del garaje (verde) si ya es tuya
   #marks(p) {
     const T = this.world.terrain;
     if (p.sign) { this.scene.remove(p.sign); p.sign = null; } if (p.beam) { this.scene.remove(p.beam); p.beam = null; }
     if (!this.own(p)) {
       const g = new THREE.Group(), [x, z, h] = p.door, y = T.height(x, z);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.6, 0.08), new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.8 })); post.position.y = 0.8; g.add(post);
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.62), new THREE.MeshStandardMaterial({ map: this.#saleTex(p), roughness: 0.7, side: THREE.DoubleSide })); board.position.y = 1.45; g.add(board);
-      g.position.set(x + Math.sin(h) * 0.6 + Math.cos(h) * 1.2, y, z + Math.cos(h) * 0.6 - Math.sin(h) * 1.2); g.rotation.y = h; this.scene.add(g); p.sign = g;
+      // (1.41, Darío) pegado a la fachada, al lado de la puerta, y no en un palo: la puerta está 1,3 m por fuera de la pared
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.62), new THREE.MeshStandardMaterial({ map: this.#saleTex(p), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 })); board.position.y = 2.0; g.add(board);
+      const wx = x - Math.sin(h) * 1.24, wz = z - Math.cos(h) * 1.24, wy = Math.max(T.height(wx, wz), y);
+      g.position.set(wx + Math.cos(h) * 1.1, wy, wz - Math.sin(h) * 1.1); g.rotation.y = h; this.scene.add(g); p.sign = g;
     } else {
       const m = beam(0x47d16c); m.scale.set(1.3, 0.12, 1.3); m.position.set(p.spot[0], T.height(p.spot[0], p.spot[1]), p.spot[1]); m.visible = true; this.scene.add(m); p.beam = m;
     }

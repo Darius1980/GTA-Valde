@@ -66,13 +66,15 @@ export class Terrain {
     return hi + (ho - hi) * k;
   }
   // rejilla fina (1-2 m) donde Darío dibujó desniveles: la de 8 m no da para un talud
+  // (1.41) una rejilla por grupo de desniveles: antes era una sola caja que los abarcaba todos (2 x 3 km, 1,5 millones de vértices)
   setFine(x0, z0, x1, z1, cell) {
     const nx = Math.round((x1 - x0) / cell) + 1, nz = Math.round((z1 - z0) / cell) + 1, h = new Float32Array(nx * nz);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) h[j * nx + i] = this.innerHeight(x0 + i * cell, z0 + j * cell);
-    this.f = { x0, z0, x1, z1, nx, nz, cell, h };
+    const f = { x0, z0, x1, z1, nx, nz, cell, h }; (this.fs = this.fs || []).push(f); return f;
   }
+  fAt(x, z) { if (this.fs) for (const f of this.fs) if (x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1) return f; return null; }
   innerHeight(x, z) {
-    const f = this.f;
+    const f = this.fAt(x, z);
     if (f && x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1) {
       const fx = (x - f.x0) / f.cell, fz = (z - f.z0) / f.cell, i = Math.min(f.nx - 2, Math.floor(fx)), j = Math.min(f.nz - 2, Math.floor(fz)), u = fx - i, v = fz - j, h = f.h, n = f.nx;
       return (h[j * n + i] * (1 - u) + h[j * n + i + 1] * u) * (1 - v) + (h[(j + 1) * n + i] * (1 - u) + h[(j + 1) * n + i + 1] * u) * v;
@@ -126,7 +128,7 @@ export function levelRoads(terrain, roadSets) {
   for (const { r, P, Ys } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2 });
   // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
-  if (terrain.f) { const f = terrain.f; grids.push({ h: f.h, n: f.nx, nz: f.nz, cell: f.cell, ox: f.x0, oz: f.z0, fine: f }); }
+  for (const f of terrain.fs || []) grids.push({ h: f.h, n: f.nx, nz: f.nz, cell: f.cell, ox: f.x0, oz: f.z0, fine: f });
   if (terrain.o) grids.push({ h: terrain.o.h, n: terrain.o.n, cell: terrain.o.cell, ox: terrain.o.ox, oz: terrain.o.oz, outer: true });
   const E = terrain.E ?? Infinity;
   const lower = (G, x, z, e) => {
@@ -139,9 +141,9 @@ export function levelRoads(terrain, roadSets) {
     for (const t of [0, 0.5]) for (const o of [-1, -0.5, 0, 0.5, 1]) {
       const x = s.ax + (s.bx - s.ax) * t + nx * s.hw * o, z = s.az + (s.bz - s.az) * t + nz * s.hw * o, y = s.ya + (s.yb - s.ya) * t - 0.06;
       const e = terrain.meshGround(x, z) - y; if (e <= 0.005) continue;
-      const m = Math.max(Math.abs(x), Math.abs(z)), f = terrain.f, inF = f && x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1, d = Math.min(e + 0.02, 0.3);
+      const m = Math.max(Math.abs(x), Math.abs(z)), inF = terrain.fAt(x, z), d = Math.min(e + 0.02, 0.3);
       for (const G of grids) {
-        if (G.outer || (G.fine ? !inF : m > E || inF)) continue; // la malla de 40 m no se rebaja: haría zanjas anchas
+        if (G.outer || (G.fine ? inF !== G.fine : m > E || inF)) continue; // la malla de 40 m no se rebaja: haría zanjas anchas
         lower(G, x, z, d);
       }
     }
@@ -1051,19 +1053,19 @@ export function buildTerrain(meta, terrain, orthoFull, orthoCenter, tex, mask = 
   geo.translate(meta.origin[0] + size / 2, 0, meta.origin[1] + size / 2);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, terrain.ground(p.getX(i), p.getZ(i)));
-  const f = terrain.f;
-  if (f) { // fuera el trozo que cubre la malla fina
+  const FS = terrain.fs || [];
+  if (FS.length) { // fuera los trozos que cubren las mallas finas
     const idx = geo.index.array, keep = [];
     for (let t = 0; t < idx.length; t += 3) {
       const cx = (p.getX(idx[t]) + p.getX(idx[t + 1]) + p.getX(idx[t + 2])) / 3, cz = (p.getZ(idx[t]) + p.getZ(idx[t + 1]) + p.getZ(idx[t + 2])) / 3;
-      if (!(cx > f.x0 && cx < f.x1 && cz > f.z0 && cz < f.z1)) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+      if (!FS.some(f => cx > f.x0 && cx < f.x1 && cz > f.z0 && cz < f.z1)) keep.push(idx[t], idx[t + 1], idx[t + 2]);
     }
     geo.setIndex(keep);
   }
   geo.computeVertexNormals();
   const mat = terrainMaterial(orthoFull, orthoCenter, meta.ortho.full, meta.ortho.center, tex, mask, paint, null, lc);
   const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
-  if (f) {
+  for (const f of FS) {
     const fg = new THREE.PlaneGeometry(f.x1 - f.x0, f.z1 - f.z0, f.nx - 1, f.nz - 1); fg.rotateX(-Math.PI / 2); fg.translate((f.x0 + f.x1) / 2, 0, (f.z0 + f.z1) / 2);
     const q = fg.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, terrain.ground(q.getX(i), q.getZ(i)));
     fg.computeVertexNormals(); const fm = new THREE.Mesh(fg, mat); fm.receiveShadow = true; mesh.add(fm);
@@ -1113,8 +1115,9 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
       float nearC = 1.0 - smoothstep(110.0, 300.0, distance(vWPos.xz, cameraPosition.xz));
       if (nearC > 0.0) {
         vec2 uvLF = vec2((vWPos.x - lcFB.x) / (lcFB.z - lcFB.x), (vWPos.z - lcFB.y) / (lcFB.w - lcFB.y));
-        vec4 lf = texture2D(tLcF, uvLF); vec3 lw = lf.rgb; // alfa 0: aún sin cargar (mosaico de la comarca)
-        if (uvLF.x < 0.0 || uvLF.x > 1.0 || uvLF.y < 0.0 || uvLF.y > 1.0) lf.a = 0.0;
+        vec4 lf = texture2D(tLcF, clamp(uvLF, 0.0, 1.0)); vec3 lw = lf.rgb; // alfa 0: aún sin cargar (mosaico de la comarca)
+        // un pelín fuera (la foto se corrió unos metros al cuadrarla con el Catastro) vale el borde: si no, quedaba una franja de foto pelada
+        if (uvLF.x < -0.004 || uvLF.x > 1.004 || uvLF.y < -0.004 || uvLF.y > 1.004) lf.a = 0.0;
         vec2 uvL = vec2((vWPos.x - lcCB.x) / (lcCB.z - lcCB.x), (vWPos.z - lcCB.y) / (lcCB.w - lcCB.y));
         if (uvL.x > 0.0 && uvL.x < 1.0 && uvL.y > 0.0 && uvL.y < 1.0) { vec2 e2 = min(uvL, 1.0 - uvL); float kc = smoothstep(0.0, 0.04, min(e2.x, e2.y)); lw = mix(lw, texture2D(tLcC, uvL).rgb, kc); lf.a = max(lf.a, kc); }
         nearC *= step(0.5, lf.a) * (1.0 - 0.8 * kV); // en la foto fina de otro pueblo manda la foto: el mapa de suelo de aquí es basto y la emborronaba
@@ -1438,15 +1441,23 @@ export function groundPaint(strokes, R = 0, size = 0) {
 // desniveles del plano: la zona queda llana a su altura media + dh, y un talud de w metros la une con lo de alrededor
 const TALUD = { suave: 12, medio: 6, fuerte: 3, muro: 1 };
 export function applyLevels(terrain, niveles) {
-  const L = (niveles || []).map(n => ({ p: pairs(n.xy), dh: +n.dh || 0, w: TALUD[n.talud] ?? 6 })).filter(n => n.p.length >= 3);
-  if (!L.length) return;
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (const n of L) for (const [x, z] of n.p) { x0 = Math.min(x0, x - n.w - 8); x1 = Math.max(x1, x + n.w + 8); z0 = Math.min(z0, z - n.w - 8); z1 = Math.max(z1, z + n.w + 8); }
+  const lim = -terrain.ox - 16; // fuera del mapa del pueblo no hay malla de 8 m que afinar (uno junto a z 1800 estiraba la rejilla hasta allí)
+  const all = (niveles || []).map(n => ({ p: pairs(n.xy), dh: +n.dh || 0, w: TALUD[n.talud] ?? 6 })).filter(n => n.p.length >= 3 && n.p.every(([x, z]) => Math.abs(x) < lim && Math.abs(z) < lim));
+  if (!all.length) return;
+  // grupos: zonas que se tocan o están a menos de 60 m comparten rejilla
   const C = terrain.cell, snap = (v, up) => terrain.ox + (up ? Math.ceil : Math.floor)((v - terrain.ox) / C) * C; // a líneas de la malla de 8 m: sin grietas en la costura
-  x0 = snap(x0); z0 = snap(z0); x1 = snap(x1, true); z1 = snap(z1, true);
-  const cell = (x1 - x0) * (z1 - z0) > 260 * 260 ? 2 : 1;
-  terrain.setFine(x0, z0, x1, z1, cell);
-  const f = terrain.f, h = f.h;
+  let G = all.map(n => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of n.p) { x0 = Math.min(x0, x - n.w - 8); x1 = Math.max(x1, x + n.w + 8); z0 = Math.min(z0, z - n.w - 8); z1 = Math.max(z1, z + n.w + 8); } return { x0, x1, z0, z1, L: [n] }; });
+  for (let merged = true; merged;) { merged = false;
+    for (let i = 0; i < G.length && !merged; i++) for (let j = i + 1; j < G.length; j++) { const a = G[i], b = G[j];
+      if (a.x0 - 60 < b.x1 && b.x0 - 60 < a.x1 && a.z0 - 60 < b.z1 && b.z0 - 60 < a.z1) { G[i] = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), z0: Math.min(a.z0, b.z0), z1: Math.max(a.z1, b.z1), L: [...a.L, ...b.L] }; G.splice(j, 1); merged = true; break; } } }
+  for (const g of G) {
+    const x0 = Math.max(snap(g.x0), terrain.ox), z0 = Math.max(snap(g.z0), terrain.oz), x1 = Math.min(snap(g.x1, true), -terrain.ox), z1 = Math.min(snap(g.z1, true), -terrain.oz);
+    const cell = (x1 - x0) * (z1 - z0) > 260 * 260 ? 2 : 1;
+    levelPatch(terrain, terrain.setFine(x0, z0, x1, z1, cell), g.L);
+  }
+}
+function levelPatch(terrain, f, L) {
+  const h = f.h, cell = f.cell;
   for (const n of L) {
     let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (const [x, z] of n.p) { a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, z); b1 = Math.max(b1, z); }
     let sum = 0, cnt = 0; // altura media dentro de la zona

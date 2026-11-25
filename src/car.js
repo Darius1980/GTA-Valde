@@ -17,12 +17,12 @@ function smokeTex() {
 // características de cada vehículo: tirón y velocidad punta (m/s) de cada marcha, círculos de choque,
 // radio, batalla, cuánto le frena la cuesta y autonomía (m con el depósito lleno)
 export const SPEC = {
-  sedan:   { g1: [5.5, 13.5], g2: [3.6, 29], g3: [6.0, 64], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 1, range: 45000, name: 'Turismo' },
-  suv:     { g1: [5.2, 13.5], g2: [3.4, 28], g3: [5.6, 60], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, range: 40000, name: 'Todoterreno' },
-  police:  { g1: [6.0, 14.5], g2: [4.2, 32], g3: [6.8, 68], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, range: 1e9, name: 'Guardia Civil' },
-  '4x4':   { g1: [6.0, 14], g2: [3.8, 30], g3: [5.6, 58], circ: [-1.4, 0, 1.4], r: 1.0, wb: 2.65, slope: 0.3, range: 38000, name: '4x4' },
-  tractor: { g1: [3.4, 6.5], g2: [2.4, 11.5], g3: [2.2, 15], circ: [-1.1, 0, 1.1], r: 1.05, wb: 2.1, slope: 0.15, range: 50000, name: 'Tractor' },
-  moto:    { g1: [7.5, 16], g2: [4.8, 33], g3: [6.8, 66], circ: [-0.55, 0.55], r: 0.45, wb: 1.4, slope: 0.8, range: 45000, name: 'Moto' },
+  sedan:   { g1: [5.5, 13.5], g2: [3.6, 29], g3: [6.0, 64], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 1, off: 1, range: 45000, name: 'Turismo' },
+  suv:     { g1: [5.2, 13.5], g2: [3.4, 28], g3: [5.6, 60], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, off: 0.45, range: 40000, name: 'Todoterreno' },
+  police:  { g1: [6.0, 14.5], g2: [4.2, 32], g3: [6.8, 68], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, off: 0.7, range: 1e9, name: 'Guardia Civil' },
+  '4x4':   { g1: [6.0, 14], g2: [3.8, 30], g3: [5.6, 58], circ: [-1.4, 0, 1.4], r: 1.0, wb: 2.65, slope: 0.3, off: 0.15, range: 38000, name: '4x4' },
+  tractor: { g1: [3.4, 6.5], g2: [2.4, 11.5], g3: [2.2, 15], circ: [-1.1, 0, 1.1], r: 1.05, wb: 2.1, slope: 0.15, off: 0, range: 50000, name: 'Tractor' },
+  moto:    { g1: [7.5, 16], g2: [4.8, 33], g3: [6.8, 66], circ: [-0.55, 0.55], r: 0.45, wb: 1.4, slope: 0.8, off: 0.8, range: 45000, name: 'Moto' },
 };
 const TUNE_K = [1, 1.12, 1.25, 1.4]; // etapas de potencia del taller de Otero (taller.js)
 export class Car {
@@ -152,6 +152,12 @@ export class Car {
     } else this.steer *= 0.9;
     // rozamiento y resistencia
     this.speed -= (0.0004 * this.speed * Math.abs(this.speed) + 0.01 * this.speed) * dt + Math.sign(this.speed) * Math.min(Math.abs(this.speed), (input && input.axes().y ? 0.2 : 1.6) * dt);
+    // (1.41) fuera de la carretera frena algo (tierra y hierba); el 4x4 y el tractor casi no lo notan
+    if (input && this.driver && terrain.roadAt) {
+      if ((this.offT = (this.offT || 0) - dt) <= 0) { this.offT = 0.2; const r = terrain.roadAt(this.pos.x, this.pos.z); this.off = !r || r.d > r.hw + 1.5; }
+      const ko = this.spec.off ?? 1, v = Math.abs(this.speed);
+      if (this.off && ko > 0 && v > 7) this.speed -= Math.sign(this.speed) * Math.min(v - 7, (0.6 + v * 0.06) * ko * dt);
+    }
     // pendiente
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const slope = terrain.height(this.pos.x + fx, this.pos.z + fz, this.pos.y) - terrain.height(this.pos.x - fx, this.pos.z - fz, this.pos.y);

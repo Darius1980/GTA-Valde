@@ -137,6 +137,26 @@ export class Walker {
     this.world = world; this.pos = new THREE.Vector3(r.p[spot.i][0], 0, r.p[spot.i][1]);
     this.heading = 0; this.speed = 0; this.cruise = 0.9 + Math.random() * 0.6; this.fly = null; this.getUp = 0; this.pause = 0;
   }
+  // (1.41) no seguir empujando la pared: si ve una casa o una tapia delante se arrima al centro de la calle,
+  // y si aun así se da contra ella, da media vuelta
+  avoidWalls(dt, wall) {
+    const f = this.f, fx = Math.sin(this.heading), fz = Math.cos(this.heading), C = this.world.colliders;
+    f.laneK = Math.min(1, (f.laneK ?? 1) + dt * 0.08);
+    if ((this.probe = (this.probe || 0) - dt) <= 0) { this.probe = 0.25;
+      const ax = this.pos.x + fx * 1.1, az = this.pos.z + fz * 1.1;
+      if (C.nearest(ax, az, 0.6, 'building') || C.nearest(ax, az, 0.6, 'wall')) f.laneK = Math.max(0, f.laneK - 0.35);
+    }
+    if (wall && this.speed > 0.3 && fx * wall.x + fz * wall.z < -0.3) this.bump = (this.bump || 0) + dt;
+    else this.bump = Math.max(0, (this.bump || 0) - dt * 0.5);
+    if (this.bump > 0.35) {
+      this.bump = 0; f.laneK = Math.max(0, f.laneK - 0.6);
+      if (f.laneK < 0.05 || (this.lastBump && performance.now() - this.lastBump < 4000)) { // media vuelta por la misma calle
+        const n = f.net.roads[f.ri].p.length, back = f.target - f.dir;
+        if (back >= 0 && back < n) { f.dir = -f.dir; f.target = back; }
+      }
+      this.lastBump = performance.now(); f.carrot.set(this.pos.x, this.pos.z); this.pause = 0;
+    }
+  }
   update(dt, cars, player, focus) {
     const far = (this.pos.x - focus.x) ** 2 + (this.pos.z - focus.z) ** 2 > 200 * 200;
     this.mesh.visible = !far;
@@ -195,7 +215,8 @@ export class Walker {
     // apartarse del jugador y de las paredes
     const px = this.pos.x - player.pos.x, pz = this.pos.z - player.pos.z, pd = Math.hypot(px, pz);
     if (player.mesh.visible && pd < 0.7 && pd > 1e-3) { this.pos.x += px / pd * (0.7 - pd); this.pos.z += pz / pd * (0.7 - pd); }
-    if (!far) this.world.colliders.resolve(this.pos, 0.3);
+    const wall = far ? null : this.world.colliders.resolve(this.pos, 0.3);
+    if (!far) this.avoidWalls(dt, wall);
     for (const c of cars) c.pushOut(this.pos, 0.3);
     this.pos.y = this.world.terrain.height(this.pos.x, this.pos.z);
     this.mesh.position.copy(this.pos); this.mesh.rotation.y = this.heading;

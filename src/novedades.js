@@ -2,6 +2,13 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.41', fecha: '25/11/2026', cambios: [
+    '🌄 Terreno arreglado en el borde del mapa (hacia Villanueva de Valrojo): ya no salen manchas a cuadros ni una franja de foto sin textura, y el juego gasta mucha menos memoria',
+    '📳 El móvil (Android) y el mando vibran al chocar y con las explosiones cercanas',
+    '🚶 Los vecinos ya no se quedan empujando las paredes: se apartan al centro de la calle o se dan la vuelta',
+    '🌾 Fuera de la carretera el coche frena un poco; el 4x4 y el tractor casi no lo notan',
+    '🏠 Los carteles de «SE VENDE» de casas y garajes ahora van pegados a la fachada, junto a la puerta',
+  ] },
   { v: '1.40', fecha: '25/11/2026', cambios: [
     '🏠 Más casas en venta: tres casas y un garaje en cada pueblo de la comarca (también en Villanueva de Valrojo)',
     '📸 Retos nuevos: radares de velocidad en las carreteras de la comarca (pasa más rápido que su límite y cobras; guarda tu récord)',

@@ -651,6 +651,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     if (photo.view) { photo.applyCamera(camera, player, camState, tmp, drone.active ? drone : null); photo.dark = dayNight.n; camera.updateMatrixWorld(); photo.drawMarks(camera, animalTargets()); } else if (photo.nv) photo.drawMarks(camera, []);
     if (photo.active) camera.layers.disable(MARK_LAYER); else camera.layers.enable(MARK_LAYER);
+    { // (1.41) vibración al chocar o con una explosión cerca: el móvil (Android) y el mando, si la tienen
+      const hp = driving && !driving.burnt ? driving.health : null, hit = hp !== null && vib.car === driving ? vib.hp - hp : 0;
+      if (hit > 0.8) rumble(Math.min(1, 0.25 + hit / 25), Math.min(400, 60 + hit * 12));
+      if (shake > vib.shake + 0.15) rumble(Math.min(1, shake), 120 + shake * 300);
+      vib.car = driving; vib.hp = hp; vib.shake = shake;
+    }
     if (shake > 0.01 && !photo.view) { camera.position.x += (Math.random() - 0.5) * shake * 0.6; camera.position.y += (Math.random() - 0.5) * shake * 0.6; shake *= Math.exp(-dt * 4); }
     const fc = window.__game?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.look); }
     sky.position.copy(camera.position); // el cielo va con la cámara (el mapa mide 20 km)
@@ -857,6 +863,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     shake = Math.max(shake, Math.max(0, 1 - dist / 60));
   }
   let shake = 0, railHitCd = 0;
+  const vib = { car: null, hp: null, shake: 0, t: 0 };
+  function rumble(k, ms) {
+    const now = performance.now(); if (now - vib.t < 180) return; vib.t = now; ms = Math.round(ms);
+    try { if (input.touch && navigator.vibrate) navigator.vibrate(ms); } catch {}
+    try { for (const pad of navigator.getGamepads?.() || []) pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: k, weakMagnitude: Math.min(1, k * 1.3) })?.catch?.(() => {}); } catch {}
+  }
   // luz del fogonazo y material del fuego, creados desde el principio para que la primera explosión no congele el juego
   const blastLight = new THREE.PointLight(0xff8a30, 0, 60, 1.6); blastLight.position.set(0, -500, 0); scene.add(blastLight);
   { const warm = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); warm.position.set(0, 0, -1); warm.scale.setScalar(0.001); warm.frustumCulled = false; camera.add(warm); if (!camera.parent) scene.add(camera); }
