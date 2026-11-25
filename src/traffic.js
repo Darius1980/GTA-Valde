@@ -58,15 +58,18 @@ class Follower {
     const P = this.net.roads[this.ri].p, a = P[this.target - this.dir] || P[this.target], b = P[this.target];
     const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
     // a la derecha del sentido de la marcha
-    return out.set(b[0] - dz / l * this.lane, b[1] + dx / l * this.lane);
+    const ln = this.lane * (this.laneK ?? 1); // laneK baja si el coche roza una casa: se arrima al centro de la calle
+    return out.set(b[0] - dz / l * ln, b[1] + dx / l * ln);
   }
   // avanza la zanahoria hasta mantenerla a "look" metros por delante de pos
-  advance(pos) {
-    const t = new THREE.Vector2();
-    for (let k = 0; k < 8 && this.carrot.distanceTo(pos) < this.look; k++) {
+  // fwd: hacia donde mira el coche; si la zanahoria se le ha quedado detrás (lo han empujado por detrás y ha
+  // adelantado su punto), se sigue avanzando: si no, el coche daba media vuelta de golpe para ir a buscarla
+  advance(pos, fwd) {
+    const t = new THREE.Vector2(), behind = () => fwd && (this.carrot.x - pos.x) * fwd.x + (this.carrot.y - pos.y) * fwd.y < 0;
+    for (let k = 0; k < 40 && (this.carrot.distanceTo(pos) < this.look || behind()); k++) {
       this.laneTarget(t);
-      const d = this.carrot.distanceTo(t), step = this.look - this.carrot.distanceTo(pos) + 0.5;
-      if (d > step) { this.carrot.lerp(t, step / d); break; }
+      const d = this.carrot.distanceTo(t), step = Math.max(0.5, this.look - this.carrot.distanceTo(pos) + 0.5);
+      if (d > step && !behind()) { this.carrot.lerp(t, step / d); break; }
       this.carrot.copy(t);
       const n = this.net.roads[this.ri].p.length, ni = this.target + this.dir;
       if (ni >= 0 && ni < n && Math.random() < 0.6) this.target = ni;
@@ -93,7 +96,8 @@ export class Driver {
   update(dt, obstacles) {
     const c = this.car, pos = tmp2.set(c.pos.x, c.pos.z);
     if (!this.f.net.inArea(c.pos.x, c.pos.z)) this.f.deadEnd = true; // se sale del mapa
-    this.f.advance(pos);
+    this.f.laneK = Math.min(1, (this.f.laneK ?? 1) + dt * (this.hug > 0 ? -2 : 0.15)); if (this.hug > 0) this.hug -= dt; this.f.laneK = Math.max(0, this.f.laneK);
+    this.f.advance(pos, { x: Math.sin(c.heading), y: Math.cos(c.heading) });
     const dx = this.f.carrot.x - c.pos.x, dz = this.f.carrot.y - c.pos.z;
     let err = Math.atan2(dx, dz) - c.heading; err = Math.atan2(Math.sin(err), Math.cos(err));
     // velocidad objetivo: más despacio en curvas y parado si hay algo delante
@@ -106,10 +110,14 @@ export class Driver {
       if (ahead > 0 && ahead < reach + 2.5 * c.s && side < 1.6) { blocked = true; break; }
     }
     if (blocked) { this.wait += dt; if (this.wait < 5) target = 0; } else this.wait = 0;
+    if (Math.abs(err) > 1.2 && !blocked) target = Math.max(target, 2.5); // curva cerrada: avanza despacio para poder girar
     const acc = target > c.speed ? 3 : 7;
     c.speed += THREE.MathUtils.clamp(target - c.speed, -acc * dt, acc * dt);
     c.steer = THREE.MathUtils.clamp(-err * 1.5, -0.6, 0.6);
-    c.heading += THREE.MathUtils.clamp(err, -1, 1) * Math.min(1, dt * (1 + Math.abs(c.speed) * 0.6));
+    // gira como un coche: cuanto más despacio, menos (radio de giro de unos 5 m); parado no gira sobre sí mismo
+    // (antes giraba aunque no avanzara y parecía que se deslizaba de lado)
+    const turn = Math.min(Math.abs(err), Math.abs(c.speed) / (5 * c.s) * dt, Math.abs(err) * Math.min(1, dt * (1 + Math.abs(c.speed) * 0.6)));
+    c.heading += Math.sign(err) * turn;
     c.pos.x += Math.sin(c.heading) * c.speed * dt; c.pos.z += Math.cos(c.heading) * c.speed * dt;
   }
 }

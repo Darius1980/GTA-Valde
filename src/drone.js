@@ -67,10 +67,14 @@ export class Drone {
     const dx = nx - this.home.x, dz = nz - this.home.z, d = Math.hypot(dx, dz);
     const RANGE = this.spec.range; let ok = d < RANGE || Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z) > d;
     if (!ok && !this._rt) { this._rt = 1; setTimeout(() => this._rt = 0, 5000); this.toast('📡 Fuera de alcance', `El dron no se separa más de ${RANGE >= 1000 ? RANGE / 1000 + ' km' : RANGE + ' m'} de ti`); }
-    // las casas no se atraviesan por debajo de 9 m sobre el suelo
-    if (ok && ny - gy < 9 && this.colliders.raycast(this.pos.x, this.pos.z, nx, nz) < 1) ok = false;
-    if (ok) { this.pos.x = nx; this.pos.z = nz; } else { this.vel.x = this.vel.z = 0; }
-    ny = Math.max(gy, Math.min(gy + this.spec.ceil, ny)); this.pos.y = ny;
+    // las casas: se choca con la fachada si va por debajo del tejado; si va un poco por debajo del alero, sube y pasa;
+    // encima de un tejado no baja más (no lo atraviesa)
+    const roof = (x, z) => { const a = this.colliders.inside?.(x, z); return a ? (a.roofY ? a.roofY(x, z) : Infinity) : -Infinity; };
+    let ry = roof(nx, nz);
+    if (ok && ry > ny) { if (ry - ny < 1.2 && ry < Infinity) ny = ry; else if (roof(this.pos.x, this.pos.z) < ry) { ok = false; ry = roof(this.pos.x, this.pos.z); } }
+    if (ok) { this.pos.x = nx; this.pos.z = nz; } else { this.vel.x = this.vel.z = 0; ry = roof(this.pos.x, this.pos.z); }
+    const floor = Math.max(ok ? gy : this.terrain.height(this.pos.x, this.pos.z) + 0.4, ry < Infinity ? ry : -Infinity);
+    ny = Math.max(floor, Math.min(gy + this.spec.ceil, ny)); this.pos.y = ny;
     { const pd = Math.hypot(this.pos.x - (this.who?.x ?? this.home.x), this.pos.z - (this.who?.z ?? this.home.z)); if (pd > 12) this.far = true; else if (this.far && pd < 2.5 && ny - gy < 2.5) { this.land('Recogido: lo has traído de vuelta'); return 'back'; } }
     if (Math.hypot(this.vel.x, this.vel.z) > 0.5) this.heading = Math.atan2(this.vel.x, this.vel.z);
     this.mesh.position.copy(this.pos); this.mesh.rotation.set(THREE.MathUtils.clamp(this.vel.length() * 0.02, 0, 0.25), this.heading, 0, 'YXZ');

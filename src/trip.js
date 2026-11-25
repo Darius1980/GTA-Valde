@@ -32,13 +32,13 @@ export class Trip {
   }
   #taxi() {
     if (this.taxi) return this.taxi;
-    const g = makeCar(0xf4f4f0, 'sedan'), sign = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.62), [0, 0, 0, 0, 0, 0].map((_, i) => i === 0 || i === 1 || i === 4 || i === 5 ? new THREE.MeshBasicMaterial({ map: textTex('TAXI', '#f5c542', '#111', 256, 90) }) : new THREE.MeshBasicMaterial({ color: 0xf5c542 })));
-    sign.position.set(-0.6, 1.6, 0); g.add(sign);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0x30ff50 })); lamp.position.set(-0.6, 1.74, 0); g.add(lamp);
+    const g = makeCar(0xf4f4f0, 'sedan'), sign = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.2, 0.32), [0, 0, 0, 0, 0, 0].map((_, i) => i === 0 || i === 1 || i === 4 || i === 5 ? new THREE.MeshBasicMaterial({ map: textTex('TAXI', '#f5c542', '#111', 256, 90) }) : new THREE.MeshBasicMaterial({ color: 0xf5c542 })));
+    sign.position.set(0, 1.6, -0.6); g.add(sign);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0x30ff50 })); lamp.position.set(0, 1.74, -0.6); g.add(lamp);
     g.scale.setScalar(this.scale || 1); return (this.taxi = g);
   }
   // coloca el taxi en p (x, z) mirando a h
-  #put(x, z, h) { const g = this.taxi; g.position.set(x, this.terrain.height(x, z), z); g.rotation.y = h - Math.PI / 2; }
+  #put(x, z, h) { const g = this.taxi; g.position.set(x, this.terrain.height(x, z), z); g.rotation.y = h; } // el coche mira a +z (antes iba girado 90° y parecía que iba de lado)
   start(v, pts, L) {
     const fare = tripFare(L); if (this.money < fare) { this.toast('🚕 Taxi', 'No te llega el dinero'); return; }
     this.wallet.money -= fare;

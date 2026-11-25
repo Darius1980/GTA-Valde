@@ -242,8 +242,11 @@ export class Plane {
     for (const q of this.#points()) {
       const agl = q.y - T.height(q.x, q.z), part = q.wing ? `el ala ${q.wing}` : 'la avioneta';
       if (!rolling && agl < 0.05 && q.wing) return `Has tocado el suelo con ${part}`;
-      if (agl < 11 && C.nearest(q.x, q.z, rolling ? 0.6 : 1.2, 'building')) return `Has chocado ${part} contra una casa`;
-      if (agl < 9 && C.nearest(q.x, q.z, rolling ? 0.8 : 1.6, 'tree')) return `Has chocado ${part} contra un árbol`;
+      // casas: dentro de la planta y por debajo de su tejado (no una caja de 11 m de alto con 1,2 m de margen)
+      const a = C.inside?.(q.x, q.z);
+      if (a && (a.roofY ? q.y < a.roofY(q.x, q.z) - 0.3 : agl < 11)) return `Has chocado ${part} contra una casa`;
+      if (!a && agl < 3 && C.nearest(q.x, q.z, 0.3, 'building')) return `Has chocado ${part} contra una casa`;
+      if (agl < 7 && C.nearest(q.x, q.z, rolling ? 0.5 : 0.9, 'tree')) return `Has chocado ${part} contra un árbol`;
       if (agl < 2.5 && C.nearest(q.x, q.z, 0.5, 'wall')) return `Has chocado ${part} contra un muro`;
     }
     return null;

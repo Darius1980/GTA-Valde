@@ -26,7 +26,8 @@ import { Jobs } from './jobs.js';
 import { Ranking } from './ranking.js';
 import { Online } from './online.js';
 import { Report } from './report.js';
-import { Wildlife } from './wildlife.js';
+import { Wildlife, SPECIES as WSPECIES } from './wildlife.js';
+const SPECIES_NAME = Object.fromEntries(Object.entries(WSPECIES).map(([k, v]) => [k, v.name.toLowerCase()]));
 import { Album } from './album.js';
 import { FlySchool } from './flyschool.js';
 import { MIRADORES, buildMirador, onMirador } from './mirador.js';
@@ -297,6 +298,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // fauna del monte, álbum de fotos de animales y prueba de vuelo
   const wildlife = new Wildlife({ scene, colliders, ground: (x, z) => terrain.height(x, z), scale: (data.personScale || 1) / 0.88, isMobile, sound: (k, x, z, v) => { if (ambient.ctx) ambient.wild(k, x, z, v); },
     ok: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 9300 && !region?.villageAt(x, z, 380) && !(terrain.rl && terrain.roadAt(x, z)) && !colliders.nearest(x, z, 14) && outer?.waterAt(x, z) == null });
+  wildlife.onRunOver = (k, c, hit) => { if (c === driving && hit > 4) toast('💥 Atropello', `Has atropellado un ${SPECIES_NAME[k] || 'animal'}${hit > 12 ? ': el coche se ha llevado un buen golpe' : ''}`); };
   const album = new Album({ toast, sound, colliders, pay: (v) => { missions.money += v; } });
   const fotoShop = new FotoShop({ album, toast, sound, money: { get: () => missions.money, add: (v) => { missions.money += v; } } });
   const drone = new Drone({ scene, terrain, colliders, toast, sound });
@@ -345,7 +347,15 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   }); };
   race.onRecord = save; shops.onBuy = save;
   shops.onRepair = (c) => { if (c === driving) { c.mesh.add(headlight); } };
-  addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); ranking.push(true, true); } }); // con cuenta, la partida también al servidor
+  addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); ranking.push(true, true); } });
+  // al volver a la app, el móvil a veces ha tirado el contexto gráfico (texturas en blanco o que no vuelven): si sigue
+  // perdido o se recuperó, se guarda y se recarga; la partida sigue en el mismo sitio (valde.resume)
+  { let lostAt = 0, wasLost = false; const reload = () => { save(); location.reload(); };
+    canvas.addEventListener('webglcontextlost', () => { lostAt = performance.now(); wasLost = true; });
+    canvas.addEventListener('webglcontextrestored', () => { lostAt = 0; if (!document.hidden) setTimeout(reload, 300); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) return;
+      if (wasLost || renderer.getContext().isContextLost()) setTimeout(() => { if (lostAt || wasLost || renderer.getContext().isContextLost()) reload(); }, 1500); });
+  } // con cuenta, la partida también al servidor
   let saveT = 10, lastHour = Math.floor(dayNight.hour), toll = null;
   race.onStart = (c) => { camState.yaw = c.heading + Math.PI; camState.pitch = 0.18; camera.position.set(c.pos.x - Math.sin(c.heading) * 7, c.pos.y + 3, c.pos.z - Math.cos(c.heading) * 7); };
   missions.busy = () => race.active || jobs.active || !!interiors.inside;
@@ -662,7 +672,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (hNow !== lastHour) { lastHour = hNow; if (bellTower && engine.ctx) toll = { n: hNow % 12 || 12, k: 0, t: 0 }; }
     if (toll && bellTower) {
       toll.t -= dt;
-      if (toll.t <= 0 && toll.k < toll.n) { const d = Math.hypot(target.x - bellTower.x, target.z - bellTower.z); if (d < 1200) engine.bell(196, (interiors.inside ? 0.12 : 0.4) / (1 + d / 70)); toll.k++; toll.t = 3.2; }
+      if (toll.t <= 0 && toll.k < toll.n) { const d = Math.hypot(target.x - bellTower.x, target.z - bellTower.z); if (d < 700) engine.bell(196, (interiors.inside ? 0.12 : 0.4) / (1 + (d / 90) ** 2)); toll.k++; toll.t = 3.2; }
       if (toll.k >= toll.n) toll = null;
     }
     camera.getWorldDirection(_lisDir); { const l = Math.hypot(_lisDir.x, _lisDir.z) || 1; _lis.x = camera.position.x; _lis.y = camera.position.y; _lis.z = camera.position.z; _lis.fx = _lisDir.x / l; _lis.fz = _lisDir.z / l; }

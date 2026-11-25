@@ -125,8 +125,9 @@ export class Car {
       const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
       for (const o0 of this.spec.circ) {
         const o = o0 * this.s, p = { x: this.pos.x + fx * o, y: this.pos.y, z: this.pos.z + fz * o };
-        if (colliders.expel(p, this.R)) { this.pos.x = p.x - fx * o; this.pos.z = p.z - fz * o; }
+        if (colliders.expel(p, this.R)) { this.pos.x = p.x - fx * o; this.pos.z = p.z - fz * o; this.ai.hug = 3; }
       }
+      if (this.ai && colliders.nearest?.(this.pos.x + fx * 1.5 * this.s, this.pos.z + fz * 1.5 * this.s, this.R + 0.2, 'wall')) this.ai.hug = 3; // tapia al lado: al centro
       this.#orient(dt); this.#spin(dt); this.#fx(dt); return;
     }
     if (input) {

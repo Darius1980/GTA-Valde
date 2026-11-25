@@ -337,7 +337,7 @@ export class Ambient {
         if (this.t[k] <= 0) { this.t[k] = every * (0.6 + Math.random() * 0.9); const [x, z] = this.around(r0, r1); this.wild(k, x, z, vol); }
       }
     }
-    this.t.bark -= dt; if (this.t.bark <= 0) { this.t.bark = 12 + Math.random() * 30; if (night > 0.5 && !inside) { const [x, z] = this.around(120, 450); this.rec('perro', x, z, 2); } } // perros lejanos de otras casas
+    this.t.bark -= dt; if (this.t.bark <= 0) { this.t.bark = 12 + Math.random() * 30; if (night > 0.5 && !inside && !open) { const [x, z] = this.around(120, 350); this.rec('perro', x, z, 1.6); } } // perros lejanos de otras casas (solo cerca de un pueblo; en el monte no)
     // música de verbena en bucle mientras dure la fiesta
     this.musicG.gain.setTargetAtTime(music * music * 0.9, now, 0.4); this.musicLP.frequency.setTargetAtTime(500 + 7000 * music * music, now, 0.4); // de lejos se oye flojo y apagado
     if (music > 0.01) { this.t.music -= dt; if (this.t.music <= 0.2) { this.t.music += this.music(now + Math.max(0, this.t.music)); } } else this.t.music = 0;

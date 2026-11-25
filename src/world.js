@@ -28,12 +28,15 @@ export class Terrain {
   height(x, z, yRef = Infinity) {
     const g = this.ground(x, z); if (!this.decks) return g;
     const list = this.decks.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); if (!list) return g;
-    let best = g;
+    // un punto pasado el final de un tramo (t recortado) no cuenta si otro tramo lo cubre de verdad: si no, en una
+    // rampa el tramo siguiente (más alto) gana con su altura de arranque y la subida sale a escalones
+    let best = g, edge = -Infinity, inside = false;
     for (const s of list) {
-      const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L));
-      if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.hw) { const y = s.ya + (s.yb - s.ya) * t; if (yRef >= y - 2.2) best = Math.max(best, y); }
+      const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz || 1, tr = ((x - s.ax) * dx + (z - s.az) * dz) / L, t = Math.max(0, Math.min(1, tr));
+      if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.hw) { const y = s.ya + (s.yb - s.ya) * t; if (yRef < y - 2.2) continue;
+        if (t === tr) { best = Math.max(best, y); inside = true; } else edge = Math.max(edge, y); }
     }
-    return best;
+    return inside ? best : Math.max(best, edge);
   }
   // suelo: con las carreteras niveladas (levelRoads), la calzada va a la altura de su eje, sin peralte
   ground(x, z) {
@@ -181,6 +184,7 @@ export class Colliders {
       const k = this.key(i, j); if (!this.areas.has(k)) this.areas.set(k, []); this.areas.get(k).push(a);
       this.rec?.push([this.areas, k, a]);
     }
+    return a;
   }
   inside(x, z) {
     const list = this.areas?.get(this.key(Math.floor(x / this.cell), Math.floor(z / this.cell))); if (!list) return null;
@@ -356,7 +360,7 @@ export function buildBuildings(data, terrain, tex, colliders) {
   for (const b of data.buildings) {
     let pts = b.p.slice(); if (signedArea(pts) > 0) pts.reverse(); // orden que deja la normal de los muros hacia fuera
     if (pts.length < 3) continue;
-    if (colliders) colliders.addArea(pts);
+    const area = colliders ? colliders.addArea(pts) : null;
     let base = Infinity, top = -Infinity;
     for (const p of pts) { const h = terrain.height(p[0], p[1]); base = Math.min(base, h); top = Math.max(top, h); }
     const floors = Math.max(1, b.f || 1);
@@ -373,6 +377,7 @@ export function buildBuildings(data, terrain, tex, colliders) {
     let slope = 0.32;
     if (b.top != null && !isFlat) slope = THREE.MathUtils.clamp((b.top - eave) / Math.max(1, half), 0.12, 0.42);
     const roofY = isFlat ? () => eave : (x, z) => eave + slope * (half - Math.abs(x * nx + z * nz - mid));
+    if (area) area.roofY = (x, z) => Math.max(eave, roofY(x, z)) + 0.3; // altura del tejado (el dron se posa encima, no lo atraviesa)
     // materiales de este edificio
     let wallB, gB = null, tileW = 4, tileH = 3;
     if (isChurch) wallB = ashlar;

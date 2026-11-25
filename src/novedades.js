@@ -2,6 +2,16 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.38', fecha: '25/11/2026', cambios: [
+    'Las rampas de los puentes ya suben y bajan lisas, sin escalones',
+    'Al volver al juego en el móvil, si se habían perdido las texturas, el juego se recarga solo en el mismo sitio',
+    'El dron choca con las casas según la altura real del tejado: ya no las atraviesa ni se atasca cerca de ellas',
+    'La avioneta choca solo con lo que toca de verdad (caja de choque más ajustada)',
+    'Los perros y las campanas ya no se oyen desde el monte ni a un kilómetro',
+    'Los coches del tráfico no dan media vuelta de golpe cuando vas detrás, giran como un coche y se apartan de las tapias',
+    'Atropellos: un jabalí o un corzo te pueden abollar el coche, y el animal muere',
+    'El taxi ya no va de lado',
+  ] },
   { v: '1.37', fecha: '23/11/2026', cambios: [
     'Cartel grande junto a los molinos: «Estos son los molinos que el Ayto. de Otero quiere implantar. ¡¡¡NO AL PROYECTO EÓLICO!!!»',
   ] },

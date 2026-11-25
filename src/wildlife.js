@@ -19,6 +19,8 @@ export const SPECIES = {
   buitre: { name: 'Buitre', icon: '🦅', n: [2, 4], flee: 0, run: 0, walk: 0, size: 2.4, hours: [[9, 18.5]], w: 0.8,
     hint: 'De día, planeando en círculos muy alto sobre el monte. Desde la avioneta es más fácil.' },
 };
+// peso relativo para el golpe de un atropello
+const MASS = { jabali: 1, corzo: 0.8, lobo: 0.6, zorro: 0.2, conejo: 0.05 };
 const inHours = (sp, h) => sp.hours.some(([a, b]) => a < b ? h >= a && h < b : h >= a || h < b);
 
 function vulture() {
@@ -91,7 +93,7 @@ export class Wildlife {
   }
   get list() { const out = []; for (const g of this.groups) for (const a of g.a) out.push(a); return out; }
   // para el álbum: lo que se puede fotografiar ahora
-  targets() { return this.list.filter(a => a.mesh.visible).map(a => ({ kind: a.kind, pos: a.mesh.position, size: SPECIES[a.kind].size * this.scale })); }
+  targets() { return this.list.filter(a => a.mesh.visible && a.dead === undefined).map(a => ({ kind: a.kind, pos: a.mesh.position, size: SPECIES[a.kind].size * this.scale })); }
 
   #spawn(focus, hour, force = null) {
     const elig = Object.entries(SPECIES).filter(([k, sp]) => force ? k === force : inHours(sp, hour));
@@ -157,6 +159,7 @@ export class Wildlife {
       const nx = g.c.x + Math.sin(g.h) * gv * dt, nz = g.c.z + Math.cos(g.h) * gv * dt;
       if (this.ok(nx, nz)) { g.c.x = nx; g.c.z = nz; } else g.h += Math.PI * (0.5 + Math.random() * 0.5) * (Math.random() < 0.5 ? 1 : -1); // ni al pueblo ni contra las casas, ni huyendo
       for (const a of g.a) {
+        if (a.dead !== undefined) { a.dead -= dt; a.mesh.visible = show; if (a.dead <= 0) { this.scene.remove(a.mesh); a.gone = true; } continue; } // atropellado: queda tumbado un rato
         a.mesh.visible = show; a.t -= dt;
         const ox = g.c.x - a.pos.x, oz = g.c.z - a.pos.z, od = Math.hypot(ox, oz);
         if (g.flee > 0) {
@@ -175,11 +178,24 @@ export class Wildlife {
           this.colliders.resolve(a.pos, 0.35 * SPECIES[g.kind].size * this.scale + 0.1);
           if (this.colliders.inside(a.pos.x, a.pos.z)) { a.pos.x = px; a.pos.z = pz; a.heading += Math.PI * 0.6; }
         }
-        if (!show) continue;
+        // atropello: un coche rápido que lo pilla. El animal muere y el coche se lleva el golpe según lo grande que sea
+        // (un jabalí o un corzo a 90 km/h destrozan el morro)
+        for (const c of cars) {
+          if (Math.abs(c.speed) < 4 || c.asleep || !c.circles) continue;
+          const r = 0.45 * sp.size * this.scale;
+          if (!c.circles().some(([cx, cz]) => Math.hypot(a.pos.x - cx, a.pos.z - cz) < c.R + r)) continue;
+          const v = Math.abs(c.speed), m = MASS[g.kind] || 0.3, fwd = (a.pos.x - c.pos.x) * Math.sin(c.heading) + (a.pos.z - c.pos.z) * Math.cos(c.heading);
+          c.damage?.(m * v * 1.6, 0, Math.sign(fwd || 1) * 1.6); c.speed *= 1 - Math.min(0.5, m * 0.35);
+          a.dead = 25; a.speed = 0; a.pos.y = this.ground(a.pos.x, a.pos.z) + r * 0.4; a.mesh.position.copy(a.pos); a.mesh.rotation.set(0, a.heading, Math.PI / 2, 'YXZ');
+          this.onRunOver?.(g.kind, c, m * v); break;
+        }
+        if (a.dead !== undefined || !show) continue;
         a.pos.y = this.ground(a.pos.x, a.pos.z) + (g.kind === 'conejo' && a.speed > 1 ? Math.abs(Math.sin(performance.now() / 70)) * 0.15 : 0);
         a.mesh.position.copy(a.pos); a.mesh.rotation.y = a.heading;
         animate(a.mesh, a.speed, dt, g.flee > 0 || a.walk ? 0 : (g.kind === 'lobo' ? 0.4 : 1));
       }
+      if (g.a.some(a => a.gone)) g.a = g.a.filter(a => !a.gone);
     }
+    for (const g of [...this.groups]) if (!g.a.length) this.#drop(g);
   }
 }
