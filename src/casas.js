@@ -1,0 +1,152 @@
+// Casas y garajes en venta (pedido de Darío, 1.39): en Val varias casas y garajes, y una casa en cada pueblo de
+// alrededor. Al comprarla tienes garaje: guardas ahí tus coches (o el que lleves: al guardarlo pasa a ser tuyo),
+// los sacas cuando quieras y, si uno tuyo explota o lo dejas tirado lejos, la grúa te lo lleva al garaje.
+import * as THREE from 'three';
+import { textTex } from './models.js';
+import { beam } from './missions.js';
+
+const KEY = 'valde.casas';
+const ROADS_OK = (r) => r.k !== 'track' && r.k !== 'path' && r.k !== 'footway' && !r.bridge;
+const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, z0] = p[i], [x1, z1] = p[(i + 1) % p.length]; a += x0 * z1 - x1 * z0; } return Math.abs(a) / 2; };
+const cen = (p) => { let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } return [x / p.length, z / p.length]; };
+function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+// puerta: punto de la fachada más cercano a la calle (y 1,3 m hacia fuera); la plaza del garaje, en la calle delante
+function doorOf(p, roads) {
+  const [cx, cz] = cen(p); let best = null, bd = 9 + Math.sqrt(area(p)), seg = null;
+  for (const r of roads) if (ROADS_OK(r)) for (let i = 0; i < r.p.length - 1; i++) {
+    const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((cx - a[0]) * dx + (cz - a[1]) * dz) / L2));
+    const x = a[0] + dx * t, z = a[1] + dz * t, d = Math.hypot(x - cx, z - cz); if (d < bd) { bd = d; best = [x, z]; seg = [dx, dz, r.w || 5]; }
+  }
+  if (!best) return null;
+  let q = null, qd = Infinity;
+  for (let i = 0; i < p.length; i++) {
+    const [ax, az] = p[i], [bx, bz] = p[(i + 1) % p.length], ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1;
+    const t = Math.max(0.2, Math.min(0.8, ((best[0] - ax) * ex + (best[1] - az) * ez) / L2)), x = ax + ex * t, z = az + ez * t, d = Math.hypot(best[0] - x, best[1] - z);
+    if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((x - cx) * nx + (z - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [x, z, nx, nz]; }
+  }
+  if (!q || qd > 12) return null; // la casa tiene que dar a la calle
+  const [x, z, nx, nz] = q, L = Math.hypot(seg[0], seg[1]) || 1, ux = seg[0] / L, uz = seg[1] / L;
+  // la plaza: en la calle, en el carril del lado de la casa
+  const side = (x - best[0]) * -uz + (z - best[1]) * ux > 0 ? 1 : -1, off = Math.max(0.8, seg[2] / 4);
+  return { door: [x + nx * 1.3, z + nz * 1.3, Math.atan2(nx, nz)], spot: [best[0] - uz * off * side, best[1] + ux * off * side, Math.atan2(ux, uz)] };
+}
+
+export class Casas {
+  constructor({ scene, world, data, outer, plano, saved, toast, sound, wallet }) {
+    Object.assign(this, { scene, world, toast, sound, wallet });
+    this.state = { own: [], cars: {} };
+    try { const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.own)) this.state = { own: s.own, cars: s.cars || {} }; } catch (_) {}
+    const gone = (plano?.quitar || []).map(q => q.c).filter(Boolean), busy = [...(plano?.negocios || []).map(n => n.xy)];
+    const free = (c) => !gone.some(g => Math.hypot(g[0] - c[0], g[1] - c[1]) < 8) && !busy.some(b => Math.hypot(b[0] - c[0], b[1] - c[1]) < 25);
+    const list = [], far = (c, d) => !list.some(o => Math.hypot(o.c[0] - c[0], o.c[1] - c[1]) < d);
+    // Val: 6 casas y 3 garajes
+    {
+      const ctr = data.plaza?.start || data.spawn || [0, 0], rnd = rng(1234);
+      const B = data.buildings.filter(b => b.id !== data.church && Math.hypot(cen(b.p)[0] - ctr[0], cen(b.p)[1] - ctr[1]) < 420).map(b => ({ b, c: cen(b.p), a: area(b.p), r: rnd() })).sort((x, y) => x.r - y.r);
+      let nc = 0, ng = 0;
+      for (const o of B) {
+        if (!free(o.c)) continue;
+        const casa = o.b.use === 'res' && o.a > 55 && o.a < 230, gar = (o.b.use === 'agr' || o.b.use === 'res') && o.a > 18 && o.a < 55;
+        if (!(casa && nc < 6) && !(gar && ng < 3)) continue;
+        if (!far(o.c, casa ? 60 : 45)) continue;
+        const d = doorOf(o.b.p, data.roads); if (!d) continue;
+        if (casa) { nc++; list.push({ id: 'v' + (o.b.id || hash(o.c.join())), tipo: 'casa', name: 'Casa en Val', c: o.c, ...d, price: Math.round(Math.min(7500, Math.max(2500, o.a * 32)) / 100) * 100, cap: 2 }); }
+        else { ng++; list.push({ id: 'g' + (o.b.id || hash(o.c.join())), tipo: 'garaje', name: 'Garaje en Val', c: o.c, ...d, price: Math.round(Math.min(1200, Math.max(600, o.a * 25)) / 50) * 50, cap: 1 }); }
+        if (nc >= 6 && ng >= 3) break;
+      }
+    }
+    // una casa en cada pueblo de alrededor
+    if (outer?.data) {
+      const roads = outer.data.roads, groups = outer.data.groups || [];
+      for (const pl of outer.places || []) {
+        if (!['village', 'town', 'hamlet'].includes(pl.kind)) continue;
+        const [px, pz] = pl.c, rnd = rng(hash(pl.name)); if (Math.max(Math.abs(px), Math.abs(pz)) < 1500) continue;
+        const cand = [];
+        for (const g of groups) for (const b of g.b || []) { const c = cen(b.p); if (Math.hypot(c[0] - px, c[1] - pz) < 280 && b.use === 'res') { const a = area(b.p); if (a > 55 && a < 220 && free(c)) cand.push({ b, c, a, r: rnd() }); } }
+        cand.sort((x, y) => x.r - y.r);
+        const near = roads.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < 400));
+        for (const o of cand.slice(0, 12)) {
+          const d = doorOf(o.b.p, near); if (!d) continue;
+          list.push({ id: 'o' + hash(pl.name + o.c.join()), tipo: 'casa', name: `Casa en ${pl.name}`, c: o.c, ...d, price: Math.round(Math.min(5000, Math.max(1800, o.a * 22)) / 100) * 100, cap: 2 }); break;
+        }
+      }
+    }
+    this.list = list;
+    for (const p of list) this.#marks(p);
+    this.hint = ''; this.offer = null;
+  }
+  own(p) { return this.state.own.includes(p.id); }
+  carsIn(p) { return this.state.cars[p.id] || (this.state.cars[p.id] = []); }
+  save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); }
+  // cartel de «SE VENDE» junto a la puerta, o la plaza del garaje (verde) si ya es tuya
+  #marks(p) {
+    const T = this.world.terrain;
+    if (p.sign) { this.scene.remove(p.sign); p.sign = null; } if (p.beam) { this.scene.remove(p.beam); p.beam = null; }
+    if (!this.own(p)) {
+      const g = new THREE.Group(), [x, z, h] = p.door, y = T.height(x, z);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.6, 0.08), new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.8 })); post.position.y = 0.8; g.add(post);
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.62), new THREE.MeshStandardMaterial({ map: this.#saleTex(p), roughness: 0.7, side: THREE.DoubleSide })); board.position.y = 1.45; g.add(board);
+      g.position.set(x + Math.sin(h) * 0.6 + Math.cos(h) * 1.2, y, z + Math.cos(h) * 0.6 - Math.sin(h) * 1.2); g.rotation.y = h; this.scene.add(g); p.sign = g;
+    } else {
+      const m = beam(0x47d16c); m.scale.set(1.3, 0.12, 1.3); m.position.set(p.spot[0], T.height(p.spot[0], p.spot[1]), p.spot[1]); m.visible = true; this.scene.add(m); p.beam = m;
+    }
+  }
+  #saleTex(p) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 122; const g = c.getContext('2d');
+    g.fillStyle = '#c8261e'; g.fillRect(0, 0, 256, 122); g.fillStyle = '#fff'; g.fillRect(6, 6, 244, 110);
+    g.fillStyle = '#c8261e'; g.textAlign = 'center'; g.font = 'bold 46px system-ui, sans-serif'; g.fillText('SE VENDE', 128, 52);
+    g.fillStyle = '#222'; g.font = 'bold 30px system-ui, sans-serif'; g.fillText(`${p.tipo === 'garaje' ? 'Garaje' : 'Casa'} · ${p.price} €`, 128, 96);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  get flags() { return this.list.map(p => this.own(p) ? [p.spot[0], p.spot[1], 'micasa'] : [p.door[0], p.door[1], 'casa']); }
+  // garaje con sitio libre (el más cercano a x, z)
+  room(x = 0, z = 0) { let best = null, bd = Infinity; for (const p of this.list) if (this.own(p) && this.carsIn(p).length < p.cap) { const d = Math.hypot(p.spot[0] - x, p.spot[1] - z); if (d < bd) { bd = d; best = p; } } return best; }
+  // guarda un coche (datos) en un garaje; why: 'guardar' (lo has dejado tú), 'grua' (abandonado) o 'boom' (ha explotado)
+  store(c, p = this.room(c.pos.x, c.pos.z)) {
+    if (!p) return false;
+    this.carsIn(p).push({ kind: c.kind, color: c.color, fuel: +c.fuel.toFixed(3), health: Math.round(c.health), tune: c.tune || 0 });
+    this.save(); return p;
+  }
+  // a pie: E junto a la puerta de una en venta (comprar) o junto a tu garaje (sacar un coche)
+  tryUse(player, spawnVehicle, cars) {
+    const P = player.pos;
+    for (const p of this.list) {
+      if (!this.own(p) && Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6) {
+        if (this.wallet.money < p.price) { this.toast(`🏠 ${p.name}`, `Cuesta ${p.price} € y tienes ${this.wallet.money} €`); this.sound?.('fail'); return true; }
+        this.wallet.money -= p.price; this.state.own.push(p.id); this.save(); this.#marks(p); this.sound?.('ok');
+        this.toast(`🔑 ¡${p.tipo === 'garaje' ? 'Garaje' : 'Casa'} comprad${p.tipo === 'garaje' ? 'o' : 'a'}!`, `-${p.price} € · Trae un coche a la plaza verde de delante para guardarlo (cabe${p.cap > 1 ? 'n ' + p.cap : ' 1'}). Si uno tuyo explota o lo dejas tirado, la grúa lo trae aquí`);
+        return true;
+      }
+      if (this.own(p) && this.carsIn(p).length && (Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6 || Math.hypot(P.x - p.spot[0], P.z - p.spot[1]) < 3)) {
+        const v = this.carsIn(p).shift(), [sx, sz, sh] = p.spot;
+        const busy = cars.some(o => Math.hypot(o.pos.x - sx, o.pos.z - sz) < 3.5), k = busy ? 6.5 : 0;
+        const c = spawnVehicle(v.kind, v.color, sx + Math.sin(sh) * k, sz + Math.cos(sh) * k, sh);
+        c.owned = true; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.health < 100) { c.lastHit = 0; c.damage(100 - v.health, 0, 1.8); }
+        this.save(); this.sound?.('ok'); this.toast('🚗 Fuera del garaje', `${this.carsIn(p).length ? `Te quedan ${this.carsIn(p).length} dentro` : 'El garaje queda vacío'}`);
+        return true;
+      }
+    }
+    return false;
+  }
+  update(dt, driving, player) {
+    this.hint = ''; this.offer = null;
+    const P = driving ? driving.pos : player.pos, t = performance.now() / 1000;
+    for (const p of this.list) {
+      if (p.beam) p.beam.userData.col.material.opacity = 0.2 + 0.08 * Math.sin(t * 3);
+      if (Math.abs(P.x - p.spot[0]) > 30 || Math.abs(P.z - p.spot[1]) > 30) continue;
+      if (!driving) {
+        if (!this.own(p) && Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6) this.hint = `🏠 Comprar ${p.tipo === 'garaje' ? 'el garaje' : 'la casa'} por ${p.price} € (E / 🚪)`;
+        else if (this.own(p) && (Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6 || Math.hypot(P.x - p.spot[0], P.z - p.spot[1]) < 3)) {
+          const n = this.carsIn(p).length; this.hint = n ? `🏠 Sacar un coche del garaje (${n} dentro) (E / 🚪)` : '🏠 Tu garaje está vacío: trae un coche a la plaza verde';
+        }
+      } else if (this.own(p) && Math.hypot(P.x - p.spot[0], P.z - p.spot[1]) < 4.5 && !driving.police && !driving.racer) {
+        if (Math.abs(driving.speed) > 1.5) { this.hint = '🏠 Para en la plaza para guardar el coche'; continue; }
+        if (this.carsIn(p).length >= p.cap) { this.hint = '🏠 El garaje está lleno'; continue; }
+        this.offer = { id: 'casa:' + p.id, text: `🏠 Guardar el coche en el garaje${driving.owned ? '' : ' (pasa a ser tuyo)'}`, go: () => this.onPark?.(driving, p) };
+      }
+    }
+    return this.hint;
+  }
+}

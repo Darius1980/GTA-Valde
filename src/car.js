@@ -24,6 +24,7 @@ export const SPEC = {
   tractor: { g1: [3.4, 6.5], g2: [2.4, 11.5], g3: [2.2, 15], circ: [-1.1, 0, 1.1], r: 1.05, wb: 2.1, slope: 0.15, range: 50000, name: 'Tractor' },
   moto:    { g1: [7.5, 16], g2: [4.8, 33], g3: [6.8, 66], circ: [-0.55, 0.55], r: 0.45, wb: 1.4, slope: 0.8, range: 45000, name: 'Moto' },
 };
+const TUNE_K = [1, 1.12, 1.25, 1.4]; // etapas de potencia del taller de Otero (taller.js)
 export class Car {
   constructor(world, color, kind, scale = 1) {
     this.kind = SPEC[kind] ? kind : 'sedan'; this.color = color; this.spec = SPEC[this.kind];
@@ -142,7 +143,7 @@ export class Car {
       if ((input.brake || (throttle < 0 && this.speed > 0)) && this.gear > 1 && this.speed < (this.gear === 3 ? this.spec.g2 : this.spec.g1)[1] * 0.85) this.gear--;
       if (input.brake) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 14 * grip * dt);
       else if (throttle > 0) { // tres marchas: 1ª tirón, 2ª media y 3ª punta (hasta unos 180 km/h); cada vehículo tiene las suyas
-        const [F0, V] = this.gear === 3 ? this.spec.g3 : this.gear === 2 ? this.spec.g2 : this.spec.g1, v = Math.max(0, this.speed);
+        const tk = TUNE_K[this.tune || 0] || 1, [F00, V0] = this.gear === 3 ? this.spec.g3 : this.gear === 2 ? this.spec.g2 : this.spec.g1, F0 = F00 * tk, V = V0 * tk, v = Math.max(0, this.speed); // tk: potencia del taller
         const F = F0 * (1 - (v / V) ** 2) * (this.gear > 1 ? Math.min(1, 0.35 + v / (V * 0.4)) : 1); // en marcha larga y despacio, poco tirón
         this.speed += (this.speed < 0 ? 8 * grip : Math.max(-1.5, F * (0.7 + 0.3 * grip))) * throttle * dt;
       }
