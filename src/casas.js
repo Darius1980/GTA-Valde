@@ -86,25 +86,31 @@ export class Casas {
         }
       }
     }
-    // (1.43) lo que Darío marca en el plano como en venta (casa, local o garaje, con su precio): en esa zona (600 m) manda eso
-    // y se quitan las elegidas al azar, salvo las que ya tengas compradas
-    const marks = (plano?.venta || []).filter(m => Array.isArray(m.xy) && m.xy.length >= 2);
+    this.auto = list.map(p => ({ id: p.id, t: p.tipo, n: p.name, x: +p.door[0].toFixed(1), z: +p.door[1].toFixed(1), p: p.price })); // para el plano
+    // (1.43) lo que Darío marca en el plano como en venta (casa, local o garaje, con su precio). (1.44) Una marca con ref
+    // cambia una de las elegidas por el juego (tipo y precio) o la quita (tipo 'no'), salvo si ya la tienes comprada
+    const own = new Set(this.state.own);
+    for (const m of plano?.venta || []) {
+      if (!m.ref) continue; const i = list.findIndex(p => p.id === m.ref); if (i < 0) continue; const p = list[i];
+      if (m.tipo === 'no') { if (!own.has(p.id)) list.splice(i, 1); continue; }
+      if (TIPO[m.tipo]) { p.tipo = m.tipo; p.cap = m.tipo === 'garaje' ? 1 : 2; p.name = p.name.replace(/^\S+/, tipoOf(m.tipo)[0]); }
+      if (+m.precio >= 50) p.price = Math.round(+m.precio);
+    }
+    const marks = (plano?.venta || []).filter(m => !m.ref && Array.isArray(m.xy) && m.xy.length >= 2);
     if (marks.length) {
-      const own = new Set(this.state.own);
       const blds = [...data.buildings, ...(outer?.data?.groups || []).flatMap(g => g.b || [])], roads = [...data.roads, ...(outer?.data?.roads || [])];
       const places = outer?.places || [];
-      const placed = [], auto = list.length;
       for (const m of marks) {
         const [x, z] = m.xy; let b = null, bd = 40;
         for (const o of blds) { const c = cen(o.p); if (Math.abs(c[0] - x) > 80 || Math.abs(c[1] - z) > 80) continue; if (inPoly(x, z, o.p)) { b = o; break; } const d = Math.min(...o.p.map(q => Math.hypot(q[0] - x, q[1] - z))); if (d < bd) { bd = d; b = o; } }
         const near = roads.filter(r => ROADS_OK(r) && r.p.some(q => Math.abs(q[0] - x) < 250 && Math.abs(q[1] - z) < 250));
         const d = b && doorOf(b.p, near); if (!d) continue;
         let pn = 'Val', pd = Math.hypot(x, z) < 900 ? 0 : Infinity; for (const pl of places) { const dd = Math.hypot(pl.c[0] - x, pl.c[1] - z); if (dd < pd && dd < 1500) { pd = dd; pn = pl.name; } }
-        const tipo = TIPO[m.tipo] ? m.tipo : 'casa';
-        placed.push([x, z]);
-        list.push({ id: 'm' + hash(Math.round(x) + ',' + Math.round(z)), tipo, name: `${tipoOf(tipo)[0]} en ${pn}`, c: cen(b.p), ...d, price: Math.max(50, Math.round(+m.precio || 2500)), cap: tipo === 'garaje' ? 1 : 2 });
+        const tipo = TIPO[m.tipo] ? m.tipo : 'casa', c = cen(b.p);
+        // si cae en una de las del juego, manda la marca
+        for (let i = list.length - 1; i >= 0; i--) if (!own.has(list[i].id) && Math.hypot(list[i].c[0] - c[0], list[i].c[1] - c[1]) < 3) list.splice(i, 1);
+        list.push({ id: 'm' + hash(Math.round(x) + ',' + Math.round(z)), tipo, name: `${tipoOf(tipo)[0]} en ${pn}`, c, ...d, price: Math.max(50, Math.round(+m.precio || 2500)), cap: tipo === 'garaje' ? 1 : 2 });
       }
-      for (let i = auto - 1; i >= 0; i--) if (!own.has(list[i].id) && placed.some(([x, z]) => Math.hypot(x - list[i].c[0], z - list[i].c[1]) < 600)) list.splice(i, 1);
     }
     this.list = list;
     for (const p of list) this.#marks(p);
