@@ -24,6 +24,7 @@ out = {
     'niveles': [{'xy': d['xy'], 'dh': d.get('dh', 0), 'talud': d.get('talud', 'medio')} for d in tr if d['kind'] == 'nivel'],
     'molinos': [d['xy'][:2] for d in tr if d['kind'] == 'molino' and len(d.get('xy', [])) >= 2],
     'puentes': [{'xy': d['xy'], 'alto': d.get('alto', 'auto')} for d in tr if d['kind'] == 'puente' and len(d.get('xy', [])) >= 4],
+    'entradas': [{'ref': str(d['ref']), 'xy': d['xy'][:2]} for d in tr if d['kind'] == 'entrada' and d.get('ref') and len(d.get('xy', [])) >= 2],
     'venta': [{'xy': d['xy'][:2], 'tipo': d.get('tipo') if d.get('tipo') in ('casa', 'local', 'garaje', 'no') else 'casa', 'precio': max(50, min(100000, int(d.get('precio') or 2500))), **({'ref': str(d['ref'])} if d.get('ref') else {})} for d in tr if d['kind'] == 'venta' and len(d.get('xy', [])) >= 2],
     'negocios': [{'xy': d['xy'][:2], 'name': str(d.get('name', 'Negocio'))[:40], 'tipo': d.get('tipo', 'otro')} for d in tr if d['kind'] == 'negocio' and len(d.get('xy', [])) >= 2],
 }

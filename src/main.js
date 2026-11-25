@@ -363,7 +363,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const fly = new FlySchool({ scene, ground: (x, z) => terrain.height(x, z), toast, sound, pay: (v) => { missions.money += v; } });
   missions.line = () => fly.line() || album.line();
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
-  const interiors = new Interiors({ scene, world, data, center, tex, bellTower }); interiors.addNegocios(negocios.list);
+  const interiors = new Interiors({ scene, world, data, center, tex, bellTower, plano }); interiors.addNegocios(negocios.list);
   const offerEl = document.getElementById('offer'), offerUI = { id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
   for (const [sel, k] of [['.yes', 'accept'], ['.no', 'reject']]) { const b = offerEl.querySelector(sel); const f = (e) => { e.preventDefault(); e.stopPropagation(); offerUI[k] = true; }; b.addEventListener('click', f); b.addEventListener('touchstart', f, { passive: false }); }
   const fade = document.getElementById('fade'), wxEl = document.getElementById('wx'), minimapEl = document.getElementById('minimap');

@@ -23,7 +23,7 @@ const TALUD = { suave: 12, medio: 6, fuerte: 3, muro: 1 }, TALUD_TXT = { suave: 
 const dhTxt = v => v > 0 ? 'Subir ' + v + ' m' : v < 0 ? 'Bajar ' + (-v) + ' m' : 'Aplanar';
 const layer = document.createElement('canvas'), lg = layer.getContext('2d');
 const TOOL = { wall: 'Tapia', ruin: 'Ruina', rock: 'Rocas naturales', bld: 'Edificio nuevo', shape: 'Ajustar casa', gone: 'Quitar casa', tree: 'Poner árboles', untree: 'Quitar árboles', paint: 'Pincel de suelo', nivel: 'Desnivel', del: 'Editar lo mío', unwall: 'Quitar tapia del juego', photo: 'Mover foto', molino: 'Molino eólico', negocio: 'Negocio', puente: 'Puente', venta: 'En venta' };
-const HINT = { puente: 'Toca un puente del juego (azul discontinuo) para cogerlo o dibuja uno nuevo punto a punto; elige la altura y pulsa Guardar', wall: 'Toca punto a punto y pulsa Guardar', ruin: 'Toca punto a punto y pulsa Guardar', rock: 'Dibuja el contorno de las rocas', bld: 'Toca las esquinas del edificio', shape: 'Toca una casa y arrastra sus esquinas', gone: 'Toca la casa que sobra', tree: 'Dibuja el contorno de la zona', untree: 'Dibuja el contorno de la zona', paint: 'Arrastra para pintar; dos dedos o botón derecho para moverte', nivel: 'Dibuja el contorno de la zona que sube o baja', del: 'Toca algo tuyo para cambiarlo o borrarlo', unwall: 'Toca una tapia blanca discontinua', photo: 'Arrastra la foto o usa las flechas', molino: 'Toca el sitio del molino; aleja el plano para ver los montes', negocio: 'Escribe el nombre y toca la puerta del negocio', venta: 'Elige qué se vende y el precio, y toca la casa, el local o el garaje (cerca de su puerta). Las naranjas las puso el juego: tócalas para cambiarlas o quitarlas' };
+const HINT = { puente: 'Toca un puente del juego (azul discontinuo) para cogerlo o dibuja uno nuevo punto a punto; elige la altura y pulsa Guardar', wall: 'Toca punto a punto y pulsa Guardar', ruin: 'Toca punto a punto y pulsa Guardar', rock: 'Dibuja el contorno de las rocas', bld: 'Toca las esquinas del edificio', shape: 'Toca una casa y arrastra sus esquinas', gone: 'Toca la casa que sobra', tree: 'Dibuja el contorno de la zona', untree: 'Dibuja el contorno de la zona', paint: 'Arrastra para pintar; dos dedos o botón derecho para moverte', nivel: 'Dibuja el contorno de la zona que sube o baja', del: 'Toca algo tuyo para cambiarlo o borrarlo', unwall: 'Toca una tapia blanca discontinua', photo: 'Arrastra la foto o usa las flechas', molino: 'Toca el sitio del molino; aleja el plano para ver los montes', negocio: 'Escribe el nombre y toca la puerta del negocio', venta: 'Elige qué se vende y el precio, y toca la casa, el local o el garaje (cerca de su puerta). Las naranjas las puso el juego: tócalas para cambiarlas o quitarlas. Toca la iglesia o el bar (morado) para marcar su entrada' };
 function resize() { const r = map.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0); draw(); }
 const W = () => cv.width / (devicePixelRatio || 1), H = () => cv.height / (devicePixelRatio || 1);
 const toS = (x, z) => [(x - view.cx) * view.s + W() / 2, (z - view.cz) * view.s + H() / 2];
@@ -123,6 +123,11 @@ function draw() {
     const L = Math.max(11, Math.min(rr, 40)); g.lineWidth = 3; g.strokeStyle = '#fff'; g.beginPath(); for (let k = 0; k < 3; k++) { const t = -Math.PI / 2 + k * 2.0944; g.moveTo(a, b); g.lineTo(a + L * Math.cos(t), b + L * Math.sin(t)); } g.stroke();
     g.beginPath(); g.arc(a, b, hi ? 8 : 6, 0, 7); g.fillStyle = hi ? '#4fc3f7' : C('--mill'); g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
   }
+  for (const l of LUG) { // entrada de la iglesia y el bar: círculo morado
+    const e = entOf(l.ref), [a, b] = toS(e ? e.p[0][0] : l.x, e ? e.p[0][1] : l.z), hi = pendEnt === l, t = l.i + ' ' + l.n + (e ? ' · entrada tuya' : ' · entrada');
+    g.beginPath(); g.arc(a, b, hi ? 9 : 7, 0, 7); g.fillStyle = hi ? '#4fc3f7' : '#8e24aa'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
+    if (view.s > 0.25 || hi) { g.font = '700 12px system-ui'; const w = g.measureText(t).width; g.fillStyle = 'rgba(80,20,100,0.85)'; g.fillRect(a + 10, b - 9, w + 8, 17); g.fillStyle = '#fff'; g.fillText(t, a + 14, b + 4); }
+  }
   if (showGame) { const used = vaRef(); for (const a of VA) if (!used.has(a.id)) { // las del juego: cuadro naranja discontinuo
     const [x0, y0] = toS(a.x, a.z), t = (VT[a.t] || 'Casa') + ' · ' + a.p + ' €';
     g.setLineDash([3, 2]); g.lineWidth = 2; g.strokeStyle = sel?.item?.raw?.ref === a.id ? '#4fc3f7' : '#ff9800'; g.strokeRect(x0 - 6, y0 - 6, 12, 12); g.setLineDash([]); g.fillStyle = 'rgba(255,152,0,0.35)'; g.fillRect(x0 - 6, y0 - 6, 12, 12);
@@ -150,9 +155,10 @@ function draw() {
   const m = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(v => v * view.s >= 50) || 5000, x0 = 16, y0 = H() - 18;
   g.fillStyle = '#fff'; g.fillRect(x0, y0, m * view.s, 4); g.font = '600 12px system-ui'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', x0, y0 - 6);
   
-  const nL = items.filter(i => i.kind === 'wall' || i.kind === 'ruin').length, nB = items.filter(i => i.kind === 'building').length, nR = items.filter(i => i.kind === 'rocks').length, nS = items.filter(i => i.kind === 'suelo').length, nV = items.filter(i => i.kind === 'nivel').length, nM = items.filter(i => i.kind === 'molino').length, nN = items.filter(i => i.kind === 'negocio').length, nE = items.filter(i => i.kind === 'venta').length, nZ = items.length - nL - nB - nR - nS - nV - nM - nN - nE, parts = [];
+  const nL = items.filter(i => i.kind === 'wall' || i.kind === 'ruin').length, nB = items.filter(i => i.kind === 'building').length, nR = items.filter(i => i.kind === 'rocks').length, nS = items.filter(i => i.kind === 'suelo').length, nV = items.filter(i => i.kind === 'nivel').length, nM = items.filter(i => i.kind === 'molino').length, nN = items.filter(i => i.kind === 'negocio').length, nE = items.filter(i => i.kind === 'venta').length, nT = items.filter(i => i.kind === 'entrada').length, nZ = items.length - nL - nB - nR - nS - nV - nM - nN - nE - nT, parts = [];
   if (nN) parts0.push(nN + (nN === 1 ? ' negocio' : ' negocios'));
   if (nE) parts0.push(nE + ' en venta');
+  if (nT) parts0.push(nT + (nT > 1 ? ' entradas' : ' entrada'));
   if (nM) parts0.push(nM + (nM === 1 ? ' molino' : ' molinos'));
   if (nS) parts0.push(nS + (nS === 1 ? ' trazo de suelo' : ' trazos de suelo')); if (nV) parts0.push(nV + (nV === 1 ? ' desnivel' : ' desniveles'));
   if (nR) parts0.push(nR + (nR === 1 ? ' zona de rocas' : ' zonas de rocas'));
@@ -165,7 +171,7 @@ function draw() {
   $('bUndo').disabled = !hist.some(h => !h.alive || h.alive()); $('bRedo').disabled = !redoSt.length; $('bSave').disabled = !col || cur.length < (area() ? 3 : 2);
   $('bSave').textContent = mode === 'bld' ? 'Guardar edificio' : area() ? 'Guardar zona' : 'Guardar línea'; $('bSave').hidden = !drawing();
 }
-function setMode(m) {
+function setMode(m) { pendEnt = null;
   mode = m; for (const [id, k] of [['bWall', 'wall'], ['bRuin', 'ruin'], ['bBld', 'bld'], ['bGone', 'gone'], ['bDel', 'del'], ['bPhoto', 'photo'], ['bTree', 'tree'], ['bUntree', 'untree'], ['bUnwall', 'unwall'], ['bRock', 'rock'], ['bShape', 'shape'], ['bPaint', 'paint'], ['bNivel', 'nivel'], ['bMolino', 'molino'], ['bNegocio', 'negocio'], ['bPuente', 'puente'], ['bVenta', 'venta']]) $(id).setAttribute('aria-pressed', String(k === m));
   $('nudge').hidden = m !== 'photo'; $('paintBar').hidden = m !== 'paint'; if (m === 'paint' && !showSuelo) { showSuelo = $('showSuelo').checked = true; } $('nivelBar').hidden = m !== 'nivel'; $('negBar').hidden = m !== 'negocio'; $('ventaBar').hidden = m !== 'venta'; $('puenteBar').hidden = m !== 'puente'; $('toolName').textContent = TOOL[m]; status(HINT[m]); cv.style.cursor = m === 'paint' ? 'none' : 'crosshair';
   $('floors').hidden = m !== 'bld'; $('wmat').hidden = m !== 'wall'; $('whigh').hidden = !['wall', 'ruin', 'rock'].includes(m);
@@ -263,6 +269,20 @@ async function resetAll() {
 const VT = { casa: 'Casa', local: 'Local', garaje: 'Garaje', no: 'No se vende' };
 // las que el juego ya pone en venta él solo (DATA.va: id, t tipo, n nombre, x z puerta, p precio); una marca con ref las cambia
 const VA = DATA.va || [], vaRef = () => new Set(items.filter(i => i.kind === 'venta' && i.raw.ref).map(i => i.raw.ref));
+// la iglesia y el bar de Val (DATA.lug: ref, n nombre, i icono, x z entrada que pone el juego); una 'entrada' con ref la mueve
+const LUG = DATA.lug || []; let pendEnt = null;
+const entOf = (ref) => items.find(i => i.kind === 'entrada' && i.raw.ref === ref);
+function lugAt(x, z) { let best = null, bd = 18 / view.s; for (const l of LUG) { const e = entOf(l.ref), px = e ? e.p[0][0] : l.x, pz = e ? e.p[0][1] : l.z, d = Math.hypot(x - px, z - pz); if (d < bd) { bd = d; best = l; } } return best; }
+function entradaTap(x, z) { // true si el toque era para la entrada de un local
+  if (pendEnt) {
+    const l = pendEnt; pendEnt = null; if (!col) { status('Sin conexión: no se ha guardado'); draw(); return true; }
+    const e = entOf(l.ref), id = e ? e.id : newId(), prev = e?.raw || null, doc = { kind: 'entrada', ref: l.ref, name: l.n, xy: [Math.round(x * 10) / 10, Math.round(z * 10) / 10], at: Date.now() };
+    status('Guardando…'); col.doc(id).set(doc).then(() => { push(() => prev ? col.doc(id).set(prev) : col.doc(id).delete(), null, () => col.doc(id).set(doc)); status('Entrada de ' + l.n + ' guardada'); }, er => status('No se ha podido guardar (' + (er.message || er.code) + ')'));
+    draw(); return true;
+  }
+  const l = lugAt(x, z); if (!l) return false;
+  pendEnt = l; $('edit').hidden = true; sel = null; status(l.i + ' ' + l.n + ': toca en la fachada donde está su entrada' + (l.ref === 'bar' ? ' (si tocas otra casa, el bar pasa a esa)' : '')); draw(); return true;
+}
 function ventaAt(x, z) { // lo de venta más cercano al toque: una marca mía o una del juego sin cambiar
   let best = null, bd = 16 / view.s;
   for (const it of items) if (it.kind === 'venta') { const d = Math.hypot(x - it.p[0][0], z - it.p[0][1]); if (d < bd) { bd = d; best = it; } }
@@ -270,7 +290,7 @@ function ventaAt(x, z) { // lo de venta más cercano al toque: una marca mía o 
   for (const a of VA) if (!used.has(a.id)) { const d = Math.hypot(x - a.x, z - a.z); if (d < bd) { bd = d; best = { id: newId(), kind: 'venta', raw: { kind: 'venta', ref: a.id, xy: [a.x, a.z], tipo: a.t, precio: a.p, n: a.n }, p: [[a.x, a.z]], auto: true }; } }
   return best;
 }
-const KINDS = { venta: 'En venta', wall: 'Tapia', ruin: 'Ruina', building: 'Edificio', rocks: 'Rocas', grove: 'Zona de árboles', clear: 'Zona sin árboles', suelo: 'Trazo de suelo', nivel: 'Desnivel', molino: 'Molino', negocio: 'Negocio', puente: 'Puente' };
+const KINDS = { entrada: 'Entrada', venta: 'En venta', wall: 'Tapia', ruin: 'Ruina', building: 'Edificio', rocks: 'Rocas', grove: 'Zona de árboles', clear: 'Zona sin árboles', suelo: 'Trazo de suelo', nivel: 'Desnivel', molino: 'Molino', negocio: 'Negocio', puente: 'Puente' };
 $('eAlto').innerHTML = $('palto').innerHTML;
 $('eDh').innerHTML = $('dh').innerHTML; $('eTalud').innerHTML = $('talud').innerHTML;
 function openEdit(it) {
@@ -376,6 +396,7 @@ function tap(px, py) {
     if (b) ask(gone.has(docId(keyOf(b))) ? '¿Volver a poner esta casa?' : '¿Quitar esta casa del juego?', gone.has(docId(keyOf(b))) ? 'Sí, ponerla' : 'Sí, quitarla'); else { $('confirm').hidden = true; draw(); }
     return;
   }
+  if ((mode === 'del' || mode === 'venta') && entradaTap(x, z)) return;
   if (mode === 'del') { // lo mío más cercano: un edificio que contenga el toque o la línea más próxima
     let best = null, bd = 14 / view.s;
     best = ventaAt(x, z);
@@ -470,7 +491,7 @@ addEventListener('resize', resize); resize();
   col = db.collection('trazos'); colGone = db.collection('quitar'); draw();
   col.onSnapshot(snap => {
     clearTimeout(t);
-    items = snap.docs.map(d => { const v = d.data(), xy = v.xy || [], p = []; for (let i = 0; i + 1 < xy.length; i += 2) p.push([xy[i], xy[i + 1]]); return { id: d.id, raw: v, kind: v.kind, floors: v.floors || 2, mat: v.mat || 'piedra', alto: v.alto || 'media', r: v.r || 2, dh: v.dh ?? 1, talud: v.talud || 'medio', at: v.at || 0, p }; }).filter(l => l.p.length > (l.kind === 'suelo' || l.kind === 'molino' || l.kind === 'negocio' || l.kind === 'venta' ? 0 : 1)).sort((a, b) => a.at - b.at);
+    items = snap.docs.map(d => { const v = d.data(), xy = v.xy || [], p = []; for (let i = 0; i + 1 < xy.length; i += 2) p.push([xy[i], xy[i + 1]]); return { id: d.id, raw: v, kind: v.kind, floors: v.floors || 2, mat: v.mat || 'piedra', alto: v.alto || 'media', r: v.r || 2, dh: v.dh ?? 1, talud: v.talud || 'medio', at: v.at || 0, p }; }).filter(l => l.p.length > (l.kind === 'suelo' || l.kind === 'molino' || l.kind === 'negocio' || l.kind === 'venta' || l.kind === 'entrada' ? 0 : 1)).sort((a, b) => a.at - b.at);
     status('Todo guardado'); draw();
   }, e => { clearTimeout(t); status('No se pueden leer los trazos (' + (e.message || e.code) + ')'); });
   db.collection('ajuste').doc('foto').get().then(d => { if (d.exists) { const v = d.data(); off = [v.dx || 0, v.dz || 0]; fz = v.scale || 1; frot = v.rot || 0; offSaved = off.slice(); showOff(); draw(); } }).catch(() => {});

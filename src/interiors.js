@@ -26,7 +26,7 @@ function npc(opts, scale, sitting = false) {
 }
 
 export class Interiors {
-  constructor({ scene, world, data, center, tex, bellTower }) {
+  constructor({ scene, world, data, center, tex, bellTower, plano }) {
     Object.assign(this, { scene, world });
     const colliders = world.colliders, S = world.personScale, base = (data.half || 1000) + 600;
     this.rooms = []; this.inside = null; this.cool = 0;
@@ -48,10 +48,23 @@ export class Interiors {
       if (!q) return null;
       const [x, z, nx, nz] = q; return [x + nx * 1.3, z + nz * 1.3, Math.atan2(nx, nz)];
     };
+    // (1.44) entrada marcada por Darío en el plano: el punto de la fachada más cercano al toque, mirando hacia fuera
+    const ent = new Map((plano?.entradas || []).filter(e => Array.isArray(e.xy)).map(e => [e.ref, e.xy]));
+    const inPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+    const nearB = ([x, z], R = 30) => { let best = null, bd = R; for (const b of data.buildings) { const c = cen(b); if (Math.abs(c[0] - x) > 80 || Math.abs(c[1] - z) > 80) continue; if (inPoly(x, z, b.p)) return b; const d = Math.min(...b.p.map(q => Math.hypot(q[0] - x, q[1] - z))); if (d < bd) { bd = d; best = b; } } return best; };
+    const doorAt = (b, [x, z]) => {
+      const [cx, cz] = cen(b); let q = null, qd = Infinity;
+      for (let i = 0; i < b.p.length; i++) {
+        const [ax, az] = b.p[i], [bx, bz] = b.p[(i + 1) % b.p.length], ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1;
+        const t = Math.max(0.05, Math.min(0.95, ((x - ax) * ex + (z - az) * ez) / L2)), px = ax + ex * t, pz = az + ez * t, d = Math.hypot(x - px, z - pz);
+        if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((px - cx) * nx + (pz - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [px + nx * 1.3, pz + nz * 1.3, Math.atan2(nx, nz)]; }
+      }
+      return q;
+    };
 
     // --- iglesia: nave de piedra con bancos, retablo dorado y velas
     const church = data.buildings.find(b => b.id === data.church);
-    const cDoor = church && doorOf(church);
+    const cDoor = church && (ent.has('iglesia') ? doorAt(church, ent.get('iglesia')) : doorOf(church));
     if (cDoor) {
       const ox = base, oz = 0, W = 10, D = 24, H = 9;
       const stone = new THREE.MeshStandardMaterial({ map: tex.ashlar, color: 0xd8cfc0, roughness: 0.95, emissive: 0x2a2620, emissiveIntensity: 0.6 });
@@ -83,8 +96,9 @@ export class Interiors {
     }
 
     // --- bar del pueblo: barra, botellas, mesas y tele
-    const bar = data.buildings.find(b => b.id === BAR_ID) || data.buildings.filter(b => b.use === 'res' && b.id !== data.church).map(b => [b, Math.hypot(cen(b)[0] - center[0], cen(b)[1] - center[1])]).sort((a, b) => a[1] - b[1])[0]?.[0];
-    const bDoor = bar && doorOf(bar);
+    const barE = ent.has('bar') && nearB(ent.get('bar')); // si Darío marca la entrada en otra casa, el bar pasa a esa casa
+    const bar = barE || data.buildings.find(b => b.id === BAR_ID) || data.buildings.filter(b => b.use === 'res' && b.id !== data.church).map(b => [b, Math.hypot(cen(b)[0] - center[0], cen(b)[1] - center[1])]).sort((a, b) => a[1] - b[1])[0]?.[0];
+    const bDoor = bar && (barE ? doorAt(bar, ent.get('bar')) : doorOf(bar));
     if (bDoor) {
       const ox = base + 60, oz = 0, W = 9, D = 12, H = 3.4;
       const tiles = canvasTex(256, 256, (c, w, h) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { c.fillStyle = (i + j) % 2 ? '#b8a890' : '#7a6650'; c.fillRect(i * 32, j * 32, 32, 32); } });
