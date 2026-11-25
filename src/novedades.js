@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.40', fecha: '25/11/2026', cambios: [
+    '🏠 Más casas en venta: tres casas y un garaje en cada pueblo de la comarca (también en Villanueva de Valrojo)',
+    '📸 Retos nuevos: radares de velocidad en las carreteras de la comarca (pasa más rápido que su límite y cobras; guarda tu récord)',
+    '🏺 40 botijos escondidos por los pueblos y el monte: 25 € cada uno y 1.000 € si los encuentras todos',
+    '🎯 En la pausa, «Retos» te enseña cómo vas',
+  ] },
   { v: '1.39', fecha: '25/11/2026', cambios: [
     '🏠 Casas y garajes en venta: 6 casas y 3 garajes en Val y una casa en cada pueblo de alrededor (cartel de «SE VENDE» en la puerta)',
     'En tu garaje guardas coches (el que lleves pasa a ser tuyo) y los sacas cuando quieras; si uno tuyo explota o lo dejas tirado, la grúa lo lleva allí',

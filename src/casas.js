@@ -57,19 +57,29 @@ export class Casas {
         if (nc >= 6 && ng >= 3) break;
       }
     }
-    // una casa en cada pueblo de alrededor
+    // en cada pueblo de alrededor: 3 casas y un garaje (1.40; en la 1.39 había una casa). Los pueblos que caen dentro
+    // del mapa de Val (Villanueva de Valrojo...) usan sus edificios y calles
     if (outer?.data) {
-      const roads = outer.data.roads, groups = outer.data.groups || [];
+      const groups = outer.data.groups || [], ctr = data.plaza?.start || data.spawn || [0, 0], E = data.half || 1796;
       for (const pl of outer.places || []) {
         if (!['village', 'town', 'hamlet'].includes(pl.kind)) continue;
-        const [px, pz] = pl.c, rnd = rng(hash(pl.name)); if (Math.max(Math.abs(px), Math.abs(pz)) < 1500) continue;
-        const cand = [];
-        for (const g of groups) for (const b of g.b || []) { const c = cen(b.p); if (Math.hypot(c[0] - px, c[1] - pz) < 280 && b.use === 'res') { const a = area(b.p); if (a > 55 && a < 220 && free(c)) cand.push({ b, c, a, r: rnd() }); } }
-        cand.sort((x, y) => x.r - y.r);
-        const near = roads.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < 400));
-        for (const o of cand.slice(0, 12)) {
+        const [px, pz] = pl.c; if (Math.hypot(px - ctr[0], pz - ctr[1]) < 600) continue;
+        const inner = Math.max(Math.abs(px), Math.abs(pz)) < E + 300, rnd = rng(hash(pl.name)), rg = rng(hash(pl.name) + 7); // cerca del borde del mapa de Val: edificios de los dos
+        const blds = [...groups.flatMap(g => g.b || []), ...(inner ? data.buildings.map(b => ({ p: b.p, use: b.use, id: b.id })) : [])];
+        const roadsAll = inner ? [...outer.data.roads, ...data.roads] : outer.data.roads, near = roadsAll.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < 450));
+        const cand = [], cg = [];
+        for (const b of blds) { const c = cen(b.p); if (Math.hypot(c[0] - px, c[1] - pz) > 300 || !free(c)) continue; const a = area(b.p);
+          if (b.use === 'res' && a > 55 && a < 220) cand.push({ b, c, a, r: rnd() }); else if ((b.use === 'agr' || b.use === 'res') && a > 18 && a < 55) cg.push({ b, c, a, r: rg() }); }
+        cand.sort((x, y) => x.r - y.r); cg.sort((x, y) => x.r - y.r);
+        let n = 0;
+        for (const o of cand.slice(0, 40)) {
+          if (n >= 3) break; if (!far(o.c, 40)) continue;
           const d = doorOf(o.b.p, near); if (!d) continue;
-          list.push({ id: 'o' + hash(pl.name + o.c.join()), tipo: 'casa', name: `Casa en ${pl.name}`, c: o.c, ...d, price: Math.round(Math.min(5000, Math.max(1800, o.a * 22)) / 100) * 100, cap: 2 }); break;
+          list.push({ id: 'o' + hash(pl.name + o.c.join()), tipo: 'casa', name: `Casa en ${pl.name}`, c: o.c, ...d, price: Math.round(Math.min(5000, Math.max(1800, o.a * 22)) / 100) * 100, cap: 2 }); n++;
+        }
+        for (const o of cg.slice(0, 30)) {
+          if (!far(o.c, 35)) continue; const d = doorOf(o.b.p, near); if (!d) continue;
+          list.push({ id: 'p' + hash(pl.name + o.c.join()), tipo: 'garaje', name: `Garaje en ${pl.name}`, c: o.c, ...d, price: Math.round(Math.min(900, Math.max(450, o.a * 18)) / 50) * 50, cap: 1 }); break;
         }
       }
     }
