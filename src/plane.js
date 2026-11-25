@@ -332,7 +332,7 @@ export class Plane {
     m.rotation.set(0, 0, 0); m.rotation.order = 'YXZ';
     m.rotation.y = this.heading; m.rotation.x = -this.pitch + gp; m.rotation.z = this.roll;
     const u = m.userData; const spin = this.engine ? 8 + this.throttle * 60 : 0;
-    u.prop.rotation.z += spin * dt; u.disc.material.opacity = this.engine ? 0.12 + this.throttle * 0.2 : 0; u.prop.visible = spin < 30;
+    u.prop.rotation.z += spin * dt; u.disc.visible = true; u.disc.material.opacity = this.engine ? 0.12 + this.throttle * 0.2 : 0; u.prop.visible = spin < 30;
   }
   forward(v = new THREE.Vector3()) { return v.set(Math.sin(this.heading) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.heading) * Math.cos(this.pitch)); }
 }

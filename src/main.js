@@ -42,6 +42,7 @@ import { Molinos } from './molinos.js';
 import { Negocios } from './negocios.js';
 import { FotoShop, FOTO_SHOP } from './fotoshop.js';
 import { Drone } from './drone.js';
+import { VideoRec } from './video.js';
 import { Trip } from './trip.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches;
@@ -336,6 +337,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const album = new Album({ toast, sound, colliders, pay: (v) => { missions.money += v; } });
   const fotoShop = new FotoShop({ album, toast, sound, money: { get: () => missions.money, add: (v) => { missions.money += v; } } });
   const drone = new Drone({ scene, terrain, colliders, toast, sound });
+  const videoRec = new VideoRec({ canvas, toast, sound }); // (1.41) grabar vídeo desde el dron
+  videoRec.onStart = () => { videoRec.fp0 = fp; if (!fp) setView(true); }; videoRec.onStop = () => { if (!videoRec.fp0 && fp) setView(false); };
   let trip = null; // se crea cuando ya existe camState
   const trip0 = () => new Trip({ camera, scene, terrain, region, player, camState, outer, dayNight, scale: data.carScale || 1, toast, sound, wallet: missions, placeEl: document.getElementById('place') });
   const droneToggle = () => {
@@ -481,6 +484,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (input.wasPressed('KeyC', 'pad:up') || photo.wantToggle) { photo.wantToggle = false; photo.toggle(player, camState, driving || flying ? 'Bájate del vehículo para sacar la cámara' : null); }
     if (photo.active) { photo.handle(input, dt); look.dx /= photo.zoom; look.dy /= photo.zoom; }
     if (input.wasPressed('KeyB')) droneToggle();
+    videoRec.show(drone.active); if (drone.active && input.wasPressed('KeyG')) videoRec.toggle();
     const fpFoot = (fp || photo.view || drone.active) && !driving && !flying;
     camState.yaw -= look.dx * 0.0035; camState.pitch = THREE.MathUtils.clamp(camState.pitch + look.dy * 0.0025, drone.active && (fp || photo.view) ? 0 : fpFoot ? -1.3 : -0.25, drone.active && (fp || photo.view) ? 1.5 : fpFoot ? 1.3 : 1.2); // la cámara del dron: del frente hacia abajo
     // vista en primera persona (V, el botón 👁 o el stick derecho pulsado): en coche y avioneta se mira desde el asiento
@@ -630,6 +634,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (veh) {
         const m = veh.mesh, u = m.userData; if (driving && !u.cabin) makeCabin(m);
         if (u.wheelMesh) u.wheelMesh.rotation.z = -driving.steer * 3; if (u.needle0) u.needle0.rotation.z = 2.2 - Math.min(4.4, Math.abs(driving.speed) * 3.6 / 180 * 4.4);
+        if (flying && u.prop) { u.prop.visible = false; u.disc.visible = false; } // (1.41) desde la cabina la hélice girando no se ve
         m.updateMatrixWorld(true); const sp = u.seat || [0, 1.4, 0];
         camera.position.set(sp[0], sp[1], sp[2]); m.localToWorld(camera.position);
         const cp2 = Math.cos(fpLook.pitch); tmp.set(Math.sin(fpLook.yaw) * cp2, Math.sin(fpLook.pitch), Math.cos(fpLook.yaw) * cp2).transformDirection(m.matrixWorld);
@@ -1095,7 +1100,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
+  window.__game = { videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.42', fecha: '25/11/2026', cambios: [
+    '🛸 Drones nuevos: el normal es blanco y compacto, de cuatro hélices; el de largo alcance es grande, gris grafito, de seis hélices, con patas y cámara con estabilizador',
+    '🔴 Vídeo desde el dron: con el dron en el aire, el botón 🔴 (o la tecla G) graba lo que ve su cámara, hasta 3 minutos, y lo guarda en Descargas',
+    '✈️ En la vista de cabina de la avioneta ya no se ve la hélice girando delante: se ve el paisaje como desde el asiento del piloto',
+  ] },
   { v: '1.41', fecha: '25/11/2026', cambios: [
     '🌄 Terreno arreglado en el borde del mapa (hacia Villanueva de Valrojo): ya no salen manchas a cuadros ni una franja de foto sin textura, y el juego gasta mucha menos memoria',
     '📳 El móvil (Android) y el mando vibran al chocar y con las explosiones cercanas',

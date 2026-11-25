@@ -167,7 +167,7 @@ body.touch.pad #touch { display: none; } /* con mando no hacen falta los control
 #paused .binds.on { display: flex; }
 #paused .binds button { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; font-size: 13px; }
 #paused .binds em { font-style: normal; font-weight: 800; color: #f5c542; }
-#bugb, #viewb, #droneb { display: inline-block; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+#bugb, #viewb, #droneb, #recb { display: inline-block; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
 /* móvil en vertical: los botones de arriba (foto, vista, radio, tiempo, hora) y el dinero van debajo del minimapa
    para no tapar el nombre del pueblo ni el texto de la misión */
 @media (max-aspect-ratio: 1/1) {
@@ -294,3 +294,6 @@ body.drone #btns .btn.dr { display: flex; }
 #paused .lastp p { margin: 2px 0; }
 #paused .lastp span { color: #f5c542; font-weight: 700; }
 #paused .lastp strong { font: 700 13px system-ui; color: #fff; }
+
+#recb.rec { background: #c8261ecc; color: #fff; animation: recblink 1.2s infinite; }
+@keyframes recblink { 50% { opacity: 0.65; } }

@@ -11,21 +11,51 @@ export class Drone {
   constructor({ scene, terrain, colliders, toast, sound }) {
     Object.assign(this, { scene, terrain, colliders, toast, sound });
     this.active = false; this.parked = false; this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.heading = 0; this.spec = SPECS.base; this.bat = this.spec.bat;
-    const g = this.mesh = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.5, metalness: 0.3 }), grey = new THREE.MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.4 });
-    const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
-    add(new THREE.BoxGeometry(0.2, 0.07, 0.3), grey, 0, 0, 0);
-    add(new THREE.SphereGeometry(0.035, 10, 8), dark, 0, -0.05, 0.13); // cámara
-    this.rotors = [];
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const arm = add(new THREE.BoxGeometry(0.03, 0.02, 0.24), dark, x * 0.11, 0, z * 0.11); arm.rotation.y = Math.atan2(x, z);
-      add(new THREE.CylinderGeometry(0.02, 0.02, 0.05, 8), dark, x * 0.19, 0.025, z * 0.19);
-      const r = add(new THREE.BoxGeometry(0.2, 0.004, 0.025), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.55 }), x * 0.19, 0.055, z * 0.19); this.rotors.push(r);
-      add(new THREE.SphereGeometry(0.012, 6, 4), new THREE.MeshBasicMaterial({ color: z > 0 ? (x > 0 ? 0x30ff40 : 0xff3030) : 0xffffff }), x * 0.19, -0.01, z * 0.19);
+    this.mesh = new THREE.Group(); this.mesh.visible = false; scene.add(this.mesh); this.#build(false);
+  }
+  // (1.41) dos diseños: el normal, blanco y compacto de cuatro hélices; el de largo alcance, grande, gris grafito,
+  // de seis hélices, con patas de aterrizaje, cámara con estabilizador y antenas
+  #build(xl) {
+    const g = this.mesh; for (const c of [...g.children]) g.remove(c); this.rotors = []; this.xl = xl;
+    const M = (color, r = 0.45, m = 0.2, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: r, metalness: m, ...extra });
+    const add = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+    const body = M(xl ? 0x3a3f46 : 0xeef0f2, 0.35, xl ? 0.5 : 0.1), dark = M(0x1d2024, 0.5, 0.3), accent = M(xl ? 0xd23a2a : 0xf08a24, 0.4, 0.1);
+    const glass = M(xl ? 0x1a3c6e : 0x101418, 0.05, 0.6), blade = new THREE.MeshStandardMaterial({ color: xl ? 0x15171a : 0x9aa0a8, roughness: 0.4, transparent: true, opacity: 0.85 });
+    const disc = new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
+    // cuerpo: cápsula aplastada con raya de color, y una tapa encima
+    const hull = add(new THREE.SphereGeometry(1, 20, 12), body, 0, 0, 0); hull.scale.set(xl ? 0.15 : 0.09, xl ? 0.06 : 0.04, xl ? 0.24 : 0.15);
+    const top = add(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), xl ? dark : body, 0, xl ? 0.035 : 0.02, -0.01); top.scale.set(xl ? 0.1 : 0.06, xl ? 0.04 : 0.03, xl ? 0.15 : 0.09);
+    const stripe = add(new THREE.BoxGeometry(xl ? 0.31 : 0.185, 0.012, 0.03), accent, 0, 0, xl ? 0.1 : 0.06);
+    add(new THREE.BoxGeometry(xl ? 0.08 : 0.05, 0.01, xl ? 0.12 : 0.07), dark, 0, -(xl ? 0.055 : 0.035), -0.02); // batería
+    // cámara con estabilizador, delante y debajo
+    const gim = new THREE.Group(); gim.position.set(0, xl ? -0.08 : -0.045, xl ? 0.17 : 0.11); g.add(gim);
+    add(new THREE.BoxGeometry(xl ? 0.02 : 0.012, xl ? 0.05 : 0.03, xl ? 0.02 : 0.012), dark, 0, xl ? 0.03 : 0.018, 0, gim);
+    const cam = add(new THREE.SphereGeometry(xl ? 0.045 : 0.028, 14, 10), dark, 0, 0, 0, gim); cam.scale.set(1.1, 1, 1);
+    const lens = add(new THREE.CircleGeometry(xl ? 0.026 : 0.016, 16), glass, 0, 0, xl ? 0.047 : 0.029, gim); void lens;
+    // brazos y hélices
+    const N = xl ? 6 : 4, R = xl ? 0.36 : 0.2, PR = xl ? 0.13 : 0.085;
+    for (let i = 0; i < N; i++) {
+      const a = (i + 0.5) / N * Math.PI * 2, x = Math.sin(a) * R, z = Math.cos(a) * R;
+      const arm = add(new THREE.CylinderGeometry(xl ? 0.012 : 0.009, xl ? 0.016 : 0.011, R, 8), xl ? dark : body, x / 2, 0, z / 2); arm.rotation.set(Math.PI / 2, 0, 0); arm.rotation.order = 'YXZ'; arm.rotation.y = a;
+      add(new THREE.CylinderGeometry(xl ? 0.028 : 0.018, xl ? 0.024 : 0.016, xl ? 0.05 : 0.035, 12), dark, x, xl ? 0.02 : 0.014, z); // motor
+      const rot = new THREE.Group(); rot.position.set(x, xl ? 0.05 : 0.034, z); g.add(rot); this.rotors.push(rot);
+      for (const sd of [0, Math.PI]) { const b2 = add(new THREE.BoxGeometry(PR * 2 * 0.95, 0.003, xl ? 0.022 : 0.016), blade, 0, 0, 0, rot); b2.rotation.y = sd; b2.position.x = 0; }
+      const dc = new THREE.Mesh(new THREE.CircleGeometry(PR, 24), disc); dc.rotation.x = -Math.PI / 2; dc.position.set(x, xl ? 0.05 : 0.034, z); g.add(dc);
+      // luces: delante roja y verde, detrás blancas
+      add(new THREE.SphereGeometry(xl ? 0.012 : 0.009, 6, 4), new THREE.MeshBasicMaterial({ color: z > 0 ? (x > 0 ? 0x30ff40 : 0xff3030) : 0xffffff }), x, -0.01, z);
+      if (!xl) { const foot = add(new THREE.BoxGeometry(0.01, 0.035, 0.01), dark, x * 0.9, -0.025, z * 0.9); void foot; }
     }
-    g.scale.setScalar(1.4); g.visible = false; scene.add(g);
+    if (xl) { // patas de aterrizaje y antenas
+      for (const sd of [-1, 1]) {
+        const leg = add(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6), dark, sd * 0.1, -0.1, 0); leg.rotation.z = sd * 0.35;
+        const skid = add(new THREE.CylinderGeometry(0.01, 0.01, 0.3, 8), dark, sd * 0.13, -0.17, 0); skid.rotation.x = Math.PI / 2;
+        const ant = add(new THREE.CylinderGeometry(0.004, 0.004, 0.09, 5), dark, sd * 0.06, 0.07, -0.18); ant.rotation.x = -0.4;
+      }
+    }
+    g.scale.setScalar(1.4);
   }
   // xl: el dron de largo alcance
-  setXL(xl) { const s = xl ? SPECS.xl : SPECS.base; if (s !== this.spec) { this.bat = this.bat / this.spec.bat * s.bat; this.spec = s; } }
+  setXL(xl) { const s = xl ? SPECS.xl : SPECS.base; if (s !== this.spec) { this.bat = this.bat / this.spec.bat * s.bat; this.spec = s; } if (!!xl !== this.xl) this.#build(!!xl); }
   launch(player) {
     const h = player.heading; this.pos.set(player.pos.x + Math.sin(h) * 1.5, player.pos.y + 1.2, player.pos.z + Math.cos(h) * 1.5);
     this.home = player.pos.clone(); this.who = player.pos; this.far = false; this.heading = h; this.vel.set(0, 0, 0); this.bat = Math.max(this.bat, 20); this.active = true; this.mesh.visible = true;
