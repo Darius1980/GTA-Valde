@@ -89,14 +89,14 @@ export class Casas {
     this.auto = list.map(p => ({ id: p.id, t: p.tipo, n: p.name, x: +p.door[0].toFixed(1), z: +p.door[1].toFixed(1), p: p.price })); // para el plano
     // (1.43) lo que Darío marca en el plano como en venta (casa, local o garaje, con su precio). (1.44) Una marca con ref
     // cambia una de las elegidas por el juego (tipo y precio) o la quita (tipo 'no'), salvo si ya la tienes comprada
-    const own = new Set(this.state.own);
+    const own = new Set(this.state.own), lost = []; // lost: las del juego que ya no salen (el plano cambió): van donde las marcó
     for (const m of plano?.venta || []) {
-      if (!m.ref) continue; const i = list.findIndex(p => p.id === m.ref); if (i < 0) continue; const p = list[i];
+      if (!m.ref) continue; const i = list.findIndex(p => p.id === m.ref); if (i < 0) { if (m.tipo !== 'no') lost.push(m); continue; } const p = list[i];
       if (m.tipo === 'no') { if (!own.has(p.id)) list.splice(i, 1); continue; }
       if (TIPO[m.tipo]) { p.tipo = m.tipo; p.cap = m.tipo === 'garaje' ? 1 : 2; p.name = p.name.replace(/^\S+/, tipoOf(m.tipo)[0]); }
       if (+m.precio >= 50) p.price = Math.round(+m.precio);
     }
-    const marks = (plano?.venta || []).filter(m => !m.ref && Array.isArray(m.xy) && m.xy.length >= 2);
+    const marks = [...(plano?.venta || []).filter(m => !m.ref), ...lost].filter(m => Array.isArray(m.xy) && m.xy.length >= 2);
     if (marks.length) {
       const blds = [...data.buildings, ...(outer?.data?.groups || []).flatMap(g => g.b || [])], roads = [...data.roads, ...(outer?.data?.roads || [])];
       const places = outer?.places || [];

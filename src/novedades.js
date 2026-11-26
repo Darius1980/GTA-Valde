@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.44', fecha: '26/11/2026', cambios: [
+    '🏷️ Casas y garajes en venta de Val revisados: algunos precios cambiados y una casa nueva en venta',
+    '⛪ La iglesia y el Bar La Plaza tienen la entrada donde está de verdad',
+  ] },
   { v: '1.43', fecha: '25/11/2026', cambios: [
     '🌉 Puentes arreglados: en algunas juntas el asfalto se hundía hasta el suelo de debajo (como el paso sobre la vía junto a Rionegro del Puente)',
     '⛰️ En las carreteras de ladera el monte ya no asoma por encima del asfalto: queda un arcén a nivel',
