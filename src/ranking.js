@@ -289,6 +289,13 @@ export class Ranking {
       } catch (_) { rows = null; }
     }
     if (!rows) { rows = [me]; note = this.srv ? 'No se ha podido conectar con el ranking. Aquí ves tus propios datos.' : 'Esta versión no tiene ranking compartido. Aquí ves tus propios datos.'; }
+    // hasta la 1.44 el servidor cortaba los nombres a 20 letras: si el nombre cortado es de un solo circuito, se junta con
+    // él; si vale para varios (Rionegro del Puente → …), no se sabe de cuál era y no se enseña
+    const names = this.race?.circuits?.map(c => c.name) || [];
+    const full = [...new Set([...rows.flatMap(r => Object.keys(r.best || {})), ...names])].filter(c => c.length > 20);
+    rows = rows.map(r => { const b = {}; for (const [c, t] of Object.entries(r.best || {})) {
+      let k = c; if (c.length <= 20 && !names.includes(c)) { const m = full.filter(f => f.slice(0, 20).trim() === c.trim()); if (m.length > 1) continue; if (m.length === 1) k = m[0]; }
+      if (!(b[k] <= t)) b[k] = t; } return { ...r, best: b }; });
     const circuits = [...new Set(rows.flatMap(r => Object.keys(r.best || {})))].sort((a, b) => a.localeCompare(b, 'es'));
     sel.innerHTML = circuits.map(c => `<option>${esc(c)}</option>`).join('');
     const draw = () => {

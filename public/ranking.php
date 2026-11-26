@@ -25,6 +25,13 @@ function clean_name($s) {
   $s = trim(preg_replace('/\s+/u', ' ', $s));
   return mb_substr($s, 0, 20);
 }
+// nombre de un circuito (hasta la 1.44 se cortaba a 20 letras como los de los jugadores: «Valde → Otero de Bod»)
+function clean_circ($s) {
+  $s = preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$s);
+  return mb_substr(trim(preg_replace('/\s+/u', ' ', $s)), 0, 80);
+}
+// el nombre cortado que guardaba antes para ese circuito
+function old_circ($c) { return mb_strlen($c) > 20 ? mb_substr($c, 0, 20) : null; }
 // nombre para comparar: sin mayúsculas, tildes ni espacios
 function norm($s) {
   $s = mb_strtolower(clean_name($s));
@@ -62,7 +69,7 @@ function pub($p, $id) { return ['id' => $id, 'name' => $p['name'], 'earned' => $
 function merge($a, $b) {
   foreach (['earned', 'races', 'wins', 'podiums'] as $f) $a[$f] = max((int)($a[$f] ?? 0), (int)($b[$f] ?? 0));
   $best = (array)($a['best'] ?? []);
-  foreach ((array)($b['best'] ?? []) as $c => $t) if (!isset($best[$c]) || $t < $best[$c]) $best[$c] = $t;
+  foreach ((array)($b['best'] ?? []) as $c => $t) { if (!isset($best[$c]) || $t < $best[$c]) $best[$c] = $t; $o = old_circ((string)$c); if ($o !== null && $o !== $c) unset($best[$o]); } // el nombre entero sustituye al cortado
   $a['best'] = $best;
   if ($a['wins'] > $a['races']) $a['wins'] = $a['races'];
   return $a;
@@ -177,7 +184,7 @@ if ($p && !empty($p['pin']) && norm($name) !== ($p['nn'] ?? '')) {
 $num = fn($v, $max) => max(0, min($max, (int)$v));
 $best = [];
 foreach ((array)($in['best'] ?? []) as $c => $t) {
-  $c = clean_name($c); $t = round((float)$t, 1);
+  $c = clean_circ($c); $t = round((float)$t, 1);
   if ($c !== '' && $t > 5 && $t < 36000 && count($best) < 100) $best[$c] = $t;
 }
 $row = ['earned' => $num($in['earned'] ?? 0, 100000000), 'races' => $num($in['races'] ?? 0, 1000000), 'wins' => $num($in['wins'] ?? 0, 1000000),

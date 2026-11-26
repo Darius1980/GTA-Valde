@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.45', fecha: '26/11/2026', cambios: [
+    '🏆 En los récords del ranking salen los nombres enteros de las carreras (antes se cortaban, como «Valde → Otero de Bod»)',
+    '⏱️ Los récords viejos de las carreras que salían de Rionegro del Puente estaban mezclados y no se sabe de cuál eran: se vuelven a guardar en cuanto alguien corra esa carrera',
+  ] },
   { v: '1.44', fecha: '26/11/2026', cambios: [
     '🏷️ Casas y garajes en venta de Val revisados: algunos precios cambiados y una casa nueva en venta',
     '⛪ La iglesia y el Bar La Plaza tienen la entrada donde está de verdad',

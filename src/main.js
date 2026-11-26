@@ -264,7 +264,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   });
   race.onRemove = (c) => { scene.remove(c.mesh); c.mesh.traverse(o => o.geometry?.dispose()); for (const sp of c.smoke) { scene.remove(sp); sp.material.dispose(); } const i = cars.indexOf(c); if (i >= 0 && c !== driving) cars.splice(i, 1); };
   race.onPrize = (p) => { missions.money += p; };
-  const ranking = new Ranking({ toast: (a, b) => missions.toast(a, b) }); race.onResult = (r) => ranking.result(r);
+  const ranking = new Ranking({ toast: (a, b) => missions.toast(a, b) }); race.onResult = (r) => ranking.result(r); ranking.race = race;
   const online = new Online({ scene, ranking, dayNight, region, personScale: data.personScale || 1, carScale: data.carScale || 1, toast: (a, b) => missions.toast(a, b) }); // otros jugadores conectados
   if (region) race.addInterVillage(region);
   const toast = (a, b) => missions.toast(a, b), sound = k => engine.blip(k);
