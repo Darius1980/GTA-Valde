@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.50', fecha: '27/11/2026', cambios: [
+    '🚗 Vehículos nuevos: deportivo, furgoneta y pickup, a la venta en el concesionario (que ahora tiene seis) y también por las calles y carreteras',
+    '🔑 Lo que compras en el concesionario es tuyo para siempre: si tienes garaje, aparece allí cuando lo dejas; si no, en la calle donde lo aparques',
+    '🚜 Los choques dependen del peso: un tractor (o una furgoneta) empuja y destroza mucho más a un coche que al revés, y una moto sale peor parada',
+  ] },
   { v: '1.49', fecha: '27/11/2026', cambios: [
     '🔔 Si se publica una versión nueva mientras juegas, sale una ventanita abajo para actualizar ahora o más tarde (sigues en el mismo sitio al recargar)',
   ] },
