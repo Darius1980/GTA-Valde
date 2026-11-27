@@ -267,7 +267,7 @@ if (isset($_GET['rep'])) {
   foreach ($list as $r) {
     $img = (string)($r['img'] ?? ''); $ok = $img !== '' && preg_match('/^[a-z0-9]+\.jpg$/', $img);
     $ir = './?ir=' . rawurlencode(($r['x'] ?? 0) . ',' . ($r['z'] ?? 0) . ',' . ($r['rumbo'] ?? 0));
-    $modo = ($r['modo'] ?? '') === 'coche' ? 'en coche' : (($r['modo'] ?? '') === 'avion' ? 'en avioneta' : 'a pie');
+    $modo = ($r['modo'] ?? '') === 'coche' ? 'en coche' : (($r['modo'] ?? '') === 'avion' ? 'en avioneta' : (($r['modo'] ?? '') === 'heli' ? 'en helicóptero' : 'a pie'));
     echo '<label class="rp" data-t="' . h($r['tipo'] ?? '') . '"><div><input type="checkbox" name="rids[]" value="' . h($r['id'] ?? '') . '"></div>'
       . '<div>' . ($ok ? '<a href="reportes/' . h($img) . '" target="_blank" rel="noopener"><img loading="lazy" src="reportes/' . h($img) . '" alt="captura"></a>' : '<div class="noimg">sin captura</div>') . '</div>'
       . '<div><b style="color:var(--acc)">' . h($r['tipo'] ?? '') . '</b> · ' . h(date('d/m/Y H:i', (int)($r['t'] ?? 0))) . ' · ' . h(($r['nombre'] ?? '') ?: 'sin nombre')

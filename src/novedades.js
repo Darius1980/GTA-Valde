@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.62', fecha: '27/11/2026', cambios: [
+    '🚁 Helicópteros: en cada aeródromo, junto a la avioneta, hay un helicóptero aparcado sobre una H. Súbete con 🚪 o E',
+    '🚁 Al subir arranca el rotor: espera a que coja vueltas y mantén ▲ (Shift o gatillo derecho) para subir y ▼ (Espacio o gatillo izquierdo) para bajar; si no tocas nada se queda en el aire',
+    '🕹️ El joystick (W/S o el stick) lo inclina para avanzar o frenar, y a los lados gira. Para aterrizar, frena y baja despacio',
+  ] },
   { v: '1.61', fecha: '27/11/2026', cambios: [
     '📦 En los repartos y en el taxi, cuando el encargo sale de un negocio o va a uno, se dice en qué pueblo está, entre paréntesis: «Bar Olimpia (Otero de Bodas)»',
   ] },

@@ -25,7 +25,7 @@ export class Report {
     const inf = this.info(); let img = null;
     try { img = this.snap(); } catch (_) { img = null; }
     const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'repbox';
-    const where = `${inf.place} · ${Math.round(inf.x)}, ${Math.round(inf.z)} · ${inf.mode === 'coche' ? 'en coche' : inf.mode === 'avion' ? 'en avioneta' : 'a pie'}`;
+    const where = `${inf.place} · ${Math.round(inf.x)}, ${Math.round(inf.z)} · ${inf.mode === 'coche' ? 'en coche' : inf.mode === 'avion' ? 'en avioneta' : inf.mode === 'heli' ? 'en helicóptero' : 'a pie'}`;
     box.innerHTML = `<form class="rk"><div class="rkh"><b>🐞 Reportar fallo</b><button type="button" data-r="x">✕</button></div>
       <p class="rpw">📍 ${esc(where)}<br>📱 ${esc(origin())} · ${this.touch ? 'móvil o tablet' : 'ordenador'} · versión ${esc(VERSION)}</p>
       ${img ? `<label class="rpi"><img src="${img}" alt=""><span><input type="checkbox" checked> Enviar esta captura</span></label>` : ''}

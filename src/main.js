@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
 import { makeTextures } from './textures.js';
+import { Heli, buildHelipad } from './heli.js';
 import { Plane, flattenAirfield, flattenAirfieldOuter, buildAirfield, onAirfield } from './plane.js';
 import { PhotoMode } from './photo.js';
 import { applyRail, fitRailBridges, Rail, TrainSound } from './rail.js';
@@ -19,7 +20,7 @@ import { Police } from './police.js';
 import { SpeedTraps } from './radar.js';
 import { CarAlarms } from './alarma.js';
 import { Weather, weatherize } from './weather.js';
-import { Ambient, PlaneSound } from './sound.js';
+import { Ambient, PlaneSound, HeliSound } from './sound.js';
 import { Radio } from './radio.js';
 import { makeCabin } from './models.js';
 import { loadSave, writeSave } from './save.js';
@@ -124,7 +125,7 @@ async function load(map) {
   if (data.style !== 'urban') levelRoads(terrain, [data.roads, odata?.roads || []]); // calzadas sin peralte
   const ground = buildTerrain(meta, terrain, oFull, oCenter, tex, data.style === 'urban' ? null : villageMask(data, center), data.style === 'urban' ? null : groundPaint(plano?.suelo), lc); scene.add(ground);
   const colliders = new Colliders();
-  for (const f of airfields) scene.add(buildAirfield(f, terrain, colliders));
+  for (const f of airfields) { scene.add(buildAirfield(f, terrain, colliders)); scene.add(buildHelipad(f, terrain)); } // (1.62) con la H del helicóptero
   scene.add(buildBridges(data.roads, terrain, tex, colliders)); // antes que las calles: su altura pasa por el tablero
   const buildings = buildBuildings(data, terrain, tex, colliders); scene.add(buildings);
   scene.add(buildPlaza(data, terrain, colliders));
@@ -208,7 +209,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   if (outer) world.edge = outer.data.half - 250;
   world.molinos = molinos; if (molinos.list.length) { camera.far = 9000; camera.updateProjectionMatrix(); } // los molinos se ven desde lejos
   const planes = airfields.map(f => new Plane({ world, f })); for (const pl of planes) scene.add(pl.mesh); // una avioneta en cada pista
-  const nearPlane = () => { let best = null, bd = 6; for (const pl of planes) { const d = pl.pos.distanceTo(player.pos); if (d < bd) { bd = d; best = pl; } } return best; };
+  const helis = airfields.map(f => new Heli({ world, f })); for (const h of helis) scene.add(h.mesh); // (1.62) y un helicóptero al lado
+  const nearPlane = () => { let best = null, bd = 6; for (const pl of [...planes, ...helis]) { const d = pl.pos.distanceTo(player.pos) + (pl.heli ? 1.5 : 0); if (d < bd) { bd = d; best = pl; } } return best; };
+  const craftName = v => v?.heli ? 'al helicóptero' : 'a la avioneta';
   const plane = planes[0] || null;
   // (1.47) lanchas en los embalses, en un embarcadero junto a un camino
   const boats = outer ? BOAT_SPOTS.map(spot => new Boat({ world, outer, spot, personScale: data.personScale || 1 })).filter(b => b.ok) : [];
@@ -356,7 +359,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const alarms = new CarAlarms({ engine, police, toast }); // (1.58) alarma al coger un coche aparcado ajeno
   const _lisDir = new THREE.Vector3(), _lis = { x: 0, y: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
   const radio = new Radio(base, (a, b) => missions.toast(a, b)); let radioCar = null; // el coche donde se quedó puesta la radio
-  const ambient = new Ambient(engine), planeSound = new PlaneSound(engine); ambient.loadSamples(base); online.lis = _lis;
+  const ambient = new Ambient(engine), planeSound = new PlaneSound(engine), heliSound = new HeliSound(engine); ambient.loadSamples(base); online.lis = _lis;
   const trainSound = rail ? new TrainSound(engine, ambient) : null;
   const photo = new PhotoMode({ renderer, scene, camera, toast, engine, isMobile }); // modo foto (C, 📷 o cruceta ↑)
   // fauna del monte, álbum de fotos de animales y prueba de vuelo
@@ -541,11 +544,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (pressE) {
       if (flying) {
         if (flying.canExit) { flying.engine = false; player.exitCar(flying); flying = null; camState.yaw = player.heading + Math.PI; }
-        else toast('✈ En marcha', 'Para la avioneta en tierra para bajarte');
+        else toast(flying.heli ? '🚁 En el aire' : '✈ En marcha', flying.heli ? 'Aterriza para bajarte' : 'Para la avioneta en tierra para bajarte');
       }
       else if (!driving && nearPlane()) {
         flying = nearPlane(); flying.engine = true; player.enterCar(flying);
-        toast('✈ Avioneta', input.touch ? 'Joystick arriba para acelerar por la pista y despegar' : 'W o ↑ para acelerar por la pista y despegar');
+        if (flying.heli) toast('🚁 Helicóptero', 'Arrancando el rotor… ' + (input.touch ? 'cuando coja vueltas, mantén ▲ para subir' : input.pad ? 'cuando coja vueltas, gatillo derecho para subir' : 'cuando coja vueltas, mantén Shift para subir'));
+        else toast('✈ Avioneta', input.touch ? 'Joystick arriba para acelerar por la pista y despegar' : 'W o ↑ para acelerar por la pista y despegar');
       }
       else if (!driving && nearBoat()) {
         const b = nearBoat(); driving = b; b.driver = true; player.enterCar(b); b.mesh.userData.rider.visible = true; camState.yaw = b.heading + Math.PI; camState.pitch = 0.18;
@@ -608,6 +612,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     for (const b of boats) if (b !== driving && (b.speed || b.pos.distanceToSquared(player.pos) < 9e4)) b.update(dt, null);
     if ((frameNo & 63) === 0) for (const b of boats) if (b !== driving && !b.docked && performance.now() - (b.leftAt || 0) > 180e3 && b.pos.distanceTo(player.pos) > 200) b.dock(); // dejada por ahí: a los 3 minutos, de vuelta al embarcadero
     for (const pl of planes) if (pl !== flying && (pl.engine || pl.pos.distanceToSquared(player.pos) < 2.25e6)) pl.update(0, null); // la hélice y la postura cuando está aparcada
+    for (const h of helis) if (h !== flying && (h.rpm > 0 || h.pos.distanceToSquared(player.pos) < 2.25e6)) h.update(dt, null); // el rotor se para poco a poco
     for (const c of cars) if (c !== driving && !c.police) {
       c.update(dt, null);
       // los coches que llegan a un callejón sin salida o al borde del mapa reaparecen lejos del jugador
@@ -754,7 +759,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     { const m = !driving && !flying ? onMirador(player.pos) : null; wildlife.hidden = !!m;
       const near = MIRADORES.find(q => q.base && Math.hypot(player.pos.x - q.x, player.pos.z - q.z) < 18);
       if (near && miradorHint !== near) { miradorHint = near; toast('🔭 ' + near.name, 'Sube por la escalera: desde arriba los animales no te ven y se acercan más'); } else if (!near) miradorHint = null; }
-    wildlife.update(dt, target, dayNight.hour, cars, dayNight.n); album.update(dt); fly.update(dt, flying, race.active || jobs.active);
+    wildlife.update(dt, target, dayNight.hour, cars, dayNight.n); album.update(dt); fly.update(dt, flying?.heli ? null : flying, race.active || jobs.active);
     // faros encendidos de 19:00 a 8:00; alumbran más cuanto más oscuro está
     const nf = dayNight.lightsOn, beamK = nf * (0.25 + 0.75 * Math.min(1, dayNight.dark * 1.4));
     for (const c of cars) c.setLights(c.ai || c === driving ? nf : 0, c === driving ? input.brake || (input.axes().y < 0 && driving.speed > 0.5) : c.ai && c.speed < 1);
@@ -831,7 +836,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // la sombra sigue al jugador
     sun.position.copy(target).addScaledVector(dayNight.light, 200); sun.target.position.copy(target);
 
-    planeSound.update(!!flying, flying ? flying.throttle : 0, flying ? Math.abs(flying.speed) : 0);
+    planeSound.update(!!flying && !flying.heli, flying ? flying.throttle : 0, flying ? Math.abs(flying.speed) : 0);
+    { const h = flying?.heli ? flying : helis.find(x => x.rpm > 0.02 && x.pos.distanceToSquared(player.pos) < 4e4); heliSound.update(!!h?.engine, h ? h.rpm * (h === flying ? 1 : 0.6) : 0, h ? h.throttle : 0, h ? Math.abs(h.speed) : 0); }
     if (flying) engine.update(false, 0, 0, 1);
     else engine.update(!!driving, driving ? driving.speed : 0, driving ? input.axes().y : 0, driving ? driving.gear : 1);
     const offer = race.offer || jobs.offer || fly.offer || missions.offer || shops.offer || casas.offer || taller.offer || null;
@@ -862,10 +868,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (waypoint && (wayPillar.userData.at !== waypoint.at)) { wayPillar.userData.at = waypoint.at; wayPillar.position.set(waypoint.at[0], terrain.height(waypoint.at[0], waypoint.at[1]), waypoint.at[1]); }
     }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
-    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...casas.flags, ...taller.flags, ...retos.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name])], target: race.target || jobs.target || missions.target || fly.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
+    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...casas.flags, ...taller.flags, ...retos.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta y helicóptero']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name])], target: race.target || jobs.target || missions.target || fly.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
     if (!photo.view) camera.fov += (((fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving && gearBtn.dataset.g !== String(driving.gear)) { gearBtn.dataset.g = driving.gear; gearBtn.textContent = String(driving.gear); }
-    const modeTxt = flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving?.boat ? '🚤 Lancha' : driving ? `${driving.gear}ª · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : drone.active ? `🛸 Dron · batería ${drone.batPct} %` : drone.parked ? `A pie · 🛸 ${drone.homing ? 'volviendo' : 'en espera'} ${drone.batPct} %` : 'A pie';
+    const modeTxt = flying?.heli ? `🚁 ${Math.round(flying.altitude)} m · rotor ${Math.round(flying.rpm * 100)} %` : flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving?.boat ? '🚤 Lancha' : driving ? `${driving.gear}ª · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : drone.active ? `🛸 Dron · batería ${drone.batPct} %` : drone.parked ? `A pie · 🛸 ${drone.homing ? 'volviendo' : 'en espera'} ${drone.batPct} %` : 'A pie';
     if (hud.mode.innerHTML !== modeTxt) hud.mode.innerHTML = modeTxt;
     if ((frameNo & 15) === 0) { const w = weather.info.icon; if (wxEl.textContent !== w) wxEl.textContent = w; }
     if ((frameNo & 15) === 0) clockEl.textContent = (dayNight.n > 0.5 ? '🌙 ' : '') + dayNight.clock;
@@ -875,8 +881,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       : interiors.hint || shopHint || jobs.hint
       || (driving && driving.fuel <= 0 ? 'Sin gasolina: bájate y busca otro vehículo' : '')
       || (race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏁 ${race.nearName}` : '')
-      || (flying ? (flying.onGround ? (flying.canExit ? (input.touch ? 'Pulsa 🚪 para bajar · ▲ da gas para despegar' : input.pad ? 'Gatillo derecho: gas para despegar' : 'E para bajar · Shift da gas para despegar') : 'Rodando…') : '') : '')
-      || (!driving && nearPlane() ? (input.touch ? 'Pulsa 🚪 para subir a la avioneta' : 'E para subir a la avioneta') : '')
+      || (flying?.heli ? (flying.onGround ? (!flying.ready ? `Arrancando el rotor… ${Math.round(flying.rpm * 100)} %` : input.touch ? 'Mantén ▲ para despegar · 🚪 para bajar' : input.pad ? 'Gatillo derecho para despegar' : 'Shift para despegar · E para bajar') : '') : '')
+      || (flying && !flying.heli ? (flying.onGround ? (flying.canExit ? (input.touch ? 'Pulsa 🚪 para bajar · ▲ da gas para despegar' : input.pad ? 'Gatillo derecho: gas para despegar' : 'E para bajar · Shift da gas para despegar') : 'Rodando…') : '') : '')
+      || (!driving && !flying && nearPlane() ? (input.touch ? `Pulsa 🚪 para subir ${craftName(nearPlane())}` : `E para subir ${craftName(nearPlane())}`) : '')
       || (!driving && nearBoat() ? (input.touch ? 'Pulsa 🚪 para subir a la lancha' : 'E para subir a la lancha') : '')
       || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
@@ -1091,7 +1098,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const report = new Report({
     touch: input.touch, name: () => ranking.s.name, toast,
     info: () => { const o = flying ? flying : driving ? driving : player, p = o.mesh?.position || o.pos;
-      return { x: p.x, y: p.y, z: p.z, heading: o.heading || 0, place: placeEl.textContent, mode: flying ? 'avion' : driving ? 'coche' : 'pie', quality, fps: Math.round(1 / Math.max(rafDt, 1e-3)) }; },
+      return { x: p.x, y: p.y, z: p.z, heading: o.heading || 0, place: placeEl.textContent, mode: flying?.heli ? 'heli' : flying ? 'avion' : driving ? 'coche' : 'pie', quality, fps: Math.round(1 / Math.max(rafDt, 1e-3)) }; },
     snap: () => {
       renderer.render(scene, camera);
       const cv = renderer.domElement, W = 720, H = Math.round(W * cv.height / cv.width), out = document.createElement('canvas');
@@ -1138,7 +1145,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   setFps(showFps); fpsToggle = () => setFps(!showFps);
   setView(fp);
   { const vb = document.getElementById('viewb'); if (vb) { vb.addEventListener('click', () => setView(!fp)); vb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setView(!fp); }, { passive: false }); } }
-  const meState = () => ({ obj: flying ? flying.mesh : driving ? driving.mesh : player.mesh, speed: flying ? flying.speed : driving ? driving.speed : player.speed, mode: flying ? 'avion' : driving ? 'coche' : 'pie', kind: driving?.kind, color: driving?.color });
+  const meState = () => ({ obj: flying ? flying.mesh : driving ? driving.mesh : player.mesh, speed: flying ? flying.speed : driving ? driving.speed : player.speed, mode: flying?.heli ? 'heli' : flying ? 'avion' : driving ? 'coche' : 'pie', kind: driving?.kind, color: driving?.color });
   // en pausa el coche sigue rodando hasta pararse y la avioneta sigue volando con el gas que llevaba,
   // y los demás jugadores te siguen viendo moverte (no te quedas parado en el aire)
   const pausedStep = (dt) => {
@@ -1175,7 +1182,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
+  window.__game = { alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 
