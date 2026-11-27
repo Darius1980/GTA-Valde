@@ -304,7 +304,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else { scene.remove(c.mesh); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); }
   };
   casas.onPark = (c, p) => {
-    if (c !== driving || Math.abs(c.speed) > 1.5) return;
+    if (c !== driving || Math.abs(c.speed) > 1.5 || !c.owned) return;
     if (!casas.store(c, p)) return;
     if (c.mesh.userData.rider) c.mesh.userData.rider.visible = false;
     c.driver = false; player.exitCar(c); driving = null; scene.add(headlight);
@@ -327,7 +327,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       c.home = null; c.aiRespawn = null; c.aiKind = null; c.parkedIn = null; c.ai = null; c.asleep = false;
     }
     const g = casas.room(c.pos.x, c.pos.z);
-    toast('🔑 Este coche ya es tuyo', g ? `Cuando lo dejes, la grúa te lo lleva a tu garaje (${g.name})` : 'No tienes garaje con sitio: lo encontrarás en la calle donde lo dejes');
+    toast('🔑 Este coche ya es tuyo', c.alarmDone && !c.starter ? (g ? `Ya no es robado: guárdalo en tu garaje (${g.name}) o, si lo dejas, la grúa te lo lleva allí` : 'Ya no es robado. No tienes garaje con sitio: lo encontrarás en la calle donde lo dejes') : g ? `Cuando lo dejes, la grúa te lo lleva a tu garaje (${g.name})` : 'No tienes garaje con sitio: lo encontrarás en la calle donde lo dejes');
     save();
   };
   taller.onOwn = adopt;

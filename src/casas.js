@@ -1,5 +1,6 @@
 // Casas y garajes en venta (pedido de Darío, 1.39): en Val varias casas y garajes, y una casa en cada pueblo de
-// alrededor. Al comprarla tienes garaje: guardas ahí tus coches (o el que lleves: al guardarlo pasa a ser tuyo),
+// alrededor. Al comprarla tienes garaje: guardas ahí tus coches (los comprados o los cambiados en el taller; uno robado sin
+// cambiar no, 1.60),
 // los sacas cuando quieras y, si uno tuyo explota o lo dejas tirado lejos, la grúa te lo lleva al garaje.
 import * as THREE from 'three';
 import { textTex } from './models.js';
@@ -185,7 +186,9 @@ export class Casas {
       } else if (this.own(p) && Math.hypot(P.x - p.spot[0], P.z - p.spot[1]) < 4.5 && !driving.police && !driving.racer) {
         if (Math.abs(driving.speed) > 1.5) { this.hint = '🏠 Para en la plaza para guardar el coche'; continue; }
         if (this.carsIn(p).length >= p.cap) { this.hint = '🏠 El garaje está lleno'; continue; }
-        this.offer = { id: 'casa:' + p.id, text: `🏠 Guardar el coche en el garaje${driving.owned ? '' : ' (pasa a ser tuyo)'}`, go: () => this.onPark?.(driving, p) };
+        // (1.60, Darío) un coche robado solo se puede guardar (y quedártelo) si antes lo has cambiado en el taller de Otero
+        if (!driving.owned) { this.hint = '🚫 Este coche es robado: píntalo o tunéalo en el taller de Otero y entonces podrás guardarlo, ya como tuyo'; continue; }
+        this.offer = { id: 'casa:' + p.id, text: '🏠 Guardar el coche en el garaje', go: () => this.onPark?.(driving, p) };
       }
     }
     return this.hint;
