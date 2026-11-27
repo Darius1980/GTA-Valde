@@ -76,32 +76,74 @@ export class SpeedTraps {
     }
     return false;
   }
+  // siguiente tramo de la misma vía que empieza (dir > 0) o acaba (dir < 0) en (x, z), el más alineado con cur
+  link(x, z, cur, dir) {
+    const gx = Math.floor(x / this.G), gz = Math.floor(z / this.G), ux = (cur.bx - cur.ax) / cur.L, uz = (cur.bz - cur.az) / cur.L;
+    let best = null, bd = -0.5;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const n of this.grid.get(`${gx + a},${gz + b}`) || []) {
+      const q = this.segs[n]; if (q === cur || q.k !== cur.k) continue;
+      if (Math.hypot((dir > 0 ? q.ax : q.bx) - x, (dir > 0 ? q.az : q.bz) - z) > 1.5) continue;
+      const al = ((q.bx - q.ax) * ux + (q.bz - q.az) * uz) / q.L; if (al > bd) { bd = al; best = q; }
+    }
+    return best;
+  }
+  // punto a D metros por la carretera desde el punto t del tramo s, hacia delante (dir 1) o hacia atrás (dir -1)
+  walk(s, t, dir, D) {
+    let cur = s, pos = t * s.L, left = D;
+    for (let n = 0; n < 300; n++) {
+      const avail = dir > 0 ? cur.L - pos : pos;
+      if (left <= avail) {
+        const u = (dir > 0 ? pos + left : pos - left) / cur.L;
+        return { s: cur, t: u, x: cur.ax + (cur.bx - cur.ax) * u, z: cur.az + (cur.bz - cur.az) * u, ux: (cur.bx - cur.ax) / cur.L * dir, uz: (cur.bz - cur.az) / cur.L * dir };
+      }
+      left -= avail;
+      const nx = this.link(dir > 0 ? cur.bx : cur.ax, dir > 0 ? cur.bz : cur.az, cur, dir); if (!nx) return null;
+      cur = nx; pos = dir > 0 ? 0 : cur.L;
+    }
+    return null;
+  }
+  // sitio en el arcén junto a (x, z) del tramo s: del lado que no da a la otra calzada y sin desnivel (ni terraplén ni puente)
+  shoulder(s, x, z, extra = 0) {
+    const terrain = this.world.terrain, ux = (s.bx - s.ax) / s.L, uz = (s.bz - s.az) / s.L, off = s.w / 2 + 2.2, y0 = terrain.height(x, z);
+    for (const sd of Math.random() < 0.5 ? [1, -1] : [-1, 1]) {
+      const cx = x - uz * off * sd, cz = z + ux * off * sd, gx = x - uz * (off + 4) * sd, gz = z + ux * (off + 4) * sd;
+      if (this.crowded(cx, cz, s) || (extra && this.crowded(gx, gz, s))) continue;
+      if (Math.abs(terrain.height(cx, cz) - y0) > 0.8 || (extra && Math.abs(terrain.height(gx, gz) - y0) > 1.6)) continue;
+      if (extra && this.world.colliders?.nearest?.(gx, gz, 3)) continue;
+      return { cx, cz, gx, gz };
+    }
+    return null;
+  }
   spawn(focus, list = this.segs) {
-    const terrain = this.world.terrain;
     for (let k = 0; k < 40; k++) {
       const s = list[Math.random() * list.length | 0], t = Math.random(), x = s.ax + (s.bx - s.ax) * t, z = s.az + (s.bz - s.az) * t;
       const d = Math.hypot(x - focus.x, z - focus.z);
       if (d < 600 || d > 2600) continue;
       if (this.police.inTown?.(x, z) || this.avoid.some(o => Math.hypot(o.x - x, o.z - z) < 700) || this.traps.some(o => Math.hypot(o.x - x, o.z - z) < 1500)) continue;
       if (Math.abs(x) > 9300 || Math.abs(z) > 9300) continue;
-      const ux = (s.bx - s.ax) / s.L, uz = (s.bz - s.az) / s.L, off = s.w / 2 + 2.2, y0 = terrain.height(x, z);
-      // en el arcén del lado que no da a la otra calzada y sin desnivel (ni terraplén ni puente)
-      const sides = Math.random() < 0.5 ? [1, -1] : [-1, 1];
-      for (const sd of sides) {
-        const cx = x - uz * off * sd, cz = z + ux * off * sd, gx = x - uz * (off + 4) * sd, gz = z + ux * (off + 4) * sd;
-        if (this.crowded(cx, cz, s) || this.crowded(gx, gz, s)) continue;
-        if (Math.abs(terrain.height(cx, cz) - y0) > 0.8 || Math.abs(terrain.height(gx, gz) - y0) > 1.6) continue;
-        if (this.world.colliders?.nearest?.(gx, gz, 3)) continue;
-        return this.build(s, cx, cz, gx, gz, Math.atan2(ux, uz) + (Math.random() < 0.5 ? 0 : Math.PI));
+      const sp = this.shoulder(s, x, z, 1); if (!sp) continue;
+      // la patrulla que persigue espera 500-900 m más adelante en el sentido de la marcha (en la autovía, cada calzada
+      // es de un sentido; en la nacional hay una a cada lado del control)
+      const chasers = [];
+      for (const dir of s.k === 'motorway' ? [1] : [1, -1]) {
+        for (let tries = 0; tries < 4; tries++) {
+          const w = this.walk(s, t, dir, 500 + Math.random() * 400); if (!w) break;
+          if (this.police.inTown?.(w.x, w.z)) break;
+          const q = this.shoulder(w.s, w.x, w.z); if (q) { chasers.push({ x: q.cx, z: q.cz, ux: w.ux, uz: w.uz }); break; }
+        }
       }
+      return this.build(s, sp, Math.atan2((s.bx - s.ax), (s.bz - s.az)) + (Math.random() < 0.5 ? 0 : Math.PI), chasers);
     }
     return null;
   }
-  build(s, cx, cz, gx, gz, h) {
-    const terrain = this.world.terrain, c = new Car(this.world, 0xf4f4f2, 'police', this.scale);
-    c.place(cx, cz, h); c.police = true; c.radarCar = true; c.speed = 0;
+  patrol(x, z, h) {
+    const c = new Car(this.world, 0xf4f4f2, 'police', this.scale);
+    c.place(x, z, h); c.police = true; c.radarCar = true; c.speed = 0;
     const sir = c.mesh.userData.siren; if (sir) for (const m of sir) m.emissiveIntensity = 0.2;
-    this.scene.add(c.mesh); this.cars.push(c);
+    this.scene.add(c.mesh); this.cars.push(c); return c;
+  }
+  build(s, { cx, cz, gx, gz }, h, chasers) {
+    const terrain = this.world.terrain, c = this.patrol(cx, cz, h);
     const props = new THREE.Group(), ps = this.world.personScale || 1;
     const guard = makeCharacter({ shirt: 0x3d5a3c, pants: 0x3d5a3c, hair: 0x1c1712, long: false, skin: 0xc49377 });
     guard.scale.setScalar(ps); guard.position.set(gx, terrain.height(gx, gz), gz); guard.rotation.y = Math.atan2(cx - gx, cz - gz) + 0.9;
@@ -110,12 +152,17 @@ export class SpeedTraps {
     const radar = radarMesh(), ax = gx + Math.sin(h) * 1.6, az = gz + Math.cos(h) * 1.6;
     radar.scale.setScalar(ps); radar.position.set(ax, terrain.height(ax, az), az); radar.rotation.y = Math.atan2(cx - gx, cz - gz);
     props.add(guard, radar); this.scene.add(props);
-    const trap = { x: cx, z: cz, s, car: c, props, radar, age: 0, fired: false, near: false };
+    // coches que persiguen: parados en el arcén mirando hacia delante, listos para salir
+    for (const q of chasers) q.car = this.patrol(q.x, q.z, Math.atan2(q.ux, q.uz));
+    const trap = { x: cx, z: cz, s, car: c, chasers, props, radar, age: 0, fired: false, pending: null };
     this.traps.push(trap); return trap;
   }
-  remove(t, keepCar) {
+  remove(t) {
     this.scene.remove(t.props);
-    if (!keepCar) { this.scene.remove(t.car.mesh); const i = this.cars.indexOf(t.car); if (i >= 0) this.cars.splice(i, 1); }
+    for (const c of [t.car, ...t.chasers.map(q => q.car)]) {
+      if (c.chasing) continue; // la que persigue la quita police.js cuando se retira
+      this.scene.remove(c.mesh); const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1);
+    }
     this.traps.splice(this.traps.indexOf(t), 1);
   }
   update(dt, target, driving) {
@@ -129,11 +176,15 @@ export class SpeedTraps {
       t.age += dt;
       const d = Math.hypot(target.x - t.x, target.z - t.z);
       // se recoge cuando ya queda muy lejos, o pasado un rato y fuera de la vista
-      if (d > 3500 || (t.age > 420 && d > 500)) { this.remove(t, t.chased); continue; }
-      if (t.chased) continue;
-      if (d < 400) {
-        t.car.update(dt, null); // asentado en el arcén (y empujable si lo golpeas)
-        const led = t.radar.userData.led; led.material.emissiveIntensity = (t.age * 2 | 0) % 2 ? 3 : 0.3;
+      if (!t.pending && (d > 3500 || (t.age > 420 && d > 500))) { this.remove(t); continue; }
+      for (const c of [t.car, ...t.chasers.map(q => q.car)]) if (!c.chasing && Math.hypot(target.x - c.pos.x, target.z - c.pos.z) < 400) c.update(dt, null); // asentados en el arcén (y empujables)
+      if (d < 400) { const led = t.radar.userData.led; led.material.emissiveIntensity = (t.age * 2 | 0) % 2 ? 3 : 0.3; }
+      // la patrulla de más adelante sale cuando pasas por su lado (o si tardas mucho en llegar, va a buscarte)
+      if (t.pending) {
+        const p = t.pending, c = p.q.car; p.t += dt;
+        const ahead = (target.x - c.pos.x) * p.q.ux + (target.z - c.pos.z) * p.q.uz, dc = Math.hypot(target.x - c.pos.x, target.z - c.pos.z);
+        if (ahead > -8 && dc < 120 || p.t > 40 || this.police.cool > 0 && p.t > 3) { if (!(this.police.cool > 0)) this.release(c, p.info); t.pending = null; }
+        continue;
       }
       if (d > 220) { t.fired = false; continue; }
       if (t.fired || !driving || driving.police || d > 45) continue;
@@ -141,15 +192,26 @@ export class SpeedTraps {
       const kmh = Math.round(Math.abs(driving.speed) * 3.6), limit = LIMIT[road.k];
       t.fired = true;
       if (kmh <= limit + MARGIN) continue;
-      this.caught(t, kmh, limit, road.label);
+      this.caught(t, kmh, limit, road.label, driving);
     }
   }
-  caught(t, kmh, limit, label) {
-    const f = speedFine(kmh, limit);
+  caught(t, kmh, limit, label, driving) {
+    const f = speedFine(kmh, limit), info = { kmh, limit, label, fine: f.fine, pts: f.pts };
     this.sound?.('fail');
-    this.toast('📸 ¡Radar de la Guardia Civil!', `${kmh} km/h en ${label} (máx. ${limit}). La patrulla sale detrás de ti`);
-    // el coche del control sale a perseguirte; el guardia y el radar se quedan
-    t.chased = true;
-    this.police.radar({ car: t.car, kmh, limit, label, fine: f.fine, pts: f.pts });
+    // ¿hay una patrulla esperando más adelante en tu sentido de la marcha?
+    const sg = Math.sign(driving.speed) || 1, vx = Math.sin(driving.heading) * sg, vz = Math.cos(driving.heading) * sg;
+    let q = null, bd = Infinity;
+    for (const o of t.chasers) {
+      const dx = o.car.pos.x - driving.pos.x, dz = o.car.pos.z - driving.pos.z, d = Math.hypot(dx, dz);
+      if (dx * vx + dz * vz > 0 && o.ux * vx + o.uz * vz > 0.3 && d < bd) { bd = d; q = o; }
+    }
+    if (q) {
+      this.toast('📸 ¡Radar de la Guardia Civil!', `${kmh} km/h en ${label} (máx. ${limit}). Te han cazado: una patrulla te espera más adelante`);
+      t.pending = { q, info, t: 0 };
+    } else { // ninguna por delante (vas en sentido contrario): sale el coche del radar
+      this.toast('📸 ¡Radar de la Guardia Civil!', `${kmh} km/h en ${label} (máx. ${limit}). La patrulla del control sale detrás de ti`);
+      this.release(t.car, info);
+    }
   }
+  release(c, info) { c.chasing = true; this.police.radar({ car: c, ...info }); }
 }

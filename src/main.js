@@ -48,6 +48,7 @@ import { FotoShop, FOTO_SHOP } from './fotoshop.js';
 import { Drone } from './drone.js';
 import { VideoRec } from './video.js';
 import { Trip } from './trip.js';
+import { Caza, ARMERIA } from './caza.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches;
 // portada de la pantalla de carga (public/portada.jpg)
@@ -346,7 +347,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     releaseCar(c); toast('🚛 La grúa', why === 'boom' ? `Ha llevado los restos de tu coche al garaje (${p.name}). Arréglalo en el taller de Otero` : `Tu coche estaba abandonado: está en tu garaje (${p.name})`);
     return true;
   };
-  const negocios = new Negocios([...(plano?.negocios || []), FOTO_SHOP], { terrain, roads: data.roads.filter(r => r.k !== 'path'), region }); scene.add(negocios.group); jobs.addNegocios(negocios.list); // negocios del plano: letrero y misiones
+  const negocios = new Negocios([...(plano?.negocios || []), FOTO_SHOP, ARMERIA], { terrain, roads: data.roads.filter(r => r.k !== 'path'), region }); scene.add(negocios.group); jobs.addNegocios(negocios.list); // negocios del plano: letrero y misiones
   const police = new Police({ scene, world, net, cars, scale: data.carScale || 1, isMobile, ui: { wanted: document.getElementById('wanted') }, toast, sound, wallet: missions });
   world.onHit = (w, c) => { if (c === driving) police.report('atropello'); };
   // exceso de velocidad en el casco de cualquier pueblo, no solo Valde
@@ -369,6 +370,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const album = new Album({ toast, sound, colliders, pay: (v) => { missions.money += v; } });
   const fotoShop = new FotoShop({ album, toast, sound, money: { get: () => missions.money, add: (v) => { missions.money += v; } } });
   const drone = new Drone({ scene, terrain, colliders, toast, sound });
+  // (1.64) caza y pesca: licencias, escopeta y caña en la armería de Val; lo que se caza y pesca se vende en los comercios
+  const caza = new Caza({ scene, camera, canvas, terrain, outer, wildlife, region, colliders, input, toast, sound, ambient, personScale: world.personScale, money: { get: () => missions.money, add: (v) => { missions.money += v; } } });
   const videoRec = new VideoRec({ canvas, toast, sound }); // (1.41) grabar vídeo desde el dron
   videoRec.onStart = () => { videoRec.fp0 = fp; if (!fp) setView(true); }; videoRec.onStop = () => { if (!videoRec.fp0 && fp) setView(false); };
   let trip = null; // se crea cuando ya existe camState
@@ -534,6 +537,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (Math.abs(look.dx) + Math.abs(look.dy) < 0.5 && Math.abs((driving || flying).speed) > 3) { const k = Math.exp(-dt * 1.5); fpLook.yaw *= k; fpLook.pitch *= k; } // al moverse la mirada vuelve al frente
     }
 
+    caza.update(dt, { player, driving, flying, busy: photo.active || drone.active || !!interiors.inside || !!trip?.hidden, yaw: camState.yaw, night: dayNight.n, hour: dayNight.hour, rain: weather.cur.rain, fp, setView });
+    if (caza.kick > 0.9) shake = Math.max(shake, 0.25);
     // subir/bajar del coche
     // tareas: al llegar a un círculo se ofrece y hay que aceptarla (E / Intro / botón Sí) o rechazarla (N / Esc / No)
     const tripLock = trip.update(dt);
@@ -568,12 +573,16 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       }
       else if (interiors.inside?.In && interiors.hint) {
         const r = interiors.inside, bar = r.kind === 'bar', title = `${r.icon} ${r.name}`;
-        if (r.tipo === 'foto') fotoShop.show(); else {
+        const smallBuy = () => {
         const menu = bar ? [['un café con leche', 1], ['un vino de la tierra', 2], ['una caña', 2], ['un pincho de tortilla', 3]]
           : ({ panaderia: [['una barra de pan', 1], ['unas magdalenas', 3], ['una rosca', 4]], carniceria: [['un chorizo', 4], ['unas chuletas', 8]], farmacia: [['unas tiritas', 2], ['caramelos para la tos', 2]] })[r.tipo] || [['una botella de agua', 1], ['unas galletas', 2], ['el periódico', 2]];
         const [what, cost] = menu[Math.random() * menu.length | 0];
-        if (missions.money >= cost) { missions.money -= cost; toast(title, `${bar ? 'Te tomas' : 'Compras'} ${what}: -${cost} €`); sound('ok'); } else toast(title, 'No te llega el dinero'); }
+        if (missions.money >= cost) { missions.money -= cost; toast(title, `${bar ? 'Te tomas' : 'Compras'} ${what}: -${cost} €`); sound('ok'); } else toast(title, 'No te llega el dinero'); };
+        if (r.tipo === 'foto') fotoShop.show();
+        else if (['carniceria', 'restaurante', 'tienda', 'armeria'].includes(r.tipo)) caza.shop(r, r.tipo === 'armeria' ? null : smallBuy); // (1.64) vender la caza y la pesca
+        else smallBuy();
       }
+      else if (caza.tryPick()) { save(); }
       else if (casas.tryUse(player, spawnVehicle, cars)) { save(); }
       else if (!shops.tryBuy(player)) {
         let best = null, bd = 4.5;
@@ -597,7 +606,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (flying.update(dt, input, toast) === 'crash') { flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; sound('fail'); }
       else player.pos.copy(flying.pos);
     }
-    else if (driving) driving.update(dt, input, camState.yaw);
+    else if (driving) driving.update(dt, caza.lock && driving.boat ? null : input, camState.yaw);
     else if (drone.active) {
       player.update(dt, photo.still, camState.yaw); if (photo.active) photo.pose(player, camState);
       const k = input.keys, b = input.buttons, pd = input.pad, ax = photo.active ? photo.walk(input).axes() : input.axes();
@@ -606,7 +615,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const up = Math.max(-1, Math.min(1, photo.active ? trig : (k.has('Space') || k.has('PageUp') || b.jump || b.dup ? 1 : 0) - (k.has('ShiftLeft') || k.has('ShiftRight') || k.has('PageDown') || b.run || b.ddown ? 1 : 0) + trig));
       drone.update(dt, photo.active ? { x: ax.x * 2, y: ax.y * 2 } : ax, up, camState.yaw);
     }
-    else { player.update(dt, photo.active ? photo.walk(input) : input, camState.yaw); if (photo.active) photo.pose(player, camState); }
+    else { player.update(dt, caza.lock ? photo.still : photo.active ? photo.walk(input) : input, camState.yaw); if (photo.active) photo.pose(player, camState); }
     if (!drone.active) drone.idle(dt, player.pos);
     molinos.update(dt, dayNight.n, camera);
     for (const b of boats) if (b !== driving && (b.speed || b.pos.distanceToSquared(player.pos) < 9e4)) b.update(dt, null);
@@ -869,7 +878,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
     if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...casas.flags, ...taller.flags, ...retos.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta y helicóptero']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name])], target: race.target || jobs.target || missions.target || fly.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
-    if (!photo.view) camera.fov += (((fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
+    if (!photo.view) camera.fov += ((caza.fov ?? (fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving && gearBtn.dataset.g !== String(driving.gear)) { gearBtn.dataset.g = driving.gear; gearBtn.textContent = String(driving.gear); }
     const modeTxt = flying?.heli ? `🚁 ${Math.round(flying.altitude)} m · rotor ${Math.round(flying.rpm * 100)} %` : flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving?.boat ? '🚤 Lancha' : driving ? `${driving.gear}ª · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : drone.active ? `🛸 Dron · batería ${drone.batPct} %` : drone.parked ? `A pie · 🛸 ${drone.homing ? 'volviendo' : 'en espera'} ${drone.batPct} %` : 'A pie';
     if (hud.mode.innerHTML !== modeTxt) hud.mode.innerHTML = modeTxt;
@@ -878,7 +887,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     hud.speed.textContent = flying ? `${Math.round(Math.abs(flying.speed) * 3.6)} km/h` : driving ? `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` : '';
     const near = !driving && cars.some(c => !c.police && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5);
     hud.hint.textContent = police.bustT > 0.3 ? '🚓 ¡Te están deteniendo! Escapa'
-      : interiors.hint || shopHint || jobs.hint
+      : interiors.hint || caza.hint || shopHint || jobs.hint
       || (driving && driving.fuel <= 0 ? 'Sin gasolina: bájate y busca otro vehículo' : '')
       || (race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏁 ${race.nearName}` : '')
       || (flying?.heli ? (flying.onGround ? (!flying.ready ? `Arrancando el rotor… ${Math.round(flying.rpm * 100)} %` : input.touch ? 'Mantén ▲ para despegar · 🚪 para bajar' : input.pad ? 'Gatillo derecho para despegar' : 'Shift para despegar · E para bajar') : '') : '')
@@ -887,7 +896,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       || (!driving && nearBoat() ? (input.touch ? 'Pulsa 🚪 para subir a la lancha' : 'E para subir a la lancha') : '')
       || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
-    const act = flying ? (flying.onGround && flying.canExit ? '🚪' : '') : driving ? '🚪'
+    const act = flying ? (flying.onGround && flying.canExit ? '🚪' : '') : driving ? '🚪' : caza.acting ? '✋'
       : interiors.hint ? (interiors.inside?.kind === 'bar' ? '🍺' : '🛒') : shopHint?.startsWith('Comprar') ? '🛒' : shopHint?.startsWith('🏠 Comprar') || shopHint?.startsWith('🏠 Sacar') ? '🏠' : near || nearPlane() || (!driving && nearBoat()) ? '🚪' : '';
     if (actBtn && actBtn.dataset.ic !== act) { actBtn.dataset.ic = act; actBtn.textContent = act; actBtn.classList.toggle('off', !act); }
     document.body.classList.toggle('driving', !!driving || !!flying);
@@ -995,7 +1004,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     <button data-p="go">▶ Seguir</button><div class="lastp" hidden></div><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
-    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="help">Controles</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
+    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="help">Controles</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}<span class="padhint"><br>🎮 Stick: mover · RT/LT: acercar/alejar · A: marcar destino</span></small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
@@ -1059,6 +1068,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (a === 'player') ranking.player();
     else if (a === 'bug') report.show();
     else if (a === 'album') album.show();
+    else if (a === 'caza') caza.panel();
     else if (a === 'retos') retos.show();
     else if (a === 'binds') { bindsEl.classList.toggle('on'); drawBinds(); }
     else if (a === 'help') { setPause(false); document.getElementById('help').classList.add('show'); setTimeout(() => document.getElementById('help').classList.remove('show'), 9000); }
@@ -1182,7 +1192,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
+  window.__game = { caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

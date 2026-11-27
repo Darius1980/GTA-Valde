@@ -9,7 +9,7 @@ const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtT = (t) => t >= 60 ? `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}` : `${t.toFixed(1)} s`;
 // lo que forma la partida de un jugador con cuenta: se guarda también en el servidor para seguir en otro dispositivo
-const PARTIDA = ['valde.save.v1', 'valde.album', 'valde.gear', 'valde.best', 'valde.flybest'];
+const PARTIDA = ['valde.save.v1', 'valde.album', 'valde.gear', 'valde.best', 'valde.flybest', 'valde.caza'];
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (_) {} } };
 const readCred = () => { try { return JSON.parse(ls.get('valde.rid') || 'null'); } catch (_) { return null; } };
 // dirección del ranking.php que toca (null = sin servidor: dentro de claude.ai se usa la base de datos del artifact)
