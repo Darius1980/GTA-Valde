@@ -7,6 +7,9 @@ export const NOVEDADES = [
     '🔑 Lo que compras en el concesionario es tuyo para siempre: si tienes garaje, aparece allí cuando lo dejas; si no, en la calle donde lo aparques',
     '🚜 Los choques dependen del peso: un tractor (o una furgoneta) empuja y destroza mucho más a un coche que al revés, y una moto sale peor parada',
   ] },
+  { v: '1.49', fecha: '27/11/2026', cambios: [
+    '🔔 Si se publica una versión nueva mientras juegas, sale una ventanita abajo para actualizar ahora o más tarde (sigues en el mismo sitio al recargar)',
+  ] },
   { v: '1.48', fecha: '27/11/2026', cambios: [
     '🔑 El coche que tuneas en el taller de Otero (potencia, pintura o marcas) pasa a ser tuyo: si tienes garaje, aparece allí cuando lo dejas; si no, lo encuentras en la calle donde lo aparcaste',
     '🎨 Marcas en el taller: franjas de carreras, franja lateral, calavera, llamas, rayo, estrella o dorsal con número, en el color que elijas (40 €)',
@@ -274,4 +277,27 @@ export async function showNews() {
   for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => e.stopPropagation());
   box.querySelector('[data-n=ok]').addEventListener('click', () => { try { localStorage.setItem(KEY, VERSION); } catch (_) {} box.remove(); });
   const rb = box.querySelector('[data-n=refresh]'); rb?.addEventListener('click', () => { rb.textContent = 'Descargando…'; refresh(); });
+}
+
+// mientras se juega: cada pocos minutos (y al volver a la pestaña) mira si se ha publicado una versión nueva;
+// si la hay, sale una ventanita abajo preguntando si actualizar. «Más tarde» no vuelve a avisar de esa versión.
+export function watchUpdates() {
+  let shown = null, last = 0;
+  const check = async () => {
+    if (document.hidden || Date.now() - last < 60000) return; last = Date.now();
+    const rv = await remoteVersion();
+    if (!isNewer(rv) || rv === shown || document.getElementById('updbar') || document.getElementById('newsbox')) return;
+    shown = rv;
+    const bar = document.createElement('div'); bar.id = 'updbar';
+    bar.innerHTML = `<span>🔄 Hay una versión nueva del juego (<i>${esc(rv)}</i>). ${IN_APP ? 'Instala el APK nuevo o juega en la web para tenerla.' : '¿Quieres actualizar ahora?'}</span>
+      <div>${IN_APP ? '' : '<button data-u="yes" class="pri">Actualizar</button>'}<button data-u="no">${IN_APP ? 'Vale' : 'Más tarde'}</button></div>`;
+    for (const ev of ['keydown', 'keyup', 'pointerdown', 'touchstart']) bar.addEventListener(ev, e => e.stopPropagation());
+    bar.querySelector('[data-u=no]').addEventListener('click', () => bar.remove());
+    const yes = bar.querySelector('[data-u=yes]');
+    yes?.addEventListener('click', () => { try { localStorage.setItem(KEY, VERSION); } catch (_) {} yes.textContent = 'Descargando…'; refresh(); });
+    document.body.appendChild(bar);
+  };
+  setInterval(check, 3 * 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  last = Date.now(); // la primera comprobación ya la hace showNews al entrar
 }
