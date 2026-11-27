@@ -16,6 +16,7 @@ import { RoadNet, Driver, Walker } from './traffic.js';
 import { Missions, deliveryPoints, MARK_LAYER, beam } from './missions.js';
 import { Race } from './race.js';
 import { Police } from './police.js';
+import { SpeedTraps } from './radar.js';
 import { Weather, weatherize } from './weather.js';
 import { Ambient, PlaneSound } from './sound.js';
 import { Radio } from './radio.js';
@@ -210,7 +211,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   let flying = null;
   player.pos.set(data.spawn[0], terrain.height(data.spawn[0], data.spawn[1]), data.spawn[1]);
   const palette = [0xb7beca, 0x8a1c1c, 0xf2f2f0, 0x1f3550, 0x2a2a2a, 0x6d6f5a, 0xc8b28a];
-  const cars = data.cars.map(([x, z, h], i) => { const c = new Car(world, palette[i % palette.length], i % 3 === 1 ? 'suv' : 'sedan', data.carScale || 1); c.place(x, z, h); c.home = [x, z, h]; scene.add(c.mesh); return c; });
+  const cars = data.cars.map(([x, z, h], i) => { const c = new Car(world, palette[i % palette.length], i % 3 === 1 ? 'suv' : i % 11 === 4 ? 'van' : i % 13 === 6 ? 'pickup' : 'sedan', data.carScale || 1); c.place(x, z, h); c.home = [x, z, h]; scene.add(c.mesh); return c; });
   world.cars = cars;
   let driving = null;
 
@@ -222,7 +223,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const aiSpawn = (c) => { if (c.aiRespawn) return c.aiRespawn(); const trunk = c.aiKind === 'trunk'; c.ai = new Driver(net, c, net.randomSpot(trunk ? isTrunk : isVillage), trunk ? 19 : 6.5); };
   const aiColors = [0xd8d8d0, 0x2c4a6e, 0x6e1f1f, 0x3a3f3a, 0xb59a5a, 0x1d1d1d];
   for (let i = 0; i < (isMobile ? 4 : 6); i++) {
-    const c = new Car(world, aiColors[i % aiColors.length], i % 3 === 2 ? 'suv' : 'sedan', data.carScale || 1);
+    const c = new Car(world, aiColors[i % aiColors.length], i % 3 === 2 ? 'suv' : i % 5 === 1 ? 'van' : 'sedan', data.carScale || 1);
     c.aiKind = i % 2 ? 'trunk' : 'village'; aiSpawn(c); scene.add(c.mesh); cars.push(c);
   }
   { // un tractor despacio por la nacional
@@ -234,7 +235,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const region = outer ? new Region({ roads: data.roads, outerRoads: outer.data.roads, places: outer.places, center: data.plaza?.start || data.spawn, title: data.title }) : null;
   const regionTraffic = region ? new RegionTraffic({
     region, outerRoads: outer.data.roads, innerRoads: data.roads, inner: 1500, count: isMobile ? 4 : 7, parked: isMobile ? 8 : 14,
-    makeCar: (i) => { const c = new Car(world, aiColors[(i + 2) % aiColors.length], i % 4 === 3 ? 'suv' : 'sedan', data.carScale || 1); scene.add(c.mesh); cars.push(c); return c; },
+    makeCar: (i) => { const c = new Car(world, aiColors[(i + 2) % aiColors.length], ['sedan', 'pickup', 'sedan', 'suv', 'van', 'sedan', 'sport'][i % 7], data.carScale || 1); scene.add(c.mesh); cars.push(c); return c; },
   }) : null;
   // vecinos paseando
   const walkers = [];
@@ -344,6 +345,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // ¿fuera del casco de Valde? (alguno de los puntos a más de 350 m de la plaza)
   police.far = (...pts) => { for (let i = 0; i < pts.length; i += 2) if (Math.hypot(pts[i] - center[0], pts[i + 1] - center[1]) > 350) return true; return false; };
   police.inTown = (x, z) => { if (Math.hypot(x - center[0], z - center[1]) < 260) return true; const v = region?.villageAt(x, z, 260); return !!v && Math.hypot(v.c[0] - x, v.c[1] - z) < (v.big ? 220 : 140); };
+  // (1.48) controles de velocidad de la Guardia Civil en la autovía y las nacionales
+  const speedTraps = new SpeedTraps({ scene, world, region, police, cars, scale: data.carScale || 1, isMobile, toast, sound, avoid: retos.radars || [] });
   const _lisDir = new THREE.Vector3(), _lis = { x: 0, y: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
   const radio = new Radio(base, (a, b) => missions.toast(a, b)); let radioCar = null; // el coche donde se quedó puesta la radio
   const ambient = new Ambient(engine), planeSound = new PlaneSound(engine); ambient.loadSamples(base); online.lis = _lis;
@@ -731,6 +734,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     race.update(dt, driving, target);
     jobs.update(dt, target, driving); jobs.tick(dt);
     police.update(dt, target, driving, center, !!interiors.inside);
+    speedTraps.update(dt, target, driving);
     const shopHint = shops.update(dt, driving, player) || casas.update(dt, driving, player) || taller.update(dt, driving) || retos.update(dt, driving, player);
     plaza.update(dt, dayNight, target, toast);
     // puertas del bar y de la iglesia
@@ -1140,7 +1144,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
+  window.__game = { speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

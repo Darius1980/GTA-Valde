@@ -18,12 +18,15 @@ function smokeTex() {
 // características de cada vehículo: tirón y velocidad punta (m/s) de cada marcha, círculos de choque,
 // radio, batalla, cuánto le frena la cuesta y autonomía (m con el depósito lleno)
 export const SPEC = {
-  sedan:   { g1: [5.5, 13.5], g2: [3.6, 29], g3: [6.0, 64], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 1, off: 1, range: 45000, name: 'Turismo' },
-  suv:     { g1: [5.2, 13.5], g2: [3.4, 28], g3: [5.6, 60], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, off: 0.45, range: 40000, name: 'Todoterreno' },
-  police:  { g1: [6.0, 14.5], g2: [4.2, 32], g3: [6.8, 68], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, off: 0.7, range: 1e9, name: 'Guardia Civil' },
-  '4x4':   { g1: [6.0, 14], g2: [3.8, 30], g3: [5.6, 58], circ: [-1.4, 0, 1.4], r: 1.0, wb: 2.65, slope: 0.3, off: 0.15, range: 38000, name: '4x4' },
-  tractor: { g1: [3.4, 6.5], g2: [2.4, 11.5], g3: [2.2, 15], circ: [-1.1, 0, 1.1], r: 1.05, wb: 2.1, slope: 0.15, off: 0, range: 50000, name: 'Tractor' },
-  moto:    { g1: [7.5, 16], g2: [4.8, 33], g3: [6.8, 66], circ: [-0.55, 0.55], r: 0.45, wb: 1.4, slope: 0.8, off: 0.8, range: 45000, name: 'Moto' },
+  sedan:   { g1: [5.5, 13.5], g2: [3.6, 29], g3: [6.0, 64], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 1, off: 1, range: 45000, mass: 1, name: 'Turismo' },
+  suv:     { g1: [5.2, 13.5], g2: [3.4, 28], g3: [5.6, 60], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, off: 0.45, range: 40000, mass: 1.35, name: 'Todoterreno' },
+  police:  { g1: [6.0, 14.5], g2: [4.2, 32], g3: [6.8, 68], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, off: 0.7, range: 1e9, mass: 1.35, name: 'Guardia Civil' },
+  '4x4':   { g1: [6.0, 14], g2: [3.8, 30], g3: [5.6, 58], circ: [-1.4, 0, 1.4], r: 1.0, wb: 2.65, slope: 0.3, off: 0.15, range: 38000, mass: 1.5, name: '4x4' },
+  tractor: { g1: [3.4, 6.5], g2: [2.4, 11.5], g3: [2.2, 15], circ: [-1.1, 0, 1.1], r: 1.05, wb: 2.1, slope: 0.15, off: 0, range: 50000, mass: 3.5, name: 'Tractor' },
+  sport:   { g1: [7.2, 15], g2: [4.6, 35], g3: [7.0, 76], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.6, slope: 1.1, off: 1.3, range: 35000, mass: 0.9, name: 'Deportivo' },
+  van:     { g1: [4.8, 12.5], g2: [3.2, 26], g3: [4.6, 50], circ: [-1.5, 0, 1.5], r: 1.0, wb: 2.95, slope: 1.1, off: 0.8, range: 50000, mass: 1.7, name: 'Furgoneta' },
+  pickup:  { g1: [5.8, 13.5], g2: [3.7, 29], g3: [5.4, 57], circ: [-1.4, 0, 1.4], r: 1.0, wb: 2.75, slope: 0.4, off: 0.2, range: 42000, mass: 1.6, name: 'Pickup' },
+  moto:    { g1: [7.5, 16], g2: [4.8, 33], g3: [6.8, 66], circ: [-0.55, 0.55], r: 0.45, wb: 1.4, slope: 0.8, off: 0.8, range: 45000, mass: 0.25, name: 'Moto' },
 };
 const TUNE_K = [1, 1.12, 1.25, 1.4]; // etapas de potencia del taller de Otero (taller.js)
 export class Car {
@@ -202,18 +205,23 @@ export class Car {
         }
         if (!best) continue;
         const nx = best.dx / best.d, nz = best.dz / best.d; // de c hacia este coche
-        this.pos.x += nx * best.pen / 2; this.pos.z += nz * best.pen / 2; c.pos.x -= nx * best.pen / 2; c.pos.z -= nz * best.pen / 2;
+        const wa = (c.spec.mass || 1) / ((this.spec.mass || 1) + (c.spec.mass || 1)), wb = 1 - wa; // el más pesado se mueve menos
+        this.pos.x += nx * best.pen * wa; this.pos.z += nz * best.pen * wa; c.pos.x -= nx * best.pen * wb; c.pos.z -= nz * best.pen * wb;
         // choque con transferencia de impulso (masas iguales): un golpe por detrás empuja hacia delante,
         // uno lateral desvía la trayectoria
         const gx = Math.sin(c.heading), gz = Math.cos(c.heading);
         let ax = f2x * this.speed, az = f2z * this.speed, bx = gx * c.speed, bz = gz * c.speed;
         const vrel = (ax - bx) * nx + (az - bz) * nz;
         if (vrel < 0) {
-          const j = -(1 + 0.25) * vrel / 2;
-          ax += nx * j; az += nz * j; bx -= nx * j; bz -= nz * j;
+          // (1.50, Darío) con masas: un tractor empuja mucho más a un coche que al revés, y el golpe hace más daño
+          const ma = this.spec.mass || 1, mb = c.spec.mass || 1, j = -(1 + 0.25) * vrel / (1 / ma + 1 / mb);
+          ax += nx * j / ma; az += nz * j / ma; bx -= nx * j / mb; bz -= nz * j / mb;
           this.#takeVelocity(ax, az, 0.55); c.#takeVelocity(bx, bz, c.ai ? 0.3 : 0.55);
-          const hitV = -vrel;
-          if (hitV > 3 && !carHit) { const dmg = (hitV - 3) * 1.6; this.damage(dmg, ...localHit(this, best.ox, best.oz)); c.damage(dmg, ...localHit(c, best.cx, best.cz)); }
+          const hitV = -vrel, heavy = Math.sqrt(Math.max(ma, mb)), vMin = 3 / heavy;
+          if (hitV > vMin && !carHit) { // cada uno recibe más cuanto más pesa el otro
+            const base = (hitV - vMin) * 1.6 * heavy;
+            this.damage(base * 2 * mb / (ma + mb), ...localHit(this, best.ox, best.oz)); c.damage(base * 2 * ma / (ma + mb), ...localHit(c, best.cx, best.cz));
+          }
           if (c.ai?.bump && hitV > 1.5) c.ai.bump(hitV); else if (c.ai) c.ai.wait = -3;
         }
         carHit = carHit || c;

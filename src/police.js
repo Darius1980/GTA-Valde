@@ -103,6 +103,14 @@ export class Police {
       this.toast('🚨 Guardia Civil', what === 'atropello' ? 'Has atropellado a un vecino: te buscan' : what === 'velocidad' ? 'Vas demasiado rápido por el pueblo' : 'Has embestido a la patrulla');
     }
   }
+  // (1.48) control de velocidad en la autovía o la nacional: su coche sale detrás del jugador con la sirena
+  radar(t) {
+    const c = t.car;
+    c.radarCar = false; c.driver = true; c.pursuer = new Pursuer(c, this.graph); c.pursuer.region = this.region; c.pursuer.far = this.far; c.leaveT = 0;
+    this.units.push(c);
+    if (!this.ticket || t.fine > this.ticket.fine) this.ticket = t;
+    this.cool = 0; this.wanted = Math.max(this.wanted, 1); this.lostT = 0;
+  }
   spawnUnit(target) {
     // aparece por una calle a 110-220 m, fuera de la vista inmediata
     let best = null;
@@ -164,8 +172,9 @@ export class Police {
       const still = driving ? Math.abs(driving.speed) < 1.5 : true;
       if (nearest < (driving ? 8 : 7) && still) this.bustT += dt; else this.bustT = Math.max(0, this.bustT - dt * 0.5);
       if (this.bustT > 2.5) {
-        const fine = 40 * this.wanted, paid = Math.min(this.wallet.money, fine); this.wallet.money -= paid;
-        this.toast('🚓 Te ha detenido la Guardia Civil', `Multa de ${fine} €${paid < fine ? ` (solo tenías ${paid} €)` : ''}`); this.sound?.('fail');
+        const tk = this.ticket, fine = 40 * this.wanted + (tk ? tk.fine : 0), paid = Math.min(this.wallet.money, fine); this.wallet.money -= paid;
+        const why = tk ? `${tk.kmh} km/h en ${tk.label} (máx. ${tk.limit})${tk.pts ? ` y ${tk.pts} puntos menos del carné` : ''}. ` : '';
+        this.toast('🚓 Te ha detenido la Guardia Civil', `${why}Multa de ${fine} €${paid < fine ? ` (solo tenías ${paid} €)` : ''}`); this.sound?.('fail');
         this.clear(); this.cool = 20;
       }
       // despistarlos: lejos de todas las patrullas un buen rato
@@ -176,7 +185,7 @@ export class Police {
     const t = this.wanted ? stars : ''; if (this.ui.wanted.textContent !== t) this.ui.wanted.textContent = t;
     this.ui.wanted.classList.toggle('busted', this.bustT > 0.5);
   }
-  clear() { this.wanted = 0; this.bustT = 0; this.lostT = 0; for (const u of this.units) { u.leaving = true; u.leaveT = 0; } }
+  clear() { this.ticket = null; this.wanted = 0; this.bustT = 0; this.lostT = 0; for (const u of this.units) { u.leaving = true; u.leaveT = 0; } }
   // volumen de la sirena según la patrulla más cercana
   get siren() { return this.units.some(u => !u.leaving) ? Math.max(0, 1 - this.nearest / 250) : 0; }
 }
