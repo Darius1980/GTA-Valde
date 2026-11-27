@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.63', fecha: '27/11/2026', cambios: [
+    '🚓 Controles de velocidad como los de verdad: un coche de la Guardia Civil mide en el arcén con el radar y otra patrulla espera 500-900 m más adelante. Si te cazan, esa patrulla sale detrás de ti cuando pasas por su lado',
+  ] },
   { v: '1.62', fecha: '27/11/2026', cambios: [
     '🏷️ Val de Santa María se llama ahora «Valde» en su forma corta, todo junto: «Casa en Valde», «Garaje en Valde», los repartos y el taxi («Bar … (Valde)»)',
   ] },
