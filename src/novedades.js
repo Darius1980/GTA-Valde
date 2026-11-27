@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.48', fecha: '27/11/2026', cambios: [
+    '🔑 El coche que tuneas en el taller de Otero (potencia, pintura o marcas) pasa a ser tuyo: si tienes garaje, aparece allí cuando lo dejas; si no, lo encuentras en la calle donde lo aparcaste',
+    '🎨 Marcas en el taller: franjas de carreras, franja lateral, calavera, llamas, rayo, estrella o dorsal con número, en el color que elijas (40 €)',
+    '🚛 La grúa lleva tus coches abandonados al garaje a los 3 minutos (antes 10)',
+  ] },
   { v: '1.46', fecha: '27/11/2026', cambios: [
     '🏷️ Un garaje más en venta en Val, y las casas en venta que se movieron en el plano ya están en su casa de verdad',
   ] },

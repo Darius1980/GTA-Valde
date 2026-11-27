@@ -275,7 +275,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     missions.money = saved.money | 0; if (saved.best) missions.best = saved.best;
     if (saved.hour >= 0) dayNight.hour = saved.hour; if (saved.day >= 0) dayNight.day = saved.day;
     if (saved.records) race.records = saved.records;
-    for (const v of saved.owned || []) { const c = spawnVehicle(v.kind, v.color, v.x, v.z, v.h); c.owned = true; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.health < 100) c.damage(100 - v.health, 0, 1.8); }
+    for (const v of saved.owned || []) { const c = spawnVehicle(v.kind, v.color, v.x, v.z, v.h); c.owned = true; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); if (v.health < 100) c.damage(100 - v.health, 0, 1.8); }
   }
   let rankMoney = missions.money; // lo que se gana (no lo que se gasta) suma al ranking de dinero
   const weather = new Weather({ scene, isMobile }); for (const m of surfaces) weatherize(m, weather.U); outer?.setWeather(weather.U);
@@ -293,7 +293,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // nuevo a su sitio; si era tuyo (comprado o sacado del garaje), se quita
   const releaseCar = (c) => {
     c.speed = 0; c.idleT = 0; c.burnT = 0; c.warned = c.fireWarn = false; setFire?.(c, 0);
-    if (c.home || c.aiRespawn || c.aiKind) { c.owned = false; c.tune = 0; c.color = palette[Math.random() * palette.length | 0]; c.repair(); c.fuel = 1; if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else aiSpawn(c); }
+    if (c.home || c.aiRespawn || c.aiKind) { c.owned = false; c.tune = 0; c.deco = null; c.color = palette[Math.random() * palette.length | 0]; c.repair(); c.fuel = 1; if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else aiSpawn(c); }
     else { scene.remove(c.mesh); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); }
   };
   casas.onPark = (c, p) => {
@@ -305,6 +305,25 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     releaseCar(c); toast('🏠 Coche guardado', `En ${p.name.toLowerCase().replace(/^casa en |^garaje en /, '')}: ${casas.carsIn(p).length} de ${p.cap}. Sácalo con E / 🚪 junto a la puerta`); sound('ok'); save();
   };
   casas.onChange = () => save(); taller.onChange = () => save();
+  // (1.48, Darío) el coche que tuneas pasa a ser tuyo: deja de ser de los aparcados del pueblo o del tráfico (sale otro
+  // nuevo en su lugar) y se guarda con la partida; si tienes garaje con sitio, cuando lo dejes acaba allí
+  const adopt = (c) => {
+    if (c.owned) return; c.owned = true;
+    if (c.home || c.aiRespawn || c.aiKind) {
+      const n = new Car(world, palette[Math.random() * palette.length | 0], c.kind, data.carScale || 1); scene.add(n.mesh); cars.push(n);
+      const rc = regionTraffic?.cars.indexOf(c) ?? -1, rp = regionTraffic?.parked.indexOf(c) ?? -1;
+      if (c.home) { n.home = c.home; n.place(...c.home); }
+      else if (rc >= 0) { regionTraffic.cars[rc] = n; n.aiKind = 'region'; n.aiRespawn = () => regionTraffic.spawn(n, regionTraffic.focus || n.pos); regionTraffic.sleep(n); }
+      else if (rp >= 0) { regionTraffic.parked[rp] = n; n.aiKind = 'parked'; n.aiRespawn = () => regionTraffic.repark(n); regionTraffic.sleep(n); }
+      else if (c.kind === 'tractor') { n.aiKind = 'trunk'; n.aiRespawn = () => { n.ai = new Driver(net, n, net.randomSpot(isTrunk), 7.5); }; n.aiRespawn(); }
+      else { n.aiKind = c.aiKind; aiSpawn(n); }
+      c.home = null; c.aiRespawn = null; c.aiKind = null; c.parkedIn = null; c.ai = null; c.asleep = false;
+    }
+    const g = casas.room(c.pos.x, c.pos.z);
+    toast('🔑 Este coche ya es tuyo', g ? `Cuando lo dejes, la grúa te lo lleva a tu garaje (${g.name})` : 'No tienes garaje con sitio: lo encontrarás en la calle donde lo dejes');
+    save();
+  };
+  taller.onOwn = adopt;
   // retos: radares de velocidad y botijos escondidos (1.40)
   const retos = new Retos({ scene, world, data, outer, saved: saved?.retos, toast, sound, wallet: missions,
     ok: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 9000 && !region?.villageAt(x, z, 380) && !(terrain.rl && terrain.roadAt(x, z)) && !colliders.nearest(x, z, 14) && outer?.waterAt(x, z) == null });
@@ -379,7 +398,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   };
   const save = () => { saveResume(); return writeSave({
     money: missions.money, best: missions.best, hour: dayNight.hour, day: dayNight.day, weather: weather.kind, records: race.records,
-    owned: cars.filter(c => c.owned).map(c => ({ kind: c.kind, color: c.color, x: +c.pos.x.toFixed(1), z: +c.pos.z.toFixed(1), h: +c.heading.toFixed(2), fuel: +c.fuel.toFixed(3), health: Math.round(c.health), tune: c.tune || 0 })),
+    owned: cars.filter(c => c.owned).map(c => ({ kind: c.kind, color: c.color, x: +c.pos.x.toFixed(1), z: +c.pos.z.toFixed(1), h: +c.heading.toFixed(2), fuel: +c.fuel.toFixed(3), health: Math.round(c.health), tune: c.tune || 0, deco: c.deco || null })),
     casas: casas.state, retos: retos.state,
  
   }); };
@@ -424,6 +443,14 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const menu = document.getElementById('maps');
   // vuelta tras cerrarse en segundo plano (o recargar) hace menos de 30 min: se sigue donde estaba
   const resume = (() => { try { const r = JSON.parse(localStorage.getItem('valde.resume') || 'null'); return r && Date.now() - r.t < 30 * 60e3 && Number.isFinite(r.x) && Number.isFinite(r.z) && Math.max(Math.abs(r.x), Math.abs(r.z)) < 12000 ? r : null; } catch (_) { return null; } })();
+  // (1.48) al empezar, tus coches que se quedaron en la calle aparecen en tu garaje si tienes uno con sitio (menos el que
+  // llevabas si la partida sigue donde la dejaste)
+  { let n = 0, where = null;
+    for (const c of cars.filter(k => k.owned)) {
+      if (resume?.car?.owned && Math.hypot(c.pos.x - resume.x, c.pos.z - resume.z) < 8) continue;
+      const p = casas.store(c); if (!p) break; scene.remove(c.mesh); cars.splice(cars.indexOf(c), 1); n++; where = p; // (releaseCar aún no puede: el fuego no está listo)
+    }
+    if (n) { setTimeout(() => toast('🏠 Tus coches', n > 1 ? `${n} coches tuyos están en tus garajes` : `Tu coche está en tu garaje (${where.name})`), 2500); save(); } }
   // ?ir=x,z[,rumbo]: empieza a pie en ese sitio (lo usan los enlaces «Ver en el juego» de los reportes de fallos)
   const ir = (new URLSearchParams(location.search).get('ir') || '').split(',').map(Number);
   if (ir.length >= 2 && ir.every(Number.isFinite) && Math.max(Math.abs(ir[0]), Math.abs(ir[1])) < 12000) {
@@ -583,7 +610,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // (en su sitio si estaba aparcado, o en otra calle si era del tráfico), siempre lejos de la vista
     if ((frameNo & 15) === 0) for (const c of cars) {
       if (c.owned && c !== driving && casas.room()) { // tuyo y con garaje: a los 10 minutos tirado lejos, a tu garaje
-        c.idleT = (c.idleT || 0) + dt * 16; if (c.idleT > 600 && c.pos.distanceTo(focus) > 150) tow(c, 'grua'); continue;
+        c.idleT = (c.idleT || 0) + dt * 16; if (c.idleT > 180 && c.pos.distanceTo(focus) > 150) tow(c, 'grua'); continue; // (1.48) a los 3 minutos, antes 10
       }
       if (c === driving || c.police || c.forSale || c.racer || c.health >= 100) { c.idleT = 0; continue; }
       c.idleT = (c.idleT || 0) + dt * 16;
