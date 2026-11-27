@@ -2,8 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
-  { v: '1.52', fecha: '27/11/2026', cambios: [
+  { v: '1.53', fecha: '27/11/2026', cambios: [
     '🎮 Mapa de pausa con mando: el stick mueve el mapa, el gatillo derecho acerca y el izquierdo aleja; sale una mirilla en el centro y con A marcas ahí tu destino (R3 vuelve a donde estás)',
+  ] },
+  { v: '1.52', fecha: '27/11/2026', cambios: [
+    '🌉 Al pasar con el coche por debajo de un puente, la cámara se queda abajo contigo en vez de subirse a la carretera de arriba',
   ] },
   { v: '1.51', fecha: '27/11/2026', cambios: [
     '🚓 Controles de velocidad de la Guardia Civil en la autovía A-52 (120 km/h) y las nacionales N-525 y N-631 (90 km/h): aparecen al azar en el arcén, con la patrulla, un guardia y el radar',
