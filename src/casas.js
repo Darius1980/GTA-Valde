@@ -119,6 +119,29 @@ export class Casas {
     this.hint = ''; this.offer = null;
   }
   own(p) { return this.state.own.includes(p.id); }
+  // (1.73) mundo compartido: de quién es cada una según el servidor (mundo.php). Cada una se vende una sola vez
+  ownerOf(p) { const r = this.remote?.[p.id]; return r && r.o !== this.me ? (r.n || 'otro jugador') : null; }
+  setOwners(map, me) {
+    this.remote = map || {}; this.me = me;
+    for (const p of this.list) {
+      const r = this.remote[p.id], mine = this.own(p);
+      if (mine && !r) this.onClaim?.(p); // la compré antes de que hubiera mundo compartido: la reclamo
+      else if (mine && r.o !== me) this.#lose(p, r.n);
+      else if (!mine && r && r.o === me) { this.state.own.push(p.id); this.save(); } // comprada desde otro dispositivo
+      const look = this.own(p) ? 'mia' : this.ownerOf(p) || '';
+      if (p.look !== look) { p.look = look; this.#marks(p); }
+    }
+  }
+  // otro jugador la tenía comprada antes (de cuando cada uno tenía su mundo): se devuelve el dinero y los coches de dentro
+  // van a otro garaje tuyo o se quedan en la calle, delante
+  #lose(p, who) {
+    this.state.own = this.state.own.filter(i => i !== p.id); this.wallet.money += p.price;
+    const inside = this.state.cars[p.id] || []; delete this.state.cars[p.id];
+    const out = [];
+    for (const v of inside) { const g = this.room(p.spot[0], p.spot[1]); if (g) this.carsIn(g).push(v); else out.push(v); }
+    if (out.length) this.onEvict?.(out, p);
+    this.save(); this.toast(`🏠 ${p.name}`, `Ya era de ${who || 'otro jugador'}: te devolvemos ${p.price} €${inside.length ? (out.length ? '. Tus coches están delante, en la calle' : '. Tus coches están en otro garaje tuyo') : ''}`);
+  }
   carsIn(p) { return this.state.cars[p.id] || (this.state.cars[p.id] = []); }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); }
   // cartel de «SE VENDE» en la fachada junto a la puerta, o la plaza del garaje (verde) si ya es tuya
@@ -126,14 +149,21 @@ export class Casas {
     const T = this.world.terrain;
     if (p.sign) { this.scene.remove(p.sign); p.sign = null; } if (p.beam) { this.scene.remove(p.beam); p.beam = null; }
     if (!this.own(p)) {
-      const g = new THREE.Group(), [x, z, h] = p.door, y = T.height(x, z);
+      const who = this.ownerOf(p), g = new THREE.Group(), [x, z, h] = p.door, y = T.height(x, z);
       // (1.41, Darío) pegado a la fachada, al lado de la puerta, y no en un palo: la puerta está 1,3 m por fuera de la pared
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.62), new THREE.MeshStandardMaterial({ map: this.#saleTex(p), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 })); board.position.y = 2.0; g.add(board);
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.62), new THREE.MeshStandardMaterial({ map: who ? this.#soldTex(p, who) : this.#saleTex(p), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 })); board.position.y = 2.0; g.add(board);
       const wx = x - Math.sin(h) * 1.24, wz = z - Math.cos(h) * 1.24, wy = Math.max(T.height(wx, wz), y);
       g.position.set(wx + Math.cos(h) * 1.1, wy, wz - Math.sin(h) * 1.1); g.rotation.y = h; this.scene.add(g); p.sign = g;
     } else {
       const m = beam(0x47d16c); m.scale.set(1.3, 0.12, 1.3); m.position.set(p.spot[0], T.height(p.spot[0], p.spot[1]), p.spot[1]); m.visible = true; this.scene.add(m); p.beam = m;
     }
+  }
+  #soldTex(p, who) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 122; const g = c.getContext('2d');
+    g.fillStyle = '#2f5d8a'; g.fillRect(0, 0, 256, 122); g.fillStyle = '#fff'; g.fillRect(6, 6, 244, 110);
+    g.fillStyle = '#2f5d8a'; g.textAlign = 'center'; fitText(g, 'VENDID' + tipoOf(p.tipo)[2].toUpperCase(), 128, 40, 230, 50);
+    g.fillStyle = '#222'; fitText(g, `de ${who}`, 128, 88, 230, 34);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   #saleTex(p) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 122; const g = c.getContext('2d');
@@ -142,7 +172,8 @@ export class Casas {
     g.fillStyle = '#222'; fitText(g, `${tipoOf(p.tipo)[0]} · ${p.price} €`, 128, 88, 230, 36);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
-  get flags() { return this.list.map(p => this.own(p) ? [p.spot[0], p.spot[1], 'micasa', `🏠 Es tuyo: ${p.name}`] : [p.door[0], p.door[1], 'casa', `🏷️ Se vende: ${p.name} · ${p.price} €`]); }
+  get flags() { return this.list.map(p => { const who = !this.own(p) && this.ownerOf(p);
+    return this.own(p) ? [p.spot[0], p.spot[1], 'micasa', `🏠 Es tuyo: ${p.name}`] : who ? [p.door[0], p.door[1], 'vendida', `🔒 ${p.name} · de ${who}`] : [p.door[0], p.door[1], 'casa', `🏷️ Se vende: ${p.name} · ${p.price} €`]; }); }
   // garaje con sitio libre (el más cercano a x, z)
   room(x = 0, z = 0) { let best = null, bd = Infinity; for (const p of this.list) if (this.own(p) && this.carsIn(p).length < p.cap) { const d = Math.hypot(p.spot[0] - x, p.spot[1] - z); if (d < bd) { bd = d; best = p; } } return best; }
   // guarda un coche (datos) en un garaje; why: 'guardar' (lo has dejado tú), 'grua' (abandonado) o 'boom' (ha explotado)
@@ -156,10 +187,23 @@ export class Casas {
     const P = player.pos;
     for (const p of this.list) {
       if (!this.own(p) && Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6) {
+        const who = this.ownerOf(p);
+        if (who) { this.toast(`🔒 ${p.name}`, `Ya está vendid${tipoOf(p.tipo)[2]}: es de ${who}`); this.sound?.('fail'); return true; }
         if (this.wallet.money < p.price) { this.toast(`🏠 ${p.name}`, `Cuesta ${p.price} € y tienes ${this.wallet.money} €`); this.sound?.('fail'); return true; }
-        this.wallet.money -= p.price; this.state.own.push(p.id); this.save(); this.#marks(p); this.sound?.('ok');
-        this.toast(`🔑 ¡${tipoOf(p.tipo)[0]} comprad${tipoOf(p.tipo)[2]}!`, `-${p.price} € · Trae un coche a la plaza verde de delante para guardarlo (cabe${p.cap > 1 ? 'n ' + p.cap : ' 1'}). Si uno tuyo explota o lo dejas tirado, la grúa lo trae aquí`);
-        return true;
+        if (p.buying) return true;
+        // (1.73) con mundo compartido, primero pregunta al servidor: si otro la ha comprado antes, ya no se vende
+        if (this.buyRemote) {
+          p.buying = true; this.toast(`🏠 ${p.name}`, 'Comprando…');
+          this.buyRemote(p).then(r => {
+            p.buying = false;
+            if (r.taken) { this.remote = { ...this.remote, [p.id]: { o: '', n: r.taken } }; p.look = r.taken; this.#marks(p); this.toast(`🔒 ${p.name}`, `Se te ha adelantado ${r.taken}: ya es suy${tipoOf(p.tipo)[2]}`); this.sound?.('fail'); }
+            else if (!r.ok) { this.toast(`🏠 ${p.name}`, 'No hay conexión con el servidor: prueba otra vez en un momento'); this.sound?.('fail'); }
+            else if (this.wallet.money < p.price) this.toast(`🏠 ${p.name}`, `Cuesta ${p.price} € y tienes ${this.wallet.money} €`);
+            else this.#bought(p);
+          });
+          return true;
+        }
+        this.#bought(p); return true;
       }
       if (this.own(p) && this.carsIn(p).length && (Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6 || Math.hypot(P.x - p.spot[0], P.z - p.spot[1]) < 3)) {
         const v = this.carsIn(p).shift(), [sx, sz, sh] = p.spot;
@@ -172,6 +216,10 @@ export class Casas {
     }
     return false;
   }
+  #bought(p) {
+    this.wallet.money -= p.price; this.state.own.push(p.id); p.look = 'mia'; this.save(); this.#marks(p); this.sound?.('ok');
+    this.toast(`🔑 ¡${tipoOf(p.tipo)[0]} comprad${tipoOf(p.tipo)[2]}!`, `-${p.price} € · Trae un coche a la plaza verde de delante para guardarlo (cabe${p.cap > 1 ? 'n ' + p.cap : ' 1'}). Si uno tuyo explota, la grúa lo trae aquí`);
+  }
   update(dt, driving, player) {
     this.hint = ''; this.offer = null;
     const P = driving ? driving.pos : player.pos, t = performance.now() / 1000;
@@ -179,7 +227,7 @@ export class Casas {
       if (p.beam) p.beam.userData.col.material.opacity = 0.2 + 0.08 * Math.sin(t * 3);
       if (Math.abs(P.x - p.spot[0]) > 30 || Math.abs(P.z - p.spot[1]) > 30) continue;
       if (!driving) {
-        if (!this.own(p) && Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6) this.hint = `🏠 Comprar ${tipoOf(p.tipo)[1]} por ${p.price} € (E / 🚪)`;
+        if (!this.own(p) && Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6) { const who = this.ownerOf(p); this.hint = who ? `🔒 ${tipoOf(p.tipo)[0]} de ${who}` : `🏠 Comprar ${tipoOf(p.tipo)[1]} por ${p.price} € (E / 🚪)`; }
         else if (this.own(p) && (Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6 || Math.hypot(P.x - p.spot[0], P.z - p.spot[1]) < 3)) {
           const n = this.carsIn(p).length; this.hint = n ? `🏠 Sacar un coche del garaje (${n} dentro) (E / 🚪)` : '🏠 Tu garaje está vacío: trae un coche a la plaza verde';
         }
