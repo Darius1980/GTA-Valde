@@ -295,7 +295,7 @@ export class Granja {
     (box, draw) => {
       for (const b of box.querySelectorAll('[data-m]')) b.addEventListener('click', () => {
         const q = MAQUINAS.find(m => m.id === b.dataset.m); if (!q || this.wallet.money < q.precio) return;
-        if (q.id === 'tractor') { const s = this.shop.site, x = s.x + Math.sin(s.h) * 12, z = s.z + Math.cos(s.h) * 12; const c = this.spawnVehicle?.('tractor', 0x2f7d32, x, z, s.h + Math.PI / 2); if (!c) return; c.owned = true; }
+        if (q.id === 'tractor') { const s = this.shop.site, x = s.x + Math.sin(s.h) * 12, z = s.z + Math.cos(s.h) * 12; const c = this.spawnVehicle?.('tractor', 0x2f7d32, x, z, s.h + Math.PI / 2); if (!c) return; c.owned = true; c.papeles = true; }
         else this.state.aperos[q.id] = true;
         this.wallet.money -= q.precio; this.save(); this.sound?.('ok'); this.toast(`${q.icon} ${q.name}`, q.id === 'tractor' ? `Te espera en la puerta: -${eur(q.precio)}` : `Comprado: -${eur(q.precio)}`); this.onBuy?.(q.id); draw(); });
       box.querySelector('[data-fd]')?.addEventListener('click', () => { const p = this.shop.site; if (this.fumiga?.beginDrone({ x: p.x, z: p.z })) { box.remove(); } else this.toast('🛸 Fumigación', 'Ahora no hay campos para fumigar cerca'); });

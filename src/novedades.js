@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.80', fecha: '27/11/2026', cambios: [
+    '💰 Vende coches en el Concesionario Valde: para el coche que llevas en la plaza amarilla «COMPRAMOS TU COCHE» y te hacen una oferta. Pagan según el modelo y los daños (un deportivo vale más que un tractor, y abollado vale menos)',
+    '🔑 Por uno comprado en el concesionario te dan algo más de la mitad de lo que vale nuevo, y te pagan parte de la potencia que le pusiste en el taller de Otero. Uno que era robado y cambiaste en el taller no tiene factura: pagan menos',
+    '🤫 También compran coches robados, pero sin papeles pagan mucho menos, solo uno cada 4 minutos (igual que los que no tienen factura), y nunca si la Guardia Civil te está buscando',
+  ] },
   { v: '1.79', fecha: '27/11/2026', cambios: [
     '🔥 Encargos de bombero con la avioneta: en el círculo amarillo «ENCARGOS» del aeródromo a veces avisan de un incendio en el monte o en un campo. Se ve de lejos por la columna de humo',
     '💧 Para cargar agua, pasa con la avioneta casi rozando un embalse (a menos de 3 m del agua; baliza azul en el mapa): baja suave, con las alas rectas y a más de 90 km/h, y sigue recto unos segundos hasta llenar el depósito. Si te posas despacio en el agua, se hunde',

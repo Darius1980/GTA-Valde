@@ -14,6 +14,19 @@ export const FOR_SALE = [
   { kind: 'sport', color: 0xe0651a, price: 1500 },
 ];
 
+// (1.80, Darío) lo que paga el concesionario por un coche que le vendes: según el modelo y los daños; uno robado
+// (sin papeles) vale mucho menos y solo te compran uno cada pocos minutos. Uno tuyo pero sin factura (un robado que
+// cambiaste en el taller de Otero) va a medias: paga algo más que robado, pero también uno cada pocos minutos
+export const VALUE = { tractor: 300, moto: 450, sedan: 600, '4x4': 650, suv: 750, van: 800, pickup: 900, sport: 1500 };
+const TUNE_SPENT = [0, 250, 800, 1800]; // lo pagado en potencia en el taller de Otero
+export const STOLEN_WAIT = 240; // segundos entre dos coches robados vendidos
+export function sellPrice(car) {
+  const base = VALUE[car.kind]; if (!base || car.police || car.racer || car.boat || car.burnt || car.wrecked) return 0;
+  const hp = Math.max(0, Math.min(100, car.health)) / 100, k = 0.3 + 0.7 * hp; // muy abollado vale menos de la mitad
+  if (!car.owned) return Math.max(10, Math.round(base * 0.25 * k / 5) * 5);
+  return Math.max(20, Math.round((base * (car.papeles ? 0.6 : 0.35) + TUNE_SPENT[car.tune || 0] * 0.4) * k / 5) * 5);
+}
+
 const mat = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 function boxAt(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; }
 function sign(text, bg, fg, w, h) {
@@ -83,6 +96,12 @@ export class Shops {
         this.forSale.push(car);
       });
       this.places.push({ kind: 'shop', name: 'Concesionario', x: b.x, z: b.z, marker: null });
+      // plaza de compra-venta: se para el coche aquí y el concesionario te hace una oferta
+      const lx = 0, lz = 7.5, sx = b.x + Math.cos(b.h) * lx + Math.sin(b.h) * lz, sz = b.z - Math.sin(b.h) * lx + Math.cos(b.h) * lz;
+      this.sellSpot = [sx, sz]; this.sellBeam = this.#marker(0xf5c542, sx, sz); this.sellBeam.scale.set(1.5, 0.12, 1.5);
+      const sb = sign('💰 COMPRAMOS TU COCHE', '#f5c542', '#13324d', 3.4, 0.7);
+      sb.position.set(sx + Math.cos(b.h) * 4.5, T.height(sx, sz) + 1.6, sz - Math.sin(b.h) * 4.5); sb.rotation.y = b.h + Math.PI / 2; scene.add(sb);
+      this.stolenT = -1e9; // cuándo se vendió el último robado (segundos de juego)
     }
     this.cool = 0;
   }
@@ -107,14 +126,14 @@ export class Shops {
   #marker(color, x, z) {
     const m = beam(color); m.scale.set(0.9, 0.35, 0.9); m.position.set(x, this.world.terrain.height(x, z), z); m.visible = true; this.scene.add(m); return m;
   }
-  get flags() { return this.places.map(p => [p.x, p.z, p.kind, p.name]); }
+  get flags() { return this.places.map(p => [p.x, p.z, p.kind, p.kind === 'shop' ? '🚗 Concesionario: compra y venta de coches' : p.name]); }
   // al pulsar E/🚪 a pie junto a un vehículo en venta: comprarlo
   tryBuy(player) {
     for (const c of this.forSale) {
       if (!c.forSale || c.pos.distanceTo(player.pos) > 3.2 * c.s + 1.5) continue;
       const v = c.forSale;
       if (this.wallet.money < v.price) { this.toast('No te llega', `${SPEC[v.kind].name}: ${v.price} € · tienes ${this.wallet.money} €`); this.sound?.('fail'); return true; }
-      this.wallet.money -= v.price; c.forSale = null; c.owned = true; this.scene.remove(c.board);
+      this.wallet.money -= v.price; c.forSale = null; c.owned = true; c.papeles = true; this.scene.remove(c.board);
       this.toast(`🎉 ¡${SPEC[v.kind].name} comprado!`, `-${v.price} € · es tuyo para siempre: si tienes garaje, acaba allí cuando lo dejes; si no, en la calle donde lo aparques`); this.sound?.('ok');
       this.onBuy?.(c);
       return true;
@@ -127,6 +146,29 @@ export class Shops {
     const pos = driving ? driving.pos : player.pos;
     for (const c of this.forSale) if (c.forSale && !driving && c.pos.distanceTo(player.pos) < 3.2 * c.s + 1.5) hint = `Comprar ${SPEC[c.forSale.kind].name.toLowerCase()} por ${c.forSale.price} € (E / 🚪)`;
     if (this.cool > 0) this.cool -= dt;
+    if (this.sellBeam) this.sellBeam.userData.col.material.opacity = 0.22 + 0.1 * Math.sin(t * 3);
+    if (this.sellSpot) {
+      const d = Math.hypot(pos.x - this.sellSpot[0], pos.z - this.sellSpot[1]);
+      if (d < 5 && !driving) hint = '💰 Trae aquí un coche y te lo compran';
+      else if (d < 5 && driving) {
+        const car = driving, price = sellPrice(car), name = SPEC[car.kind]?.name.toLowerCase() || 'coche', wait = Math.ceil(STOLEN_WAIT - (t - this.stolenT));
+        if (!price) hint = car.burnt || car.wrecked ? '💰 Así de quemado no lo quieren' : `💰 Aquí no te compran ${car.police ? 'un coche de la Guardia Civil' : 'este vehículo'}`;
+        else if (Math.abs(car.speed) > 1.5) hint = '💰 Para en la plaza amarilla para vender el coche';
+        else if (!car.owned && this.police?.wanted > 0) hint = '🚔 Con la Guardia Civil detrás nadie te compra un coche robado';
+        else if (!car.papeles && wait > 0) hint = `🤨 «${car.owned ? 'Coches sin factura' : 'Robados'}, de momento no quiero más». Vuelve en ${wait > 60 ? Math.ceil(wait / 60) + ' min' : wait + ' s'}`;
+        else {
+          const dmg = Math.round(100 - car.health);
+          this.offer = { id: 'shop:sell', text: car.owned ? `💰 Vender tu ${name} por ${price} €${car.papeles ? '' : ' (sin factura)'}${dmg > 0 ? ` (daños ${dmg} %)` : ''}` : `💰 Vender ${name} robado por ${price} € (sin papeles${dmg > 0 ? `, daños ${dmg} %` : ''})`,
+            go: () => {
+              if (car !== this.driving?.() || Math.abs(car.speed) > 1.5) return;
+              const stolen = !car.owned; if (!car.papeles) this.stolenT = performance.now() / 1000;
+              this.wallet.money += price; this.sound?.('ok');
+              this.toast(stolen ? '🤫 Coche robado vendido' : `💰 ${SPEC[car.kind].name} vendido`, stolen ? `+${price} € en mano y sin preguntas. Otro robado, dentro de ${STOLEN_WAIT / 60} min` : car.papeles ? `+${price} €. Ya no es tuyo` : `+${price} €. Sin factura pagan menos; otro así, dentro de ${STOLEN_WAIT / 60} min`);
+              this.onSell?.(car, price, stolen);
+            } };
+        }
+      }
+    }
     for (const p of this.places) {
       if (!p.marker) continue;
       const d = Math.hypot(pos.x - p.x, pos.z - p.z);

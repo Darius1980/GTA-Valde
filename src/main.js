@@ -293,7 +293,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     missions.money = saved.money | 0; if (saved.best) missions.best = saved.best;
     if (saved.hour >= 0) dayNight.hour = saved.hour; if (saved.day >= 0) dayNight.day = saved.day;
     if (saved.records) race.records = saved.records;
-    for (const v of saved.owned || []) { const c = spawnVehicle(v.kind, v.color, v.x, v.z, v.h); c.owned = true; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); if (v.health < 100) c.damage(100 - v.health, 0, 1.8); }
+    for (const v of saved.owned || []) { const c = spawnVehicle(v.kind, v.color, v.x, v.z, v.h); c.owned = true; c.papeles = v.pp !== 0; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); if (v.health < 100) c.damage(100 - v.health, 0, 1.8); }
   }
   let rankMoney = missions.money; // lo que se gana (no lo que se gasta) suma al ranking de dinero
   const weather = new Weather({ scene, isMobile }); for (const m of surfaces) weatherize(m, weather.U); outer?.setWeather(weather.U);
@@ -325,6 +325,15 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     releaseCar(c); toast('🏠 Coche guardado', `En ${p.name.toLowerCase().replace(/^casa en |^garaje en /, '')}: ${casas.carsIn(p).length} de ${p.cap}. Sácalo con E / 🚪 junto a la puerta`); sound('ok'); save();
   };
   casas.onChange = () => save(); taller.onChange = () => save();
+  // (1.80, Darío) vender en el concesionario el coche que llevas, tuyo o robado: te bajas y el coche se va
+  shops.driving = () => driving;
+  shops.onSell = (c) => {
+    if (c.mesh.userData.rider) c.mesh.userData.rider.visible = false;
+    c.driver = false; player.exitCar(c); driving = null; scene.add(headlight);
+    const [sx, sz] = shops.sellSpot, a = c.heading + Math.PI / 2, px = sx + Math.sin(a) * 3, pz = sz + Math.cos(a) * 3;
+    player.pos.set(px, terrain.height(px, pz), pz);
+    c.owned = false; c.papeles = false; c.tune = 0; releaseCar(c); save();
+  };
   // (1.48, Darío) el coche que tuneas pasa a ser tuyo: deja de ser de los aparcados del pueblo o del tráfico (sale otro
   // nuevo en su lugar) y se guarda con la partida; si tienes garaje con sitio, cuando lo dejes acaba allí
   const adopt = (c) => {
@@ -358,6 +367,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   };
   const negocios = new Negocios([...(plano?.negocios || []).filter(n => n.tipo !== 'agro' && n.tipo !== 'cooperativa'), FOTO_SHOP, ARMERIA], { terrain, roads: data.roads.filter(r => r.k !== 'path'), region }); scene.add(negocios.group); jobs.addNegocios(negocios.list); // negocios del plano: letrero y misiones
   const police = new Police({ scene, world, net, cars, scale: data.carScale || 1, isMobile, ui: { wanted: document.getElementById('wanted') }, toast, sound, wallet: missions });
+  shops.police = police;
   world.onHit = (w, c) => { if (c === driving) police.report('atropello'); };
   // exceso de velocidad en el casco de cualquier pueblo, no solo Valde
   police.region = region;
@@ -434,7 +444,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   };
   const save = () => { saveResume(); return writeSave({
     money: missions.money, best: missions.best, hour: dayNight.hour, day: dayNight.day, weather: weather.kind, records: race.records,
-    owned: cars.filter(c => c.owned).map(c => ({ kind: c.kind, color: c.color, x: +c.pos.x.toFixed(1), z: +c.pos.z.toFixed(1), h: +c.heading.toFixed(2), fuel: +c.fuel.toFixed(3), health: Math.round(c.health), tune: c.tune || 0, deco: c.deco || null })),
+    owned: cars.filter(c => c.owned).map(c => ({ kind: c.kind, color: c.color, x: +c.pos.x.toFixed(1), z: +c.pos.z.toFixed(1), h: +c.heading.toFixed(2), fuel: +c.fuel.toFixed(3), health: Math.round(c.health), pp: c.papeles ? 1 : 0, tune: c.tune || 0, deco: c.deco || null })),
     casas: casas.state, retos: retos.state, granja: granja.state,
  
   }); };

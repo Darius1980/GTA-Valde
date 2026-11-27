@@ -148,7 +148,7 @@ export class Casas {
   // guarda un coche (datos) en un garaje; why: 'guardar' (lo has dejado tú), 'grua' (abandonado) o 'boom' (ha explotado)
   store(c, p = this.room(c.pos.x, c.pos.z)) {
     if (!p) return false;
-    this.carsIn(p).push({ kind: c.kind, color: c.color, fuel: +c.fuel.toFixed(3), health: Math.round(c.health), tune: c.tune || 0, deco: c.deco || null });
+    this.carsIn(p).push({ kind: c.kind, color: c.color, fuel: +c.fuel.toFixed(3), health: Math.round(c.health), tune: c.tune || 0, deco: c.deco || null, pp: c.papeles ? 1 : 0 });
     this.save(); return p;
   }
   // a pie: E junto a la puerta de una en venta (comprar) o junto a tu garaje (sacar un coche)
@@ -165,7 +165,7 @@ export class Casas {
         const v = this.carsIn(p).shift(), [sx, sz, sh] = p.spot;
         const busy = cars.some(o => Math.hypot(o.pos.x - sx, o.pos.z - sz) < 3.5), k = busy ? 6.5 : 0;
         const c = spawnVehicle(v.kind, v.color, sx + Math.sin(sh) * k, sz + Math.cos(sh) * k, sh);
-        c.owned = true; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); if (v.health < 100) { c.lastHit = 0; c.damage(100 - v.health, 0, 1.8); }
+        c.owned = true; c.papeles = v.pp !== 0; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); if (v.health < 100) { c.lastHit = 0; c.damage(100 - v.health, 0, 1.8); }
         this.save(); this.sound?.('ok'); this.toast('🚗 Fuera del garaje', `${this.carsIn(p).length ? `Te quedan ${this.carsIn(p).length} dentro` : 'El garaje queda vacío'}`);
         return true;
       }
