@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.76', fecha: '27/11/2026', cambios: [
+    '🐗 La pieza abatida se queda en el suelo hasta que la recojas (un cuarto de hora), y el resto de la piara huye corriendo en vez de desaparecer',
+    '🦌 Los animales que se retiran al acabar su hora ya no se esfuman a la vista: se van cuando están lejos',
+  ] },
   { v: '1.75', fecha: '27/11/2026', cambios: [
     '🎣 Pescar con mando: gira el stick izquierdo como un carrete. A derechas recoges sedal (más rápido cuanto más rápido gires) y a izquierdas lo sueltas cuando el pez tira fuerte. Para clavar el pez vale A, RT o un giro rápido del stick. Mantener RT sigue sirviendo para recoger',
     '🎯 Visor de la escopeta con aumentos 2x, 4x y 8x: en el mando, RB abre el visor y va cambiando de aumento (con LT pulsado también cambia); en el ordenador, la rueda del ratón; en el móvil, cada toque en 🔍. El aumento se ve bajo el visor y la mira se mueve más despacio cuanto más aumento',

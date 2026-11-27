@@ -257,7 +257,7 @@ export class Caza {
     }
     if (!best) return;
     const a = best, legalSeason = enTemporada(a.kind), night = ctx.night > 0.6 && a.kind !== 'jabali';
-    a.dead = 300; a.speed = 0; a.pos.y = this.terrain.height(a.pos.x, a.pos.z) + 0.12; a.mesh.position.copy(a.pos); a.mesh.rotation.set(0, a.heading, Math.PI / 2, 'YXZ');
+    this.wildlife.carcass(a); a.speed = 0; a.pos.y = this.terrain.height(a.pos.x, a.pos.z) + 0.12; a.mesh.position.copy(a.pos); a.mesh.rotation.set(0, a.heading, Math.PI / 2, 'YXZ');
     const P = PRODUCTOS[a.kind], kg = P ? weight(a.kind) : 6;
     a.shot = { legal: legalSeason && !night, kg };
     if (a.kind === 'lobo') { this.#fine(1500, '🚨 ¡El lobo está protegido!', 'Al norte del Duero no se caza. El guarda te ha visto: multa de'); return; }
