@@ -108,9 +108,9 @@ export class Minimap {
 
 // colores de los puntos del minimapa
 // qué es cada punto (burbuja del mapa de pausa) si la marca no trae su propio nombre
-const KIND = { race: ['🏁', 'Salida de carrera'], leche: ['🥛', 'Trabajo: la leche'], correo: ['✉️', 'Trabajo: el correo'], taxi: ['🚕', 'Trabajo: taxi'], gas: ['⛽', 'Gasolinera'], taller: ['🔧', 'Taller'], shop: ['🛒', 'Tienda'], bar: ['🍺', 'Bar'], church: ['⛪', 'Iglesia'], air: ['✈️', 'Aeródromo'], neg: ['📦', 'Reparto'], mirador: ['🔭', 'Mirador'], foto: ['📷', 'Tienda de fotos'], casa: ['🏷️', 'Se vende'], micasa: ['🏠', 'Tu casa'], radar: ['📸', 'Radar de velocidad'], lancha: ['🚤', 'Lancha'] };
+const KIND = { race: ['🏁', 'Salida de carrera'], leche: ['🥛', 'Trabajo: la leche'], correo: ['✉️', 'Trabajo: el correo'], taxi: ['🚕', 'Trabajo: taxi'], gas: ['⛽', 'Gasolinera'], taller: ['🔧', 'Taller'], shop: ['🛒', 'Tienda'], bar: ['🍺', 'Bar'], church: ['⛪', 'Iglesia'], air: ['✈️', 'Aeródromo'], neg: ['📦', 'Reparto'], mirador: ['🔭', 'Mirador'], foto: ['📷', 'Tienda de fotos'], casa: ['🏷️', 'Se vende'], micasa: ['🏠', 'Tu casa'], radar: ['📸', 'Radar de velocidad'], lancha: ['🚤', 'Lancha'], armeria: ['🎯', 'Armería'] };
 const flagLabel = (f) => { const [ic, gen] = KIND[f[2]] || ['📍', 'Punto']; const n = f[3]; return !n ? `${ic} ${gen}` : /^\p{Extended_Pictographic}/u.test(n) ? n : `${ic} ${n}`; };
-const FLAG = { leche: '#f2f2f2', correo: '#f0a020', taxi: '#2ed1ff', gas: '#ff8c1a', taller: '#2ec4c4', shop: '#d84fd8', bar: '#8b5a2b', church: '#c9b48a', air: '#ffffff', neg: '#ffb300', mirador: '#7bc96f', foto: '#ff5fa2', casa: '#f2e2b8', micasa: '#47d16c', radar: '#9aa3ad', lancha: '#2a8bd8' };
+const FLAG = { leche: '#f2f2f2', correo: '#f0a020', taxi: '#2ed1ff', gas: '#ff8c1a', taller: '#2ec4c4', shop: '#d84fd8', bar: '#8b5a2b', church: '#c9b48a', air: '#ffffff', neg: '#ffb300', mirador: '#7bc96f', foto: '#ff5fa2', casa: '#f2e2b8', micasa: '#47d16c', radar: '#9aa3ad', lancha: '#2a8bd8', armeria: '#6b8e23' };
 
 export class EngineSound {
   constructor() { this.ctx = null; }
@@ -250,7 +250,7 @@ export class BigMap {
     let best = null, bd = r;
     const t = (x, z, label) => { const d = Math.hypot(X(x) - sx, Y(z) - sy); if (d < bd) { bd = d; best = { x, z, sx: X(x), sy: Y(z), label }; } };
     for (const f of s.flags || []) t(f[0], f[1], flagLabel(f));
-    for (const o of s.others || []) t(o[0], o[1], `🟢 ${o[2]} (jugador${o[3] === 'coche' ? ', en coche' : o[3] === 'avion' ? ', en avioneta' : ''})`);
+    for (const o of s.others || []) t(o[0], o[1], `🟢 ${o[2]} (jugador${o[3] === 'coche' ? ', en coche' : o[3] === 'avion' ? ', en avioneta' : o[3] === 'heli' ? ', en helicóptero' : ''})`);
     if (s.target) t(s.target[0], s.target[1], s.targetColor === '#3aa0e2' ? '🏁 Meta de la carrera' : s.targetColor === '#d64fd8' ? '📍 Tu destino' : '⭐ Objetivo de la misión');
     if (this.way) t(this.way[0], this.way[1], '📍 Tu destino (tócalo para quitarlo)');
     t(s.px, s.pz, '🧍 Estás aquí');
@@ -286,7 +286,7 @@ export class BigMap {
     g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = Math.max(1, Math.min(3, k * 2));
     if (k > 0.3) for (const st of m.streets) { g.beginPath(); st.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
     if (s.route?.length > 1) { g.strokeStyle = '#d64fd8'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(s.px), Y(s.pz)); s.route.forEach(([x, z]) => g.lineTo(X(x), Y(z))); g.stroke(); }
-    for (const o of s.others || []) { const x = X(o[0]), y = Y(o[1]); g.fillStyle = '#2ee66b'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); g.font = '600 13px system-ui'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.7)'; const t = ({ coche: '🚗 ', avion: '✈️ ' }[o[3]] || '') + o[2]; g.strokeText(t, x + 10, y + 4); g.fillStyle = '#fff'; g.fillText(t, x + 10, y + 4); }
+    for (const o of s.others || []) { const x = X(o[0]), y = Y(o[1]); g.fillStyle = '#2ee66b'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); g.font = '600 13px system-ui'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.7)'; const t = ({ coche: '🚗 ', avion: '✈️ ', heli: '🚁 ' }[o[3]] || '') + o[2]; g.strokeText(t, x + 10, y + 4); g.fillStyle = '#fff'; g.fillText(t, x + 10, y + 4); }
     for (const f of s.flags || []) { g.fillStyle = FLAG[f[2]] || '#e2403a'; g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.arc(X(f[0]), Y(f[1]), 5, 0, 7); g.fill(); g.stroke(); }
     if (this.way) { const x = X(this.way[0]), y = Y(this.way[1]); g.fillStyle = '#d64fd8'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.arc(x, y - 22, 11, Math.PI * 0.8, Math.PI * 2.2); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 22, 4, 0, 7); g.fill(); }
     if (s.target) { g.fillStyle = s.targetColor || '#f5c542'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(X(s.target[0]), Y(s.target[1]), 8, 0, 7); g.fill(); g.stroke(); }

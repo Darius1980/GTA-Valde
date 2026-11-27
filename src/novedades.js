@@ -2,6 +2,26 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.66', fecha: '27/11/2026', cambios: [
+    '🗓️ El tiempo sigue la estación del año de verdad: nieve solo en invierno, nieblas de otoño e invierno por la mañana y tormentas de verano por la tarde',
+    '🌡️ Junto al icono del tiempo sale la temperatura; tócalo para ver el viento y qué tiempo viene después',
+    '⛈️ Tormentas nuevas: rayos que iluminan el cielo, truenos que llegan con retraso según lo lejos que caen, viento fuerte y lluvia inclinada',
+    '🧊 Heladas: con bajo cero el suelo se cubre de escarcha y la carretera mojada se hiela; el coche patina, así que frena con tiempo',
+    '💧 Con la calzada encharcada, a más de 90 km/h el coche puede flotar sobre el agua (aquaplaning); las ruedas levantan agua al pasar',
+    '🌈 Arco iris al escampar si sale el sol, y bancos de niebla sobre los embalses al amanecer en los días fríos y sin viento',
+    '🌬️ Los molinos eólicos giran según el viento: parados con calma y a tope cuando sopla',
+  ] },
+  { v: '1.65', fecha: '27/11/2026', cambios: [
+    '🚁 Helicópteros: en cada aeródromo, junto a la avioneta, hay un helicóptero aparcado sobre una H. Súbete con 🚪 o E',
+    '🚁 Al subir arranca el rotor: espera a que coja vueltas y mantén ▲ (Shift o gatillo derecho) para subir y ▼ (Espacio o gatillo izquierdo) para bajar; si no tocas nada se queda en el aire',
+    '🕹️ El joystick (W/S o el stick) lo inclina para avanzar o frenar, y a los lados gira. Para aterrizar, frena y baja despacio',
+  ] },
+  { v: '1.64', fecha: '27/11/2026', cambios: [
+    '🎯 Caza: en la Armería El Tera, junto a la plaza de Valde, se compran la escopeta con visor, los cartuchos y la licencia. Con la tecla H o 🎯 sales a cazar jabalíes, corzos y conejos en el monte, lejos de los pueblos',
+    '📅 Cada animal en su temporada (según la fecha de verdad): el jabalí todo el año, el conejo de octubre a enero, el corzo en primavera y verano. El lobo está protegido: si lo matas, o cazas fuera de temporada o de noche, el guarda te multa',
+    '🎣 Pesca: con caña y licencia, en la orilla de los embalses y del río, o parado en la lancha. Tecla T o 🎣; cuando se hunde el corcho, engancha y recoge sin tensar demasiado el sedal o se rompe. Carpas, barbos, black bass, lucios, tencas y truchas',
+    '💶 Lo que cazas y pescas va a tu despensa y se vende: la caza en la carnicería y los restaurantes, el pescado en los restaurantes y las tiendas. En el menú de pausa, «Caza y pesca» muestra la despensa, las licencias y las temporadas',
+  ] },
   { v: '1.63', fecha: '27/11/2026', cambios: [
     '🚓 Controles de velocidad como los de verdad: un coche de la Guardia Civil mide en el arcén con el radar y otra patrulla espera 500-900 m más adelante. Si te cazan, esa patrulla sale detrás de ti cuando pasas por su lado',
   ] },

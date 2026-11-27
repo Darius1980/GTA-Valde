@@ -23,7 +23,7 @@ if (strlen($id) < 12 || strlen($id) > 40 || strlen($key) < 16 || strlen($key) > 
 $name = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)($in['name'] ?? ''))), 0, 20);
 $f = fn($v, $lim) => round(max(-$lim, min($lim, (float)$v)), 2);
 $q = array_map(fn($v) => round(max(-1, min(1, (float)$v)), 3), array_slice(array_pad((array)($in['q'] ?? []), 4, 0), 0, 4));
-$modes = ['pie', 'coche', 'avion'];
+$modes = ['pie', 'coche', 'avion', 'heli'];
 $row = [
   'name' => $name !== '' ? $name : 'Anónimo',
   'x' => $f($in['x'] ?? 0, 20000), 'y' => $f($in['y'] ?? 0, 5000), 'z' => $f($in['z'] ?? 0, 20000),
@@ -46,7 +46,7 @@ foreach ($all as $k => $p) if ($now - ($p['t'] ?? 0) > TTL) unset($all[$k]);
 $hash = hash('sha256', $key);
 if (isset($all[$id]) && !hash_equals($all[$id]['h'] ?? '', $hash)) { flock($h, LOCK_UN); fclose($h); out(403, ['error' => 'clave incorrecta']); }
 // hora del mundo: horas de juego absolutas (día * 24 + hora). 1 hora = 50 s; de 23 a 5 h pasa el doble de rápido
-const SPH = 50, WX = ['clear', 'cloudy', 'fog', 'rain', 'snow'];
+const SPH = 50, WX = ['clear', 'cloudy', 'fog', 'rain', 'storm', 'snow'];
 function advance($g, $dt) {
   $dt = fmod($dt, 24 * SPH * 2); // si nadie ha jugado en mucho tiempo da igual cuántos días pasaron
   for ($i = 0; $dt > 1e-6 && $i < 200; $i++) {
@@ -56,8 +56,13 @@ function advance($g, $dt) {
   }
   return $g;
 }
+// (1.55) según la estación real (como src/weather.js): nieve solo en invierno, tormentas de verano por la tarde
 function pickWx($h) {
-  $wt = ['clear' => 40, 'cloudy' => 22, 'fog' => ($h > 4 && $h < 11) ? 22 : 5, 'rain' => 20, 'snow' => 6];
+  $doy = (int)date('z') + 1; $cold = 0.5 + 0.5 * cos(($doy - 15) / 365.25 * M_PI * 2); $warm = 1 - $cold;
+  $sm = function ($a, $b, $v) { $t = max(0, min(1, ($v - $a) / ($b - $a))); return $t * $t * (3 - 2 * $t); };
+  $morning = $h > 4 && $h < 11; $aft = $h > 13 && $h < 21;
+  $wt = ['clear' => 34 + 16 * $warm, 'cloudy' => 22, 'fog' => $morning ? 10 + 22 * $cold : 3 + 4 * $cold, 'rain' => 12 + 12 * $cold,
+    'storm' => $aft ? 3 + 16 * $warm * $warm : 1 + 3 * $warm * $warm, 'snow' => 16 * $sm(0.62, 0.95, $cold)];
   $r = mt_rand() / mt_getrandmax() * array_sum($wt);
   foreach ($wt as $k => $v) { $r -= $v; if ($r <= 0) return $k; }
   return 'clear';

@@ -174,7 +174,9 @@ export class Car {
     // saltaba por encima de una tapia o de la pared de una casa
     const v0 = Math.abs(this.speed), dh = -this.speed * Math.tan(this.steer) / (this.spec.wb * this.s) * dt;
     // con nieve el coche se va de atrás en las curvas (derrapa hacia fuera) y culea un poco: hay que ir con cuidado
-    const snow = this.driver ? (this.world.snow || 0) : 0;
+    // (1.55) con hielo pasa lo mismo, y con la calzada encharcada a más de 90 km/h el coche flota (aquaplaning)
+    const aq = (this.world.aqua || 0) * Math.min(1, Math.max(0, (v0 - 25) / 9));
+    const snow = this.driver && !this.boat ? Math.max(this.world.snow || 0, aq * 0.9) : 0;
     if (snow > 0.05 && dt > 0) {
       const want = -dh / dt * v0 * 0.22 * snow; this.slip = (this.slip || 0) + (want - (this.slip || 0)) * Math.min(1, dt * (2.2 - 2 * snow));
       this.wob = (this.wob || 0) + ((Math.random() - 0.5) * 2 - (this.wob || 0)) * Math.min(1, dt * 1.5);

@@ -55,7 +55,7 @@ main{max-width:980px;margin:auto;padding:8px 16px 40px;display:flex;flex-directi
 <div class="r" data-t="<?= h($r['tipo']) ?>"><div><?php if ($r['img']): ?><a href="reportes/<?= h($r['img']) ?>" target="_blank"><img loading="lazy" src="reportes/<?= h($r['img']) ?>" alt="captura"></a><?php else: ?><div class="noimg">sin captura</div><?php endif ?></div>
 <div><b class="t"><?= h($r['tipo']) ?></b> · <?= h(date('d/m/Y H:i', $r['t'])) ?> · <?= h($r['nombre'] ?: 'sin nombre') ?>
 <div class="m"><?= h($r['motivo']) ?></div>
-<small>📍 <?= h($r['lugar']) ?> · x <?= h($r['x']) ?>, z <?= h($r['z']) ?> · <?= h($r['modo'] === 'coche' ? 'en coche' : ($r['modo'] === 'avion' ? 'en avioneta' : 'a pie')) ?> · <a href="<?= h($ir) ?>" target="_blank">Ver en el juego</a></small>
+<small>📍 <?= h($r['lugar']) ?> · x <?= h($r['x']) ?>, z <?= h($r['z']) ?> · <?= h($r['modo'] === 'coche' ? 'en coche' : ($r['modo'] === 'avion' ? 'en avioneta' : ($r['modo'] === 'heli' ? 'en helicóptero' : 'a pie'))) ?> · <a href="<?= h($ir) ?>" target="_blank">Ver en el juego</a></small>
 <small>📱 <?= h($r['origen']) ?> · <?= h($r['dispositivo'] === 'pc' ? 'ordenador' : 'móvil o tablet') ?> · versión <?= h($r['version']) ?> · pantalla <?= h($r['pantalla']) ?> · calidad <?= h($r['calidad']) ?> · <?= h($r['fps']) ?> fps</small>
 <small class="ua"><?= h($r['navegador']) ?></small></div></div>
 <?php endforeach ?>
@@ -80,7 +80,7 @@ $row = [
   'id' => bin2hex(random_bytes(6)), 't' => time(), 'tipo' => $tipo, 'motivo' => $motivo,
   'nombre' => txt($in['nombre'] ?? '', 20), 'lugar' => txt($in['lugar'] ?? '', 60),
   'x' => $num($in['x'] ?? 0, 20000), 'y' => $num($in['y'] ?? 0, 5000), 'z' => $num($in['z'] ?? 0, 20000), 'rumbo' => round((float)($in['rumbo'] ?? 0), 2),
-  'modo' => in_array($in['modo'] ?? '', ['pie', 'coche', 'avion'], true) ? $in['modo'] : 'pie',
+  'modo' => in_array($in['modo'] ?? '', ['pie', 'coche', 'avion', 'heli'], true) ? $in['modo'] : 'pie',
   'origen' => txt($in['origen'] ?? '', 40), 'dispositivo' => ($in['dispositivo'] ?? '') === 'pc' ? 'pc' : 'móvil',
   'version' => txt($in['version'] ?? '', 12), 'pantalla' => txt($in['pantalla'] ?? '', 20), 'calidad' => txt($in['calidad'] ?? '', 10),
   'fps' => max(0, min(1000, (int)($in['fps'] ?? 0))), 'navegador' => txt($in['navegador'] ?? '', 200), 'img' => '',

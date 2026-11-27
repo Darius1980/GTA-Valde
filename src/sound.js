@@ -285,6 +285,22 @@ export class Ambient {
     }
     return 64 * e;
   }
+  // (1.55) trueno: llega d/340 s después del rayo; cerca, un chasquido seco y un estampido; lejos, solo el retumbar grave
+  thunder(d, inside = false) {
+    if (!this.ready || !this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + d / 340, near = Math.max(0, 1 - d / 1200), vol = (0.5 / (1 + d / 600)) * (inside ? 0.4 : 1);
+    const out = ctx.createGain(); out.gain.value = 1; out.connect(this.bus);
+    if (near > 0.2) this.burst(t0, 0.25, 0.5 * vol * near, 2400, 'highpass', out); // el chasquido
+    const s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(220 + 500 * near, t0); lp.frequency.exponentialRampToValueAtTime(90, t0 + 5);
+    const g = ctx.createGain(), dur = 4 + Math.random() * 3 + d / 1000;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol * (0.6 + near), t0 + 0.08 + 0.3 * (1 - near));
+    let t = t0 + 0.4; // retumbos: varios golpes que van apagándose
+    while (t < t0 + dur - 0.6) { const k = 1 - (t - t0) / dur; g.gain.linearRampToValueAtTime(vol * k * (0.35 + 0.65 * Math.random()), t); t += 0.25 + Math.random() * 0.6; }
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(lp); lp.connect(g); g.connect(out); s.start(t0, Math.random()); s.stop(t0 + dur + 0.1);
+    if (this.rev) { const w = ctx.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(this.rev); }
+  }
   update(dt, { day, night, rain, wind, siren, music, inside, hour = 12, open = false, edge = false, lis = null, animals = null, cabin = 0 }) {
     if (lis) this.lis = lis;
     if (this.bus) { const t = this.ctx.currentTime; this.bus.gain.setTargetAtTime(cabin ? 0.22 : 1, t, 0.15); this.busLP.frequency.setTargetAtTime(cabin ? 650 : 20000, t, 0.15); }
@@ -401,5 +417,43 @@ export class PlaneSound {
     this.dg.gain.setTargetAtTime(dist > 2500 ? 0 : g, t, 0.25);
     this.dlp.frequency.setTargetAtTime(250 + 6000 * Math.exp(-dist / 350), t, 0.25);
     this.pan?.pan.setTargetAtTime(pan, t, 0.25);
+  }
+}
+
+// helicóptero: el «chop-chop» de las palas (ruido grave que late al paso de cada pala) y el silbido de la turbina
+export class HeliSound {
+  constructor(engine) { this.engine = engine; }
+  init() {
+    const ctx = this.engine.ctx; if (!ctx) return false; if (this.ctx) return true; this.ctx = ctx;
+    const out = this.out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination);
+    const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = nb.getChannelData(0); let last = 0;
+    for (let i = 0; i < d.length; i++) { last = (last + 0.08 * (Math.random() * 2 - 1)) / 1.08; d[i] = last * 3.5; }
+    const ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true;
+    const bp = this.bp = ctx.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 420; bp.Q.value = 1.2;
+    // golpe de pala: la ganancia del ruido la mueve una onda en diente de sierra (subida brusca, caída lenta)
+    const am = ctx.createGain(); am.gain.value = 0.15;
+    const lfo = this.lfo = ctx.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 0;
+    const lg = this.lg = ctx.createGain(); lg.gain.value = 0.9; lfo.connect(lg); lg.connect(am.gain);
+    ns.connect(bp); bp.connect(am); am.connect(out);
+    // golpe grave
+    const thump = this.thump = ctx.createOscillator(); thump.type = 'sine'; thump.frequency.value = 55;
+    const tg = ctx.createGain(); tg.gain.value = 0; const tlg = ctx.createGain(); tlg.gain.value = 0.35; lfo.connect(tlg); tlg.connect(tg.gain);
+    thump.connect(tg); tg.connect(out);
+    // turbina
+    const tur = this.tur = ctx.createOscillator(); tur.type = 'triangle'; tur.frequency.value = 600;
+    const tug = this.tug = ctx.createGain(); tug.gain.value = 0; tur.connect(tug); tug.connect(out);
+    for (const o of [ns, lfo, thump, tur]) o.start();
+    return true;
+  }
+  // on: motor encendido; rpm 0..1 (vueltas del rotor); load 0..1 (colectivo); speed m/s
+  update(on, rpm, load, speed) {
+    if (!this.init()) return;
+    const t = this.ctx.currentTime;
+    this.lfo.frequency.setTargetAtTime(rpm * 13.5, t, 0.2); // 2 palas a ~400 rpm
+    this.bp.frequency.setTargetAtTime(260 + load * 380 + speed * 3, t, 0.2);
+    this.lg.gain.setTargetAtTime(0.6 + load * 0.5, t, 0.2);
+    this.tur.frequency.setTargetAtTime(300 + rpm * 1100 + load * 120, t, 0.3);
+    this.tug.gain.setTargetAtTime(on || rpm > 0.05 ? 0.012 + rpm * 0.02 : 0, t, 0.4);
+    this.out.gain.setTargetAtTime(rpm > 0.02 ? 0.12 + rpm * 0.2 : 0, t, 0.5);
   }
 }
