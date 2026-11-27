@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { makeCharacter, animateCharacter } from './models.js';
 
+// Verbena suspendida por ahora (Darío, 27/11/2026). Para volver a ponerla, true.
+export const VERBENA = false;
+
 const CLOTHES = [[0x6a2e2e, 0x2b3140], [0x2f4f6f, 0x3a3a3a], [0x4a6a3a, 0x2a2a30], [0x8a6a3a, 0x30343a], [0x553366, 0x222222], [0xaa8844, 0x3a3226]];
 function person(i, scale, hair) {
   const [shirt, pants] = CLOTHES[i % CLOTHES.length];
@@ -78,7 +81,7 @@ export class Plaza {
     this.fw = []; this.fwT = 0;
     this.on = false; this.announced = -1;
   }
-  isParty(dayNight) { const h = dayNight.hour; return dayNight.day % 3 === 0 && h >= 20.5 || (dayNight.day - 1) % 3 === 0 && h < 3; }
+  isParty(dayNight) { if (!VERBENA) return false; const h = dayNight.hour; return dayNight.day % 3 === 0 && h >= 20.5 || (dayNight.day - 1) % 3 === 0 && h < 3; }
   update(dt, dayNight, focus, toast) {
     const party = this.isParty(dayNight), h = dayNight.hour;
     if (party && this.announced !== dayNight.day && h >= 20.5) { this.announced = dayNight.day; toast?.('🎉 ¡Hoy hay verbena!', 'Música y baile en la plaza, y fuegos artificiales a medianoche'); }

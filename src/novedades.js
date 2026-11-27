@@ -2,6 +2,28 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.55', fecha: '27/11/2026', cambios: [
+    '🎉 La verbena de la plaza queda suspendida de momento: ya no hay música, baile ni fuegos por la noche (los vecinos siguen en los bancos de día)',
+  ] },
+  { v: '1.54', fecha: '27/11/2026', cambios: [
+    '🚤 Lanchas en los embalses: hay cuatro, amarradas en un embarcadero de madera (dos en Agavanzal y dos en Valparaíso), marcadas en azul en el mapa',
+    '🚤 Se suben con E o 🚪 y navegan solo por el agua; para bajarte, para y arrímate a la orilla o al embarcadero. Si la dejas por ahí, al rato vuelve sola a su sitio',
+  ] },
+  { v: '1.53', fecha: '27/11/2026', cambios: [
+    '🎮 Mapa de pausa con mando: el stick mueve el mapa, el gatillo derecho acerca y el izquierdo aleja; sale una mirilla en el centro y con A marcas ahí tu destino (R3 vuelve a donde estás)',
+  ] },
+  { v: '1.52', fecha: '27/11/2026', cambios: [
+    '🌉 Al pasar con el coche por debajo de un puente, la cámara se queda abajo contigo en vez de subirse a la carretera de arriba',
+  ] },
+  { v: '1.51', fecha: '27/11/2026', cambios: [
+    '🚓 Controles de velocidad de la Guardia Civil en la autovía A-52 (120 km/h) y las nacionales N-525 y N-631 (90 km/h): aparecen al azar en el arcén, con la patrulla, un guardia y el radar',
+    '📸 Si pasas por delante más rápido del límite, la patrulla sale detrás de ti con la sirena. Si te para, multa según el exceso (de 100 a 600 €, como las de la DGT); si les das esquinazo, te libras',
+  ] },
+  { v: '1.50', fecha: '27/11/2026', cambios: [
+    '🚗 Vehículos nuevos: deportivo, furgoneta y pickup, a la venta en el concesionario (que ahora tiene seis) y también por las calles y carreteras',
+    '🔑 Lo que compras en el concesionario es tuyo para siempre: si tienes garaje, aparece allí cuando lo dejas; si no, en la calle donde lo aparques',
+    '🚜 Los choques dependen del peso: un tractor (o una furgoneta) empuja y destroza mucho más a un coche que al revés, y una moto sale peor parada',
+  ] },
   { v: '1.49', fecha: '27/11/2026', cambios: [
     '🔔 Si se publica una versión nueva mientras juegas, sale una ventanita abajo para actualizar ahora o más tarde (sigues en el mismo sitio al recargar)',
   ] },
