@@ -79,7 +79,7 @@ export class Taller {
     document.getElementById('rankbox')?.remove();
     const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox';
     let dc = this.decoColor ?? DECO_COLORS[0][1];
-    const tunable = !car.police && !car.racer && !car.otherOwner; // (1.73) el coche de otro jugador solo se repara
+    const tunable = !car.police && !car.racer && !car.otherOwner; // (1.79) el coche de otro jugador solo se repara
     // tunearlo lo hace tuyo (main.js lo saca del tráfico o de su aparcamiento y te dice dónde lo encontrarás)
     const mine = () => { if (!car.owned) { this.onOwn?.(car); } };
     const draw = () => {

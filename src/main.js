@@ -350,7 +350,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     save();
   };
   taller.onOwn = adopt;
-  // (1.73, Darío) mundo compartido con los demás jugadores (mundo.php): cada casa, local o garaje se vende una sola vez y
+  // (1.79, Darío) mundo compartido con los demás jugadores (mundo.php): cada casa, local o garaje se vende una sola vez y
   // los demás ven de quién es; los vehículos que deja un jugador (coches, avionetas, helicópteros) los ven todos donde
   // los dejó y los puede coger cualquiera. Un coche tuyo que coge otro sigue siendo tuyo (no lo puede guardar ni tunear)
   const mundo = new Mundo({ ranking });
@@ -588,7 +588,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const resume = (() => { try { const r = JSON.parse(localStorage.getItem('valde.resume') || 'null'); return r && Date.now() - r.t < 30 * 60e3 && Number.isFinite(r.x) && Number.isFinite(r.z) && Math.max(Math.abs(r.x), Math.abs(r.z)) < 12000 ? r : null; } catch (_) { return null; } })();
   // (1.48) al empezar, tus coches que se quedaron en la calle aparecen en tu garaje si tienes uno con sitio (menos el que
   // llevabas si la partida sigue donde la dejaste)
-  if (!mundo.on) { let n = 0, where = null; // (1.73) con mundo compartido se quedan en la calle, donde los dejaste, para todos
+  if (!mundo.on) { let n = 0, where = null; // (1.79) con mundo compartido se quedan en la calle, donde los dejaste, para todos
     for (const c of cars.filter(k => k.owned)) {
       if (resume?.car?.owned && Math.hypot(c.pos.x - resume.x, c.pos.z - resume.z) < 8) continue;
       const p = casas.store(c); if (!p) break; scene.remove(c.mesh); cars.splice(cars.indexOf(c), 1); n++; where = p; // (releaseCar aún no puede: el fuego no está listo)
@@ -777,7 +777,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // coches dañados abandonados: a los 5 minutos sin nadie al volante desaparecen y sale uno nuevo
     // (en su sitio si estaba aparcado, o en otra calle si era del tráfico), siempre lejos de la vista
     if ((frameNo & 15) === 0) for (const c of cars) {
-      if (c.shared && c !== driving) { c.idleT = 0; continue; } // (1.73) dejado en la calle para todos: ahí sigue
+      if (c.shared && c !== driving) { c.idleT = 0; continue; } // (1.79) dejado en la calle para todos: ahí sigue
       if (c.owned && c !== driving && casas.room()) { // tuyo y con garaje: a los 10 minutos tirado lejos, a tu garaje
         c.idleT = (c.idleT || 0) + dt * 16; if (c.idleT > 180 && c.pos.distanceTo(focus) > 150) tow(c, 'grua'); continue; // (1.48) a los 3 minutos, antes 10
       }
