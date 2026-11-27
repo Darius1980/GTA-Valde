@@ -984,7 +984,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
     <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="help">Controles</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
-    <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}</small></div>`;
+    <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}<span class="padhint"><br>🎮 Stick: mover · RT/LT: acercar/alejar · A: marcar destino</span></small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
   bigmap.onPick = (x, z) => {
@@ -1154,7 +1154,14 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (ts !== undefined) { rafDt = lastTs ? Math.max(0.001, (ts - lastTs) / 1000) : 1 / 60; lastTs = ts; }
     input.pollPad();
     if (input.wasPressed('KeyP')) setPause(!paused);
-    if (paused) { try { pausedStep(Math.min(rafDt, 0.1)); } catch (e) { if (errs++ < 5) console.error(e); } input.endFrame(); input.consumeLook(); requestAnimationFrame(frame); return; }
+    if (paused) {
+      try { pausedStep(Math.min(rafDt, 0.1)); } catch (e) { if (errs++ < 5) console.error(e); }
+      // mando en el mapa: sticks mueven, gatillos acercan / alejan, A marca destino en la mirilla, R3/L3 vuelve a ti
+      if (input.pad && !input.capture && !document.querySelector('#rankbox, #namebox')) {
+        bigmap.padStep(input.pad, Math.min(rafDt, 0.1));
+        if (input.wasPressed('btn:action') && bigmap.aim) bigmap.onPick(bigmap.cx, bigmap.cz);
+        if (input.wasPressed('btn:view') && mapState) { bigmap.cx = mapState.px; bigmap.cz = mapState.pz; bigmap.draw(); }
+      } input.endFrame(); input.consumeLook(); requestAnimationFrame(frame); return; }
     const t0 = performance.now();
     try { step(); } catch (e) { if (errs++ < 5) console.error(e); try { input.endFrame(); } catch (_) {} }
     if (showFps) {
