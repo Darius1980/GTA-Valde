@@ -44,5 +44,6 @@ jobs:
             admin_config*
             partidas/**
             presencia_data.php
+            mundo_data.php
             reportes_data.php
             reportes/**

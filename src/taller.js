@@ -79,13 +79,13 @@ export class Taller {
     document.getElementById('rankbox')?.remove();
     const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox';
     let dc = this.decoColor ?? DECO_COLORS[0][1];
-    const tunable = !car.police && !car.racer;
+    const tunable = !car.police && !car.racer && !car.otherOwner; // (1.82) el coche de otro jugador solo se repara
     // tunearlo lo hace tuyo (main.js lo saca del tráfico o de su aparcamiento y te dice dónde lo encontrarás)
     const mine = () => { if (!car.owned) { this.onOwn?.(car); } };
     const draw = () => {
       const m = this.wallet.money, dmg = Math.round(100 - car.health), fix = car.burnt ? 0 : Math.max(0, Math.round(dmg * 3.5)), tune = car.tune || 0;
       box.innerHTML = `<div class="rk"><div class="rkh"><b>🔧 Taller Otero</b><button data-r="x">✕</button></div>
-        <p>Tienes <b>${m} €</b>.${car.owned || !tunable ? '' : ' <small>Si le pones potencia, pintura o marcas, el coche pasa a ser tuyo.</small>'}</p>
+        <p>Tienes <b>${m} €</b>.${car.otherOwner ? ` <small>Este coche es de ${esc(car.otherOwner)}: aquí solo se puede reparar.</small>` : ''}${car.owned || !tunable ? '' : ' <small>Si le pones potencia, pintura o marcas, el coche pasa a ser tuyo.</small>'}</p>
         <h4>Reparar</h4>${dmg > 0 ? `<div class="it"><div class="ii"><i>🛠️</i><div><b>Chapa y motor</b><small>Daños ${dmg} %</small></div><button data-fix ${m < fix ? 'disabled' : ''}>Reparar · ${fix} €</button></div></div>` : '<p>No tiene ningún daño.</p>'}
         ${tunable ? `<h4>Potencia</h4><div class="it">${TUNE.slice(1).map((t, i) => { const lv = i + 1, has = tune >= lv, next = tune === lv - 1;
           return `<div class="ii ${has ? 'got' : ''}"><i>⚙️</i><div><b>${t.name}</b><small>${t.desc}</small></div>${has ? '<span>✔ Puesta</span>' : `<button data-tune="${lv}" ${!next || m < t.price ? 'disabled' : ''}>${next ? `Poner · ${t.price} €` : 'Antes la anterior'}</button>`}</div>`; }).join('')}</div>
