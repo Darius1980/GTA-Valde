@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.58', fecha: '27/11/2026', cambios: [
+    '🚨 Los coches aparcados en la calle que no son tuyos tienen alarma: si coges uno, pita y le parpadean las luces durante unos 25 segundos (alguno no tiene alarma)',
+    '🚓 Si mientras suena hay una patrulla de la Guardia Civil cerca, o pasa una por allí, va a por ti. Si te detiene, 150 € de multa por el robo',
+  ] },
   { v: '1.57', fecha: '27/11/2026', cambios: [
     '💬 En el mapa de pausa, al pasar el ratón por encima de un punto (o tocarlo con el dedo, o ponerle la mirilla del mando) sale una burbuja que dice qué es y a qué distancia está: tienda, bar, gasolinera, casa en venta y su precio, carrera, trabajo, radar, jugador…',
     '📍 Si tocas un punto (o pulsas A con la mirilla encima) el destino se marca justo en él',
