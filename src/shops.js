@@ -14,7 +14,7 @@ export const FOR_SALE = [
   { kind: 'sport', color: 0xe0651a, price: 1500 },
 ];
 
-// (1.80, Darío) lo que paga el concesionario por un coche que le vendes: según el modelo y los daños; uno robado
+// (1.86, Darío) lo que paga el concesionario por un coche que le vendes: según el modelo y los daños; uno robado
 // (sin papeles) vale mucho menos y solo te compran uno cada pocos minutos. Uno tuyo pero sin factura (un robado que
 // cambiaste en el taller de Otero) va a medias: paga algo más que robado, pero también uno cada pocos minutos
 export const VALUE = { tractor: 300, moto: 450, sedan: 600, '4x4': 650, suv: 750, van: 800, pickup: 900, sport: 1500 };
@@ -153,6 +153,7 @@ export class Shops {
       else if (d < 5 && driving) {
         const car = driving, price = sellPrice(car), name = SPEC[car.kind]?.name.toLowerCase() || 'coche', wait = Math.ceil(STOLEN_WAIT - (t - this.stolenT));
         if (!price) hint = car.burnt || car.wrecked ? '💰 Así de quemado no lo quieren' : `💰 Aquí no te compran ${car.police ? 'un coche de la Guardia Civil' : 'este vehículo'}`;
+        else if (car.otherOwner) hint = `🚫 Este coche es de ${car.otherOwner}: aquí no te lo compran`;
         else if (Math.abs(car.speed) > 1.5) hint = '💰 Para en la plaza amarilla para vender el coche';
         else if (!car.owned && this.police?.wanted > 0) hint = '🚔 Con la Guardia Civil detrás nadie te compra un coche robado';
         else if (!car.papeles && wait > 0) hint = `🤨 «${car.owned ? 'Coches sin factura' : 'Robados'}, de momento no quiero más». Vuelve en ${wait > 60 ? Math.ceil(wait / 60) + ' min' : wait + ' s'}`;

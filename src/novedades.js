@@ -2,10 +2,34 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
-  { v: '1.80', fecha: '27/11/2026', cambios: [
+  { v: '1.86', fecha: '28/11/2026', cambios: [
     '💰 Vende coches en el Concesionario Valde: para el coche que llevas en la plaza amarilla «COMPRAMOS TU COCHE» y te hacen una oferta. Pagan según el modelo y los daños (un deportivo vale más que un tractor, y abollado vale menos)',
     '🔑 Por uno comprado en el concesionario te dan algo más de la mitad de lo que vale nuevo, y te pagan parte de la potencia que le pusiste en el taller de Otero. Uno que era robado y cambiaste en el taller no tiene factura: pagan menos',
     '🤫 También compran coches robados, pero sin papeles pagan mucho menos, solo uno cada 4 minutos (igual que los que no tienen factura), y nunca si la Guardia Civil te está buscando',
+  ] },
+  { v: '1.85', fecha: '28/11/2026', cambios: [
+    '🌾 Agro Valde ya está en su sitio en Valde, con un hueco en la tapia de al lado para entrar',
+  ] },
+  { v: '1.84', fecha: '28/11/2026', cambios: [
+    '🔒 Las casas, garajes, locales y negocios que otros jugadores con cuenta ya habían comprado antes de la 1.82 ahora salen vendidos para todos, aunque esos jugadores aún no hayan vuelto a entrar',
+  ] },
+  { v: '1.83', fecha: '28/11/2026', cambios: [
+    '🪑 La gente de los bares y restaurantes se sienta encima de las sillas en vez de atravesarlas (sillas a la altura normal y respaldo bien puesto)',
+  ] },
+  { v: '1.82', fecha: '28/11/2026', cambios: [
+    '🏠 Las casas, garajes, locales y negocios en traspaso se venden una sola vez para todos: el primero que compra uno se lo queda, y los demás ven en la puerta el cartel «VENDIDA», «VENDIDO» o «TRASPASADO» con el nombre del dueño (y en el mapa, con un candado azul)',
+    '🚗 Los coches que dejas aparcados se quedan ahí para todos los jugadores: los demás los ven donde los dejaste y pueden cogerlos. Si un coche tuyo lo coge otro, sigue siendo tuyo (no lo puede guardar en su garaje ni tunearlo)',
+    '✈️ La avioneta y el helicóptero también: si los dejas lejos del aeródromo, los demás los encuentran allí. Mientras alguien vuela con ellos, nadie más puede subirse',
+    '🚛 Tus coches ya no se los lleva la grúa por dejarlos en la calle; si otro jugador destroza uno tuyo, la grúa lleva los restos a tu garaje',
+  ] },
+  { v: '1.81', fecha: '28/11/2026', cambios: [
+    '📐 Coloca tu negocio a tu gusto: en el panel de tu bar o tienda (E en la barra) elige una pieza (la barra, cada mesa, el banco, las estanterías, la nevera, las plantas, la máquina de discos o la alfombra), llévala andando hasta donde la quieras, gírala con Q (⟲) y déjala con E (✔)',
+    '🎨 Dale tu toque con colores gratis: paredes, barra o mostrador, muebles, asientos y alfombra, y el color del neón',
+  ] },
+  { v: '1.80', fecha: '27/11/2026', cambios: [
+    '🏪 Ya puedes comprar negocios: los bares, restaurantes y tiendas de la comarca tienen un cartel de «SE TRASPASA» en la puerta (o cómpralo dentro, en la barra), y hay locales vacíos en venta en Valde y en cada pueblo',
+    '🛠️ Reforma tu negocio por dentro a tu gusto: suelo, paredes, barra o mostrador, mesas o estanterías, luz y decoración, cada parte con varios acabados y su precio. Lo ves cambiar al momento',
+    '💼 Tus negocios dan dinero cada día del juego: cuanto mejor reformados, más clientes y más ganas. En un local vacío eliges qué abres (bar, restaurante, tienda, panadería, carnicería o farmacia) y le pones nombre',
   ] },
   { v: '1.79', fecha: '27/11/2026', cambios: [
     '🔥 Encargos de bombero con la avioneta: en el círculo amarillo «ENCARGOS» del aeródromo a veces avisan de un incendio en el monte o en un campo. Se ve de lejos por la columna de humo',
