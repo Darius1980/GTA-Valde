@@ -84,7 +84,7 @@ function bobber() {
   g.add(top, bot, stick); return g;
 }
 
-const MAGS = [2, 4, 8]; // aumentos del visor (1.74)
+const MAGS = [2, 4, 8]; // aumentos del visor (1.75)
 export class Caza {
   constructor({ scene, camera, canvas, terrain, outer, wildlife, region, colliders, input, toast, sound, ambient, money, personScale = 1 }) {
     Object.assign(this, { scene, camera, canvas, terrain, outer, wildlife, region, colliders, input, toast, sound, ambient, money, personScale });
@@ -97,7 +97,7 @@ export class Caza {
     canvas.addEventListener('mousedown', e => { if (e.button === 0 && document.pointerLockElement === canvas) { this.hold = true; this.click = true; } if (e.button === 2 && this.mode === 'hunt') this.zoom = true; });
     addEventListener('mouseup', e => { if (e.button === 0) this.hold = false; if (e.button === 2 && this.mode === 'hunt') this.zoom = false; });
     canvas.addEventListener('contextmenu', e => { if (this.mode) e.preventDefault(); });
-    // (1.74) rueda del ratón: aumentos del visor
+    // (1.75) rueda del ratón: aumentos del visor
     canvas.addEventListener('wheel', e => { if (this.mode !== 'hunt') return; e.preventDefault(); this.#magStep(e.deltaY < 0 ? 1 : -1, true); }, { passive: false });
     // visor y punto de mira
     const ui = this.ui = document.createElement('div'); ui.id = 'caza';
@@ -108,7 +108,7 @@ export class Caza {
     this.huntB = this.#pill('🎯', 'Escopeta (H)', () => { this.wantHunt = true; }); this.fishB = this.#pill('🎣', 'Pescar (T)', () => { this.wantFish = true; });
     if (row) { row.insertBefore(this.huntB, ref); row.insertBefore(this.fishB, ref); }
     this.fireB = document.querySelector('[data-btn="fire"]'); this.zoomB = document.querySelector('[data-btn="zoomb"]');
-    this.zoomB?.addEventListener('touchstart', () => { this.#magCycle(); }, { passive: true }); // (1.74) cada toque: 2x · 4x · 8x · sin visor
+    this.zoomB?.addEventListener('touchstart', () => { this.#magCycle(); }, { passive: true }); // (1.75) cada toque: 2x · 4x · 8x · sin visor
     // escopeta en las manos (primera persona)
     this.gun = gunModel(); this.gun.position.set(0.16, -0.17, -0.32); this.gun.visible = false; camera.add(this.gun);
     if (!camera.parent) scene.add(camera);
@@ -194,7 +194,7 @@ export class Caza {
     this.click = false;
   }
   get fov() { return this.mode === 'hunt' ? (this._z ? 2 * Math.atan(Math.tan(55 * Math.PI / 360) / this.mag) * 360 / Math.PI : 55) : null; }
-  // (1.74) aumentos del visor: 2x, 4x u 8x. RB (mando), rueda del ratón o 🔍 (móvil)
+  // (1.75) aumentos del visor: 2x, 4x u 8x. RB (mando), rueda del ratón o 🔍 (móvil)
   #magStep(d, open) { const L = MAGS, i = L.indexOf(this.mag); if (open && !this.zoom && !this._z) { this.zoom = true; return; } this.mag = L[Math.max(0, Math.min(L.length - 1, i + d))]; if (d < 0 && i === 0 && !this.input.pad?.lt) this.zoom = false; }
   #magCycle() { if (!this.zoom) { this.zoom = true; this.mag = MAGS[0]; } else if (this.mag === MAGS[MAGS.length - 1]) this.zoom = false; else this.mag = MAGS[MAGS.indexOf(this.mag) + 1]; }
   #padTxt() { return this.input.pad ? 'pad' : this.input.touch ? 'touch' : 'pc'; }
@@ -315,7 +315,7 @@ export class Caza {
   }
   // fuerza con la que se recoge (0..1); el stick izquierdo girado al revés suelta sedal (negativo)
   #reeling() { const i = this.input, b = i.buttons, k = i.keys; if (this.hold || b.fire || k.has('Space') || k.has('KeyT') || (i.pad && (i.pad.rt > 0.4 || i.pad.brake))) return 1; return this.spin.w; }
-  // (1.74) carrete con el stick izquierdo: vueltas a derechas recogen, a izquierdas sueltan. 1 vuelta por segundo = a tope
+  // (1.75) carrete con el stick izquierdo: vueltas a derechas recogen, a izquierdas sueltan. 1 vuelta por segundo = a tope
   #spin(dt) {
     const p = this.input.pad, S = this.spin; let w = 0;
     if (p && Math.hypot(p.lx, p.ly) > 0.55) {
