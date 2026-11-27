@@ -77,7 +77,7 @@ function foamTex() {
 function makeWake() {
   const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ map: foamTex(), transparent: true, opacity: 0, depthWrite: false });
   for (const sx of [-1, 1]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 18), m); p.rotation.x = -Math.PI / 2; p.rotation.z = Math.PI + sx * 0.32;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 18), m); p.rotation.x = -Math.PI / 2; p.rotation.z = Math.PI - sx * 0.32; // (1.64) los brazos salen juntos de la popa y se abren hacia atrás
     p.position.set(sx * 3.4, 0.05, -10.5); p.renderOrder = 3; g.add(p);
   }
   const back = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 14), m); back.rotation.x = -Math.PI / 2; back.rotation.z = Math.PI; back.position.set(0, 0.06, -9.2); back.renderOrder = 3; g.add(back);
@@ -97,7 +97,7 @@ export class Boat {
   set gear(_) {}
   // agua navegable: dentro de un embalse y con el fondo por debajo de la lámina (la orilla del mapa suele quedar
   // más afuera que el agua que se ve: allí asoma el terreno y la lancha encallaría en seco)
-  water(x, z) { const wy = this.outer.waterAt(x, z); return wy != null && this.world.terrain.height(x, z) < wy - 0.45 ? wy : null; }
+  water(x, z) { const wy = this.outer.waterAt(x, z); const T = this.world.terrain; return wy != null && (T.meshGround ? T.meshGround(x, z) : T.height(x, z)) < wy - 0.25 ? wy : null; } // (1.64) el suelo sin los puentes: por debajo se pasa
   // busca el agua junto al punto de la orilla, la dirección que más se adentra y pone el embarcadero
   #moor(spot) {
     let sx = spot.x, sz = spot.z, found = this.water(sx, sz) != null;

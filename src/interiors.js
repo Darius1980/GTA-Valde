@@ -188,8 +188,8 @@ export class Interiors {
       if (!this.inside && Math.abs(p.x - r.door[0]) < 2 && Math.abs(p.z - r.door[1]) < 2 && Math.hypot(p.x - r.door[0], p.z - r.door[1]) < 1.3) { this.inside = r; this.cool = 1.5; if (r.In) { const t = r.In.name.material.map; r.In.name.material.map = textTex(r.name.toUpperCase(), r.In.bg, r.In.fg, 1024, 110); t.dispose(); } return { enter: r }; }
       if (this.inside === r && Math.hypot(p.x - r.spawn[0], p.z - (r.spawn[1] + 0.6)) < 1.0) { this.inside = null; this.cool = 1.5; return { exit: r }; }
     }
-    const In = this.inside?.In; if (In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = this.inside.kind === 'bar' ? 'Pide algo en la barra (E / 🚪)' : this.inside.tipo === 'foto' ? 'Equipo de foto y venta de fotos (E / 🚪)' : 'Compra algo en el mostrador (E / 🚪)';
+    const In = this.inside?.In; if (In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = this.inside.kind === 'bar' ? (this.inside.tipo === 'restaurante' ? 'Pide algo o vende tu caza y pesca (E / 🚪)' : 'Pide algo en la barra (E / 🚪)') : this.inside.tipo === 'foto' ? 'Equipo de foto y venta de fotos (E / 🚪)' : this.inside.tipo === 'armeria' ? 'Escopetas, cañas y licencias (E / 🚪)' : ['carniceria', 'tienda'].includes(this.inside.tipo) ? 'Vende tu caza o pesca, o compra algo (E / 🚪)' : 'Compra algo en el mostrador (E / 🚪)';
     return null;
   }
-  get flags() { return this.rooms.map(r => [r.door[0], r.door[1], r.tipo === 'foto' ? 'foto' : r.kind === 'tienda' ? 'shop' : r.kind || 'church']); }
+  get flags() { return this.rooms.map(r => [r.door[0], r.door[1], r.tipo === 'foto' ? 'foto' : r.tipo === 'armeria' ? 'armeria' : r.kind === 'tienda' ? 'shop' : r.kind || 'church', (r.icon ? r.icon + ' ' : '') + (r.name || '')]); }
 }

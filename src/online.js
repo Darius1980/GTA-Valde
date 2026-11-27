@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { PlaneSound } from './sound.js';
 import { makeCharacter, animateCharacter, makeVehicle, textTex } from './models.js';
 import { makePlane } from './plane.js';
+import { makeHeli } from './heli.js';
 
 const EVERY = 0.25;
 
@@ -38,7 +39,8 @@ export class Online {
       r.pos.lerp(r.goal, k); r.mesh.position.copy(r.pos);
       r.mesh.quaternion.slerp(r.qGoal, k);
       if (r.m === 'pie') animateCharacter(r.mesh, r.v / this.ps, dt, false);
-      r.label.position.set(r.pos.x, r.pos.y + (r.m === 'pie' ? 2.1 : r.m === 'avion' ? 5 : 2.6), r.pos.z);
+      else if (r.m === 'heli') { const u = r.mesh.userData; u.rotor.visible = false; u.tail.visible = false; u.disc.material.opacity = 0.18; u.tdisc.material.opacity = 0.25; } // en el aire o en tierra, con el rotor girando
+      r.label.position.set(r.pos.x, r.pos.y + (r.m === 'pie' ? 2.1 : r.m === 'avion' || r.m === 'heli' ? 5 : 2.6), r.pos.z);
       if (now - r.seenAt > 25) this.#drop(r.id);
     }
     this.#planes();
@@ -93,7 +95,7 @@ export class Online {
   #drawPanel(at) {
     const n = this.remotes.size;
     if (!n) { if (!this.panel.hidden) this.panel.hidden = true; return; }
-    const icon = { pie: '🚶', coche: '🚗', avion: '✈️' };
+    const icon = { pie: '🚶', coche: '🚗', avion: '✈️', heli: '🚁' };
     const rows = [...this.remotes.values()].map(r => ({ r, d: Math.hypot(r.pos.x - at.x, r.pos.z - at.z) })).sort((a, b) => a.d - b.d);
     const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     // pueblo más cercano, entre paréntesis
@@ -108,8 +110,8 @@ export class Online {
     const look = `${p.m}:${p.k}:${p.c}`;
     if (r && r.look !== look) { this.#drop(p.id, true); r = null; }
     if (!r) {
-      const mesh = p.m === 'pie' ? makeCharacter({ shirt: 0x2e9e4f, long: false }) : p.m === 'avion' ? makePlane() : makeVehicle(p.k || 'sedan', p.c || 0x2e9e4f);
-      mesh.scale.setScalar(p.m === 'pie' ? this.ps : p.m === 'avion' ? 0.85 : this.cs);
+      const mesh = p.m === 'pie' ? makeCharacter({ shirt: 0x2e9e4f, long: false }) : p.m === 'avion' ? makePlane() : p.m === 'heli' ? makeHeli() : makeVehicle(p.k || 'sedan', p.c || 0x2e9e4f);
+      mesh.scale.setScalar(p.m === 'pie' ? this.ps : p.m === 'avion' || p.m === 'heli' ? 0.85 : this.cs);
       mesh.traverse(o => { if (o.isMesh) o.castShadow = false; });
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(p.name, 'rgba(20,90,45,0.85)', '#ffffff', 384, 72), depthTest: false, transparent: true, fog: false }));
       label.scale.set(2.6, 0.5, 1); label.renderOrder = 5;

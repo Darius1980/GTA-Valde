@@ -107,7 +107,7 @@ export class Shops {
   #marker(color, x, z) {
     const m = beam(color); m.scale.set(0.9, 0.35, 0.9); m.position.set(x, this.world.terrain.height(x, z), z); m.visible = true; this.scene.add(m); return m;
   }
-  get flags() { return this.places.map(p => [p.x, p.z, p.kind]); }
+  get flags() { return this.places.map(p => [p.x, p.z, p.kind, p.name]); }
   // al pulsar E/🚪 a pie junto a un vehículo en venta: comprarlo
   tryBuy(player) {
     for (const c of this.forSale) {

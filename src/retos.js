@@ -79,7 +79,7 @@ export class Retos {
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.12, 12), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.1 })); lens.position.set(0, 3.3, 0.36); g.add(lens);
     this.scene.add(g); this.world.colliders?.addSegment(x - 0.1, z, x + 0.1, z, 'wall'); r.mesh = g;
   }
-  get flags() { return this.radars.map(r => [r.x, r.z, 'radar']); }
+  get flags() { return this.radars.map(r => [r.x, r.z, 'radar', '📸 Radar de velocidad']); }
   get found() { return this.state.bot.length; }
   update(dt, driving, player) {
     this.t += dt; this.hint = '';

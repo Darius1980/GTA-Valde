@@ -50,7 +50,7 @@ function tuftGeo() {
   const pos = [], uv = [], idx = [];
   for (let k = 0; k < 3; k++) {
     const a = k * Math.PI / 3, cx = Math.cos(a) * 0.6, cz = Math.sin(a) * 0.6, b = pos.length / 3;
-    pos.push(-cx, 0, -cz, cx, 0, cz, cx, 1, cz, -cx, 1, -cz); uv.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    pos.push(-cx, 0, -cz, cx, 0, cz, cx, 1, cz, -cx, 1, -cz); uv.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2); // las dos caras, con la normal hacia arriba: sin caras oscuras
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, i) => i % 3 === 1 ? 1 : 0), 3)); // luz como el suelo: sin caras oscuras
@@ -75,7 +75,7 @@ export class Campos {
     this.geo = tuftGeo(); this.U = { time: { value: 0 }, wind: { value: 0.5 } };
     this.mats = {};
     for (const kind of ['espiga', 'mata', 'hierba']) {
-      const m = new THREE.MeshStandardMaterial({ map: stalkTex(kind), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95 });
+      const m = new THREE.MeshStandardMaterial({ map: stalkTex(kind), alphaTest: 0.45, roughness: 0.95 });
       m.onBeforeCompile = (sh) => {
         sh.uniforms.uTime = this.U.time; sh.uniforms.uWind = this.U.wind;
         sh.vertexShader = 'uniform float uTime; uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -142,7 +142,7 @@ export class Campos {
   }
   #drop(k) { const ch = this.chunks.get(k); if (!ch) return; this.group.remove(ch.g); for (const m of ch.g.children) m.dispose(); this.chunks.delete(k); }
   update(dt, pos, wind = 0.5) {
-    this.U.time.value += dt; this.U.wind.value += (wind - this.U.wind.value) * Math.min(1, dt);
+    this.U.time.value += dt; if (Number.isFinite(wind)) this.U.wind.value += (wind - this.U.wind.value) * Math.min(1, dt);
     if (!this.list.length) return;
     const ci = Math.floor(pos.x / CHUNK), cj = Math.floor(pos.z / CHUNK), key = ci + ',' + cj;
     if (key === this.lastKey && !this.dirty.size) return;

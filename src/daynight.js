@@ -45,6 +45,7 @@ export class DayNight {
     this.day = 0;
     this.sunDir = new THREE.Vector3(); this.moonDir = new THREE.Vector3(); this.light = this.sunDir;
     this.n = 0;                    // 0 = día, 1 = noche cerrada
+    this.lightsOn = 0; this.dark = 0; // faros/farolas encendidos (0..1) y cuánto alumbran
 
     // cúpula que oscurece el cielo poco a poco (el shader del cielo no llega al negro)
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(3500, 32, 16), new THREE.ShaderMaterial({
@@ -114,37 +115,40 @@ export class DayNight {
   update(dt, focus) {
     // con hora común (jugando en línea) la noche rápida va por horas, igual que en el servidor
     const fast = this.shared ? (this.hour >= 23 || this.hour < 5) : this.n > 0.97;
-    this.advance(dt / 60 / this.minutesPerHour * (fast ? 2 : 1));
+    // el atardecer y el amanecer pasan a mitad de velocidad para que el cambio de luz se note poco a poco
+    const slow = this.shared ? 1 : 0.5 + 0.5 * smooth(8, 16, Math.abs(this._elev ?? 90));
+    this.advance(dt / 60 / this.minutesPerHour * (fast ? 2 : slow));
     const s = arc(this.hour); dirFrom(this.sunDir, s);
-    const elev = s.elev;
+    const elev = s.elev; this._elev = elev;
     // luna: sale unas 24·fase horas más tarde que el sol
     const ph = (this.phase0 + this.day / SYNODIC + this.hour / 24 / SYNODIC) % 1; this.setPhase(ph);
     const mo = arc(this.hour - ph * 24, 6, 20, 55, 28); dirFrom(this.moonDir, mo);
     const illum = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2); // 0 nueva, 1 llena
 
-    // crepúsculo gradual: civil (0..-6°), náutico (-6..-12°)
-    const day = smooth(-3, 10, elev), dusk = (1 - smooth(2, 16, elev)) * smooth(-10, 1, elev);
-    this.n = 1 - smooth(-12, 1, elev);
+    // crepúsculo largo y suave: el sol directo se va primero, la luz del cielo se apaga despacio
+    // (sol a 14° → -10°, unas 2 horas de juego) y la noche cerrada llega cuando el sol baja de -15°
+    const sunK = smooth(-2, 14, elev), sky = smooth(-10, 12, elev);
+    const dusk = (1 - smooth(2, 16, elev)) * smooth(-10, 1, elev);
+    this.n = 1 - smooth(-15, 2, elev);
     const su = this.sky.material.uniforms; su.sunPosition.value.copy(this.sunDir);
     su.rayleigh.value = 1.2 + dusk * 1.6; su.turbidity.value = 4 + dusk * 5;
     this.dome.material.uniforms.uN.value = Math.pow(this.n, 1.3) * 0.97;
     this.dome.position.copy(focus);
 
-    // luz direccional: sol de día; de noche, la luna si está alta (según su fase)
-    if (day > 0.02) {
-      this.sun.color.setRGB(1, 0.94 - dusk * 0.25, 0.86 - dusk * 0.45);
-      this.sun.intensity = 2.35 * day; // algo menos de sol directo y más luz de cielo: sombras suaves, sin contrastes duros
-      this.light = this.sunDir;
+    // luz direccional: la más fuerte entre el sol que se va y la luz de noche (luna o cielo) que entra poco a poco,
+    // así no hay saltos de golpe al pasar del sol a la luna
+    const sunI = 2.35 * sunK, nightW = 1 - smooth(-9, 1, elev);
+    const up = mo.elev > 3, nightI = (up ? 0.15 + 0.4 * illum : 0.12) * nightW;
+    const r = 1, g = 0.94 - dusk * 0.25, b = 0.86 - dusk * 0.45; // sol (anaranjado al atardecer)
+    if (sunI >= nightI) {
+      this.sun.color.setRGB(r + (0.55 - r) * nightW, g + (0.65 - g) * nightW, b + (1 - b) * nightW);
+      this.sun.intensity = sunI; this.light = this.sunDir;
     } else {
-      const up = mo.elev > 3;
       this.sun.color.setRGB(0.55, 0.65, 1);
-      this.sun.intensity = up ? 0.15 + 0.4 * illum : 0.12;
+      this.sun.intensity = nightI;
       this.light = up ? this.moonDir : (this._zen || (this._zen = new THREE.Vector3(-0.3, 0.9, 0.3).normalize()));
     }
-    this.hemi.intensity = 0.45 + 1.05 * day + 0.15 * illum * this.n;
-    // luz que rebota del suelo (tierra clara de día) para que las fachadas en sombra no queden negras
-    this.hemi.groundColor.setRGB(0.62 - 0.3 * this.n, 0.55 - 0.27 * this.n, 0.44 - 0.2 * this.n);
-    this.hemi.color.setRGB(0.75 - 0.27 * this.n, 0.83 - 0.22 * this.n, 0.93 - 0.08 * this.n);
+    this.hemi.intensity = 0.45 + 1.05 * sky + 0.15 * illum * this.n;
     const fog = this.scene.fog;
     fog.color.copy(DAY_FOG).lerp(DUSK_FOG, dusk * 0.7).lerp(NIGHT_FOG, this.n);
     // con el entorno de 10 km se ve más lejos de día; de noche, como antes
@@ -178,10 +182,14 @@ export class DayNight {
       if (k >= 1) { this.m = null; this.meteor.material.opacity = 0; }
     }
 
-    // farolas y ventanas
-    const on = smooth(0.25, 0.6, this.n);
+    // luces (faros y farolas): encendidas de 19:00 a 8:00, y antes si hay tormenta o niebla espesa.
+    // `dark` dice cuánto alumbran: poco con algo de claridad, del todo con noche cerrada.
+    const hh = this.hour, sched = hh < 12 ? 1 - smooth(8, 8.4, hh) : smooth(18.6, 19, hh);
+    this.lightsOn = Math.max(sched, smooth(0.55, 0.9, this.cloud || 0) * 0.8, smooth(0.05, 0.3, this.n));
+    this.dark = Math.max(1 - sky, this.n);
+    const on = this.lightsOn * (0.3 + 0.7 * smooth(0, 0.7, this.dark));
     for (const m of night.lamps) m.emissiveIntensity = 4 * on;
-    for (const m of night.windows) m.emissiveIntensity = 0.9 * on;
+    for (const m of night.windows) m.emissiveIntensity = 0.9 * smooth(0.1, 0.55, this.n);
     const now = performance.now();
     if (now - this.lastLampPick > 400) {
       this.lastLampPick = now;
