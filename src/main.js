@@ -354,7 +354,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     releaseCar(c); toast('🚛 La grúa', why === 'boom' ? `Ha llevado los restos de tu coche al garaje (${p.name}). Arréglalo en el taller de Otero` : `Tu coche estaba abandonado: está en tu garaje (${p.name})`);
     return true;
   };
-  const negocios = new Negocios([...(plano?.negocios || []), FOTO_SHOP, ARMERIA], { terrain, roads: data.roads.filter(r => r.k !== 'path'), region }); scene.add(negocios.group); jobs.addNegocios(negocios.list); // negocios del plano: letrero y misiones
+  const negocios = new Negocios([...(plano?.negocios || []).filter(n => n.tipo !== 'agro' && n.tipo !== 'cooperativa'), FOTO_SHOP, ARMERIA], { terrain, roads: data.roads.filter(r => r.k !== 'path'), region }); scene.add(negocios.group); jobs.addNegocios(negocios.list); // negocios del plano: letrero y misiones
   const police = new Police({ scene, world, net, cars, scale: data.carScale || 1, isMobile, ui: { wanted: document.getElementById('wanted') }, toast, sound, wallet: missions });
   world.onHit = (w, c) => { if (c === driving) police.report('atropello'); };
   // exceso de velocidad en el casco de cualquier pueblo, no solo Valde
@@ -409,7 +409,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const campos = new Campos({ list: camposList, terrain, scene, isMobile, villages });
   const fumiga = new Fumiga({ scene, campos, ground: (x, z) => terrain.height(x, z), toast, sound, pay: (v) => { missions.money += v; }, villageName });
   const houses = []; for (const b of data.buildings) houses.push(b.p[0]); for (const g of outer?.data.groups || []) for (const b of g.b || []) houses.push(b.p[0]);
-  const granja = new Granja({ scene, world, campos, roads: [...data.roads, ...(outer?.data.roads || [])], houses, villages, villageName, saved: saved?.granja, toast, sound, wallet: missions, center, spawnVehicle, fumiga });
+  const granja = new Granja({ scene, world, campos, roads: [...data.roads, ...(outer?.data.roads || [])], houses, villages, villageName, saved: saved?.granja, toast, sound, wallet: missions, center, spawnVehicle, fumiga, plano });
   const showDroneB = () => { if (granja.state.aperos.dron) document.getElementById('droneb')?.style.removeProperty('display'); }; showDroneB();
   granja.onChange = () => save(); granja.onBuy = () => { save(); showDroneB(); };
   missions.line = () => fumiga.line() || granja.line() || fly.line() || album.line();
