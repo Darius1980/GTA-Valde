@@ -2,6 +2,22 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.77', fecha: '27/11/2026', cambios: [
+    '🚁 En los aeródromos (como el de Rionegro del Puente) ya no crece cereal ni hierba sobre la pista, la explanada, la H del helicóptero ni junto al hangar: los campos que pisaba el aeródromo se siembran solo por fuera',
+  ] },
+  { v: '1.76', fecha: '27/11/2026', cambios: [
+    '🐗 La pieza abatida se queda en el suelo hasta que la recojas (un cuarto de hora), y el resto de la piara huye corriendo en vez de desaparecer',
+    '🦌 Los animales que se retiran al acabar su hora ya no se esfuman a la vista: se van cuando están lejos',
+  ] },
+  { v: '1.75', fecha: '27/11/2026', cambios: [
+    '🎣 Pescar con mando: gira el stick izquierdo como un carrete. A derechas recoges sedal (más rápido cuanto más rápido gires) y a izquierdas lo sueltas cuando el pez tira fuerte. Para clavar el pez vale A, RT o un giro rápido del stick. Mantener RT sigue sirviendo para recoger',
+    '🎯 Visor de la escopeta con aumentos 2x, 4x y 8x: en el mando, RB abre el visor y va cambiando de aumento (con LT pulsado también cambia); en el ordenador, la rueda del ratón; en el móvil, cada toque en 🔍. El aumento se ve bajo el visor y la mira se mueve más despacio cuanto más aumento',
+    '🕹 Los avisos de pesca y caza explican los botones del mando cuando juegas con mando',
+  ] },
+  { v: '1.74', fecha: '27/11/2026', cambios: [
+    '🔧 Repara el coche en tu propio garaje: al pararlo en la plaza verde, si está dañado te dice cuánto cuesta repararlo y te pregunta si quieres. Si dices que sí, se guarda como nuevo; si no, se guarda tal cual',
+    '🔧 Si tienes un coche dañado dentro del garaje (por ejemplo, uno que te ha traído la grúa), al llegar a pie a la puerta también te ofrece repararlo. Cuesta lo mismo que en el taller de Otero',
+  ] },
   { v: '1.73', fecha: '27/11/2026', cambios: [
     '🗺️ Agro Valde y la Cooperativa se pueden colocar desde el plano: un Negocio de tipo «Agro Valde» o «Cooperativa» mueve la nave a ese sitio, con la puerta hacia el camino más cercano',
   ] },

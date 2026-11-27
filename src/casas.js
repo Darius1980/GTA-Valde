@@ -116,7 +116,7 @@ export class Casas {
     }
     this.list = list;
     for (const p of list) this.#marks(p);
-    this.hint = ''; this.offer = null;
+    this.hint = ''; this.offer = null; this.offers = [];
   }
   own(p) { return this.state.own.includes(p.id); }
   carsIn(p) { return this.state.cars[p.id] || (this.state.cars[p.id] = []); }
@@ -172,8 +172,10 @@ export class Casas {
     }
     return false;
   }
+  // (1.73, Darío) reparar en tu propio garaje, al mismo precio que en el taller de Otero
+  fixCost(health) { return Math.max(0, Math.round(Math.round(100 - health) * 3.5)); }
   update(dt, driving, player) {
-    this.hint = ''; this.offer = null;
+    this.hint = ''; this.offer = null; this.offers = [];
     const P = driving ? driving.pos : player.pos, t = performance.now() / 1000;
     for (const p of this.list) {
       if (p.beam) p.beam.userData.col.material.opacity = 0.2 + 0.08 * Math.sin(t * 3);
@@ -182,13 +184,26 @@ export class Casas {
         if (!this.own(p) && Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6) this.hint = `🏠 Comprar ${tipoOf(p.tipo)[1]} por ${p.price} € (E / 🚪)`;
         else if (this.own(p) && (Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6 || Math.hypot(P.x - p.spot[0], P.z - p.spot[1]) < 3)) {
           const n = this.carsIn(p).length; this.hint = n ? `🏠 Sacar un coche del garaje (${n} dentro) (E / 🚪)` : '🏠 Tu garaje está vacío: trae un coche a la plaza verde';
+          // un coche dañado dentro (lo ha traído la grúa o lo guardaste sin reparar): se puede arreglar aquí mismo
+          const i = this.carsIn(p).findIndex(v => v.health < 100), v = this.carsIn(p)[i];
+          if (v) {
+            const fix = this.fixCost(v.health), m = this.wallet.money, dmg = Math.round(100 - v.health);
+            this.offers.push({ id: `casafix:${p.id}:${i}`, text: m >= fix ? `🔧 Tienes un coche dañado en el garaje (daños ${dmg} %). Repararlo te cuesta ${fix} €. ¿Deseas repararlo?` : `🔧 Coche dañado en el garaje: repararlo cuesta ${fix} € y tienes ${m} €`,
+              go: () => { if (this.wallet.money < fix) { this.sound?.('fail'); return; } this.wallet.money -= fix; v.health = 100; this.save(); this.sound?.('ok'); this.toast('🛠️ Coche reparado', `Como nuevo, en tu garaje: -${fix} €`); } });
+          }
         }
       } else if (this.own(p) && Math.hypot(P.x - p.spot[0], P.z - p.spot[1]) < 4.5 && !driving.police && !driving.racer) {
         if (Math.abs(driving.speed) > 1.5) { this.hint = '🏠 Para en la plaza para guardar el coche'; continue; }
         if (this.carsIn(p).length >= p.cap) { this.hint = '🏠 El garaje está lleno'; continue; }
         // (1.60, Darío) un coche robado solo se puede guardar (y quedártelo) si antes lo has cambiado en el taller de Otero
         if (!driving.owned) { this.hint = '🚫 Este coche es robado: píntalo o tunéalo en el taller de Otero y entonces podrás guardarlo, ya como tuyo'; continue; }
-        this.offer = { id: 'casa:' + p.id, text: '🏠 Guardar el coche en el garaje', go: () => this.onPark?.(driving, p) };
+        const dmg = Math.round(100 - driving.health), fix = this.fixCost(driving.health), m = this.wallet.money, car = driving;
+        if (dmg > 0 && !car.burnt) {
+          // primero pregunta si lo reparas; si dices que no, se ofrece guardarlo tal cual
+          if (m >= fix) this.offers.push({ id: 'casafix:' + p.id, text: `🔧 Coche dañado (daños ${dmg} %). Repararlo te cuesta ${fix} €. ¿Deseas repararlo?`,
+            go: () => { if (this.wallet.money < fix) return; this.wallet.money -= fix; car.repair(); this.sound?.('ok'); this.toast('🛠️ Reparado en tu garaje', `Como nuevo: -${fix} €`); this.onPark?.(car, p); } });
+          this.offers.push({ id: 'casa:' + p.id, text: m >= fix ? '🏠 Guardar el coche sin reparar' : `🏠 Guardar el coche (repararlo cuesta ${fix} € y tienes ${m} €)`, go: () => this.onPark?.(car, p) });
+        } else this.offers.push({ id: 'casa:' + p.id, text: '🏠 Guardar el coche en el garaje', go: () => this.onPark?.(car, p) });
       }
     }
     return this.hint;

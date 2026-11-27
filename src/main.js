@@ -3,7 +3,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
 import { makeTextures } from './textures.js';
 import { Heli, buildHelipad } from './heli.js';
-import { Plane, flattenAirfield, flattenAirfieldOuter, buildAirfield, onAirfield } from './plane.js';
+import { Plane, flattenAirfield, flattenAirfieldOuter, buildAirfield, onAirfield, aeroZone } from './plane.js';
 import { PhotoMode } from './photo.js';
 import { applyRail, fitRailBridges, Rail, TrainSound } from './rail.js';
 import { applyPuentes, levelRoads, Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
@@ -406,7 +406,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // (1.47) campos de cultivo, fumigación con la avioneta y tu granja
   const villages = [{ name: data.title || 'Val de Santa María', c: center }, ...(outer?.places || []).filter(p => ['village', 'town', 'hamlet'].includes(p.kind))];
   const villageName = (x, z) => { let b = villages[0], bd = Infinity; for (const v of villages) { const d = Math.hypot(v.c[0] - x, v.c[1] - z); if (d < bd) { bd = d; b = v; } } return b.name; };
-  const campos = new Campos({ list: camposList, terrain, scene, isMobile, villages });
+  const campos = new Campos({ list: camposList, terrain, scene, isMobile, villages, blocked: (x, z) => airfields.some(f => aeroZone(f, x, z)) }); // (1.77) sin siembra en los aeródromos
   const fumiga = new Fumiga({ scene, campos, ground: (x, z) => terrain.height(x, z), toast, sound, pay: (v) => { missions.money += v; }, villageName });
   const houses = []; for (const b of data.buildings) houses.push(b.p[0]); for (const g of outer?.data.groups || []) for (const b of g.b || []) houses.push(b.p[0]);
   const granja = new Granja({ scene, world, campos, roads: [...data.roads, ...(outer?.data.roads || [])], houses, villages, villageName, saved: saved?.granja, toast, sound, wallet: missions, center, spawnVehicle, fumiga, plano });
@@ -543,6 +543,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     const look = input.consumeLook();
     if (input.wasPressed('KeyC', 'pad:up') || photo.wantToggle) { photo.wantToggle = false; photo.toggle(player, camState, driving || flying ? 'Bájate del vehículo para sacar la cámara' : null); }
     if (photo.active) { photo.handle(input, dt); look.dx /= photo.zoom; look.dy /= photo.zoom; }
+    else if (caza.mode === 'hunt' && caza._z) { const k = caza.mag * 0.7; look.dx /= k; look.dy /= k; } // (1.75) con el visor a 4x u 8x la mira se mueve más despacio
     if (input.wasPressed('KeyB')) droneToggle();
     videoRec.show(drone.active); if (drone.active && input.wasPressed('KeyG')) videoRec.toggle();
     const fpFoot = (fp || photo.view || drone.active) && !driving && !flying;
@@ -560,7 +561,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // tareas: al llegar a un círculo se ofrece y hay que aceptarla (E / Intro / botón Sí) o rechazarla (N / Esc / No)
     const tripLock = trip.update(dt);
     photo.droneMode = drone.active;
-    const pressE = !tripLock && input.wasPressed('KeyE', 'KeyF', 'Enter', 'btn:action');
+    const pressE = !tripLock && input.wasPressed('KeyE', 'KeyF', 'Enter') || (!tripLock && !caza.lock && input.wasPressed('btn:action')); // (1.75) con un pez picado, A sirve para clavarlo
     if (curOffer && (offerUI.accept || pressE && !offerUI.declined)) { const o = curOffer; offerUI.declined = true; o.go(); }
     else if (curOffer && (offerUI.reject || input.wasPressed('KeyN', 'Escape'))) offerUI.declined = true;
     else if (pressE) {
@@ -869,7 +870,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (flying) engine.update(false, 0, 0, 1);
     else engine.update(!!driving, driving ? driving.speed : 0, driving ? input.axes().y : 0, driving ? driving.gear : 1);
     // (1.47) varias ofertas a la vez (fumigar o prueba de vuelo): la que rechazas deja paso a la siguiente
-    const offers = [race.offer, jobs.offer, fumiga.offer, fly.offer, missions.offer, shops.offer, casas.offer, taller.offer, ...granja.offers, granja.offer].filter(Boolean);
+    const offers = [race.offer, jobs.offer, fumiga.offer, fly.offer, missions.offer, shops.offer, ...casas.offers, taller.offer, ...granja.offers, granja.offer].filter(Boolean);
     for (const id of offerUI.no) if (!offers.some(o => o.id === id)) offerUI.no.delete(id);
     if (offerUI.declined && offerUI.id) offerUI.no.add(offerUI.id);
     const offer = offers.find(o => !offerUI.no.has(o.id)) || null;

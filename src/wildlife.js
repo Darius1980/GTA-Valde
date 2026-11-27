@@ -115,6 +115,12 @@ export class Wildlife {
     }
   }
   spawnNear(focus, kind) { this.#spawn(focus, 12, kind); } // pruebas
+  // (1.76) pieza abatida: sale de su grupo y queda quieta en el suelo hasta que la recojas (el resto huye sin ella)
+  carcass(a, t = 900) {
+    const g = this.groups.find(g => g.a.includes(a)); if (!g) return;
+    g.a.splice(g.a.indexOf(a), 1); a.dead = t; a.speed = 0;
+    this.groups.push({ kind: a.kind, c: a.pos.clone(), a: [a], flee: 0, h: 0, carcass: true });
+  }
   #drop(g) { for (const a of g.a) { this.scene.remove(a.mesh); a.mesh.traverse(o => o.geometry?.dispose()); } this.groups.splice(this.groups.indexOf(g), 1); }
 
   update(dt, focus, hour, cars, night) {
@@ -122,8 +128,8 @@ export class Wildlife {
     this.t -= dt;
     if (this.t <= 0) {
       this.t = 2.5;
-      for (const g of [...this.groups]) if (Math.hypot(g.c.x - focus.x, g.c.z - focus.z) > 650 || (!inHours(SPECIES[g.kind], hour) && Math.hypot(g.c.x - focus.x, g.c.z - focus.z) > 200)) this.#drop(g);
-      if (this.groups.length < this.max + (this.hidden ? 2 : 0)) this.#spawn(focus, hour);
+      for (const g of [...this.groups]) if (Math.hypot(g.c.x - focus.x, g.c.z - focus.z) > 650 || (!g.carcass && g.flee <= 0 && !inHours(SPECIES[g.kind], hour) && Math.hypot(g.c.x - focus.x, g.c.z - focus.z) > 480)) this.#drop(g); // (1.76) fuera de su hora se van cuando ya no se ven (antes a 200 m: desaparecían a la vista)
+      if (this.groups.filter(g => !g.carcass).length < this.max + (this.hidden ? 2 : 0)) this.#spawn(focus, hour);
     }
     // aullidos de verdad: de los lobos que hay cerca
     this.howl -= dt;
@@ -146,6 +152,7 @@ export class Wildlife {
         g.c.x += Math.sin(g.h) * dt * 1.5; g.c.z += Math.cos(g.h) * dt * 1.5; // la térmica se desplaza
         continue;
       }
+      if (g.carcass) { for (const a of g.a) { a.dead -= dt; a.mesh.visible = show; if (a.dead <= 0) { this.scene.remove(a.mesh); a.gone = true; } } if (g.a.some(a => a.gone)) g.a = g.a.filter(a => !a.gone); continue; }
       // ¿algo los asusta? el jugador (a pie o en coche) o un coche rápido
       let scare = null;
       for (const a of g.a) {

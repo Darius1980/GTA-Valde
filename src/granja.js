@@ -85,7 +85,7 @@ export class Granja {
     const R = roads.filter(r => r.k !== 'path' && r.k !== 'footway');
     const byV = new Map();
     for (const f of campos.list) {
-      if (f.a < 2500 || f.a > 30000 || f.crop === 'patata') continue;
+      if (f.a < 2500 || f.a > 30000 || f.crop === 'patata' || f.noFarm) continue;
       let vi = -1, vd = 1700; for (let k = 0; k < villages.length; k++) { const d = Math.hypot(villages[k].c[0] - f.c[0], villages[k].c[1] - f.c[1]); if (d < vd) { vd = d; vi = k; } }
       if (vi < 0 || vd < 200) continue; (byV.get(vi) || byV.set(vi, []).get(vi)).push(f);
     }
