@@ -127,7 +127,7 @@ export class Casas {
       const r = this.remote[p.id], mine = this.own(p);
       if (mine && !r) this.onClaim?.(p); // la compré antes de que hubiera mundo compartido: la reclamo
       else if (mine && r.o !== me) this.#lose(p, r.n);
-      else if (!mine && r && r.o === me) { this.state.own.push(p.id); this.save(); } // comprada desde otro dispositivo
+      else if (!mine && r && r.o === me) { if (p.buyAsked) this.#bought(p); else { this.state.own.push(p.id); this.save(); } } // la compra llegó tarde (se cobra ahora) o es de otro dispositivo
       const look = this.own(p) ? 'mia' : this.ownerOf(p) || '';
       if (p.look !== look) { p.look = look; this.#marks(p); }
     }
@@ -193,10 +193,11 @@ export class Casas {
         if (p.buying) return true;
         // (1.79) con mundo compartido, primero pregunta al servidor: si otro la ha comprado antes, ya no se vende
         if (this.buyRemote) {
-          p.buying = true; this.toast(`🏠 ${p.name}`, 'Comprando…');
+          p.buying = p.buyAsked = true; this.toast(`🏠 ${p.name}`, 'Comprando…');
           this.buyRemote(p).then(r => {
             p.buying = false;
-            if (r.taken) { this.remote = { ...this.remote, [p.id]: { o: '', n: r.taken } }; p.look = r.taken; this.#marks(p); this.toast(`🔒 ${p.name}`, `Se te ha adelantado ${r.taken}: ya es suy${tipoOf(p.tipo)[2]}`); this.sound?.('fail'); }
+            if (this.own(p)) return; // ya ha llegado por el estado del mundo
+            if (r.taken) { p.buyAsked = false; this.remote = { ...this.remote, [p.id]: { o: '', n: r.taken } }; p.look = r.taken; this.#marks(p); this.toast(`🔒 ${p.name}`, `Se te ha adelantado ${r.taken}: ya es suy${tipoOf(p.tipo)[2]}`); this.sound?.('fail'); }
             else if (!r.ok) { this.toast(`🏠 ${p.name}`, 'No hay conexión con el servidor: prueba otra vez en un momento'); this.sound?.('fail'); }
             else if (this.wallet.money < p.price) this.toast(`🏠 ${p.name}`, `Cuesta ${p.price} € y tienes ${this.wallet.money} €`);
             else this.#bought(p);
@@ -217,6 +218,7 @@ export class Casas {
     return false;
   }
   #bought(p) {
+    p.buyAsked = false; if (this.own(p)) return;
     this.wallet.money -= p.price; this.state.own.push(p.id); p.look = 'mia'; this.save(); this.#marks(p); this.sound?.('ok');
     this.toast(`🔑 ¡${tipoOf(p.tipo)[0]} comprad${tipoOf(p.tipo)[2]}!`, `-${p.price} € · Trae un coche a la plaza verde de delante para guardarlo (cabe${p.cap > 1 ? 'n ' + p.cap : ' 1'}). Si uno tuyo explota, la grúa lo trae aquí`);
   }

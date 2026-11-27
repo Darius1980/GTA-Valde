@@ -88,7 +88,7 @@ foreach (array_slice((array)($in['ops'] ?? []), 0, MAX_OPS) as $op) {
   $o = (string)($op['op'] ?? '');
   if ($o === 'buy') {
     $pid = (string)($op['pid'] ?? '');
-    if (!preg_match('/^[a-z0-9]{2,40}$/', $pid)) { $res[] = ['error' => 'pid']; continue; }
+    if (!preg_match('/^[A-Za-z0-9_-]{2,48}$/', $pid)) { $res[] = ['error' => 'pid']; continue; }
     $cur = $W['p'][$pid] ?? null;
     if ($cur && $cur['o'] !== $id) { $res[] = ['taken' => $cur['n'] ?: 'otro jugador']; continue; }
     if (!$cur) { $W['p'][$pid] = ['o' => $id, 'n' => $name ?: 'Anónimo', 't' => $now]; $changed = true; }

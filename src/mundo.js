@@ -21,7 +21,7 @@ export class Mundo {
     if (!this.on) return Promise.resolve({ off: 1 });
     return new Promise(res => {
       const w = { op, res, done: false }; this.waits.push(w); this.q.push(op); this.t = 0;
-      setTimeout(() => { if (!w.done) { w.done = true; res({ error: 'sin conexión' }); } }, ms);
+      setTimeout(() => { if (!w.done) { w.done = true; this.q = this.q.filter(o => o !== op); res({ error: 'sin conexión' }); } }, ms); // si no ha salido, ya no sale
     });
   }
   update(dt, holding) {
@@ -37,7 +37,8 @@ export class Mundo {
     const ops = this.q.splice(0, 12), waits = this.waits.filter(w => ops.includes(w.op));
     const c = this.ranking.cred;
     try {
-      const r = await fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id, key: c.key, name: this.ranking.name, ver: this.ver, ops }) });
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 10000);
+      const r = await fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id, key: c.key, name: this.ranking.name, ver: this.ver, ops }), signal: ctl.signal }).finally(() => clearTimeout(to));
       if (!r.ok) throw new Error(r.status);
       const j = await r.json(); this.fails = 0;
       ops.forEach((op, i) => { const w = waits.find(w => w.op === op); if (w && !w.done) { w.done = true; w.res(j.res?.[i] || {}); } });
