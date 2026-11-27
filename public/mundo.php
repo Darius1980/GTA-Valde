@@ -66,6 +66,27 @@ if (!isset($W['a'][$id]) || !hash_equals((string)$W['a'][$id], $hash)) {
   if (count($W['a']) > 3000) $W['a'] = array_slice($W['a'], -2000, null, true);
 }
 $now = time();
+// (1.84) la primera vez, las casas, garajes, locales y negocios que ya tenían comprados los jugadores con cuenta (su
+// partida está en partidas/<id>.php) pasan a ser suyos para todos, aunque todavía no hayan entrado con esta versión.
+// Si dos tenían la misma, se la queda el que guardó su partida antes. Los demás la reclaman al entrar.
+if (empty($W['seed'])) {
+  $r = file_exists(RANK) ? (string)file_get_contents(RANK) : ''; if (strncmp($r, GUARD, strlen(GUARD)) === 0) $r = substr($r, strlen(GUARD));
+  $all = json_decode($r, true); if (!is_array($all)) $all = [];
+  $saves = [];
+  foreach (glob(__DIR__ . '/partidas/*.php') ?: [] as $file) {
+    $pid = basename($file, '.php'); if (!preg_match('/^[a-z0-9]{12,40}$/', $pid)) continue;
+    $d = json_decode(substr((string)file_get_contents($file), strlen(GUARD)), true); if (!is_array($d)) continue;
+    $sv = json_decode((string)($d['d']['valde.save.v1'] ?? ''), true); if (!is_array($sv)) continue;
+    $own = array_merge((array)($sv['casas']['own'] ?? []), (array)($sv['locales']['own'] ?? []));
+    if ($own) $saves[] = [(int)($d['t'] ?? 0), $pid, $own];
+  }
+  usort($saves, fn($a, $b) => $a[0] <=> $b[0]);
+  foreach ($saves as [$t, $pid, $own]) foreach ($own as $prop) {
+    $prop = (string)$prop; if (!preg_match('/^[A-Za-z0-9_-]{2,48}$/', $prop) || isset($W['p'][$prop])) continue;
+    $W['p'][$prop] = ['o' => $pid, 'n' => (string)($all[$pid]['name'] ?? 'Jugador'), 't' => $now];
+  }
+  $W['seed'] = 1; $W['ver']++; $dirty = true;
+}
 $num = fn($v, $lim) => round(max(-$lim, min($lim, (float)$v)), 2);
 function clean_car($c, $num) {
   $k = (string)($c['k'] ?? 'sedan'); if (!in_array($k, KINDS, true)) $k = 'sedan';
