@@ -2,6 +2,13 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.54', fecha: '27/11/2026', cambios: [
+    '🚤 Lanchas en los embalses: hay cuatro, amarradas en un embarcadero de madera (dos en Agavanzal y dos en Valparaíso), marcadas en azul en el mapa',
+    '🚤 Se suben con E o 🚪 y navegan solo por el agua; para bajarte, para y arrímate a la orilla o al embarcadero. Si la dejas por ahí, al rato vuelve sola a su sitio',
+  ] },
+  { v: '1.53', fecha: '27/11/2026', cambios: [
+    '🎮 Mapa de pausa con mando: el stick mueve el mapa, el gatillo derecho acerca y el izquierdo aleja; sale una mirilla en el centro y con A marcas ahí tu destino (R3 vuelve a donde estás)',
+  ] },
   { v: '1.52', fecha: '27/11/2026', cambios: [
     '🌉 Al pasar con el coche por debajo de un puente, la cámara se queda abajo contigo en vez de subirse a la carretera de arriba',
   ] },
