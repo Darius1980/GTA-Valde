@@ -280,13 +280,18 @@ export class Caza {
     if (am.rev) am.burst(t + 0.05, 1.4, 0.35, 500, 'lowpass', am.rev); // eco en el monte
   }
   // E junto a una pieza abatida
+  // (1.78) animal atropellado: queda en la cuneta y se puede recoger y vender como la caza (sin licencia ni temporada)
+  roadkill(a) {
+    if (!PRODUCTOS[a.kind] || PRODUCTOS[a.kind].cat !== 'caza') return;
+    this.wildlife.carcass(a); a.shot = { legal: true, kg: weight(a.kind), roadkill: true };
+  }
   tryPick() {
     const a = this.pickT; if (!a) return false;
     const P = PRODUCTOS[a.kind]; a.dead = 0.01; a.shot.legal = false; this.pickT = null;
     if (!P) { this.toast('🦊 Zorro', 'No lo compra nadie: lo dejas en el monte'); return true; }
     if (this.s.items.length >= MAX) { this.toast('🧺 Despensa llena', `Llevas ${MAX} piezas: véndelas antes`); return true; }
     this.#add(a.kind, a.shot.kg, 'caza');
-    this.toast(`${P.icon} ${P.name} de ${kgTxt(a.shot.kg)} kg`, `A la despensa. La carnicería paga unos ${precio({ k: a.kind, kg: a.shot.kg }, 'carniceria')} €`); this.sound?.('ok');
+    this.toast(`${P.icon} ${P.name} de ${kgTxt(a.shot.kg)} kg`, `${a.shot.roadkill ? 'Lo recoges de la cuneta. ' : ''}A la despensa. La carnicería paga unos ${precio({ k: a.kind, kg: a.shot.kg }, 'carniceria')} €`); this.sound?.('ok');
     return true;
   }
   #add(k, kg, cat) {

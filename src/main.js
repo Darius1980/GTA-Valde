@@ -373,7 +373,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // fauna del monte, álbum de fotos de animales y prueba de vuelo
   const wildlife = new Wildlife({ scene, colliders, ground: (x, z) => terrain.height(x, z), scale: (data.personScale || 1) / 0.88, isMobile, sound: (k, x, z, v) => { if (ambient.ctx) ambient.wild(k, x, z, v); },
     ok: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 9300 && !region?.villageAt(x, z, 380) && !(terrain.rl && terrain.roadAt(x, z)) && !colliders.nearest(x, z, 14) && outer?.waterAt(x, z) == null });
-  wildlife.onRunOver = (k, c, hit) => { if (c === driving && hit > 4) toast('💥 Atropello', `Has atropellado un ${SPECIES_NAME[k] || 'animal'}${hit > 12 ? ': el coche se ha llevado un buen golpe' : ''}`); };
+  wildlife.onRunOver = (k, c, hit, a) => { caza.roadkill(a); if (c === driving && hit > 4) toast('💥 Atropello', `Has atropellado un ${SPECIES_NAME[k] || 'animal'}${hit > 12 ? ': el coche se ha llevado un buen golpe' : ''}${['jabali', 'corzo', 'conejo'].includes(k) ? '. Bájate a recogerlo: la carne se vende' : ''}`); };
   const album = new Album({ toast, sound, colliders, pay: (v) => { missions.money += v; } });
   const fotoShop = new FotoShop({ album, toast, sound, money: { get: () => missions.money, add: (v) => { missions.money += v; } } });
   const drone = new Drone({ scene, terrain, colliders, toast, sound });

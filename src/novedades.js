@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.78', fecha: '27/11/2026', cambios: [
+    '🚗 Si atropellas un jabalí, un corzo o un conejo, se queda en la cuneta: bájate, recógelo con E (o ✋) y véndelo como carne en la carnicería o los restaurantes, igual que la caza',
+  ] },
   { v: '1.77', fecha: '27/11/2026', cambios: [
     '🚁 En los aeródromos (como el de Rionegro del Puente) ya no crece cereal ni hierba sobre la pista, la explanada, la H del helicóptero ni junto al hangar: los campos que pisaba el aeródromo se siembran solo por fuera',
   ] },
