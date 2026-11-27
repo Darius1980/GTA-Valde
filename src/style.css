@@ -229,6 +229,12 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 #newsbox p { margin: 0; font-size: 14px; line-height: 1.4; }
 #newsbox i { font-style: normal; font-weight: 700; color: #f5c542; }
 #newsbox .up { background: #1f5130; border-radius: 8px; padding: 8px 10px; }
+#updbar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 19; width: min(520px, calc(100% - 32px)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #0a0e14eb; color: #eee; border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 18px #0008; font: 14px system-ui, sans-serif; }
+#updbar span { flex: 1 1 220px; line-height: 1.35; }
+#updbar i { font-style: normal; font-weight: 700; color: #f5c542; }
+#updbar div { display: flex; gap: 8px; }
+#updbar button { padding: 8px 12px; border: 0; border-radius: 9px; background: #2b3038; color: #fff; font: 700 14px system-ui, sans-serif; cursor: pointer; }
+#updbar button.pri { background: #44d46a; color: #08210f; }
 #newsbox .ok { color: #8fd19e; font-size: 13px; }
 #newsbox .nl { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; min-height: 0; flex: 1 1 auto; font-size: 13px; line-height: 1.4; }
 #newsbox h4 { margin: 8px 0 4px; font-size: 13px; color: #9fb3c8; }

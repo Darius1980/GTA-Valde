@@ -10,7 +10,7 @@ import { Animals } from './animals.js';
 import { Player } from './player.js';
 import { Car } from './car.js';
 import { Minimap, EngineSound, BigMap, MapTiles } from './hud.js';
-import { showNews, refresh, VERSION, remoteVersion, isNewer, IN_APP } from './novedades.js';
+import { showNews, watchUpdates, refresh, VERSION, remoteVersion, isNewer, IN_APP } from './novedades.js';
 import { DayNight } from './daynight.js';
 import { RoadNet, Driver, Walker } from './traffic.js';
 import { Missions, deliveryPoints, MARK_LAYER, beam } from './missions.js';
@@ -490,7 +490,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // el último pueblo elegido queda a la vista
     menu.querySelector('.last')?.scrollIntoView({ block: 'center', inline: 'nearest' });
   } else loading.classList.add('done');
-  ranking.ask().then(() => showNews()); // nombre para el ranking, la primera vez; luego, las novedades
+  ranking.ask().then(() => showNews()); watchUpdates(); // nombre para el ranking, la primera vez; luego, las novedades
   if (outer && Math.max(Math.abs(player.pos.x), Math.abs(player.pos.z)) > 1500) outer.prime(player.pos, dayNight.far);
   if (data.style === 'urban') { scene.fog.color.set(0xc4ccd4); su.turbidity.value = 7; sun.intensity = 2.2; }
   document.getElementById('help').classList.add('show');
