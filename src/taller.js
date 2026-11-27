@@ -65,7 +65,7 @@ export class Taller {
     // el suelo del taller, plano
     world.terrain.addDeck?.(...W(0, -5), ...W(0, 5), this.floorY, this.floorY, 6);
   }
-  get flags() { return this.spot ? [[this.spot[0], this.spot[1], 'taller']] : []; }
+  get flags() { return this.spot ? [[this.spot[0], this.spot[1], 'taller', '🔧 Taller de Otero: reparar, potencia, pintura y marcas']] : []; }
   update(dt, driving) {
     this.offer = null; this.hint = '';
     if (!this.spot || !driving) return '';

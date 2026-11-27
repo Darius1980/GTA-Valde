@@ -154,7 +154,7 @@ export class Race {
       this.circuits.push({ name: `${a.short || a.name} → ${b.short || b.name}`, to: b.name, path, marker, trial, pace: 1.45, prize: +(1 + path.length / 3000).toFixed(2), sp: 70, long: true });
     }
   }
-  get starts() { const P = this.lastPos; return this.state === 'idle' && this.cool <= 0 ? this.circuits.filter(c => !P || Math.hypot(c.marker.position.x - P.x, c.marker.position.z - P.z) < 2500).map(c => [c.marker.position.x, c.marker.position.z]) : []; }
+  get starts() { const P = this.lastPos; return this.state === 'idle' && this.cool <= 0 ? this.circuits.filter(c => !P || Math.hypot(c.marker.position.x - P.x, c.marker.position.z - P.z) < 2500).map(c => [c.marker.position.x, c.marker.position.z, 'race', '🏁 Carrera: ' + c.name]) : []; }
   rec(name) { const r = this.records[name]; return r ? `${r.toFixed(1)} s` : 'sin récord'; }
   get active() { return this.state !== 'idle'; }
   get target() { return this.state === 'running' ? [this.cp.position.x, this.cp.position.z] : null; }

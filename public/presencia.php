@@ -23,7 +23,7 @@ if (strlen($id) < 12 || strlen($id) > 40 || strlen($key) < 16 || strlen($key) > 
 $name = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)($in['name'] ?? ''))), 0, 20);
 $f = fn($v, $lim) => round(max(-$lim, min($lim, (float)$v)), 2);
 $q = array_map(fn($v) => round(max(-1, min(1, (float)$v)), 3), array_slice(array_pad((array)($in['q'] ?? []), 4, 0), 0, 4));
-$modes = ['pie', 'coche', 'avion'];
+$modes = ['pie', 'coche', 'avion', 'heli'];
 $row = [
   'name' => $name !== '' ? $name : 'Anónimo',
   'x' => $f($in['x'] ?? 0, 20000), 'y' => $f($in['y'] ?? 0, 5000), 'z' => $f($in['z'] ?? 0, 20000),

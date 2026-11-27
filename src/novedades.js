@@ -2,7 +2,7 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
-  { v: '1.57', fecha: '27/11/2026', cambios: [
+  { v: '1.66', fecha: '27/11/2026', cambios: [
     '🗓️ El tiempo sigue la estación del año de verdad: nieve solo en invierno, nieblas de otoño e invierno por la mañana y tormentas de verano por la tarde',
     '🌡️ Junto al icono del tiempo sale la temperatura; tócalo para ver el viento y qué tiempo viene después',
     '⛈️ Tormentas nuevas: rayos que iluminan el cielo, truenos que llegan con retraso según lo lejos que caen, viento fuerte y lluvia inclinada',
@@ -10,6 +10,41 @@ export const NOVEDADES = [
     '💧 Con la calzada encharcada, a más de 90 km/h el coche puede flotar sobre el agua (aquaplaning); las ruedas levantan agua al pasar',
     '🌈 Arco iris al escampar si sale el sol, y bancos de niebla sobre los embalses al amanecer en los días fríos y sin viento',
     '🌬️ Los molinos eólicos giran según el viento: parados con calma y a tope cuando sopla',
+  ] },
+  { v: '1.65', fecha: '27/11/2026', cambios: [
+    '🚁 Helicópteros: en cada aeródromo, junto a la avioneta, hay un helicóptero aparcado sobre una H. Súbete con 🚪 o E',
+    '🚁 Al subir arranca el rotor: espera a que coja vueltas y mantén ▲ (Shift o gatillo derecho) para subir y ▼ (Espacio o gatillo izquierdo) para bajar; si no tocas nada se queda en el aire',
+    '🕹️ El joystick (W/S o el stick) lo inclina para avanzar o frenar, y a los lados gira. Para aterrizar, frena y baja despacio',
+  ] },
+  { v: '1.64', fecha: '27/11/2026', cambios: [
+    '🎯 Caza: en la Armería El Tera, junto a la plaza de Valde, se compran la escopeta con visor, los cartuchos y la licencia. Con la tecla H o 🎯 sales a cazar jabalíes, corzos y conejos en el monte, lejos de los pueblos',
+    '📅 Cada animal en su temporada (según la fecha de verdad): el jabalí todo el año, el conejo de octubre a enero, el corzo en primavera y verano. El lobo está protegido: si lo matas, o cazas fuera de temporada o de noche, el guarda te multa',
+    '🎣 Pesca: con caña y licencia, en la orilla de los embalses y del río, o parado en la lancha. Tecla T o 🎣; cuando se hunde el corcho, engancha y recoge sin tensar demasiado el sedal o se rompe. Carpas, barbos, black bass, lucios, tencas y truchas',
+    '💶 Lo que cazas y pescas va a tu despensa y se vende: la caza en la carnicería y los restaurantes, el pescado en los restaurantes y las tiendas. En el menú de pausa, «Caza y pesca» muestra la despensa, las licencias y las temporadas',
+  ] },
+  { v: '1.63', fecha: '27/11/2026', cambios: [
+    '🚓 Controles de velocidad como los de verdad: un coche de la Guardia Civil mide en el arcén con el radar y otra patrulla espera 500-900 m más adelante. Si te cazan, esa patrulla sale detrás de ti cuando pasas por su lado',
+  ] },
+  { v: '1.62', fecha: '27/11/2026', cambios: [
+    '🏷️ Val de Santa María se llama ahora «Valde» en su forma corta, todo junto: «Casa en Valde», «Garaje en Valde», los repartos y el taxi («Bar … (Valde)»)',
+  ] },
+  { v: '1.61', fecha: '27/11/2026', cambios: [
+    '📦 En los repartos y en el taxi, cuando el encargo sale de un negocio o va a uno, se dice en qué pueblo está, entre paréntesis: «Bar Olimpia (Otero de Bodas)»',
+  ] },
+  { v: '1.60', fecha: '27/11/2026', cambios: [
+    '🚗 Un coche robado no se puede guardar tal cual en tu garaje: llévalo al taller de Otero, cámbiale la pintura (o la potencia, o ponle marcas) y pasa a ser tuyo; entonces ya lo guardas',
+    '🔑 Todo coche que guardas en tu garaje es tuyo: los comprados en el concesionario y los cambiados en el taller',
+  ] },
+  { v: '1.59', fecha: '27/11/2026', cambios: [
+    '🍺 Nuevos bares con letrero, punto en el mapa, interior y repartos: Bar Olimpia en Otero de Bodas (junto a la Plaza Mayor) y Bar El Portal en Ferreras de Arriba (Calle Arriba)',
+  ] },
+  { v: '1.58', fecha: '27/11/2026', cambios: [
+    '🚨 Los coches aparcados en la calle que no son tuyos tienen alarma: si coges uno, pita y le parpadean las luces durante unos 25 segundos (alguno no tiene alarma)',
+    '🚓 Si mientras suena hay una patrulla de la Guardia Civil cerca, o pasa una por allí, va a por ti. Si te detiene, 150 € de multa por el robo',
+  ] },
+  { v: '1.57', fecha: '27/11/2026', cambios: [
+    '💬 En el mapa de pausa, al pasar el ratón por encima de un punto (o tocarlo con el dedo, o ponerle la mirilla del mando) sale una burbuja que dice qué es y a qué distancia está: tienda, bar, gasolinera, casa en venta y su precio, carrera, trabajo, radar, jugador…',
+    '📍 Si tocas un punto (o pulsas A con la mirilla encima) el destino se marca justo en él',
   ] },
   { v: '1.56', fecha: '27/11/2026', cambios: [
     '🌇 Anochecer y amanecer mucho más suaves: la luz se va (y vuelve) poco a poco, sin quedarse a oscuras de golpe, y el crepúsculo dura el doble',
@@ -51,14 +86,14 @@ export const NOVEDADES = [
     '🔄 «Buscar versión nueva» del menú comprueba primero si hay una: si no la hay, no vuelve a descargar el juego',
   ] },
   { v: '1.46', fecha: '27/11/2026', cambios: [
-    '🏷️ Un garaje más en venta en Val, y las casas en venta que se movieron en el plano ya están en su casa de verdad',
+    '🏷️ Un garaje más en venta en Valde, y las casas en venta que se movieron en el plano ya están en su casa de verdad',
   ] },
   { v: '1.45', fecha: '26/11/2026', cambios: [
     '🏆 En los récords del ranking salen los nombres enteros de las carreras (antes se cortaban, como «Valde → Otero de Bod»)',
     '⏱️ Los récords viejos de las carreras que salían de Rionegro del Puente estaban mezclados y no se sabe de cuál eran: se vuelven a guardar en cuanto alguien corra esa carrera',
   ] },
   { v: '1.44', fecha: '26/11/2026', cambios: [
-    '🏷️ Casas y garajes en venta de Val revisados: algunos precios cambiados y una casa nueva en venta',
+    '🏷️ Casas y garajes en venta de Valde revisados: algunos precios cambiados y una casa nueva en venta',
     '⛪ La iglesia y el Bar La Plaza tienen la entrada donde está de verdad',
   ] },
   { v: '1.43', fecha: '25/11/2026', cambios: [
@@ -86,7 +121,7 @@ export const NOVEDADES = [
     '🎯 En la pausa, «Retos» te enseña cómo vas',
   ] },
   { v: '1.39', fecha: '25/11/2026', cambios: [
-    '🏠 Casas y garajes en venta: 6 casas y 3 garajes en Val y una casa en cada pueblo de alrededor (cartel de «SE VENDE» en la puerta)',
+    '🏠 Casas y garajes en venta: 6 casas y 3 garajes en Valde y una casa en cada pueblo de alrededor (cartel de «SE VENDE» en la puerta)',
     'En tu garaje guardas coches (el que lleves pasa a ser tuyo) y los sacas cuando quieras; si uno tuyo explota o lo dejas tirado, la grúa lo lleva allí',
     '🔧 Taller en Otero de Bodas: reparar, subir la potencia (tres etapas) y pintar el coche',
   ] },
@@ -152,7 +187,7 @@ export const NOVEDADES = [
     '🔒 Cuentas con PIN: ponle un PIN a tu nombre (te lo pide al entrar, o en 🏆 Ranking) y tus puntos y tu partida quedan guardados en el servidor',
     '🔑 En otro móvil u ordenador, o si se borra el navegador, entra con tu nombre y tu PIN y sigues donde lo dejaste',
     'Arreglado: el ranking ya no pierde puntuaciones. Los puntos nunca bajan aunque un dispositivo tenga datos viejos, y el servidor guarda copias',
-    'Arreglado: las franjas de rayas en el suelo junto a la carretera nacional y en el borde del mapa de Val (como cerca de Villanueva de Valrojo)',
+    'Arreglado: las franjas de rayas en el suelo junto a la carretera nacional y en el borde del mapa de Valde (como cerca de Villanueva de Valrojo)',
   ] },
   { v: '1.24', fecha: '22/11/2026', cambios: [
     '🔭 Los teleobjetivos de la tienda de fotos ahora son de 10× y 20× (si ya tenías uno, se cambia por el nuevo)',
@@ -174,7 +209,7 @@ export const NOVEDADES = [
     'Y muchos arreglos: ríos, embalses, radio del coche, animales dentro de las casas…',
   ] },
   { v: '1.20', fecha: '21/11/2026', cambios: [
-    'El bar de Val está ahora en su casa de verdad, y se entra por la calle',
+    'El bar de Valde está ahora en su casa de verdad, y se entra por la calle',
     'Se puede entrar en los bares, restaurantes y tiendas de los otros pueblos: la puerta está junto a su letrero y dentro puedes tomar o comprar algo',
     '📒 En el álbum puedes cambiar la foto de un animal por la última que le has sacado (botón «Usar la última foto»)',
   ] },

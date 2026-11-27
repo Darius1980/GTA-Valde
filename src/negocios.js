@@ -1,8 +1,8 @@
 // Negocios que Darío pone en el plano: letrero en la puerta y destino de misiones (taxi y repartos).
 import * as THREE from 'three';
 
-export const NEG_ICON = { bar: '🍺', tienda: '🛒', panaderia: '🥖', carniceria: '🥩', taller: '🔧', granja: '🐄', farmacia: '💊', restaurante: '🍽️', foto: '📷', otro: '🏪' };
-const COL = { bar: '#7a3b1e', tienda: '#1f5f8b', panaderia: '#a8682a', carniceria: '#8b1f2a', taller: '#3a4a55', granja: '#4a6b2a', farmacia: '#1f7a4a', restaurante: '#6b2a5a', foto: '#2a2a40', otro: '#4a4a4a' };
+export const NEG_ICON = { bar: '🍺', tienda: '🛒', panaderia: '🥖', carniceria: '🥩', taller: '🔧', granja: '🐄', farmacia: '💊', restaurante: '🍽️', foto: '📷', armeria: '🎯', otro: '🏪' };
+const COL = { bar: '#7a3b1e', tienda: '#1f5f8b', panaderia: '#a8682a', carniceria: '#8b1f2a', taller: '#3a4a55', granja: '#4a6b2a', farmacia: '#1f7a4a', restaurante: '#6b2a5a', foto: '#2a2a40', armeria: '#3d4a2a', otro: '#4a4a4a' };
 
 // punto de la calle más cercano a la puerta (para que el coche pueda llegar)
 function frontOf([x, z], roads, region, maxD = 25) {
