@@ -88,5 +88,13 @@ body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-heig
   #mute() { this.outCar = false; this.audio.pause(); this.audio.removeAttribute('src'); this.audio.volume = 0.7; }
   // en el iPhone la página no puede bajar el volumen: allí la radio se apaga al bajarse, como antes
   #canVol() { if (this.volOk == null) { const a = new Audio(); a.volume = 0.5; this.volOk = Math.abs(a.volume - 0.5) < 0.01; } return this.volOk; }
-  setPaused(p) { this.paused = p; if (p) { this.audio.pause(); if (this.outCar) this.#mute(); } else if (this.on && this.driving) this.tune(); }
+  // en pausa dentro del coche la radio sigue sonando, algo más baja (si el juego se va a segundo plano, se calla)
+  setPaused(p, hidden = false) {
+    this.paused = p;
+    if (p) {
+      if (!hidden && this.on && this.driving && !this.outCar && this.audio.src && !this.audio.paused && this.#canVol()) { this.soft = true; this.audio.volume = 0.35; return; }
+      this.soft = false; this.audio.pause(); if (this.outCar) this.#mute();
+    } else if (this.soft) { this.soft = false; this.audio.volume = 0.7; if (this.audio.paused && this.on && this.driving) this.tune(); }
+    else if (this.on && this.driving) this.tune();
+  }
 }

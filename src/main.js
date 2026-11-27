@@ -1030,7 +1030,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   };
   online.onLast = () => { if (paused) drawLast(); };
   const setPause = (p) => {
-    paused = p; pauseEl.classList.toggle('on', p); radio.setPaused(p);
+    paused = p; pauseEl.classList.toggle('on', p); radio.setPaused(p, document.hidden);
     if (p) { drawLast(); online.wantLast = true; online.t = 0; const pn = pauseEl.querySelector('.pname'); if (pn) pn.textContent = ranking.s.name || '—'; }
     if (p && mapState) bigmap.open(mapState);
     if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); lastTs = 0; }
@@ -1148,7 +1148,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const pb = document.getElementById('pausebtn');
   pb.addEventListener('click', () => setPause(!paused));
   pb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setPause(!paused); }, { passive: false });
-  addEventListener('visibilitychange', () => { if (document.hidden && !paused) setPause(true); }); // al cambiar de pestaña o de app
+  addEventListener('visibilitychange', () => { if (document.hidden) { if (!paused) setPause(true); else radio.setPaused(true, true); } }); // al cambiar de pestaña o de app
   // contador de FPS (se activa en el menú de pausa): fotogramas por segundo, el peor salto y lo que tarda el juego en cada uno
   const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; document.body.appendChild(fpsEl);
   const fpsStat = { n: 0, t: 0, worst: 0, js: 0 };
@@ -1196,7 +1196,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
+  window.__game = { radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

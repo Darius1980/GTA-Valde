@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.68', fecha: '27/11/2026', cambios: [
+    '📻 Si pausas el juego yendo en coche con la radio puesta, la música sigue sonando, un poco más baja',
+  ] },
   { v: '1.67', fecha: '27/11/2026', cambios: [
     '🚤 La estela de la lancha ya sale bien: junta desde la popa y abriéndose hacia atrás',
     '🌉 La lancha de Valparaíso pasa por debajo del puente: el puente va más alto sobre el agua, y ese brazo del embalse ya se ve lleno y comunica con el resto',
