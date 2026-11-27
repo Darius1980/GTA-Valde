@@ -58,7 +58,7 @@ function tuftGeo() {
 }
 
 export class Campos {
-  constructor({ list, terrain, scene, isMobile, villages = [] }) {
+  constructor({ list, terrain, scene, isMobile, villages = [], blocked = null }) {
     Object.assign(this, { terrain, scene, isMobile });
     this.list = (list || []).map((f, i) => {
       const p = []; for (let k = 0; k < f.p.length; k += 2) p.push([f.p[k], f.p[k + 1]]);
@@ -67,6 +67,20 @@ export class Campos {
       return { i, id: f.r || 'c' + i, p, a: f.a, crop: CODES[f.c] || 'prado', stage: f.s ?? 1, x0, x1, z0, z1, c: [cx / p.length, cz / p.length], pueblo: f.v ?? -1 };
     });
     this.villages = villages;
+    // (1.73, Darío) nada de siembra en pistas, helipuertos ni explanadas: blocked(x, z) dice si ahí no puede crecer nada.
+    // Un campo que queda casi entero dentro pasa a ser prado (sin matas, sin fumigar ni venderse); si solo lo toca, se
+    // siembra lo de fuera.
+    this.blocked = blocked;
+    if (blocked) for (const f of this.list) {
+      let hit = 0, tot = 0; const nx = 8, nz = 8;
+      for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) {
+        const x = f.x0 + (a + 0.5) / nx * (f.x1 - f.x0), z = f.z0 + (b + 0.5) / nz * (f.z1 - f.z0);
+        if (!inPoly(x, z, f.p)) continue; tot++; if (blocked(x, z)) hit++;
+      }
+      if (!hit && !blocked(f.c[0], f.c[1]) && !f.p.some(([x, z]) => blocked(x, z))) continue;
+      f.aero = true; // lo toca el aeródromo: cada mata se comprueba
+      if (!tot || hit / tot > 0.4) { f.crop = 'prado'; f.noFarm = true; }
+    }
     // índice de trozos de 32 m: qué campos tocan cada uno
     this.grid = new Map();
     for (const f of this.list) for (let i = Math.floor(f.x0 / CHUNK); i <= Math.floor(f.x1 / CHUNK); i++) for (let j = Math.floor(f.z0 / CHUNK); j <= Math.floor(f.z1 / CHUNK); j++) {
@@ -114,6 +128,7 @@ export class Campos {
         const px = x + (patata ? 0 : (r1 - 0.5) * step * 0.9), pz = z + (r2 - 0.5) * step * 0.9; // las patatas, en surcos rectos
         if (px < f.x0 || px > f.x1 || pz < f.z0 || pz > f.z1 || !inPoly(px, pz, f.p)) continue;
         if (L.mask && !L.mask(px, pz)) continue;
+        if (f.aero && this.blocked(px, pz)) continue; // pista, explanada o helipuerto
         if (this.#edge(px, pz, f) < 1.2) continue; // linde: un metro sin sembrar
         const cc = col.clone().lerp(c2, ripe).multiplyScalar(0.82 + r1 * 0.3);
         pts.push(px, pz, tall * (0.8 + r2 * 0.4) * (lod ? 1.1 : 1), r1 * 6.28, cc.r, cc.g, cc.b, lod ? 2 : 1);

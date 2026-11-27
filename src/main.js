@@ -3,7 +3,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
 import { makeTextures } from './textures.js';
 import { Heli, buildHelipad } from './heli.js';
-import { Plane, flattenAirfield, flattenAirfieldOuter, buildAirfield, onAirfield } from './plane.js';
+import { Plane, flattenAirfield, flattenAirfieldOuter, buildAirfield, onAirfield, aeroZone } from './plane.js';
 import { PhotoMode } from './photo.js';
 import { applyRail, fitRailBridges, Rail, TrainSound } from './rail.js';
 import { applyPuentes, levelRoads, Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
@@ -406,7 +406,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // (1.47) campos de cultivo, fumigación con la avioneta y tu granja
   const villages = [{ name: data.title || 'Val de Santa María', c: center }, ...(outer?.places || []).filter(p => ['village', 'town', 'hamlet'].includes(p.kind))];
   const villageName = (x, z) => { let b = villages[0], bd = Infinity; for (const v of villages) { const d = Math.hypot(v.c[0] - x, v.c[1] - z); if (d < bd) { bd = d; b = v; } } return b.name; };
-  const campos = new Campos({ list: camposList, terrain, scene, isMobile, villages });
+  const campos = new Campos({ list: camposList, terrain, scene, isMobile, villages, blocked: (x, z) => airfields.some(f => aeroZone(f, x, z)) }); // (1.73) sin siembra en los aeródromos
   const fumiga = new Fumiga({ scene, campos, ground: (x, z) => terrain.height(x, z), toast, sound, pay: (v) => { missions.money += v; }, villageName });
   const houses = []; for (const b of data.buildings) houses.push(b.p[0]); for (const g of outer?.data.groups || []) for (const b of g.b || []) houses.push(b.p[0]);
   const granja = new Granja({ scene, world, campos, roads: [...data.roads, ...(outer?.data.roads || [])], houses, villages, villageName, saved: saved?.granja, toast, sound, wallet: missions, center, spawnVehicle, fumiga });

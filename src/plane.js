@@ -53,6 +53,13 @@ export function onAirfield(f, x, z, pad = 8) {
   return (u > -pad && u < f.L + pad && Math.abs(v) < f.w / 2 + pad) || (u > 25 && u < 145 && v > 0 && v < f.w / 2 + 36);
 }
 
+// (1.73, Darío) zona del aeródromo donde no puede haber siembra: pista con sus márgenes, explanada, H del helicóptero,
+// hangar y manga de viento
+export function aeroZone(f, x, z, pad = 4) {
+  const dx = x - f.ax, dz = z - f.az, u = dx * f.ux + dz * f.uz, v = dx * f.nx + dz * f.nz, h = f.w / 2;
+  return (u > -12 - pad && u < f.L + 12 + pad && Math.abs(v) < h + 12 + pad) || (u > 20 - pad && u < 150 + pad && v > -h - 18 - pad && v < h + 60 + pad);
+}
+
 // pista, hangar, manga de viento y cartel
 export function buildAirfield(f, terrain, colliders) {
   const g = new THREE.Group();
