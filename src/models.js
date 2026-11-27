@@ -144,46 +144,68 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
   const light = new THREE.MeshStandardMaterial({ color: 0xffffee, emissive: 0xfff2c0, emissiveIntensity: 0.5, roughness: 0.1 });
   const rear = new THREE.MeshStandardMaterial({ color: 0x8a0a0a, emissive: 0x500000, emissiveIntensity: 0.6, roughness: 0.2 });
   const plate = std(0xf2f2f2, 0.5);
-  const suv = kind === 'suv' || kind === 'police' || kind === '4x4', lift = suv ? 0.16 : 0, belt = 1.0 + lift;
+  // (1.50) además: deportivo (bajo, dos puertas, alerón), furgoneta (alta, caja cerrada) y pickup (cabina y caja abierta)
+  const sport = kind === 'sport', van = kind === 'van', pick = kind === 'pickup';
+  const suv = kind === 'suv' || kind === 'police' || kind === '4x4' || pick, lift = suv ? 0.16 : van ? 0.06 : 0, belt = sport ? 0.8 : 1.0 + lift;
   const body = new THREE.Group(); root.add(body);
-  const lower = suv
+  const lower = sport ? [[-2.1, 0.28], [-2.18, 0.62], [-2.02, belt], [1.3, belt + 0.02], [2.02, belt - 0.16], [2.22, belt - 0.4], [2.14, 0.3], [1.9, 0.26]]
+    : van ? [[-2.28, 0.36], [-2.3, belt], [1.45, belt], [2.12, belt - 0.2], [2.24, belt - 0.5], [2.18, 0.38], [1.95, 0.34]]
+    : suv
     ? [[-2.05, 0.38], [-2.1, 0.7], [-2.08, belt], [1.25, belt], [1.95, belt - 0.1], [2.12, belt - 0.32], [2.1, 0.42], [1.9, 0.36]]
     : [[-2.08, 0.32], [-2.14, 0.72], [-1.98, belt - 0.02], [1.2, belt], [1.98, belt - 0.15], [2.14, belt - 0.42], [2.08, 0.34], [1.9, 0.3]];
-  body.add(extrudeProfile(lower.map(([z, y]) => [z, y + (y < 0.5 ? lift * 0.5 : 0)]), 1.78, paint, 0.09));
-  const top = belt + (suv ? 0.62 : 0.46);
-  const cabin = suv
+  body.add(extrudeProfile(lower.map(([z, y]) => [z, y + (y < 0.5 ? lift * 0.5 : 0)]), van ? 1.84 : 1.78, paint, 0.09));
+  const top = belt + (van ? 1.0 : suv ? 0.62 : sport ? 0.4 : 0.46);
+  const cabin = sport ? [[-1.75, belt - 0.02], [-0.85, top - 0.02], [0.15, top], [1.25, belt - 0.02]]
+    : van ? [[0.7, belt - 0.02], [0.7, top - 0.04], [0.95, top - 0.04], [1.5, belt - 0.02]]
+    : pick ? [[-0.55, belt - 0.02], [-0.55, top - 0.04], [0.55, top], [1.25, belt - 0.02]]
+    : suv
     ? [[-2.0, belt - 0.02], [-1.98, top - 0.04], [0.55, top], [1.25, belt - 0.02]]
     : [[-1.92, belt - 0.02], [-1.5, top - 0.03], [0.35, top], [1.2, belt - 0.02]];
-  body.add(extrudeProfile(cabin, 1.6, glass, 0.07));
+  body.add(extrudeProfile(cabin, van ? 1.7 : 1.6, glass, 0.07));
   // techo y pilares en el color de la carrocería
-  const roofP = suv ? [[-1.98, top - 0.06], [-1.96, top + 0.03], [0.5, top + 0.05], [0.58, top - 0.02]] : [[-1.5, top - 0.06], [-1.46, top + 0.03], [0.3, top + 0.04], [0.4, top - 0.02]];
-  body.add(extrudeProfile(roofP, 1.56, paint, 0.04));
+  const roofP = sport ? [[-0.85, top - 0.05], [-0.82, top + 0.02], [0.12, top + 0.03], [0.22, top - 0.02]]
+    : van ? [[-2.28, belt - 0.02], [-2.28, top + 0.04], [0.75, top + 0.04], [0.75, belt - 0.02]]
+    : pick ? [[-0.55, top - 0.06], [-0.55, top + 0.03], [0.5, top + 0.05], [0.58, top - 0.02]]
+    : suv ? [[-1.98, top - 0.06], [-1.96, top + 0.03], [0.5, top + 0.05], [0.58, top - 0.02]] : [[-1.5, top - 0.06], [-1.46, top + 0.03], [0.3, top + 0.04], [0.4, top - 0.02]];
+  body.add(extrudeProfile(roofP, van ? 1.84 : 1.56, paint, 0.04));
+  if (van) for (const s of [-1, 1]) { const w = box(0.02, 0.42, 0.55, glass, 0.93 * s, belt + 0.42, 0.42, 0); w.userData.noDent = true; body.add(w); } // ventanillas de las puertas
+  if (sport) { // alerón
+    for (const s of [-1, 1]) body.add(box(0.06, 0.16, 0.08, black, 0.62 * s, belt + 0.1, -1.95, 0.01));
+    body.add(box(1.6, 0.04, 0.3, paint, 0, belt + 0.2, -1.98, 0.02));
+  }
+  if (pick) { // caja: suelo oscuro, laterales y portón
+    const bed = box(1.6, 0.03, 1.45, black, 0, belt + 0.1, -1.33, 0); bed.userData.noDent = true; body.add(bed);
+    for (const s of [-1, 1]) body.add(box(0.1, 0.34, 1.52, paint, 0.85 * s, belt + 0.22, -1.33, 0.02));
+    body.add(box(1.8, 0.34, 0.1, paint, 0, belt + 0.22, -2.1, 0.02)); body.add(box(1.8, 0.34, 0.08, paint, 0, belt + 0.22, -0.58, 0.02));
+  }
   const pil = (a, b) => { // pilar entre dos puntos del perfil, a ambos lados
     for (const s of [-1, 1]) {
       const dz = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dz, dy);
       const m = box(0.05, L, 0.09, paint, 0.79 * s, (a[1] + b[1]) / 2, (a[0] + b[0]) / 2, 0); m.rotation.x = -Math.atan2(dz, dy); body.add(m);
     }
   };
-  pil([suv ? -0.6 : -0.45, belt], [suv ? -0.6 : -0.45, top]);
-  if (suv && kind !== 'police') { body.add(box(1.3, 0.04, 1.8, black, 0, top + 0.1, -0.7, 0.01)); } // baca
+  if (!van && !sport && !pick) pil([suv ? -0.6 : -0.45, belt], [suv ? -0.6 : -0.45, top]);
+  if (suv && kind !== 'police' && !pick) { body.add(box(1.3, 0.04, 1.8, black, 0, top + 0.1, -0.7, 0.01)); } // baca
   if (kind === '4x4') { body.add(box(0.7, 0.7, 0.25, tyre, 0, belt - 0.1, -2.25, 0.2)); body.add(box(1.9, 0.12, 0.2, black, 0, 0.55, 2.25, 0.04)); } // rueda de repuesto y defensa
-  body.add(box(1.82, 0.16, 0.16, black, 0, 0.45 + lift * 0.5, 2.06, 0.05)); body.add(box(1.82, 0.16, 0.16, black, 0, 0.45 + lift * 0.5, -2.04, 0.05));
+  const zf = van ? 0.06 : sport ? 0.07 : 0, zr = van ? -0.14 : sport ? -0.05 : 0;
+  body.add(box(1.82, 0.16, 0.16, black, 0, 0.45 + lift * 0.5, 2.06 + zf, 0.05)); body.add(box(1.82, 0.16, 0.16, black, 0, 0.45 + lift * 0.5, -2.04 + zr, 0.05));
   body.add(box(1.82, 0.08, 3.0, black, 0, 0.38 + lift * 0.5, 0.05, 0.03)); // faldones
-  body.add(box(0.9, 0.16, 0.04, black, 0, belt - 0.33, 2.16, 0.02)); // rejilla
-  body.add(box(0.52, 0.11, 0.02, plate, 0, 0.47 + lift * 0.5, 2.17, 0.01)); body.add(box(0.52, 0.11, 0.02, plate, 0, belt - 0.32, -2.19, 0.01));
+  body.add(box(0.9, 0.16, 0.04, black, 0, belt - 0.33, 2.16 + zf, 0.02)); // rejilla
+  body.add(box(0.52, 0.11, 0.02, plate, 0, 0.47 + lift * 0.5, 2.17 + zf, 0.01)); body.add(box(0.52, 0.11, 0.02, plate, 0, belt - 0.32, -2.19 + zr, 0.01));
   for (const s of [-1, 1]) {
-    body.add(box(0.34, 0.11, 0.06, light, 0.62 * s, belt - 0.25, 2.16, 0.03));
-    body.add(box(0.3, 0.13, 0.06, rear, 0.66 * s, belt - 0.2, -2.17, 0.03));
+    body.add(box(0.34, 0.11, 0.06, light, 0.62 * s, belt - 0.25, 2.16 + zf, 0.03));
+    body.add(box(0.3, 0.13, 0.06, rear, 0.66 * s, belt - 0.2, -2.17 + zr, 0.03));
     body.add(box(0.07, 0.07, 0.17, paint, 0.93 * s, belt + 0.06, 1.05, 0.03)); // retrovisor
     body.add(box(0.02, 0.03, 0.17, chrome, 0.9 * s, belt - 0.12, 0.15, 0.01)); // maneta
     body.add(box(0.02, 0.03, 0.17, chrome, 0.9 * s, belt - 0.12, -0.9, 0.01));
   }
   const wheels = [];
-  const R = kind === '4x4' ? 0.43 : suv ? 0.38 : 0.33;
+  const R = kind === '4x4' || pick ? 0.42 : suv ? 0.38 : van ? 0.35 : 0.33;
   const wg = new THREE.CylinderGeometry(R, R, 0.23, 24); wg.rotateZ(Math.PI / 2);
   const tg = new THREE.TorusGeometry(R - 0.06, 0.06, 8, 24); tg.rotateY(Math.PI / 2);
   const rg = new THREE.CylinderGeometry(R * 0.62, R * 0.62, 0.24, 16); rg.rotateZ(Math.PI / 2);
-  for (const [x, z] of [[-0.8, 1.32], [0.8, 1.32], [-0.8, -1.3], [0.8, -1.3]]) {
+  const wz = van ? [1.45, -1.5] : [1.32, -1.3], wx = van ? 0.83 : 0.8;
+  for (const [x, z] of [[-wx, wz[0]], [wx, wz[0]], [-wx, wz[1]], [wx, wz[1]]]) {
     const pivot = new THREE.Group(); pivot.position.set(x, R, z);
     const spin = new THREE.Group(); pivot.add(spin);
     const t = new THREE.Mesh(wg, tyre); t.castShadow = true; spin.add(t);
@@ -195,7 +217,7 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
   // limpiaparabrisas: pivotan en la base del parabrisas
   const wipers = [];
   {
-    const fz = suv ? 1.25 : 1.2, rz = suv ? 0.55 : 0.35, slope = Math.atan2(top - belt, fz - rz);
+    const fz = van ? 1.5 : suv ? 1.25 : 1.2, rz = van ? 0.95 : suv ? 0.55 : sport ? 0.15 : 0.35, slope = Math.atan2(top - belt, fz - rz);
     for (const x of [-0.42, 0.28]) {
       const piv = new THREE.Group(); piv.position.set(x, belt + 0.03, fz - 0.04); piv.rotation.x = slope; body.add(piv); // eje Y = normal del cristal
       const arm = new THREE.Group(); piv.add(arm);
@@ -217,7 +239,7 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
   // sombra de contacto suave
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.6), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, alphaMap: contactShadow() }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; root.add(sh);
-  root.userData = { ...root.userData, wheels, body, lightMat: light, rearMat: rear, paint, wipers, seat: [0.37, belt + (suv ? 0.4 : 0.3), suv ? 0.42 : 0.22], cab: { belt, top, suv, fz: suv ? 1.25 : 1.2, rz: suv ? 0.55 : 0.35, back: suv ? -1.95 : -1.5 } };
+  root.userData = { ...root.userData, wheels, body, lightMat: light, rearMat: rear, paint, wipers, seat: [0.37, belt + (suv || van ? 0.4 : sport ? 0.22 : 0.3), van ? 0.55 : suv ? 0.42 : 0.22], cab: { belt, top, suv: suv || van, fz: van ? 1.5 : suv ? 1.25 : 1.2, rz: van ? 0.95 : suv ? 0.55 : sport ? 0.15 : 0.35, back: van ? -0.2 : pick ? -0.5 : suv ? -1.95 : sport ? -1.2 : -1.5 } };
   return root;
 }
 

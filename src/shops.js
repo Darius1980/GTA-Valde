@@ -8,6 +8,10 @@ export const FOR_SALE = [
   { kind: 'tractor', color: 0x2f7d32, price: 300 },
   { kind: 'moto', color: 0xc0392b, price: 450 },
   { kind: '4x4', color: 0x55606a, price: 650 },
+  // (1.50, Darío: más variedad)
+  { kind: 'van', color: 0xf2f2f0, price: 800 },
+  { kind: 'pickup', color: 0x1d4fa3, price: 900 },
+  { kind: 'sport', color: 0xe0651a, price: 1500 },
 ];
 
 const mat = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
@@ -70,7 +74,7 @@ export class Shops {
       scene.add(g);
       FOR_SALE.forEach((v, i) => {
         if (owned.includes(v.kind)) return;
-        const lx = -5 + i * 5, lz = 0;
+        const lx = -5 + (i % 3) * 5, lz = i < 3 ? 2.5 : -3.5; // dos filas de tres
         const x = b.x + Math.cos(b.h) * lx + Math.sin(b.h) * lz, z = b.z - Math.sin(b.h) * lx + Math.cos(b.h) * lz;
         const car = spawnVehicle(v.kind, v.color, x, z, b.h + Math.PI / 2); car.forSale = v;
         const board = sign(`${SPEC[v.kind].name} · ${v.price} €`, '#ffffff', '#13324d', 2.4, 0.5);
@@ -111,7 +115,7 @@ export class Shops {
       const v = c.forSale;
       if (this.wallet.money < v.price) { this.toast('No te llega', `${SPEC[v.kind].name}: ${v.price} € · tienes ${this.wallet.money} €`); this.sound?.('fail'); return true; }
       this.wallet.money -= v.price; c.forSale = null; c.owned = true; this.scene.remove(c.board);
-      this.toast(`🎉 ¡${SPEC[v.kind].name} comprado!`, `-${v.price} € · ya es tuyo, súbete con E / 🚪`); this.sound?.('ok');
+      this.toast(`🎉 ¡${SPEC[v.kind].name} comprado!`, `-${v.price} € · es tuyo para siempre: si tienes garaje, acaba allí cuando lo dejes; si no, en la calle donde lo aparques`); this.sound?.('ok');
       this.onBuy?.(c);
       return true;
     }
