@@ -1,0 +1,74 @@
+"""Descarga las parcelas del Catastro (INSPIRE CadastralParcel) alrededor de los pueblos de la comarca.
+Se usan para los campos de cultivo: la forma real de cada finca; qué hay sembrado se decide luego con la ortofoto
+(tools/build_campos.py). Guarda data/<mapa>/parcelas.json: [[referencia, área m², [x, z, x, z, ...]], ...] en metros
+locales del mapa (x este, z sur), solo el contorno exterior y solo fincas de 600 m² o más.
+uso: python tools/fetch_parcelas.py valde"""
+import json, math, os, re, sys, time, urllib.parse, urllib.request
+from pyproj import Transformer
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NAME = sys.argv[1] if len(sys.argv) > 1 else "valde"
+CFG = json.load(open(os.path.join(ROOT, "tools", "maps.json")))[NAME]
+OUT = os.path.join(ROOT, "data", NAME, "parcelas.json")
+UA = {"User-Agent": "GTA-Valde/0.1 (github.com/Darius1980/GTA-Valde)"}
+HALF = CFG.get("outer_half", 10000)
+to_utm = Transformer.from_crs(4326, 25830, always_xy=True)
+cx, cy = to_utm.transform(CFG["lon"], CFG["lat"])
+
+osm = json.load(open(os.path.join(ROOT, "data", NAME, "outer", "osm.json")))["elements"]
+places = [(0.0, 0.0, 3200)]
+for e in osm:
+    if e["type"] == "node" and e.get("tags", {}).get("place") in ("village", "town", "hamlet"):
+        x, y = to_utm.transform(e["lon"], e["lat"])
+        if abs(x - cx) < HALF and abs(y - cy) < HALF: places.append((x - cx, y - cy, 2200))
+T = 1000
+tiles = []
+for i in range(-HALF // T, HALF // T):
+    for j in range(-HALF // T, HALF // T):
+        mx, my = (i + 0.5) * T, (j + 0.5) * T
+        if any(math.hypot(mx - px, my - py) < r for px, py, r in places): tiles.append((i, j))
+print(len(places), "pueblos,", len(tiles), "teselas de 1 km", flush=True)
+
+def get(url):
+    for a in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180) as r: return r.read().decode("utf-8", "replace")
+        except Exception as e:
+            print("fallo", e, flush=True); time.sleep(5 + 10 * a)
+    return ""
+
+base = "https://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?"
+FEAT = re.compile(r"<cp:CadastralParcel\b.*?</cp:CadastralParcel>", re.S)
+out, seen = [], set()
+def fetch(bx, by, s, depth=0):
+    q = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": "CP.CadastralParcel",
+         "srsName": "EPSG::25830", "bbox": f"{bx:.1f},{by:.1f},{bx + s:.1f},{by + s:.1f}"}
+    txt = get(base + urllib.parse.urlencode(q))
+    if "ExceptionReport" in txt[:3000] or not txt:
+        print("excepción", bx, by, s, txt[:300].replace("\n", " "), flush=True)
+        if depth < 2:
+            h = s / 2
+            for a in range(2):
+                for b in range(2): fetch(bx + a * h, by + b * h, h, depth + 1)
+        return
+    n = 0
+    for f in FEAT.findall(txt):
+        ref = re.search(r"<cp:nationalCadastralReference>([^<]+)<", f)
+        ref = ref.group(1) if ref else ""
+        if ref in seen: continue
+        area = re.search(r"<cp:areaValue[^>]*>([\d.]+)<", f)
+        area = float(area.group(1)) if area else 0
+        if area < 600: continue
+        pl = re.search(r"<gml:exterior>.*?<gml:posList[^>]*>([^<]+)<", f, re.S)
+        if not pl: continue
+        v = [float(t) for t in pl.group(1).split()]
+        xy = []
+        for k in range(0, len(v) - 1, 2): xy += [round(v[k] - cx, 1), round(-(v[k + 1] - cy), 1)]
+        seen.add(ref); out.append([ref, round(area), xy]); n += 1
+    return n
+
+for k, (i, j) in enumerate(tiles):
+    n = fetch(cx + i * T, cy + j * T, T)
+    if k % 20 == 0: print(k, "/", len(tiles), (i, j), n, "total", len(out), flush=True)
+json.dump(out, open(OUT, "w"), separators=(",", ":"))
+print("parcelas:", len(out), os.path.getsize(OUT) // 1024, "KB")
