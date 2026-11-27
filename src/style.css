@@ -343,3 +343,13 @@ body.touch #caza .ammo { top: 34%; }
 #rankbox.localbox .pri { background: #47d16c; color: #08200f; }
 .localbox input { font: 600 13px system-ui; padding: 4px 6px; border-radius: 6px; border: 1px solid #ffffff40; background: #ffffff14; color: #fff; width: 100%; box-sizing: border-box; }
 @media (max-width: 640px) { #rankbox.localbox { align-items: flex-end; padding: 8px; } #rankbox.localbox .rk { max-height: 58%; width: 100%; } }
+/* (1.81) colocar piezas y colores del negocio */
+#placebar { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 21; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; background: #0a0e14e0; color: #fff; padding: 8px 10px; border-radius: 12px; font: 600 13px system-ui; max-width: calc(100% - 32px); }
+#placebar button { border: 0; border-radius: 9px; padding: 8px 12px; font: 700 14px system-ui; color: #fff; background: #ffffff24; cursor: pointer; }
+#placebar button.pri { background: #47d16c; color: #08200f; }
+#placebar small { font-size: 11px; opacity: .7; }
+.localbox .sw { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; }
+.localbox .sw span { width: 100%; opacity: .8; }
+#rankbox.localbox .sw button { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid #ffffff30; font-size: 12px; }
+#rankbox.localbox .sw button.on { border-color: #f5c542; box-shadow: 0 0 0 2px #f5c542; }
+#rankbox.localbox [data-reset] { width: 100%; }

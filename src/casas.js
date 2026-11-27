@@ -139,7 +139,7 @@ export class Casas {
     this.hint = ''; this.offer = null; this.offers = [];
   }
   own(p) { return this.state.own.includes(p.id); }
-  // (1.81) mundo compartido: de quién es cada una según el servidor (mundo.php). Cada una se vende una sola vez
+  // (1.82) mundo compartido: de quién es cada una según el servidor (mundo.php). Cada una se vende una sola vez
   ownerOf(p) { const r = this.remote?.[p.id]; return r && r.o !== this.me ? (r.n || 'otro jugador') : null; }
   setOwners(map, me) {
     this.remote = map || {}; this.me = me;
@@ -211,7 +211,7 @@ export class Casas {
         if (who) { this.toast(`🔒 ${p.name}`, `Ya está vendid${tipoOf(p.tipo)[2]}: es de ${who}`); this.sound?.('fail'); return true; }
         if (this.wallet.money < p.price) { this.toast(`🏠 ${p.name}`, `Cuesta ${p.price} € y tienes ${this.wallet.money} €`); this.sound?.('fail'); return true; }
         if (p.buying) return true;
-        // (1.81) con mundo compartido, primero pregunta al servidor: si otro la ha comprado antes, ya no se vende
+        // (1.82) con mundo compartido, primero pregunta al servidor: si otro la ha comprado antes, ya no se vende
         if (this.buyRemote) {
           p.buying = p.buyAsked = true; this.toast(`🏠 ${p.name}`, 'Comprando…');
           this.buyRemote(p).then(r => {

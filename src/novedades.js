@@ -2,11 +2,15 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
-  { v: '1.81', fecha: '27/11/2026', cambios: [
+  { v: '1.82', fecha: '28/11/2026', cambios: [
     '🏠 Las casas, garajes, locales y negocios en traspaso se venden una sola vez para todos: el primero que compra uno se lo queda, y los demás ven en la puerta el cartel «VENDIDA», «VENDIDO» o «TRASPASADO» con el nombre del dueño (y en el mapa, con un candado azul)',
     '🚗 Los coches que dejas aparcados se quedan ahí para todos los jugadores: los demás los ven donde los dejaste y pueden cogerlos. Si un coche tuyo lo coge otro, sigue siendo tuyo (no lo puede guardar en su garaje ni tunearlo)',
     '✈️ La avioneta y el helicóptero también: si los dejas lejos del aeródromo, los demás los encuentran allí. Mientras alguien vuela con ellos, nadie más puede subirse',
     '🚛 Tus coches ya no se los lleva la grúa por dejarlos en la calle; si otro jugador destroza uno tuyo, la grúa lleva los restos a tu garaje',
+  ] },
+  { v: '1.81', fecha: '28/11/2026', cambios: [
+    '📐 Coloca tu negocio a tu gusto: en el panel de tu bar o tienda (E en la barra) elige una pieza (la barra, cada mesa, el banco, las estanterías, la nevera, las plantas, la máquina de discos o la alfombra), llévala andando hasta donde la quieras, gírala con Q (⟲) y déjala con E (✔)',
+    '🎨 Dale tu toque con colores gratis: paredes, barra o mostrador, muebles, asientos y alfombra, y el color del neón',
   ] },
   { v: '1.80', fecha: '27/11/2026', cambios: [
     '🏪 Ya puedes comprar negocios: los bares, restaurantes y tiendas de la comarca tienen un cartel de «SE TRASPASA» en la puerta (o cómpralo dentro, en la barra), y hay locales vacíos en venta en Valde y en cada pueblo',
