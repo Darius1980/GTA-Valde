@@ -2,6 +2,7 @@
 // (el sitio más llano cerca del pueblo, sin casas, calles ni agua) y va en plano.json como 'aerodromo'.
 import * as THREE from 'three';
 import { textTex } from './models.js';
+import { beam } from './missions.js';
 
 const mat = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 function box(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; }
@@ -93,6 +94,13 @@ export function buildAirfield(f, terrain, colliders) {
   const px = f.ax + f.ux * 85 + f.nx * (f.w / 2 + 22), pz = f.az + f.uz * 85 + f.nz * (f.w / 2 + 22);
   f.park = { x: px, z: pz, h: Math.atan2(-f.nx, -f.nz) };
   f.exit = { x: f.ax + f.ux * 70 + f.nx * (f.w / 2 + 22), z: f.az + f.uz * 70 + f.nz * (f.w / 2 + 22) };
+  // (1.48, Darío) punto de encargos: la prueba de aros y las fumigaciones solo se ofrecen con la avioneta parada aquí
+  const jx = f.ax + f.ux * 118 + f.nx * (f.w / 2 + 15), jz = f.az + f.uz * 118 + f.nz * (f.w / 2 + 15), jy = terrain.height(jx, jz);
+  f.job = { x: jx, z: jz };
+  const jb = beam(0xf5c542); jb.scale.set(4.5, 0.25, 4.5); jb.position.set(jx, jy, jz); jb.visible = true; g.add(jb);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.8), new THREE.MeshStandardMaterial({ map: textTex('✈️ ENCARGOS', '#13324d', '#f5c542', 512, 128), roughness: 0.6, side: THREE.DoubleSide }));
+  const sx = jx + f.nx * 6, sz = jz + f.nz * 6; sg.position.set(sx, terrain.height(sx, sz) + 2.2, sz); sg.rotation.y = Math.atan2(f.nx, f.nz); g.add(sg);
+  for (const d of [-1.4, 1.4]) box(g, 0.1, 1.8, 0.1, mat(0x555555), sx + f.ux * d, terrain.height(sx, sz) + 0.9, sz + f.uz * d);
   return g;
 }
 
@@ -208,8 +216,10 @@ export class Plane {
   reset() {
     const p = this.f.park; this.pos.set(p.x, this.world.terrain.height(p.x, p.z) + GEAR, p.z);
     this.heading = p.h; this.pitch = 0; this.roll = 0; this.speed = 0; this.vy = 0; this.throttle = 0; this.onGround = true; this.engine = false;
+    this.health = 100; this.hitCool = 0; // (1.48) daños: los golpes pequeños abollan, uno fuerte la estrella
     this.#pose(0);
   }
+  get atJob() { const j = this.f.job; return !!j && this.onGround && Math.abs(this.speed) < 3 && Math.hypot(this.pos.x - j.x, this.pos.z - j.z) < 10; }
   get canExit() { return this.onGround && Math.abs(this.speed) < 3; }
   get altitude() { return this.pos.y - this.world.terrain.height(this.pos.x, this.pos.z); }
   // mandos de vuelo: el acelerador es una palanca (gatillo derecho, ▲ o Shift la suben; gatillo izquierdo, ▼ o Espacio la bajan
@@ -241,24 +251,26 @@ export class Plane {
     const C = this.world.colliders, T = this.world.terrain;
     for (const q of this.#points()) {
       const agl = q.y - T.height(q.x, q.z), part = q.wing ? `el ala ${q.wing}` : 'la avioneta';
-      if (!rolling && agl < 0.05 && q.wing) return `Has tocado el suelo con ${part}`;
+      if (!rolling && agl < 0.05 && q.wing) return { why: `Has tocado el suelo con ${part}`, k: 0.45, q };
       // casas: dentro de la planta y por debajo de su tejado (no una caja de 11 m de alto con 1,2 m de margen)
       const a = C.inside?.(q.x, q.z);
-      if (a && (a.roofY ? q.y < a.roofY(q.x, q.z) - 0.3 : agl < 11)) return `Has chocado ${part} contra una casa`;
-      if (!a && agl < 3 && C.nearest(q.x, q.z, 0.3, 'building')) return `Has chocado ${part} contra una casa`;
-      if (agl < 7 && C.nearest(q.x, q.z, rolling ? 0.5 : 0.9, 'tree')) return `Has chocado ${part} contra un árbol`;
-      if (agl < 2.5 && C.nearest(q.x, q.z, 0.5, 'wall')) return `Has chocado ${part} contra un muro`;
+      if (a && (a.roofY ? q.y < a.roofY(q.x, q.z) - 0.3 : agl < 11)) return { why: `Has chocado ${part} contra una casa`, k: 1.4, q };
+      if (!a && agl < 3 && C.nearest(q.x, q.z, 0.3, 'building')) return { why: `Has chocado ${part} contra una casa`, k: 1.4, q };
+      if (agl < 7 && C.nearest(q.x, q.z, rolling ? 0.5 : 0.9, 'tree')) return { why: `Has chocado ${part} contra un árbol`, k: q.wing ? 0.7 : 1, q };
+      if (agl < 2.5 && C.nearest(q.x, q.z, 0.5, 'wall')) return { why: `Has chocado ${part} contra un muro`, k: 0.9, q };
     }
     return null;
   }
   update(dt, input, toast) {
     const T = this.world.terrain, c = this.#controls(input);
+    this.hitCool = Math.max(0, (this.hitCool || 0) - dt); const pw = 0.55 + 0.45 * Math.max(0, this.health) / 100; // muy dañada tira menos
+    if (this.onGround && this.health < 100 && Math.abs(this.speed) < 1 && Math.hypot(this.pos.x - this.f.park.x, this.pos.z - this.f.park.z) < 40) { this.health = Math.min(100, this.health + dt * 12); if (this.health >= 100) toast?.('🔧 Avioneta reparada', 'Los mecánicos del aeródromo la han dejado como nueva'); }
     const VR = 24, STALL = 17, MAXV = 84; // hasta unos 300 km/h
     // palanca de gas: sube y baja mientras se mantiene; si se suelta se queda donde está
     this.throttle = THREE.MathUtils.clamp(this.throttle + (c.up * 0.55 - c.down * 0.8) * dt, 0, 1);
     if (this.onGround) {
       const brake = c.down > 0.1 && this.throttle < 0.02;
-      this.speed += (this.throttle * 7.5 - 0.004 * this.speed * this.speed - (brake ? 9 : 0.6) * Math.sign(this.speed)) * dt;
+      this.speed += (this.throttle * 7.5 * pw - 0.004 * this.speed * this.speed - (brake ? 9 : 0.6) * Math.sign(this.speed)) * dt;
       if (Math.abs(this.speed) < 0.15 && this.throttle < 0.05) this.speed = 0;
       this.speed = Math.max(-1, this.speed);
       const turn = c.x * (this.speed < 12 ? 0.7 : 0.25) * Math.min(1, Math.abs(this.speed) / 2 + 0.3);
@@ -272,14 +284,14 @@ export class Plane {
       if (this.speed < VR - 4) this.rotWarn = false;
       this.pos.x += Math.sin(this.heading) * this.speed * dt; this.pos.z += Math.cos(this.heading) * this.speed * dt;
       this.pos.y = T.height(this.pos.x, this.pos.z) + GEAR; this.vy = this.onGround ? 0 : this.vy;
-      if (Math.abs(this.speed) > 2) { const why = this.#hit(true); if (why) return this.#crash(toast, why); }
+      if (Math.abs(this.speed) > 2 && this.hitCool <= 0) { const h = this.#hit(true); if (h && this.#knock(h, toast)) return this.#crash(toast, h.why); }
     } else {
       const stall = this.speed < STALL;
       const tp = stall ? -0.35 : THREE.MathUtils.clamp(c.pitch * 0.38, -0.45, 0.4);
       this.pitch += (tp - this.pitch) * Math.min(1, dt * 1.6);
       this.roll += (c.x * 0.65 - this.roll) * Math.min(1, dt * 2);
       this.heading -= Math.tan(this.roll) * 9.8 / Math.max(15, this.speed) * dt * 1.4;
-      this.speed += (this.throttle * 9 - 0.0012 * this.speed * this.speed - 9.8 * Math.sin(this.pitch)) * dt;
+      this.speed += (this.throttle * 9 * pw - 0.0012 * this.speed * this.speed - 9.8 * Math.sin(this.pitch)) * dt;
       this.speed = THREE.MathUtils.clamp(this.speed, 5, MAXV);
       const lift = Math.min(1, this.speed / 30);
       const vyT = Math.sin(this.pitch) * this.speed - (1 - lift) * 6;
@@ -302,23 +314,38 @@ export class Plane {
         if (!this.edgeWarn) { this.edgeWarn = true; toast?.('Fin del mapa', 'La avioneta da la vuelta hacia Val de Santa María'); }
       } else this.edgeWarn = false;
       this.airT = (this.airT || 0) + dt;
-      if (this.pos.y - gy < 14 && this.airT > 0.5) { const why = this.#hit(false); if (why) return this.#crash(toast, why); }
+      if (this.pos.y - gy < 14 && this.airT > 0.5 && this.hitCool <= 0) { const h = this.#hit(false); if (h && this.#knock(h, toast)) return this.#crash(toast, h.why); }
       { const why = this.world.molinos?.hit(this.pos); if (why) return this.#crash(toast, why); }
       if (this.pos.y <= gy + GEAR && this.airT < 3) { this.pos.y = gy + GEAR; this.vy = Math.max(this.vy, 1); } // recién despegada: no rebota
       else if (this.pos.y <= gy + GEAR) {
         const soft = this.vy > -6 && Math.abs(this.roll) < 0.4 && this.pitch > -0.3;
-        if (!soft) return this.#crash(toast, 'Has bajado muy de golpe: quita gas y baja el morro poco a poco');
+        if (!soft) { // (1.48) un aterrizaje duro rompe algo; muy duro, o de morro, es fatal
+          const dmg = Math.max(8, (-this.vy - 4) * 9 + Math.max(0, Math.abs(this.roll) - 0.4) * 60 + Math.max(0, -0.3 - this.pitch) * 90);
+          if (this.vy < -13 || this.pitch < -0.6 || (this.health -= dmg) <= 0) return this.#crash(toast, 'Has bajado muy de golpe: quita gas y baja el morro poco a poco');
+          toast?.('💥 Aterrizaje duro', `Tren y chapa tocados: daños ${Math.round(100 - this.health)} %. Repárala parándola junto al hangar`); this.onHit?.(dmg);
+        }
         this.onGround = true; this.pos.y = gy + GEAR; this.vy = 0; this.roll = 0; this.pitch = 0;
         toast?.('🛬 Aterrizaje', (onAirfield(this.f, this.pos.x, this.pos.z) ? '¡Bien hecho! ' : 'En pleno campo… ') + (input?.touch ? 'Quita gas con ▼ y mantenlo para frenar' : 'Quita gas y mantén para frenar (Espacio o gatillo izquierdo)'));
       }
     }
     this.#pose(dt);
   }
+  // golpe: si la avioneta aguanta, se abolla, frena y rebota; devuelve true si es un accidente fatal
+  #knock(h, toast) {
+    const v = Math.abs(this.speed) + Math.abs(this.vy) * 0.5, dmg = v * h.k * (this.onGround ? 0.9 : 1.2);
+    if (dmg < 4 && this.onGround) { this.speed *= 0.5; this.hitCool = 0.6; return false; } // un roce
+    if (v > 45 || (this.health -= dmg) <= 0) return true;
+    this.hitCool = 0.8; const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
+    this.pos.x -= fx * 1.2; this.pos.z -= fz * 1.2; // fuera del obstáculo
+    if (this.onGround) this.speed = -this.speed * 0.15; else { this.speed *= 0.75; this.vy = Math.max(this.vy, 2.5); this.roll += h.q.wing === 'izquierda' ? 0.5 : h.q.wing ? -0.5 : 0; this.heading += (Math.random() - 0.5) * 0.3; }
+    toast?.('💥 ¡Golpe!', `${h.why.replace(/^Has /, 'Has ')}: daños ${Math.round(100 - this.health)} %. ${this.health < 35 ? 'Está muy tocada: aterriza en cuanto puedas' : 'Puedes seguir volando'}`);
+    this.onHit?.(dmg); return false;
+  }
   #help(input) {
     return input?.pad ? 'Gatillo derecho da gas, el izquierdo lo quita · stick hacia ti sube el morro' : input?.touch ? '▲ da gas, ▼ lo quita · joystick hacia atrás sube el morro, hacia delante lo baja' : 'Shift da gas, Espacio lo quita · S sube el morro, W lo baja · A/D giran';
   }
   #crash(toast, why) {
-    toast?.('💥 Te has estrellado', why + '. La avioneta vuelve al aeródromo.');
+    toast?.('💥 Te has estrellado', why + '. Accidente grave: la avioneta vuelve al aeródromo, reparada.');
     this.crashed = true; this.reset(); return 'crash';
   }
   #pose(dt) {

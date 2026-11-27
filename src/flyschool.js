@@ -49,7 +49,7 @@ export class FlySchool {
   update(dt, flying, busy) {
     this.offer = null; if (this.cool > 0) this.cool -= dt;
     if (this.state === 'idle') {
-      if (flying && flying.onGround && Math.abs(flying.speed) < 3 && this.cool <= 0 && !busy) this.offer = { id: 'vuelo', text: '✈️ Prueba de vuelo: aros y aterrizaje', go: () => this.begin(flying) };
+      if (flying && flying.atJob && this.cool <= 0 && !busy) this.offer = { id: 'vuelo', text: '✈️ Prueba de vuelo: aros y aterrizaje', go: () => this.begin(flying) };
       return;
     }
     if (!flying) return this.fail('Te has bajado de la avioneta');
