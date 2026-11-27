@@ -43,7 +43,9 @@ export class Jobs {
   addNegocios(list) {
     this.negocios = list || [];
     for (const n of this.negocios) {
-      const d = { id: 'neg', neg: n, icon: '📦', name: `Reparto de ${n.name}`, at: n.at, color: 0xffb300, needsCar: true };
+      // pueblo del negocio, para decirlo entre paréntesis en los encargos (pedido de Darío, 1.61)
+      const v = this.region?.villageAt(n.xy[0], n.xy[1], 1500); n.pueblo = v ? v.name : null; n.label = n.pueblo ? `${n.name} (${n.pueblo})` : n.name;
+      const d = { id: 'neg', neg: n, icon: '📦', name: `Reparto de ${n.label}`, at: n.at, color: 0xffb300, needsCar: true };
       d.marker = beam(d.color); d.marker.scale.set(1, 0.55, 1); this.scene.add(d.marker); this.place(d.marker, d.at); this.defs.push(d);
     }
   }
@@ -82,13 +84,13 @@ export class Jobs {
       const others = (this.negocios || []).filter(o => o !== n && Math.hypot(o.at[0] - pos.x, o.at[1] - pos.z) > 80 && Math.hypot(o.at[0] - pos.x, o.at[1] - pos.z) < 9000);
       if (others.length && Math.random() < 0.6) {
         const o = others[Math.floor(Math.random() * others.length)], far = Math.hypot(o.at[0] - pos.x, o.at[1] - pos.z) > 700;
-        if (far) this.goFar(o.at, o.name, pos); else { this.destName = o.name; this.setDrop(o.at, pos, 5); this.fareDist = Math.hypot(o.at[0] - pos.x, o.at[1] - pos.z); }
-        this.toast(`📦 ${n.name}`, `Lleva este pedido a ${o.name} sin darte golpes`);
+        if (far) this.goFar(o.at, o.label, pos); else { this.destName = o.label; this.setDrop(o.at, pos, 5); this.fareDist = Math.hypot(o.at[0] - pos.x, o.at[1] - pos.z); }
+        this.toast(`📦 ${n.label}`, `Lleva este pedido a ${o.label} sin darte golpes`);
       } else {
         const away = this.region && Math.hypot(pos.x - this.center[0], pos.z - this.center[1]) > 1500;
         const pool = (away ? this.region.spotsNear(pos.x, pos.z, 100, 450) : this.drops).filter(p => { const k = Math.hypot(p[0] - pos.x, p[1] - pos.z); return k > 100 && k < 500; });
         const dest = pool[Math.floor(Math.random() * pool.length)] || this.drops[0];
-        this.toast(`📦 ${n.name}`, 'Lleva el pedido a la casa de la marca verde sin darte golpes');
+        this.toast(`📦 ${n.label}`, 'Lleva el pedido a la casa de la marca verde sin darte golpes');
         this.setDrop(dest, pos, 5); this.fareDist = Math.hypot(dest[0] - pos.x, dest[1] - pos.z);
       }
     } else {
@@ -97,8 +99,8 @@ export class Jobs {
       const negs = (this.negocios || []).filter(o => { const k = Math.hypot(o.at[0] - pos.x, o.at[1] - pos.z); return k > 200 && k < 12000; });
       if (negs.length && Math.random() < 0.45) {
         const o = negs[Math.floor(Math.random() * negs.length)], k = Math.hypot(o.at[0] - pos.x, o.at[1] - pos.z);
-        const L = k > 700 ? this.goFar(o.at, o.name, pos) : (this.destName = o.name, this.setDrop(o.at, pos, 4.2), this.fareDist = k);
-        this.toast('🚕 ¡Sube!', `Lléveme a ${o.icon} ${o.name}, por favor` + (L > 1000 ? ` · ${(L / 1000).toFixed(1)} km` : ''));
+        const L = k > 700 ? this.goFar(o.at, o.label, pos) : (this.destName = o.label, this.setDrop(o.at, pos, 4.2), this.fareDist = k);
+        this.toast('🚕 ¡Sube!', `Lléveme a ${o.icon} ${o.label}, por favor` + (L > 1000 ? ` · ${(L / 1000).toFixed(1)} km` : ''));
         d.marker.visible = false; return;
       }
       // destino: otro pueblo de la comarca (casi siempre) o, a veces, la otra punta del pueblo

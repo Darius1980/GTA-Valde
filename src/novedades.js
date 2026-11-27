@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.61', fecha: '27/11/2026', cambios: [
+    '📦 En los repartos y en el taxi, cuando el encargo sale de un negocio o va a uno, se dice en qué pueblo está, entre paréntesis: «Bar Olimpia (Otero de Bodas)»',
+  ] },
   { v: '1.60', fecha: '27/11/2026', cambios: [
     '🚗 Un coche robado no se puede guardar tal cual en tu garaje: llévalo al taller de Otero, cámbiale la pintura (o la potencia, o ponle marcas) y pasa a ser tuyo; entonces ya lo guardas',
     '🔑 Todo coche que guardas en tu garaje es tuyo: los comprados en el concesionario y los cambiados en el taller',
