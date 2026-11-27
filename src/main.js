@@ -570,7 +570,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     const tripLock = trip.update(dt);
     photo.droneMode = drone.active;
     const pressE = !tripLock && input.wasPressed('KeyE', 'KeyF', 'Enter') || (!tripLock && !caza.lock && input.wasPressed('btn:action')); // (1.75) con un pez picado, A sirve para clavarlo
-    if (curOffer && (offerUI.accept || pressE && !offerUI.declined)) { const o = curOffer; offerUI.declined = true; o.go(); }
+    if (locales.placing && pressE) locales.drop(); // (1.81) dejar la pieza que estás colocando en tu negocio
+    else if (curOffer && (offerUI.accept || pressE && !offerUI.declined)) { const o = curOffer; offerUI.declined = true; o.go(); }
     else if (curOffer && (offerUI.reject || input.wasPressed('KeyN', 'Escape'))) offerUI.declined = true;
     else if (pressE) {
       if (flying) {
@@ -810,7 +811,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     speedTraps.update(dt, target, driving);
     const shopHint = shops.update(dt, driving, player) || casas.update(dt, driving, player) || taller.update(dt, driving) || retos.update(dt, driving, player) || granja.update(dt, driving, player);
     plaza.update(dt, dayNight, target, toast);
-    locales.update(dt, driving || flying, player, dayNight);
+    locales.update(dt, driving || flying, player, dayNight, input);
     // puertas del bar y de la iglesia
     const door = interiors.update(dt, player, driving, input);
     if (door) {
