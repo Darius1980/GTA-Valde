@@ -2,6 +2,15 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.57', fecha: '27/11/2026', cambios: [
+    '🗓️ El tiempo sigue la estación del año de verdad: nieve solo en invierno, nieblas de otoño e invierno por la mañana y tormentas de verano por la tarde',
+    '🌡️ Junto al icono del tiempo sale la temperatura; tócalo para ver el viento y qué tiempo viene después',
+    '⛈️ Tormentas nuevas: rayos que iluminan el cielo, truenos que llegan con retraso según lo lejos que caen, viento fuerte y lluvia inclinada',
+    '🧊 Heladas: con bajo cero el suelo se cubre de escarcha y la carretera mojada se hiela; el coche patina, así que frena con tiempo',
+    '💧 Con la calzada encharcada, a más de 90 km/h el coche puede flotar sobre el agua (aquaplaning); las ruedas levantan agua al pasar',
+    '🌈 Arco iris al escampar si sale el sol, y bancos de niebla sobre los embalses al amanecer en los días fríos y sin viento',
+    '🌬️ Los molinos eólicos giran según el viento: parados con calma y a tope cuando sopla',
+  ] },
   { v: '1.56', fecha: '27/11/2026', cambios: [
     '🌇 Anochecer y amanecer mucho más suaves: la luz se va (y vuelve) poco a poco, sin quedarse a oscuras de golpe, y el crepúsculo dura el doble',
     '🚗 Los faros de los coches y las farolas se encienden a las 19:00 y siguen encendidos hasta las 8:00 de la mañana, para que siempre se vea la carretera',

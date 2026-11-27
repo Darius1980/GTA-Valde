@@ -110,7 +110,7 @@ export class Weather {
     this.spray.frustumCulled = false; this.spray.visible = false; scene.add(this.spray);
     // rayo: un trazo quebrado muy brillante y un halo alrededor
     this.boltMat = new THREE.MeshBasicMaterial({ color: 0xf2f4ff, fog: false, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
-    this.haloMat = new THREE.MeshBasicMaterial({ color: 0x9fb0ff, fog: false, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.haloMat = new THREE.MeshBasicMaterial({ color: 0x9fb0ff, fog: false, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
     this.bolt = new THREE.Group(); this.bolt.visible = false; this.bolt.frustumCulled = false; scene.add(this.bolt);
     this.boltT = 6 + Math.random() * 8; this.boltLife = 0;
     this.flashEl = document.createElement('div');
@@ -237,7 +237,7 @@ export class Weather {
       const ph = this.boltLife, fl = ph > 0.18 ? 1 : ph > 0.12 ? 0.25 : ph > 0.05 ? 0.9 : Math.max(0, ph / 0.05) * 0.5; // parpadeo: dos o tres golpes de luz
       this.flash = fl * this.boltPow;
       this.bolt.visible = ph > 0.02 && !this.inside;
-      this.boltMat.opacity = fl; this.haloMat.opacity = 0.25 * fl;
+      this.boltMat.opacity = fl; this.haloMat.opacity = 0.35 * fl;
       if (this.boltLife <= 0) this.bolt.visible = false;
     } else this.flash = 0;
     if (storm > 0.6 && focus.y > -500) {
@@ -246,7 +246,7 @@ export class Weather {
     }
     const fl = this.inside ? this.flash * 0.25 : this.flash;
     hemi.intensity += 3.5 * fl * (0.4 + 0.6 * dayNight.n);
-    const o = (fl * (0.18 + 0.4 * dayNight.n)).toFixed(3); if (this.flashEl.style.opacity !== o) this.flashEl.style.opacity = o;
+    const o = (fl * (0.1 + 0.28 * dayNight.n)).toFixed(3); if (this.flashEl.style.opacity !== o) this.flashEl.style.opacity = o;
   }
   #strike(focus) {
     const a = Math.random() * Math.PI * 2, d = 300 + Math.random() * 2700, x = focus.x + Math.cos(a) * d, z = focus.z + Math.sin(a) * d;
@@ -260,13 +260,13 @@ export class Weather {
         const y = y0 + (y1 - y0) * i / steps; px += (Math.random() - 0.5) * jag; pz += (Math.random() - 0.5) * jag;
         if (i === steps && depth === 0) { px = x; pz = z; }
         pts.push(new THREE.Vector3(px, y, pz));
-        if (depth < 2 && Math.random() < 0.18) branch(px, y, pz, y - (y0 - y1) * (0.15 + Math.random() * 0.2), jag * 0.8, r * 0.5, depth + 1);
+        if (depth < 2 && Math.random() < 0.18) branch(px, y, pz, y - (y0 - y1) * (0.15 + Math.random() * 0.2), jag * 0.8, r * 0.6, depth + 1);
       }
       const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0);
       this.bolt.add(new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 2, r, 4, false), this.boltMat));
-      if (depth === 0) this.bolt.add(new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length, r * 5, 5, false), this.haloMat));
+      if (depth === 0) this.bolt.add(new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length, r * 4, 6, false), this.haloMat));
     };
-    branch(x + (Math.random() - 0.5) * 200, top, z + (Math.random() - 0.5) * 200, gy, 60, 1.2 + d / 1500, 0);
+    branch(x + (Math.random() - 0.5) * 200, top, z + (Math.random() - 0.5) * 200, gy, 60, 2 + d / 300, 0); // grueso para que se vea a kilómetros
     this.boltLife = 0.32; this.boltPow = 0.45 + 0.55 * (1 - d / 3000);
     this.thunder?.(d, this.inside);
   }
@@ -281,7 +281,7 @@ export class Weather {
     const D = 1400, R = D / Math.cos(42 / 57.3) * Math.sin(42 / 57.3) / 0.7; // el anillo (radio 0,7) abarca 42°
     this.rb.position.set(focus.x - sd.x * D, focus.y - sd.y * D, focus.z - sd.z * D);
     this.rb.scale.setScalar(R); this.rb.lookAt(focus);
-    this.rbMat.uniforms.uA.value = 0.32 * this.rainbow;
+    this.rbMat.uniforms.uA.value = 0.26 * this.rainbow;
   }
   // ---- niebla de embalse: de madrugada y por la mañana, con calma, sobre todo en otoño e invierno y tras llover
   #mist(dt, focus, dayNight, fog) {
@@ -321,7 +321,7 @@ export class Weather {
       u.t = Math.min(1, u.t + dt / 6);
       s.position.x += this.wind.x * 0.25 * dt; s.position.z += this.wind.z * 0.25 * dt;
       const dc = Math.hypot(s.position.x - focus.x, s.position.y - focus.y, s.position.z - focus.z);
-      s.material.opacity = this.mist * u.a * u.t * 0.55 * smooth(8, 45, dc) * (1 - 0.6 * dayNight.n);
+      s.material.opacity = this.mist * u.a * u.t * 0.75 * smooth(8, 45, dc) * (1 - 0.6 * dayNight.n);
     }
   }
   // ---- agua que levantan las ruedas: se llama con los coches que van deprisa cerca de la cámara
