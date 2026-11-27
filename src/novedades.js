@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.70', fecha: '27/11/2026', cambios: [
+    '☄️ En las noches despejadas, de vez en cuando cruza el cielo una estrella fugaz grande o un bólido: una bola de fuego (a veces verdosa) con una estela larga, que se rompe en trozos al final y alumbra el pueblo un momento',
+  ] },
   { v: '1.69', fecha: '27/11/2026', cambios: [
     '🪧 Los carteles de las gasolineras, los aeródromos y el resto del juego ya no cortan el texto: la letra se ajusta al cartel (y en los nombres largos pasa a dos líneas)',
   ] },
