@@ -30,7 +30,7 @@ export class Fumiga {
   }
   // un campo sembrado a entre 0,7 y 6 km de la pista
   #pick(plane) {
-    const ok = this.campos.list.filter(f => { const s = CULTIVOS[f.crop]; if (!s || f.crop === 'rastrojo' || f.a < 6000 || f.a > 140000) return false;
+    const ok = this.campos.list.filter(f => { const s = CULTIVOS[f.crop]; if (!s || f.aero || f.crop === 'rastrojo' || f.a < 6000 || f.a > 140000) return false;
       const d = Math.hypot(f.c[0] - plane.pos.x, f.c[1] - plane.pos.z); return d > 700 && d < 6000; });
     if (!ok.length) return null;
     return ok[Math.floor(Math.random() * ok.length)];
@@ -38,7 +38,7 @@ export class Fumiga {
   #prize(f, d) { return Math.round((f.a / 10000 * 55 + 80 + d / 1000 * 25) / 5) * 5; }
   // (1.48) encargo para el dron agrícola: un campo cerca (lo da Agro Valde)
   beginDrone(from) {
-    const ok = this.campos.list.filter(f => { const s = CULTIVOS[f.crop]; if (!s || f.crop === 'rastrojo' || f.a < 2500 || f.a > 30000) return false;
+    const ok = this.campos.list.filter(f => { const s = CULTIVOS[f.crop]; if (!s || f.aero || f.crop === 'rastrojo' || f.a < 2500 || f.a > 30000) return false;
       const d = Math.hypot(f.c[0] - from.x, f.c[1] - from.z); return d > 150 && d < 2500; });
     if (!ok.length) return false;
     const f = ok[Math.floor(Math.random() * ok.length)];
