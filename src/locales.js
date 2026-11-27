@@ -75,6 +75,22 @@ export class Locales {
     for (const it of this.list) { if (this.own(it)) this.#open(it); else this.#saleSign(it); }
   }
   own(it) { return this.state.own.includes(it.id); }
+  // (1.81) mundo compartido (mundo.php): cada negocio o local se vende una sola vez; los demás ven de quién es
+  ownerOf(it) { const r = this.remote?.[it.id]; return r && r.o !== this.me ? (r.n || 'otro jugador') : null; }
+  setOwners(map, me) {
+    this.remote = map || {}; this.me = me;
+    for (const it of this.list) {
+      const r = this.remote[it.id], mine = this.own(it);
+      if (mine && !r) { if (!it.claimed) { it.claimed = true; this.onClaim?.(it); } }
+      else if (mine && r.o !== me) { // lo tenía otro de antes: se devuelve el dinero
+        this.state.own = this.state.own.filter(i => i !== it.id); delete this.state.biz[it.id]; this.wallet.money += it.price; this.save();
+        if (it.front) { this.scene.remove(it.front); it.front = null; } if (it.room) it.room.own = null;
+        this.toast(`🏪 ${it.name}`, `Ya era de ${r.n || 'otro jugador'}: te devolvemos ${it.price} €`);
+      } else if (!mine && r && r.o === me) { if (it.buyAsked) this.#take(it); else { this.state.own.push(it.id); this.save(); this.#open(it); } }
+      const look = this.own(it) ? 'mia' : this.ownerOf(it) || '';
+      if (it.look !== look) { it.look = look; if (!this.own(it)) this.#saleSign(it); }
+    }
+  }
   biz(it) { return this.state.biz[it.id] || (this.state.biz[it.id] = { tipo: it.tipo, name: it.name, lv: {}, got: {} }); }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); }
   quality(it) { const b = this.biz(it); return PARTS.reduce((a, p) => a + (b.lv[p.id] || 0), 0) / MAXQ; }
@@ -217,10 +233,12 @@ export class Locales {
   }
   // --- fuera: cartel de «SE TRASPASA» y, una vez tuyo, la puerta lleva a tu sala
   #saleSign(it) {
-    const T = this.world.terrain, [x, z, h] = it.door, c = document.createElement('canvas'); c.width = 256; c.height = 150; const g = c.getContext('2d');
+    if (it.sign) { this.scene.remove(it.sign); it.sign = null; }
+    const who = this.ownerOf(it), T = this.world.terrain, [x, z, h] = it.door, c = document.createElement('canvas'); c.width = 256; c.height = 150; const g = c.getContext('2d');
     g.fillStyle = '#1f5f8b'; g.fillRect(0, 0, 256, 150); g.fillStyle = '#fff'; g.fillRect(6, 6, 244, 138); g.fillStyle = '#1f5f8b'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const fit = (t, y, px) => { let s = px; g.font = `800 ${s}px system-ui, sans-serif`; while (g.measureText(t).width > 228 && s > 12) { s -= 2; g.font = `800 ${s}px system-ui, sans-serif`; } g.fillText(t, 128, y); };
-    fit(it.src === 'local' ? 'SE VENDE LOCAL' : 'SE TRASPASA', 40, 38); g.fillStyle = '#222'; fit(it.src === 'local' ? 'Para abrir tu negocio' : BIZ[it.tipo][1] + ' en marcha', 82, 22); fit(`${it.price} €`, 118, 30);
+    if (who) { fit(it.src === 'local' ? 'LOCAL VENDIDO' : 'TRASPASADO', 40, 36); g.fillStyle = '#222'; fit('de ' + who, 96, 28); }
+    else { fit(it.src === 'local' ? 'SE VENDE LOCAL' : 'SE TRASPASA', 40, 38); g.fillStyle = '#222'; fit(it.src === 'local' ? 'Para abrir tu negocio' : BIZ[it.tipo][1] + ' en marcha', 82, 22); fit(`${it.price} €`, 118, 30); }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Group(), board = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.64), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: -2 })); board.position.y = 1.25; s.add(board);
     if (it.src === 'local') { // en la fachada, junto a la puerta, como el «SE VENDE» de las casas
@@ -252,8 +270,22 @@ export class Locales {
   #roomName(v) { const t = this.In.name.material.map; this.In.name.material.map = textTex(v.toUpperCase(), this.In.bg, this.In.fg, 1024, 110); t.dispose(); }
   enter(r) { const it = r.own; if (!it) return; this.cur = it; this.#furnish(it); }
   buy(it) {
-    if (this.own(it)) return;
+    if (this.own(it) || it.buying) return;
+    const who = this.ownerOf(it); if (who) { this.toast(`🔒 ${it.name}`, `Ya es de ${who}`); this.sound?.('fail'); return; }
     if (this.wallet.money < it.price) { this.toast(`🏪 ${it.name}`, `Cuesta ${it.price} € y tienes ${this.wallet.money} €`); this.sound?.('fail'); return; }
+    if (!this.buyRemote) return this.#take(it);
+    // (1.81) primero el servidor: si otro lo ha comprado antes, ya no se vende
+    it.buying = it.buyAsked = true; this.toast(`🏪 ${it.name}`, 'Comprando…');
+    this.buyRemote(it).then(r => {
+      it.buying = false; if (this.own(it)) return;
+      if (r.taken) { it.buyAsked = false; this.remote = { ...this.remote, [it.id]: { o: '', n: r.taken } }; it.look = r.taken; this.#saleSign(it); this.toast(`🔒 ${it.name}`, `Se te ha adelantado ${r.taken}`); this.sound?.('fail'); }
+      else if (!r.ok) { this.toast(`🏪 ${it.name}`, 'No hay conexión con el servidor: prueba otra vez en un momento'); this.sound?.('fail'); }
+      else if (this.wallet.money < it.price) this.toast(`🏪 ${it.name}`, `Cuesta ${it.price} € y tienes ${this.wallet.money} €`);
+      else this.#take(it);
+    });
+  }
+  #take(it) {
+    it.buyAsked = false; if (this.own(it)) return;
     this.wallet.money -= it.price; this.state.own.push(it.id); const b = this.biz(it); b.tipo = it.tipo; b.name = it.name; this.save(); this.#open(it); this.sound?.('ok');
     if (it.src === 'neg') this.toast(`🔑 ¡${it.name} es tuyo!`, `-${it.price} € · Entra y, en la barra o el mostrador, reforma el local a tu gusto. Cuanto mejor esté, más clientes y más ganas cada día`);
     else this.toast('🔑 ¡Local comprado!', `-${it.price} € · Entra, elige qué negocio abres, ponle nombre y móntale barra o mostrador y muebles para abrirlo`);
@@ -276,7 +308,7 @@ export class Locales {
     if (driving) return;
     const P = player.pos, inside = this.interiors.inside;
     for (const it of this.list) {
-      if (this.own(it)) continue;
+      if (this.own(it) || this.ownerOf(it)) continue;
       const near = inside ? inside === it.room && Math.hypot(P.x - this.interiors.inside.In.counter[0], P.z - this.interiors.inside.In.counter[1]) < 1.8
         : Math.hypot(P.x - it.door[0], P.z - it.door[1]) < 3.2 || (it.sign && Math.hypot(P.x - it.sign.position.x, P.z - it.sign.position.z) < 2.2);
       if (!near) continue;
@@ -285,7 +317,7 @@ export class Locales {
         go: () => this.buy(it) });
     }
   }
-  get flags() { return this.list.map(it => this.own(it) ? [it.door[0], it.door[1], 'minegocio', `💼 Tu negocio: ${this.biz(it).name}${this.daily(it) ? ` · ${this.daily(it)} €/día` : ' · sin abrir'}`] : [it.door[0], it.door[1], 'traspaso', `🏪 ${it.src === 'local' ? 'Local en venta' : 'Se traspasa ' + it.name} · ${it.price} €`]); }
+  get flags() { return this.list.map(it => !this.own(it) && this.ownerOf(it) ? [it.door[0], it.door[1], 'vendida', `🔒 ${it.name} · de ${this.ownerOf(it)}`] : this.own(it) ? [it.door[0], it.door[1], 'minegocio', `💼 Tu negocio: ${this.biz(it).name}${this.daily(it) ? ` · ${this.daily(it)} €/día` : ' · sin abrir'}`] : [it.door[0], it.door[1], 'traspaso', `🏪 ${it.src === 'local' ? 'Local en venta' : 'Se traspasa ' + it.name} · ${it.price} €`]); }
 
   // --- el panel de tu negocio: elegir qué abres, nombre, reforma por partes y lo que da
   show(r) {

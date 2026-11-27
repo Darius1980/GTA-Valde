@@ -3,7 +3,7 @@
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
   { v: '1.81', fecha: '27/11/2026', cambios: [
-    '🏠 Las casas, locales y garajes se venden una sola vez para todos: el primero que compra uno se lo queda, y los demás ven en la puerta el cartel «VENDIDA de…» con su nombre (y en el mapa, en azul)',
+    '🏠 Las casas, garajes, locales y negocios en traspaso se venden una sola vez para todos: el primero que compra uno se lo queda, y los demás ven en la puerta el cartel «VENDIDA», «VENDIDO» o «TRASPASADO» con el nombre del dueño (y en el mapa, con un candado azul)',
     '🚗 Los coches que dejas aparcados se quedan ahí para todos los jugadores: los demás los ven donde los dejaste y pueden cogerlos. Si un coche tuyo lo coge otro, sigue siendo tuyo (no lo puede guardar en su garaje ni tunearlo)',
     '✈️ La avioneta y el helicóptero también: si los dejas lejos del aeródromo, los demás los encuentran allí. Mientras alguien vuela con ellos, nadie más puede subirse',
     '🚛 Tus coches ya no se los lleva la grúa por dejarlos en la calle; si otro jugador destroza uno tuyo, la grúa lleva los restos a tu garaje',

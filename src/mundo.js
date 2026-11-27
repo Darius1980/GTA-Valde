@@ -1,4 +1,4 @@
-// Mundo compartido (1.79, pedido de Darío): las casas, locales y garajes se venden una sola vez (los demás ven de
+// Mundo compartido (1.81, pedido de Darío): las casas, locales y garajes se venden una sola vez (los demás ven de
 // quién es cada una) y los vehículos que deja un jugador en la calle (coches, avionetas y helicópteros) los ven
 // todos donde los dejó y los puede coger cualquiera. Va con mundo.php, al lado de ranking.php y presencia.php.
 // Sin servidor (dentro de claude.ai, o sin conexión) el juego sigue como antes: todo es solo tuyo.

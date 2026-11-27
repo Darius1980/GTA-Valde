@@ -1,5 +1,5 @@
 <?php
-// Mundo compartido de GTA Valde (1.79, pedido de Darío): lo que es igual para todos los jugadores.
+// Mundo compartido de GTA Valde (1.81, pedido de Darío): lo que es igual para todos los jugadores.
 //  - Propiedades (casas, locales, garajes): cada una se vende una sola vez; la del primero que la compra es suya y
 //    los demás la ven vendida, con el nombre del dueño.
 //  - Vehículos que deja un jugador en la calle (coches, avionetas, helicópteros): los demás los ven donde los dejó y
