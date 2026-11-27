@@ -107,7 +107,7 @@ export class Minimap {
 }
 
 // colores de los puntos del minimapa
-const FLAG = { leche: '#f2f2f2', correo: '#f0a020', taxi: '#2ed1ff', gas: '#ff8c1a', taller: '#2ec4c4', shop: '#d84fd8', bar: '#8b5a2b', church: '#c9b48a', air: '#ffffff', neg: '#ffb300', mirador: '#7bc96f', foto: '#ff5fa2', casa: '#f2e2b8', micasa: '#47d16c', radar: '#9aa3ad' };
+const FLAG = { leche: '#f2f2f2', correo: '#f0a020', taxi: '#2ed1ff', gas: '#ff8c1a', taller: '#2ec4c4', shop: '#d84fd8', bar: '#8b5a2b', church: '#c9b48a', air: '#ffffff', neg: '#ffb300', mirador: '#7bc96f', foto: '#ff5fa2', casa: '#f2e2b8', micasa: '#47d16c', radar: '#9aa3ad', lancha: '#2a8bd8' };
 
 export class EngineSound {
   constructor() { this.ctx = null; }
