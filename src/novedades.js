@@ -8,8 +8,8 @@ export const NOVEDADES = [
     '✈️ La prueba de aros también se pide solo en el punto «ENCARGOS» del aeródromo, ya no al aterrizar en cualquier sitio',
     '💥 La avioneta aguanta golpes: un roce o un golpe abolla y puedes seguir volando (verás los daños arriba); un choque fuerte es accidente. Parada junto al hangar se repara',
     '🏷️ Fincas en venta junto a los pueblos (cartel rojo «SE VENDE» y en el mapa): cómpralas y trabájalas',
-    '🌱 Agro Val (en Val): semillas, tractor, arado, sembradora, cabezal de cosecha y dron agrícola. Ara (+25 % de cosecha), siembra y cosecha pasando con el tractor; el cultivo crece aunque cierres el juego',
-    '🛸 Con el dron agrícola, Agro Val te da encargos de fumigar campos cercanos',
+    '🌱 Agro Valde (en Valde): semillas, tractor, arado, sembradora, cabezal de cosecha y dron agrícola. Ara (+25 % de cosecha), siembra y cosecha pasando con el tractor; el cultivo crece aunque cierres el juego',
+    '🛸 Con el dron agrícola, Agro Valde te da encargos de fumigar campos cercanos',
     '🌾 La Cooperativa del Tera (Rionegro del Puente) compra tu cosecha',
   ] },
   { v: '1.70', fecha: '27/11/2026', cambios: [

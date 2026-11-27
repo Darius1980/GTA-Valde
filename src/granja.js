@@ -1,4 +1,4 @@
-// Tu granja (pedido de Darío, 1.47): fincas en venta junto a los pueblos, semillas en la tienda agrícola de Val,
+// Tu granja (pedido de Darío, 1.47): fincas en venta junto a los pueblos, semillas en la tienda agrícola de Valde,
 // siembra y cosecha con el tractor, y la cooperativa de Rionegro del Puente que compra el grano.
 // El cultivo crece con el tiempo de verdad (se guarda la hora de siembra), aunque cierres el juego.
 import * as THREE from 'three';
@@ -15,13 +15,13 @@ export const SEMILLAS = {
   patata: { precio: 300, min: 55, kg: 6000, eur: 0.18 },
   alfalfa: { precio: 60, min: 25, kg: 4000, eur: 0.12 },
 };
-// (1.48, Darío) maquinaria y aperos de Agro Val
+// (1.48, Darío) maquinaria y aperos de Agro Valde
 export const MAQUINAS = [
   { id: 'tractor', name: 'Tractor', icon: '🚜', precio: 300, desc: 'Te lo dejan en la puerta. Hace falta para todas las labores' },
   { id: 'arado', name: 'Arado de vertedera', icon: '⛏️', precio: 250, desc: 'Ara la finca antes de sembrar: +25 % de cosecha' },
   { id: 'sembradora', name: 'Sembradora', icon: '🌱', precio: 400, desc: 'Para sembrar con el tractor' },
   { id: 'cosechadora', name: 'Cabezal de cosecha', icon: '🌾', precio: 900, desc: 'Se engancha al tractor para segar y recoger el grano' },
-  { id: 'dron', name: 'Dron agrícola', icon: '🛸', precio: 1200, desc: 'Fumiga campos cercanos (encargos aquí, en Agro Val). Se saca con B o 🛸' },
+  { id: 'dron', name: 'Dron agrícola', icon: '🛸', precio: 1200, desc: 'Fumiga campos cercanos (encargos aquí, en Agro Valde). Se saca con B o 🛸' },
 ];
 const APERO = { arar: 'arado', siembra: 'sembradora', cosecha: 'cosechadora' };
 const LABOR = { arar: ['⛏️ Arado', 'arar'], siembra: ['🌱 Siembra', 'sembrar'], cosecha: ['🌾 Cosecha', 'cosechar'] };
@@ -102,10 +102,10 @@ export class Granja {
     for (const id in this.state.own) { const f = campos.list.find(o => o.id === id); if (f && !this.sale.includes(f)) { f.gate = this.#gate(f, R) || [f.c[0], f.c[1], 0]; f.name = villageName(f.c[0], f.c[1]); f.price = 0; this.sale.push(f); } }
     for (const f of this.sale) this.#sign(f);
     campos.override = (f) => this.#look(f);
-    // tienda agrícola en Val y cooperativa en Rionegro del Puente
+    // tienda agrícola en Valde y cooperativa en Rionegro del Puente
     const rion = villages.find(v => v.name === 'Rionegro del Puente') || villages[1];
     const s1 = siteNear(center[0], center[1], roads, houses), s2 = rion && siteNear(rion.c[0], rion.c[1], roads, houses);
-    this.shop = s1 && { ...nave(scene, world, s1, '🌱 AGRO VAL · SEMILLAS', '#2f5d22', '#f3e7b0', false), site: s1 };
+    this.shop = s1 && { ...nave(scene, world, s1, '🌱 AGRO VALDE · SEMILLAS', '#2f5d22', '#f3e7b0', false), site: s1 };
     this.coop = s2 && { ...nave(scene, world, s2, '🌾 COOPERATIVA DEL TERA', '#7a4a12', '#fff3d0', true), site: s2 };
     this.t = 0;
   }
@@ -163,17 +163,17 @@ export class Granja {
   #buy(f) {
     if (this.wallet.money < f.price) { this.toast('🏷️ Finca', `Cuesta ${eur(f.price)} y tienes ${eur(this.wallet.money)}`); this.sound?.('fail'); return; }
     this.wallet.money -= f.price; this.state.own[f.id] = { crop: null }; this.save(); this.#sign(f); this.campos.refresh(f); this.sound?.('ok');
-    this.toast('🌾 ¡Finca comprada!', `${ha(f.a)} en ${f.name}. En Agro Val (en Val) tienes semillas, tractor y aperos: sembradora para sembrar y cabezal para cosechar`);
+    this.toast('🌾 ¡Finca comprada!', `${ha(f.a)} en ${f.name}. En Agro Valde (en Valde) tienes semillas, tractor y aperos: sembradora para sembrar y cabezal para cosechar`);
   }
   #start(kind, f, car) {
     const o = this.state.own[f.id], cells = this.#cells(f);
-    if (!this.state.aperos[APERO[kind]]) { const m = MAQUINAS.find(q => q.id === APERO[kind]); this.toast(LABOR[kind][0], `Para ${LABOR[kind][1]} necesitas ${m.name.toLowerCase()} (${m.precio} € en Agro Val)`); this.sound?.('fail'); return; }
+    if (!this.state.aperos[APERO[kind]]) { const m = MAQUINAS.find(q => q.id === APERO[kind]); this.toast(LABOR[kind][0], `Para ${LABOR[kind][1]} necesitas ${m.name.toLowerCase()} (${m.precio} € en Agro Valde)`); this.sound?.('fail'); return; }
     if (kind === 'arar') {
       this.work = { kind, f, crop: null, car, done: new Set(), n: 0, total: cells.list.length };
       this.toast('⛏️ A arar', 'Pasa con el tractor por toda la finca. Arada da un 25 % más de cosecha');
     } else if (kind === 'siembra') {
       const need = f.a / 10000, crop = Object.keys(SEMILLAS).find(k => (this.state.seeds[k] || 0) >= need - 1e-6);
-      if (!crop) { this.toast('🌱 Sin semilla', `Para esta finca hace falta semilla para ${ha(f.a)}. Cómprala en Agro Val`); return; }
+      if (!crop) { this.toast('🌱 Sin semilla', `Para esta finca hace falta semilla para ${ha(f.a)}. Cómprala en Agro Valde`); return; }
       this.state.seeds[crop] = +((this.state.seeds[crop] || 0) - need).toFixed(3);
       Object.assign(o, { crop, t: 0, sown: [], cut: [], full: false, rastrojo: false, arada: o.arada }); this.save();
       this.work = { kind, f, crop, car, done: new Set(), n: 0, total: cells.list.length };
@@ -228,7 +228,7 @@ export class Granja {
     }
     // tiendas
     const near = (s) => s && Math.hypot(pos.x - s.spot[0], pos.z - s.spot[1]) < 7;
-    if (near(this.shop)) { if (driving && Math.abs(driving.speed) > 1.5) return '🌱 Para en Agro Val'; this.offer = { id: 'agro', text: '🌱 Agro Val: semillas', go: () => this.showShop() }; return ''; }
+    if (near(this.shop)) { if (driving && Math.abs(driving.speed) > 1.5) return '🌱 Para en Agro Valde'; this.offer = { id: 'agro', text: '🌱 Agro Valde: semillas', go: () => this.showShop() }; return ''; }
     if (near(this.coop)) { if (driving && Math.abs(driving.speed) > 1.5) return '🌾 Para en la cooperativa'; this.offer = { id: 'coop', text: '🌾 Cooperativa: vender la cosecha', go: () => this.showCoop() }; return ''; }
     // carteles de las fincas
     for (const f of this.sale) {
@@ -240,7 +240,7 @@ export class Granja {
     if (f && this.mine(f)) {
       const o = this.state.own[f.id], tractor = driving?.kind === 'tractor';
       if (!o.crop) {
-        if (!tractor) return '🚜 Para trabajar tu finca trae un tractor (Agro Val o el concesionario)';
+        if (!tractor) return '🚜 Para trabajar tu finca trae un tractor (Agro Valde o el concesionario)';
         if (Math.abs(driving.speed) > 2) return '';
         if (!o.arada && this.state.aperos.arado) this.offers.push({ id: 'arar' + f.id, text: '⛏️ Arar tu finca (+25 % de cosecha)', go: () => this.#start('arar', f, driving) });
         this.offers.push({ id: 'sembrar' + f.id, text: '🌱 Sembrar tu finca', go: () => this.#start('siembra', f, driving) });
@@ -273,7 +273,7 @@ export class Granja {
   }
   showShop() {
     const need = Object.keys(this.state.own).map(id => this.campos.list.find(q => q.id === id)?.a || 0);
-    this.#box(() => `<div class="rkh"><b>🌱 Agro Val · semillas</b><button data-r="x">✕</button></div>
+    this.#box(() => `<div class="rkh"><b>🌱 Agro Valde · semillas</b><button data-r="x">✕</button></div>
       <p>Tienes <b>${eur(this.wallet.money)}</b>. La semilla se vende por hectáreas: compra la que necesite tu finca y siémbrala con un tractor.</p>
       <h4>Semillas</h4><div class="it">${Object.entries(SEMILLAS).map(([k, s]) => { const has = this.state.seeds[k] || 0;
         return `<div class="ii"><i>${k === 'patata' ? '🥔' : k === 'alfalfa' ? '☘️' : '🌾'}</i><div><b>${CULTIVOS[k].name}</b><small>${s.precio} €/ha · madura en ${s.min} min · ${s.kg.toLocaleString('es-ES')} kg/ha a ${s.eur.toFixed(2).replace('.', ',')} €/kg${has ? ` · tienes para ${has.toFixed(2).replace('.', ',')} ha` : ''}</small></div>

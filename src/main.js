@@ -385,7 +385,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const trip0 = () => new Trip({ camera, scene, terrain, region, player, camState, outer, dayNight, scale: data.carScale || 1, toast, sound, wallet: missions, placeEl: document.getElementById('place') });
   const droneToggle = () => {
     if (drone.active) { drone.park(); return; } // vuelve a la persona; el dron sigue en el aire
-    if (!fotoShop.gear.drone && !granja.state.aperos.dron) { toast('🛸 Dron', 'No tienes dron. Se compra en la tienda de fotos de Villardeciervos (o el agrícola en Agro Val)'); return; }
+    if (!fotoShop.gear.drone && !granja.state.aperos.dron) { toast('🛸 Dron', 'No tienes dron. Se compra en la tienda de fotos de Villardeciervos (o el agrícola en Agro Valde)'); return; }
     if (driving || flying || interiors.inside) { toast('🛸 Dron', driving || flying ? 'Bájate del vehículo para sacar el dron' : 'Sal a la calle para sacar el dron'); return; }
     if (drone.parked) { drone.resume(player); return; }
     drone.setXL(fotoShop.gear.droneXL); drone.launch(player);

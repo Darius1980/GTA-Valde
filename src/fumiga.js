@@ -36,7 +36,7 @@ export class Fumiga {
     return ok[Math.floor(Math.random() * ok.length)];
   }
   #prize(f, d) { return Math.round((f.a / 10000 * 55 + 80 + d / 1000 * 25) / 5) * 5; }
-  // (1.48) encargo para el dron agrícola: un campo cerca (lo da Agro Val)
+  // (1.48) encargo para el dron agrícola: un campo cerca (lo da Agro Valde)
   beginDrone(from) {
     const ok = this.campos.list.filter(f => { const s = CULTIVOS[f.crop]; if (!s || f.crop === 'rastrojo' || f.a < 2500 || f.a > 30000) return false;
       const d = Math.hypot(f.c[0] - from.x, f.c[1] - from.z); return d > 150 && d < 2500; });
