@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.62', fecha: '27/11/2026', cambios: [
+    '🏷️ Val de Santa María se llama ahora «Valde» en su forma corta, todo junto: «Casa en Valde», «Garaje en Valde», los repartos y el taxi («Bar … (Valde)»)',
+  ] },
   { v: '1.61', fecha: '27/11/2026', cambios: [
     '📦 En los repartos y en el taxi, cuando el encargo sale de un negocio o va a uno, se dice en qué pueblo está, entre paréntesis: «Bar Olimpia (Otero de Bodas)»',
   ] },
@@ -60,14 +63,14 @@ export const NOVEDADES = [
     '🔄 «Buscar versión nueva» del menú comprueba primero si hay una: si no la hay, no vuelve a descargar el juego',
   ] },
   { v: '1.46', fecha: '27/11/2026', cambios: [
-    '🏷️ Un garaje más en venta en Val, y las casas en venta que se movieron en el plano ya están en su casa de verdad',
+    '🏷️ Un garaje más en venta en Valde, y las casas en venta que se movieron en el plano ya están en su casa de verdad',
   ] },
   { v: '1.45', fecha: '26/11/2026', cambios: [
     '🏆 En los récords del ranking salen los nombres enteros de las carreras (antes se cortaban, como «Valde → Otero de Bod»)',
     '⏱️ Los récords viejos de las carreras que salían de Rionegro del Puente estaban mezclados y no se sabe de cuál eran: se vuelven a guardar en cuanto alguien corra esa carrera',
   ] },
   { v: '1.44', fecha: '26/11/2026', cambios: [
-    '🏷️ Casas y garajes en venta de Val revisados: algunos precios cambiados y una casa nueva en venta',
+    '🏷️ Casas y garajes en venta de Valde revisados: algunos precios cambiados y una casa nueva en venta',
     '⛪ La iglesia y el Bar La Plaza tienen la entrada donde está de verdad',
   ] },
   { v: '1.43', fecha: '25/11/2026', cambios: [
@@ -95,7 +98,7 @@ export const NOVEDADES = [
     '🎯 En la pausa, «Retos» te enseña cómo vas',
   ] },
   { v: '1.39', fecha: '25/11/2026', cambios: [
-    '🏠 Casas y garajes en venta: 6 casas y 3 garajes en Val y una casa en cada pueblo de alrededor (cartel de «SE VENDE» en la puerta)',
+    '🏠 Casas y garajes en venta: 6 casas y 3 garajes en Valde y una casa en cada pueblo de alrededor (cartel de «SE VENDE» en la puerta)',
     'En tu garaje guardas coches (el que lleves pasa a ser tuyo) y los sacas cuando quieras; si uno tuyo explota o lo dejas tirado, la grúa lo lleva allí',
     '🔧 Taller en Otero de Bodas: reparar, subir la potencia (tres etapas) y pintar el coche',
   ] },
@@ -161,7 +164,7 @@ export const NOVEDADES = [
     '🔒 Cuentas con PIN: ponle un PIN a tu nombre (te lo pide al entrar, o en 🏆 Ranking) y tus puntos y tu partida quedan guardados en el servidor',
     '🔑 En otro móvil u ordenador, o si se borra el navegador, entra con tu nombre y tu PIN y sigues donde lo dejaste',
     'Arreglado: el ranking ya no pierde puntuaciones. Los puntos nunca bajan aunque un dispositivo tenga datos viejos, y el servidor guarda copias',
-    'Arreglado: las franjas de rayas en el suelo junto a la carretera nacional y en el borde del mapa de Val (como cerca de Villanueva de Valrojo)',
+    'Arreglado: las franjas de rayas en el suelo junto a la carretera nacional y en el borde del mapa de Valde (como cerca de Villanueva de Valrojo)',
   ] },
   { v: '1.24', fecha: '22/11/2026', cambios: [
     '🔭 Los teleobjetivos de la tienda de fotos ahora son de 10× y 20× (si ya tenías uno, se cambia por el nuevo)',
@@ -183,7 +186,7 @@ export const NOVEDADES = [
     'Y muchos arreglos: ríos, embalses, radio del coche, animales dentro de las casas…',
   ] },
   { v: '1.20', fecha: '21/11/2026', cambios: [
-    'El bar de Val está ahora en su casa de verdad, y se entra por la calle',
+    'El bar de Valde está ahora en su casa de verdad, y se entra por la calle',
     'Se puede entrar en los bares, restaurantes y tiendas de los otros pueblos: la puerta está junto a su letrero y dentro puedes tomar o comprar algo',
     '📒 En el álbum puedes cambiar la foto de un animal por la última que le has sacado (botón «Usar la última foto»)',
   ] },

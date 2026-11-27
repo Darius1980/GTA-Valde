@@ -44,7 +44,7 @@ export class Jobs {
     this.negocios = list || [];
     for (const n of this.negocios) {
       // pueblo del negocio, para decirlo entre paréntesis en los encargos (pedido de Darío, 1.61)
-      const v = this.region?.villageAt(n.xy[0], n.xy[1], 1500); n.pueblo = v ? v.name : null; n.label = n.pueblo ? `${n.name} (${n.pueblo})` : n.name;
+      const v = this.region?.villageAt(n.xy[0], n.xy[1], 1500); n.pueblo = v ? (v.short || v.name) : null; n.label = n.pueblo ? `${n.name} (${n.pueblo})` : n.name;
       const d = { id: 'neg', neg: n, icon: '📦', name: `Reparto de ${n.label}`, at: n.at, color: 0xffb300, needsCar: true };
       d.marker = beam(d.color); d.marker.scale.set(1, 0.55, 1); this.scene.add(d.marker); this.place(d.marker, d.at); this.defs.push(d);
     }
