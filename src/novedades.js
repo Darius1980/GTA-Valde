@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.51', fecha: '27/11/2026', cambios: [
+    '🚓 Controles de velocidad de la Guardia Civil en la autovía A-52 (120 km/h) y las nacionales N-525 y N-631 (90 km/h): aparecen al azar en el arcén, con la patrulla, un guardia y el radar',
+    '📸 Si pasas por delante más rápido del límite, la patrulla sale detrás de ti con la sirena. Si te para, multa según el exceso (de 100 a 600 €, como las de la DGT); si les das esquinazo, te libras',
+  ] },
   { v: '1.50', fecha: '27/11/2026', cambios: [
     '🚗 Vehículos nuevos: deportivo, furgoneta y pickup, a la venta en el concesionario (que ahora tiene seis) y también por las calles y carreteras',
     '🔑 Lo que compras en el concesionario es tuyo para siempre: si tienes garaje, aparece allí cuando lo dejas; si no, en la calle donde lo aparques',

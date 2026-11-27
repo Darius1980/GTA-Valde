@@ -76,10 +76,10 @@ export class SpeedTraps {
     }
     return false;
   }
-  spawn(focus) {
+  spawn(focus, list = this.segs) {
     const terrain = this.world.terrain;
     for (let k = 0; k < 40; k++) {
-      const s = this.segs[Math.random() * this.segs.length | 0], t = Math.random(), x = s.ax + (s.bx - s.ax) * t, z = s.az + (s.bz - s.az) * t;
+      const s = list[Math.random() * list.length | 0], t = Math.random(), x = s.ax + (s.bx - s.ax) * t, z = s.az + (s.bz - s.az) * t;
       const d = Math.hypot(x - focus.x, z - focus.z);
       if (d < 600 || d > 2600) continue;
       if (this.police.inTown?.(x, z) || this.avoid.some(o => Math.hypot(o.x - x, o.z - z) < 700) || this.traps.some(o => Math.hypot(o.x - x, o.z - z) < 1500)) continue;
