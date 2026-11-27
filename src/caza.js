@@ -84,6 +84,7 @@ function bobber() {
   g.add(top, bot, stick); return g;
 }
 
+const MAGS = [2, 4, 8]; // aumentos del visor (1.74)
 export class Caza {
   constructor({ scene, camera, canvas, terrain, outer, wildlife, region, colliders, input, toast, sound, ambient, money, personScale = 1 }) {
     Object.assign(this, { scene, camera, canvas, terrain, outer, wildlife, region, colliders, input, toast, sound, ambient, money, personScale });
@@ -91,21 +92,23 @@ export class Caza {
     this.s = Object.assign({ lic: { caza: false, pesca: false }, gear: { escopeta: false, cana: false }, ammo: 0, items: [], stats: { caza: 0, pesca: 0, kg: 0, best: null } }, d && typeof d === 'object' ? d : {});
     this.mode = null; // 'hunt' | 'fish'
     this.fish = null; // estado de la pesca
-    this.zoom = false; this.kick = 0; this.hint = ''; this.pickT = null; this.waterCache = { t: 0, v: null };
+    this.zoom = false; this.mag = 4; this.spin = { a: null, w: 0 }; this.kick = 0; this.hint = ''; this.pickT = null; this.waterCache = { t: 0, v: null };
     this.hold = false; // botón del ratón pulsado
     canvas.addEventListener('mousedown', e => { if (e.button === 0 && document.pointerLockElement === canvas) { this.hold = true; this.click = true; } if (e.button === 2 && this.mode === 'hunt') this.zoom = true; });
     addEventListener('mouseup', e => { if (e.button === 0) this.hold = false; if (e.button === 2 && this.mode === 'hunt') this.zoom = false; });
     canvas.addEventListener('contextmenu', e => { if (this.mode) e.preventDefault(); });
+    // (1.74) rueda del ratón: aumentos del visor
+    canvas.addEventListener('wheel', e => { if (this.mode !== 'hunt') return; e.preventDefault(); this.#magStep(e.deltaY < 0 ? 1 : -1, true); }, { passive: false });
     // visor y punto de mira
     const ui = this.ui = document.createElement('div'); ui.id = 'caza';
-    ui.innerHTML = `<div class="cross"></div><div class="scope"></div><div class="reel"><div class="rh"><b></b><span></span></div><div class="bar"><i></i><em></em></div><small></small></div><div class="ammo"></div>`;
+    ui.innerHTML = `<div class="cross"></div><div class="scope"></div><div class="reel"><div class="rh"><b></b><span></span></div><div class="bar"><i></i><em></em></div><small></small></div><div class="ammo"></div><div class="mag"></div>`;
     document.body.appendChild(ui);
     // botones en la barra de arriba (🎯 escopeta · 🎣 caña) y, en el móvil, uno grande para disparar o recoger sedal
     const row = document.querySelector('.toprow'), ref = document.getElementById('viewb');
     this.huntB = this.#pill('🎯', 'Escopeta (H)', () => { this.wantHunt = true; }); this.fishB = this.#pill('🎣', 'Pescar (T)', () => { this.wantFish = true; });
     if (row) { row.insertBefore(this.huntB, ref); row.insertBefore(this.fishB, ref); }
     this.fireB = document.querySelector('[data-btn="fire"]'); this.zoomB = document.querySelector('[data-btn="zoomb"]');
-    this.zoomB?.addEventListener('touchstart', () => { this.zoom = !this.zoom; }, { passive: true });
+    this.zoomB?.addEventListener('touchstart', () => { this.#magCycle(); }, { passive: true }); // (1.74) cada toque: 2x · 4x · 8x · sin visor
     // escopeta en las manos (primera persona)
     this.gun = gunModel(); this.gun.position.set(0.16, -0.17, -0.32); this.gun.visible = false; camera.add(this.gun);
     if (!camera.parent) scene.add(camera);
@@ -183,14 +186,18 @@ export class Caza {
     this.pickT = null;
     if (onFoot && !busy) for (const a of this.wildlife.list) if (a.shot?.legal && a.dead !== undefined && a.dead > 0 && Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z) < 3.2) { this.pickT = a; break; }
     if (this.pickT && !this.hint) { const P = PRODUCTOS[this.pickT.kind]; this.hint = P ? `✋ ${inp.touch ? 'Pulsa ✋' : 'E'} para cargar el ${P.name.toLowerCase()} (${kgTxt(this.pickT.shot.kg)} kg)` : `✋ ${inp.touch ? 'Pulsa ✋' : 'E'}: el zorro no se vende; se queda en el monte`; }
-    if (!this.mode && !this.hint && canFish && onFoot && this.s.gear.cana) this.hint = `🎣 ${inp.touch ? 'Toca 🎣' : 'T'} para echar la caña`;
+    if (!this.mode && !this.hint && canFish && onFoot && this.s.gear.cana) this.hint = `🎣 ${inp.pad ? 'Pulsa ▶ en la cruceta' : inp.touch ? 'Toca 🎣' : 'T'} para echar la caña`;
     this.kick *= Math.exp(-dt * 10);
     this.fireB?.classList.toggle('off', !(this.mode === 'hunt' || (this.mode === 'fish' && this.fish && this.fish.st !== 'done')));
     if (this.fireB) { const ic = this.mode === 'hunt' ? '💥' : '🎣'; if (this.fireB.textContent !== ic) this.fireB.textContent = ic; }
     this.zoomB?.classList.toggle('off', this.mode !== 'hunt');
     this.click = false;
   }
-  get fov() { return this.mode === 'hunt' ? (this.zoom ? 14 : 55) : null; }
+  get fov() { return this.mode === 'hunt' ? (this._z ? 2 * Math.atan(Math.tan(55 * Math.PI / 360) / this.mag) * 360 / Math.PI : 55) : null; }
+  // (1.74) aumentos del visor: 2x, 4x u 8x. RB (mando), rueda del ratón o 🔍 (móvil)
+  #magStep(d, open) { const L = MAGS, i = L.indexOf(this.mag); if (open && !this.zoom && !this._z) { this.zoom = true; return; } this.mag = L[Math.max(0, Math.min(L.length - 1, i + d))]; if (d < 0 && i === 0 && !this.input.pad?.lt) this.zoom = false; }
+  #magCycle() { if (!this.zoom) { this.zoom = true; this.mag = MAGS[0]; } else if (this.mag === MAGS[MAGS.length - 1]) this.zoom = false; else this.mag = MAGS[MAGS.indexOf(this.mag) + 1]; }
+  #padTxt() { return this.input.pad ? 'pad' : this.input.touch ? 'touch' : 'pc'; }
   get acting() { return !!this.pickT; }
   stop(ctx) {
     if (this.mode === 'hunt') { this.gun.visible = false; this.ui.classList.remove('hunt', 'zoom'); if (this.fp0 === false) ctx?.setView?.(false); }
@@ -208,14 +215,20 @@ export class Caza {
     this.mode = 'hunt'; this.fp0 = ctx.fp; if (!ctx.fp) { ctx.setView?.(true); ctx.fp = true; }
     this.gun.visible = true; this.ui.classList.add('hunt');
     const open = Object.keys(RANGO).filter(k => enTemporada(k)).map(k => PRODUCTOS[k]?.name.toLowerCase() || 'zorro');
-    this.toast('🎯 A cazar', `${this.input.touch ? '💥 dispara · 🔍 visor' : 'Clic dispara · botón derecho, visor'} · En temporada: ${open.join(', ') || 'nada'}. ${s.ammo} cartuchos`);
+    const how = { pad: 'RT dispara · LT visor (mantener) · RB cambia aumentos 2x/4x/8x', touch: '💥 dispara · 🔍 visor y aumentos', pc: 'Clic dispara · botón derecho, visor · rueda, aumentos' }[this.#padTxt()];
+    this.toast('🎯 A cazar', `${how} · En temporada: ${open.join(', ') || 'nada'}. ${s.ammo} cartuchos`);
   }
   #hunt(dt, ctx) {
     const inp = this.input;
     if (!ctx.fp) { this.fp0 = null; this.stop(ctx); return; } // vuelta a tercera persona: se guarda la escopeta
     if (this.region?.villageAt?.(ctx.player.pos.x, ctx.player.pos.z, 280)) { this.toast('🎯 Zona de seguridad', 'Cerca del pueblo se guarda la escopeta'); this.stop(ctx); return; }
-    const pad = inp.pad, z = this.zoom || (pad && pad.lt > 0.5);
+    const pad = inp.pad;
+    // RB: abre el visor y sube aumentos (2x → 4x → 8x → sin visor)
+    if (pad && pad.rb && !this.padRB) { if (pad.lt > 0.5) this.mag = MAGS[(MAGS.indexOf(this.mag) + 1) % MAGS.length]; else this.#magCycle(); }
+    this.padRB = pad && pad.rb;
+    const z = this.zoom || (pad && pad.lt > 0.5);
     this.ui.classList.toggle('zoom', !!z); this.gun.visible = !z; this._z = z;
+    const mg = `${this.mag}x`, me = this.ui.querySelector('.mag'); if (me.textContent !== mg) me.textContent = mg;
     this.gun.position.set(0.16, -0.17 + this.kick * 0.03, -0.32 + this.kick * 0.06); this.gun.rotation.x = this.kick * 0.25;
     const am = `🧨 ${this.s.ammo}`; if (this.ui.querySelector('.ammo').textContent !== am) this.ui.querySelector('.ammo').textContent = am;
     const padFire = pad && pad.rt > 0.6 && !this.padRT; this.padRT = pad && pad.rt > 0.6;
@@ -294,13 +307,25 @@ export class Caza {
     const hr = ctx.hour, good = (hr > 5.5 && hr < 9.5) || (hr > 18 && hr < 21.5);
     this.fish = { st: 'cast', t: 0, sp, from: (boat || ctx.player).pos.clone(), wait: rnd(5, 20) * (good ? 0.6 : 1) * (ctx.rain > 0.2 ? 0.8 : 1) * (sp.boat ? 0.8 : 1), nib: rnd(2, 5) };
     this.bob.position.set(sp.x, sp.y, sp.z); this.bob.visible = false; this.rod.visible = this.line.visible = true;
-    this.toast('🎣 Echas la caña', `${sp.where === 'rio' ? 'Río' : 'Embalse'} · espera a que se hunda el corcho y ${this.input.touch ? 'toca 🎣' : 'pulsa espacio o clic'}`);
+    this.toast('🎣 Echas la caña', `${sp.where === 'rio' ? 'Río' : 'Embalse'} · espera a que se hunda el corcho y ${{ pad: 'pulsa A o RT, o da un giro rápido al stick izquierdo', touch: 'toca 🎣', pc: 'pulsa espacio o clic' }[this.#padTxt()]}`);
   }
   #pick(sp) {
     if (sp.where === 'rio') return pick([['barbo', 3], ['boga', 2], ...(TROUT() ? [['trucha', 2.5]] : []), ['carpa', 0.8]]);
     return pick([['carpa', 3], ['barbo', 2], ['blackbass', 2], ['lucio', sp.boat ? 1.4 : 0.8], ['tenca', 1]]);
   }
-  #reeling() { const i = this.input, b = i.buttons, k = i.keys; return this.hold || b.fire || k.has('Space') || k.has('KeyT') || (i.pad && (i.pad.rt > 0.4 || i.pad.brake)); }
+  // fuerza con la que se recoge (0..1); el stick izquierdo girado al revés suelta sedal (negativo)
+  #reeling() { const i = this.input, b = i.buttons, k = i.keys; if (this.hold || b.fire || k.has('Space') || k.has('KeyT') || (i.pad && (i.pad.rt > 0.4 || i.pad.brake))) return 1; return this.spin.w; }
+  // (1.74) carrete con el stick izquierdo: vueltas a derechas recogen, a izquierdas sueltan. 1 vuelta por segundo = a tope
+  #spin(dt) {
+    const p = this.input.pad, S = this.spin; let w = 0;
+    if (p && Math.hypot(p.lx, p.ly) > 0.55) {
+      const a = Math.atan2(p.ly, p.lx);
+      if (S.a !== null) { let d = a - S.a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; w = -d / Math.max(dt, 1e-3) / (2 * Math.PI); }
+      S.a = a;
+    } else S.a = null;
+    S.w += (Math.max(-1, Math.min(1, w)) - S.w) * Math.min(1, dt * 8); if (Math.abs(S.w) < 0.02) S.w = 0;
+    return S.w;
+  }
   #fish(dt, ctx, boat) {
     const F = this.fish; if (!F) return;
     const me = boat || ctx.player, inp = this.input, now = performance.now() / 1000;
@@ -308,29 +333,31 @@ export class Caza {
     // si te mueves (o la lancha se va) se recoge la caña
     if (Math.hypot(me.pos.x - F.from.x, me.pos.z - F.from.z) > (boat ? 4 : 1.8)) { this.toast('🎣 Recoges la caña', 'Te has movido'); this.stop(ctx); return; }
     if (F.st !== 'wait' && F.st !== 'cast' && F.st !== 'done') this.lock = true;
-    const press = this.click || inp.wasPressed('btn:fire', 'Space') || (inp.pad && inp.pad.rt > 0.4 && !this.padRT2); this.padRT2 = inp.pad && inp.pad.rt > 0.4;
+    const spin = this.#spin(dt), spun = Math.abs(spin) > 0.35 && !this.spun0; this.spun0 = Math.abs(spin) > 0.2;
+    const press = this.click || inp.wasPressed('btn:fire', 'Space') || (inp.pad && inp.pad.rt > 0.4 && !this.padRT2) || (inp.pad && F.st !== 'wait' && inp.wasPressed('btn:action')) || (F.st === 'bite' && spun); this.padRT2 = inp.pad && inp.pad.rt > 0.4;
     const sp = F.sp, bob = this.bob; let dip = 0;
     if (F.st === 'cast') { if (F.t > 0.6) { F.st = 'wait'; F.t = 0; bob.visible = true; this.#plop(sp); } }
     else if (F.st === 'wait') {
       F.nib -= dt; if (F.nib < 0) { F.nib = rnd(2, 6); F.nibT = 0.35; }
       if (F.nibT > 0) { F.nibT -= dt; dip = 0.04; }
       if (press) { this.toast('🎣 Demasiado pronto', 'Espera a que el corcho se hunda del todo'); F.wait += 3; }
-      if (F.t > F.wait) { F.st = 'bite'; F.t = 0; F.k = this.#pick(sp); F.kg = weight(F.k); this.sound?.('ok'); this.#plop(sp, 0.6); this.ui.querySelector('.reel small').textContent = ''; this.toast('🎣 ¡Pica!', this.input.touch ? '¡Toca 🎣 ya!' : '¡Pulsa espacio o clic ya!'); }
+      if (F.t > F.wait) { F.st = 'bite'; F.t = 0; F.k = this.#pick(sp); F.kg = weight(F.k); this.sound?.('ok'); this.#plop(sp, 0.6); this.ui.querySelector('.reel small').textContent = ''; this.toast('🎣 ¡Pica!', { pad: '¡A, RT o gira el stick izquierdo ya!', touch: '¡Toca 🎣 ya!', pc: '¡Pulsa espacio o clic ya!' }[this.#padTxt()]); }
     } else if (F.st === 'bite') {
       dip = 0.16;
       if (press) {
         const P = PRODUCTOS[F.k], heavy = Math.min(1, F.kg / P.kg[1]) * 0.6 + (F.kg > 3 ? 0.4 : F.kg / 7.5);
         Object.assign(F, { st: 'fight', t: 0, D: 10 + heavy * 12, D0: 10 + heavy * 12, T: 0.3, run: 0, runT: rnd(0.5, 1.5), slack: 0, heavy });
-        this.toast('🎣 ¡Enganchado!', this.input.touch ? 'Mantén 🎣 para recoger; suelta cuando tire fuerte (barra roja)' : 'Mantén espacio o clic para recoger; suelta cuando tire fuerte (barra roja)');
+        this.toast('🎣 ¡Enganchado!', { pad: 'Gira el stick izquierdo como un carrete: a derechas recoges, a izquierdas sueltas sedal cuando tire fuerte (también vale mantener RT)', touch: 'Mantén 🎣 para recoger; suelta cuando tire fuerte (barra roja)', pc: 'Mantén espacio o clic para recoger; suelta cuando tire fuerte (barra roja)' }[this.#padTxt()]);
       } else if (F.t > 1.4) { F.st = 'wait'; F.t = 0; F.wait = rnd(6, 18); this.toast('🎣 Se ha soltado', 'Has tardado: espera otra picada'); }
     } else if (F.st === 'fight') {
-      const reel = this.#reeling(), h = F.heavy;
+      const rv = this.#reeling(), r = Math.max(0, rv), give = Math.max(0, -rv), reel = r > 0.12, h = F.heavy;
       F.runT -= dt;
       if (F.runT <= 0) { F.run = F.run ? 0 : 1; F.runT = F.run ? rnd(0.6, 1 + h * 0.9) : rnd(1.2, 2.6 - h * 0.4); }
       // tira el pez: si recoges a la vez el sedal se tensa (y se rompe); si sueltas, se lleva sedal pero aguanta
-      if (F.run) { if (reel) { F.T += (0.5 + h * 0.5) * dt; F.D += 0.3 * dt; } else { F.T += (0.35 - F.T) * Math.min(1, dt * 2); F.D += 1.1 * (0.4 + h) * dt; } }
-      else if (reel) { F.T += (0.3 + h * 0.15 - F.T) * Math.min(1, dt * 1.5); F.D -= (3.2 - h) * dt; }
-      else F.T -= 0.4 * dt;
+      // r: cuánto recoges (el stick, según lo rápido que gires); give: sedal que sueltas girando al revés
+      if (F.run) { if (reel) { F.T += (0.5 + h * 0.5) * dt * Math.min(1, 0.4 + r); F.D += 0.3 * dt; } else { F.T += (0.35 * (1 - give * 0.7) - F.T) * Math.min(1, dt * (2 + give * 3)); F.D += 1.1 * (0.4 + h) * (1 + give * 0.4) * dt; } }
+      else if (reel) { F.T += (0.3 + h * 0.15 - F.T) * Math.min(1, dt * 1.5); F.D -= (3.2 - h) * dt * Math.min(1, r * 1.15); }
+      else { F.T -= (0.4 + give * 0.6) * dt; F.D += give * 1.2 * dt; }
       F.T = Math.max(0, F.T); dip = 0.1 + F.run * 0.08;
       F.slack = reel ? 0 : F.slack + dt; // sin recoger mucho rato, el pez se suelta
       // el corcho se acerca a ti según recoges
@@ -339,6 +366,7 @@ export class Caza {
       const bar = this.ui.querySelector('.reel'); bar.querySelector('i').style.width = `${Math.min(100, F.T * 100)}%`; bar.querySelector('i').className = F.T > 0.75 ? 'hot' : F.T > 0.45 ? 'warm' : ''; bar.querySelector('em').style.left = `${(1 - k) * 100}%`;
       bar.querySelector('.rh b').textContent = F.run ? '¡Tira fuerte!' : 'Recoge'; bar.querySelector('.rh span').textContent = `${Math.max(0, F.D).toFixed(0)} m`;
       bar.classList.add('on'); bar.classList.toggle('run', !!F.run);
+      if (inp.pad) { const t = rv > 0.12 ? `↻ recogiendo ${Math.round(r * 100)} %` : give > 0.12 ? '↺ soltando sedal' : '🕹 Gira el stick izquierdo: ↻ recoge · ↺ suelta (o mantén RT)', sm = bar.querySelector('small'); if (sm.textContent !== t) sm.textContent = t; }
       if (F.T >= 1) { this.toast('🎣 ¡Se ha roto el sedal!', 'Tirabas demasiado cuando el pez huía. Pulsa T o 🎣 para volver a echar'); this.sound?.('fail'); this.#end(); return; }
       if (F.slack > 4.5) { this.toast('🎣 Se ha desenganchado', 'Sin recoger tanto rato, el pez se suelta'); this.sound?.('fail'); this.#end(); return; }
       if (F.D <= 0.5) {

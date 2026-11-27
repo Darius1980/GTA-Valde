@@ -543,6 +543,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     const look = input.consumeLook();
     if (input.wasPressed('KeyC', 'pad:up') || photo.wantToggle) { photo.wantToggle = false; photo.toggle(player, camState, driving || flying ? 'Bájate del vehículo para sacar la cámara' : null); }
     if (photo.active) { photo.handle(input, dt); look.dx /= photo.zoom; look.dy /= photo.zoom; }
+    else if (caza.mode === 'hunt' && caza._z) { const k = caza.mag * 0.7; look.dx /= k; look.dy /= k; } // (1.74) con el visor a 4x u 8x la mira se mueve más despacio
     if (input.wasPressed('KeyB')) droneToggle();
     videoRec.show(drone.active); if (drone.active && input.wasPressed('KeyG')) videoRec.toggle();
     const fpFoot = (fp || photo.view || drone.active) && !driving && !flying;
@@ -560,7 +561,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // tareas: al llegar a un círculo se ofrece y hay que aceptarla (E / Intro / botón Sí) o rechazarla (N / Esc / No)
     const tripLock = trip.update(dt);
     photo.droneMode = drone.active;
-    const pressE = !tripLock && input.wasPressed('KeyE', 'KeyF', 'Enter', 'btn:action');
+    const pressE = !tripLock && input.wasPressed('KeyE', 'KeyF', 'Enter') || (!tripLock && !caza.lock && input.wasPressed('btn:action')); // (1.74) con un pez picado, A sirve para clavarlo
     if (curOffer && (offerUI.accept || pressE && !offerUI.declined)) { const o = curOffer; offerUI.declined = true; o.go(); }
     else if (curOffer && (offerUI.reject || input.wasPressed('KeyN', 'Escape'))) offerUI.declined = true;
     else if (pressE) {
