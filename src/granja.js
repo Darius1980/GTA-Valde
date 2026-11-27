@@ -75,7 +75,7 @@ function nave(scene, world, site, label, bg, fg, silo) {
 }
 
 export class Granja {
-  constructor({ scene, world, campos, roads, houses, villages, villageName, saved, toast, sound, wallet, center, spawnVehicle, fumiga }) {
+  constructor({ scene, world, campos, roads, houses, villages, villageName, saved, toast, sound, wallet, center, spawnVehicle, fumiga, plano }) {
     Object.assign(this, { scene, world, campos, toast, sound, wallet, villageName, spawnVehicle, fumiga });
     this.state = { own: {}, seeds: {}, grano: {}, aperos: {} };
     try { const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.own) this.state = { own: s.own, seeds: s.seeds || {}, grano: s.grano || {}, aperos: s.aperos || {} }; } catch (_) {}
@@ -85,7 +85,7 @@ export class Granja {
     const R = roads.filter(r => r.k !== 'path' && r.k !== 'footway');
     const byV = new Map();
     for (const f of campos.list) {
-      if (f.a < 2500 || f.a > 30000 || f.crop === 'patata') continue;
+      if (f.a < 2500 || f.a > 30000 || f.crop === 'patata' || f.noFarm) continue;
       let vi = -1, vd = 1700; for (let k = 0; k < villages.length; k++) { const d = Math.hypot(villages[k].c[0] - f.c[0], villages[k].c[1] - f.c[1]); if (d < vd) { vd = d; vi = k; } }
       if (vi < 0 || vd < 200) continue; (byV.get(vi) || byV.set(vi, []).get(vi)).push(f);
     }
@@ -104,7 +104,17 @@ export class Granja {
     campos.override = (f) => this.#look(f);
     // tienda agrícola en Valde y cooperativa en Rionegro del Puente
     const rion = villages.find(v => v.name === 'Rionegro del Puente') || villages[1];
-    const s1 = siteNear(center[0], center[1], roads, houses), s2 = rion && siteNear(rion.c[0], rion.c[1], roads, houses);
+    // (1.73, Darío) se pueden poner en el plano como negocio de tipo «agro» o «cooperativa»: la nave va donde se marcó, con la puerta hacia el camino más cercano
+    const marked = (tipo) => { const n = (plano?.negocios || []).find(q => q.tipo === tipo && Array.isArray(q.xy)); if (!n) return null;
+      const [x, z] = n.xy; let best = null, bd = Infinity;
+      for (const r of roads) { if (Math.abs(r.p[0][0] - x) > 3000 || Math.abs(r.p[0][1] - z) > 3000) continue;
+        for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
+          const d = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); if (d < bd) { bd = d; best = [a[0] + dx * t, a[1] + dz * t]; } } }
+      if (!best || bd < 0.5) return { x, z, h: 0 };
+      const h = Math.atan2(best[0] - x, best[1] - z), back = Math.max(0, 10 - bd); // que la nave no pise el camino
+      return { x: x - Math.sin(h) * back, z: z - Math.cos(h) * back, h };
+    };
+    const s1 = marked('agro') || siteNear(center[0], center[1], roads, houses), s2 = marked('cooperativa') || (rion && siteNear(rion.c[0], rion.c[1], roads, houses));
     this.shop = s1 && { ...nave(scene, world, s1, '🌱 AGRO VALDE · SEMILLAS', '#2f5d22', '#f3e7b0', false), site: s1 };
     this.coop = s2 && { ...nave(scene, world, s2, '🌾 COOPERATIVA DEL TERA', '#7a4a12', '#fff3d0', true), site: s2 };
     this.t = 0;
