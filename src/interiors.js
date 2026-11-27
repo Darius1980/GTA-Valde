@@ -171,6 +171,7 @@ export class Interiors {
       this.#addRoom(n.name, n.icon, door, In.spawn, In.box, bar ? 'bar' : 'tienda', In); this.rooms.at(-1).tipo = n.tipo;
     }
   }
+  addRoom(...a) { this.#addRoom(...a); } // (1.80) los locales que compras
   #addRoom(name, icon, door, spawn, box, kind, In) {
     const out = beam(0xffffff); out.scale.set(0.55, 0.08, 0.55); out.position.set(door[0], this.world.terrain.height(door[0], door[1]), door[1]); out.visible = true; this.scene.add(out);
     const inn = beam(0xffffff); inn.scale.set(0.55, 0.08, 0.55); inn.position.set(spawn[0], 0, spawn[1] + 0.6); inn.visible = true; this.scene.add(inn);
@@ -189,7 +190,8 @@ export class Interiors {
       if (this.inside === r && Math.hypot(p.x - r.spawn[0], p.z - (r.spawn[1] + 0.6)) < 1.0) { this.inside = null; this.cool = 1.5; return { exit: r }; }
     }
     const In = this.inside?.In; if (In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = this.inside.kind === 'bar' ? (this.inside.tipo === 'restaurante' ? 'Pide algo o vende tu caza y pesca (E / 🚪)' : 'Pide algo en la barra (E / 🚪)') : this.inside.tipo === 'foto' ? 'Equipo de foto y venta de fotos (E / 🚪)' : this.inside.tipo === 'armeria' ? 'Escopetas, cañas y licencias (E / 🚪)' : ['carniceria', 'tienda'].includes(this.inside.tipo) ? 'Vende tu caza o pesca, o compra algo (E / 🚪)' : 'Compra algo en el mostrador (E / 🚪)';
+    if (this.inside?.own && In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = '💼 Tu negocio: reforma y caja (E / 🚪)';
     return null;
   }
-  get flags() { return this.rooms.map(r => [r.door[0], r.door[1], r.tipo === 'foto' ? 'foto' : r.tipo === 'armeria' ? 'armeria' : r.kind === 'tienda' ? 'shop' : r.kind || 'church', (r.icon ? r.icon + ' ' : '') + (r.name || '')]); }
+  get flags() { return this.rooms.filter(r => !r.own).map(r => [r.door[0], r.door[1], r.tipo === 'foto' ? 'foto' : r.tipo === 'armeria' ? 'armeria' : r.kind === 'tienda' ? 'shop' : r.kind || 'church', (r.icon ? r.icon + ' ' : '') + (r.name || '')]); }
 }

@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.80', fecha: '27/11/2026', cambios: [
+    '🏪 Ya puedes comprar negocios: los bares, restaurantes y tiendas de la comarca tienen un cartel de «SE TRASPASA» en la puerta (o cómpralo dentro, en la barra), y hay locales vacíos en venta en Valde y en cada pueblo',
+    '🛠️ Reforma tu negocio por dentro a tu gusto: suelo, paredes, barra o mostrador, mesas o estanterías, luz y decoración, cada parte con varios acabados y su precio. Lo ves cambiar al momento',
+    '💼 Tus negocios dan dinero cada día del juego: cuanto mejor reformados, más clientes y más ganas. En un local vacío eliges qué abres (bar, restaurante, tienda, panadería, carnicería o farmacia) y le pones nombre',
+  ] },
   { v: '1.78', fecha: '27/11/2026', cambios: [
     '🚗 Si atropellas un jabalí, un corzo o un conejo, se queda en la cuneta: bájate, recógelo con E (o ✋) y véndelo como carne en la carnicería o los restaurantes, igual que la caza',
   ] },

@@ -19,7 +19,7 @@ function frontOf([x, z], roads, region, maxD = 25) {
   return d > 2.5 ? [best[0] + dx / d * 1.5, best[1] + dz / d * 1.5] : best;
 }
 
-function signTex(name, tipo) {
+export function signTex(name, tipo) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d');
   g.fillStyle = COL[tipo] || COL.otro; g.fillRect(0, 0, 512, 160);
   g.strokeStyle = '#e8d9b0'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 144);

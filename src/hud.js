@@ -108,9 +108,9 @@ export class Minimap {
 
 // colores de los puntos del minimapa
 // qué es cada punto (burbuja del mapa de pausa) si la marca no trae su propio nombre
-const KIND = { race: ['🏁', 'Salida de carrera'], leche: ['🥛', 'Trabajo: la leche'], correo: ['✉️', 'Trabajo: el correo'], taxi: ['🚕', 'Trabajo: taxi'], gas: ['⛽', 'Gasolinera'], taller: ['🔧', 'Taller'], shop: ['🛒', 'Tienda'], bar: ['🍺', 'Bar'], church: ['⛪', 'Iglesia'], air: ['✈️', 'Aeródromo'], neg: ['📦', 'Reparto'], mirador: ['🔭', 'Mirador'], foto: ['📷', 'Tienda de fotos'], casa: ['🏷️', 'Se vende'], micasa: ['🏠', 'Tu casa'], radar: ['📸', 'Radar de velocidad'], lancha: ['🚤', 'Lancha'], armeria: ['🎯', 'Armería'] };
+const KIND = { race: ['🏁', 'Salida de carrera'], leche: ['🥛', 'Trabajo: la leche'], correo: ['✉️', 'Trabajo: el correo'], taxi: ['🚕', 'Trabajo: taxi'], gas: ['⛽', 'Gasolinera'], taller: ['🔧', 'Taller'], shop: ['🛒', 'Tienda'], bar: ['🍺', 'Bar'], church: ['⛪', 'Iglesia'], air: ['✈️', 'Aeródromo'], neg: ['📦', 'Reparto'], mirador: ['🔭', 'Mirador'], foto: ['📷', 'Tienda de fotos'], casa: ['🏷️', 'Se vende'], micasa: ['🏠', 'Tu casa'], radar: ['📸', 'Radar de velocidad'], lancha: ['🚤', 'Lancha'], armeria: ['🎯', 'Armería'], traspaso: ['🏪', 'Negocio en venta'], minegocio: ['💼', 'Tu negocio'] };
 const flagLabel = (f) => { const [ic, gen] = KIND[f[2]] || ['📍', 'Punto']; const n = f[3]; return !n ? `${ic} ${gen}` : /^\p{Extended_Pictographic}/u.test(n) ? n : `${ic} ${n}`; };
-const FLAG = { leche: '#f2f2f2', correo: '#f0a020', taxi: '#2ed1ff', gas: '#ff8c1a', taller: '#2ec4c4', shop: '#d84fd8', bar: '#8b5a2b', church: '#c9b48a', air: '#ffffff', neg: '#ffb300', mirador: '#7bc96f', foto: '#ff5fa2', casa: '#f2e2b8', micasa: '#47d16c', radar: '#9aa3ad', lancha: '#2a8bd8', fincav: '#e0503a', finca: '#8fdc5a', agro: '#6fbf3a', coop: '#d9a640', armeria: '#6b8e23' };
+const FLAG = { leche: '#f2f2f2', correo: '#f0a020', taxi: '#2ed1ff', gas: '#ff8c1a', taller: '#2ec4c4', shop: '#d84fd8', bar: '#8b5a2b', church: '#c9b48a', air: '#ffffff', neg: '#ffb300', mirador: '#7bc96f', foto: '#ff5fa2', casa: '#f2e2b8', micasa: '#47d16c', radar: '#9aa3ad', lancha: '#2a8bd8', fincav: '#e0503a', finca: '#8fdc5a', agro: '#6fbf3a', coop: '#d9a640', armeria: '#6b8e23', traspaso: '#7fd3ff', minegocio: '#ffcc33' };
 
 export class EngineSound {
   constructor() { this.ctx = null; }
