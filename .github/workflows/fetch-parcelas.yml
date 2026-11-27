@@ -1,9 +1,10 @@
 name: Fetch parcelas
 on:
   push:
+    branches: [claude/project-thread-biryo6]
     paths: [tools/fetch_parcelas.py, .github/workflows/fetch-parcelas.yml]
   workflow_dispatch:
-concurrency: { group: fetch-parcelas, cancel-in-progress: true }
+concurrency: { group: "fetch-parcelas-${{ github.ref }}", cancel-in-progress: true }
 permissions:
   contents: write
 jobs:
