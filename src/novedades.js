@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.55', fecha: '27/11/2026', cambios: [
+    '🎉 La verbena de la plaza queda suspendida de momento: ya no hay música, baile ni fuegos por la noche (los vecinos siguen en los bancos de día)',
+  ] },
   { v: '1.54', fecha: '27/11/2026', cambios: [
     '🚤 Lanchas en los embalses: hay cuatro, amarradas en un embarcadero de madera (dos en Agavanzal y dos en Valparaíso), marcadas en azul en el mapa',
     '🚤 Se suben con E o 🚪 y navegan solo por el agua; para bajarte, para y arrímate a la orilla o al embarcadero. Si la dejas por ahí, al rato vuelve sola a su sitio',
