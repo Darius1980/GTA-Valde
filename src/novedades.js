@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.58', fecha: '27/11/2026', cambios: [
+    '🍺 Nuevos bares con letrero, punto en el mapa, interior y repartos: Bar Olimpia en Otero de Bodas (junto a la Plaza Mayor) y Bar El Portal en Ferreras de Arriba (Calle Arriba)',
+  ] },
   { v: '1.57', fecha: '27/11/2026', cambios: [
     '💬 En el mapa de pausa, al pasar el ratón por encima de un punto (o tocarlo con el dedo, o ponerle la mirilla del mando) sale una burbuja que dice qué es y a qué distancia está: tienda, bar, gasolinera, casa en venta y su precio, carrera, trabajo, radar, jugador…',
     '📍 Si tocas un punto (o pulsas A con la mirilla encima) el destino se marca justo en él',
