@@ -3,13 +3,13 @@ on:
   push:
     paths: [tools/fetch_parcelas.py, .github/workflows/fetch-parcelas.yml]
   workflow_dispatch:
-concurrency: { group: fetch-parcelas, cancel-in-progress: false }
+concurrency: { group: fetch-parcelas, cancel-in-progress: true }
 permissions:
   contents: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ github.ref }}" }

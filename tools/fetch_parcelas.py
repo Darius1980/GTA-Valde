@@ -29,12 +29,13 @@ for i in range(-HALF // T, HALF // T):
         if any(math.hypot(mx - px, my - py) < r for px, py, r in places): tiles.append((i, j))
 print(len(places), "pueblos,", len(tiles), "teselas de 1 km", flush=True)
 
+T0 = time.time(); BUDGET = 75 * 60  # pasado este tiempo se guarda lo que haya
 def get(url):
-    for a in range(4):
+    for a in range(2):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180) as r: return r.read().decode("utf-8", "replace")
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r: return r.read().decode("utf-8", "replace")
         except Exception as e:
-            print("fallo", e, flush=True); time.sleep(5 + 10 * a)
+            print("fallo", e, flush=True); time.sleep(3)
     return ""
 
 base = "https://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?"
@@ -44,13 +45,14 @@ def fetch(bx, by, s, depth=0):
     q = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": "CP.CadastralParcel",
          "srsName": "EPSG::25830", "bbox": f"{bx:.1f},{by:.1f},{bx + s:.1f},{by + s:.1f}"}
     txt = get(base + urllib.parse.urlencode(q))
-    if "ExceptionReport" in txt[:3000] or not txt:
+    if not txt: return 0
+    if "ExceptionReport" in txt[:3000]:
         print("excepción", bx, by, s, txt[:300].replace("\n", " "), flush=True)
         if depth < 2:
             h = s / 2
             for a in range(2):
                 for b in range(2): fetch(bx + a * h, by + b * h, h, depth + 1)
-        return
+        return 0
     n = 0
     for f in FEAT.findall(txt):
         ref = re.search(r"<cp:nationalCadastralReference>([^<]+)<", f)
@@ -67,8 +69,11 @@ def fetch(bx, by, s, depth=0):
         seen.add(ref); out.append([ref, round(area), xy]); n += 1
     return n
 
+tiles.sort(key=lambda t: math.hypot(t[0] + 0.5, t[1] + 0.5))  # primero lo de cerca de Val
 for k, (i, j) in enumerate(tiles):
-    n = fetch(cx + i * T, cy + j * T, T)
-    if k % 20 == 0: print(k, "/", len(tiles), (i, j), n, "total", len(out), flush=True)
+    t1 = time.time(); n = fetch(cx + i * T, cy + j * T, T)
+    print(k, "/", len(tiles), (i, j), n, "total", len(out), f"{time.time() - t1:.0f} s", flush=True)
+    if k % 10 == 9: json.dump(out, open(OUT, "w"), separators=(",", ":"))
+    if time.time() - T0 > BUDGET: print("se acaba el tiempo: se guarda lo que hay", flush=True); break
 json.dump(out, open(OUT, "w"), separators=(",", ":"))
 print("parcelas:", len(out), os.path.getsize(OUT) // 1024, "KB")
