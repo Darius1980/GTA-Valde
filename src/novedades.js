@@ -2,7 +2,7 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
-  { v: '1.69', fecha: '27/11/2026', cambios: [
+  { v: '1.71', fecha: '27/11/2026', cambios: [
     '🌾 Campos de cultivo de verdad fuera de los pueblos: las fincas del Catastro que en la foto aérea están labradas tienen centeno, trigo, cebada, patatas o alfalfa, que se mueven con el viento',
     '✈️ Fumigar con la avioneta: para la avioneta en el círculo amarillo «ENCARGOS» del aeródromo y acepta el encargo; pasa bajo (menos de 30 m) sobre el campo marcado y cobras al cubrirlo',
     '✈️ La prueba de aros también se pide solo en el punto «ENCARGOS» del aeródromo, ya no al aterrizar en cualquier sitio',
@@ -11,6 +11,12 @@ export const NOVEDADES = [
     '🌱 Agro Val (en Val): semillas, tractor, arado, sembradora, cabezal de cosecha y dron agrícola. Ara (+25 % de cosecha), siembra y cosecha pasando con el tractor; el cultivo crece aunque cierres el juego',
     '🛸 Con el dron agrícola, Agro Val te da encargos de fumigar campos cercanos',
     '🌾 La Cooperativa del Tera (Rionegro del Puente) compra tu cosecha',
+  ] },
+  { v: '1.70', fecha: '27/11/2026', cambios: [
+    '☄️ En las noches despejadas, de vez en cuando cruza el cielo una estrella fugaz grande o un bólido: una bola de fuego (a veces verdosa) con una estela larga, que se rompe en trozos al final y alumbra el pueblo un momento',
+  ] },
+  { v: '1.69', fecha: '27/11/2026', cambios: [
+    '🪧 Los carteles de las gasolineras, los aeródromos y el resto del juego ya no cortan el texto: la letra se ajusta al cartel (y en los nombres largos pasa a dos líneas)',
   ] },
   { v: '1.68', fecha: '27/11/2026', cambios: [
     '📻 Si pausas el juego yendo en coche con la radio puesta, la música sigue sonando, un poco más baja',

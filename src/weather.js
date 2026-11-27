@@ -101,6 +101,16 @@ export class Weather {
     const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
     const gr = g.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
     this.dot = new THREE.CanvasTexture(c);
+    // (1.70) bólidos y estrellas fugaces gordas: una cabeza que brilla y una estela de puntos de luz que se apagan
+    { const c2 = document.createElement('canvas'); c2.width = c2.height = 64; const g2 = c2.getContext('2d');
+      const r2 = g2.createRadialGradient(32, 32, 0, 32, 32, 32); r2.addColorStop(0, 'rgba(255,255,255,1)'); r2.addColorStop(0.2, 'rgba(255,255,255,0.8)'); r2.addColorStop(0.5, 'rgba(255,255,255,0.18)'); r2.addColorStop(1, 'rgba(255,255,255,0)');
+      g2.fillStyle = r2; g2.fillRect(0, 0, 64, 64); this.glowTex = new THREE.CanvasTexture(c2); }
+    this.fb = null; this.fbT = 60 + Math.random() * 120;
+    this.fbSprites = [];
+    for (let i = 0; i < 90; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+      sp.visible = false; sp.frustumCulled = false; sp.renderOrder = 3; scene.add(sp); this.fbSprites.push(sp);
+    }
     this.snow = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.22, map: this.dot, transparent: true, opacity: 0, depthWrite: false }));
     this.snow.frustumCulled = false; scene.add(this.snow);
     // agua que levantan las ruedas con el suelo mojado
@@ -200,6 +210,7 @@ export class Weather {
     this.#mist(dt, focus, dayNight, f);
     this.#lightning(dt, focus, hemi, storm, dayNight);
     this.#rainbow(dt, focus, dayNight, rain, cloud);
+    this.#bolide(dt, focus, dayNight, hemi, cloud);
     // partículas alrededor de la cámara
     const ra = this.rain.geometry.attributes.position, sa = this.snow.geometry.attributes.position;
     this.rain.visible = rain > 0.02; this.snow.visible = snow > 0.02;
@@ -348,6 +359,44 @@ export class Weather {
       a.setXYZ(i, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
     }
     this.spray.visible = any; if (any) a.needsUpdate = true;
+  }
+  // ---- bólido (o estrella fugaz grande): de repente, en noches despejadas. Cruza una parte del cielo dejando estela,
+  // brilla cada vez más, se rompe en trozos al final y alumbra el paisaje un instante
+  shootingStar(big = Math.random() < 0.35, focus = null) {
+    if (this.fb) return;
+    const th = Math.random() * Math.PI * 2, el = (big ? 0.25 : 0.4) + Math.random() * 0.6, D = 2600;
+    const p = new THREE.Vector3(Math.cos(th) * Math.cos(el), Math.sin(el), Math.sin(th) * Math.cos(el)).multiplyScalar(D);
+    const side = new THREE.Vector3(-Math.sin(th), 0, Math.cos(th)).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
+    const dir = side.addScaledVector(new THREE.Vector3(0, -1, 0), big ? 0.35 + Math.random() * 0.35 : 0.25 + Math.random() * 0.4).normalize();
+    this.fb = { big, p, dir, v: big ? 520 + Math.random() * 200 : 1500 + Math.random() * 600, t: 0, life: big ? 3.2 + Math.random() * 2.2 : 0.7 + Math.random() * 0.5,
+      size: big ? 44 : 12, trail: [], frags: [], hue: big && Math.random() < 0.6 ? 'green' : 'white' };
+    if (big && this.toast) setTimeout(() => this.toast?.('☄️ ¡Un bólido!', 'Una roca del espacio ardiendo al entrar en la atmósfera. Pide un deseo'), 600);
+  }
+  #bolide(dt, focus, dayNight, hemi, cloud) {
+    const sprites = this.fbSprites;
+    const ok = dayNight.n > 0.8 && cloud < 0.3 && !this.inside && focus.y > -500;
+    if (ok && !this.fb) { this.fbT -= dt; if (this.fbT <= 0) { this.fbT = 70 + Math.random() * 200; this.shootingStar(Math.random() < 0.3); } }
+    const f = this.fb;
+    if (!f) return;
+    f.t += dt; const k = f.t / f.life;
+    if (k < 1) { f.p.addScaledVector(f.dir, f.v * dt); f.trail.unshift({ p: f.p.clone(), a: 1 }); }
+    // brillo: sube, da un fogonazo al final (cuando se rompe) y se apaga
+    const flare = k < 1 ? (0.35 + 0.65 * k) * (k > 0.82 ? 1 + 1.6 * Math.sin((k - 0.82) / 0.18 * Math.PI) : 1) : 0;
+    if (f.big && k >= 0.9 && !f.broke) { f.broke = true; for (let i = 0; i < 7; i++) f.frags.push({ p: f.p.clone(), v: f.dir.clone().multiplyScalar(f.v * (0.6 + Math.random() * 0.35)).add(new THREE.Vector3((Math.random() - 0.5) * 90, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 90)), a: 1, s: 6 + Math.random() * 10 }); }
+    const maxTrail = f.big ? 60 : 22; if (f.trail.length > maxTrail) f.trail.length = maxTrail;
+    for (const q of f.trail) q.a -= dt * (f.big ? 0.55 : 2.2);
+    for (const q of f.frags) { q.p.addScaledVector(q.v, dt); q.a -= dt * 0.7; }
+    let i = 0;
+    const put = (pos, size, op, color) => { if (i >= sprites.length || op <= 0.01) return; const s = sprites[i++]; s.visible = true; s.position.copy(focus).add(pos); s.scale.setScalar(size); s.material.opacity = Math.min(1, op); s.material.color.setHex(color); };
+    const headC = f.hue === 'green' ? 0xb8ffd0 : 0xfff6e0;
+    if (k < 1) { put(f.p, f.size * (1 + flare), 1, headC); put(f.p, f.size * 3.2 * (0.6 + flare), 0.35 * flare, f.hue === 'green' ? 0x60ff90 : 0xffe0a0); }
+    f.trail.forEach((q, n) => { const u = n / maxTrail; put(q.p, f.size * (0.9 - 0.6 * u), q.a * (1 - u) * (f.big ? 0.75 : 0.6), u < 0.25 ? 0xfff0c0 : u < 0.6 ? 0xffb050 : 0xd05020); });
+    for (const q of f.frags) put(q.p, q.s, q.a, 0xffc060);
+    for (; i < sprites.length; i++) if (sprites[i].visible) sprites[i].visible = false;
+    // alumbra el campo: un bólido grande se nota en el suelo y en las fachadas
+    if (f.big && k < 1) { const L = flare * 0.9; hemi.intensity += L; const o = (L * 0.08).toFixed(3); if (this.flash < 0.01 && this.flashEl.style.opacity !== o) this.flashEl.style.opacity = o; }
+    else if (f.big && this.flash < 0.01 && this.flashEl.style.opacity !== '0') this.flashEl.style.opacity = '0';
+    if (k >= 1 && f.trail.every(q => q.a <= 0) && f.frags.every(q => q.a <= 0)) { this.fb = null; for (const s of sprites) s.visible = false; }
   }
   get raining() { return this.cur.rain > 0.25 || this.cur.snow > 0.3; }
 }

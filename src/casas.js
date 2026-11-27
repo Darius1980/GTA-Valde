@@ -3,7 +3,7 @@
 // cambiar no, 1.60),
 // los sacas cuando quieras y, si uno tuyo explota o lo dejas tirado lejos, la grúa te lo lleva al garaje.
 import * as THREE from 'three';
-import { textTex } from './models.js';
+import { textTex, fitText } from './models.js';
 import { beam } from './missions.js';
 
 const KEY = 'valde.casas';
@@ -138,8 +138,8 @@ export class Casas {
   #saleTex(p) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 122; const g = c.getContext('2d');
     g.fillStyle = '#c8261e'; g.fillRect(0, 0, 256, 122); g.fillStyle = '#fff'; g.fillRect(6, 6, 244, 110);
-    g.fillStyle = '#c8261e'; g.textAlign = 'center'; g.font = 'bold 46px system-ui, sans-serif'; g.fillText('SE VENDE', 128, 52);
-    g.fillStyle = '#222'; g.font = 'bold 30px system-ui, sans-serif'; g.fillText(`${tipoOf(p.tipo)[0]} · ${p.price} €`, 128, 96);
+    g.fillStyle = '#c8261e'; g.textAlign = 'center'; fitText(g, 'SE VENDE', 128, 40, 230, 50);
+    g.fillStyle = '#222'; fitText(g, `${tipoOf(p.tipo)[0]} · ${p.price} €`, 128, 88, 230, 36);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   get flags() { return this.list.map(p => this.own(p) ? [p.spot[0], p.spot[1], 'micasa', `🏠 Es tuyo: ${p.name}`] : [p.door[0], p.door[1], 'casa', `🏷️ Se vende: ${p.name} · ${p.price} €`]); }
