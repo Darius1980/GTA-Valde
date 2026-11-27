@@ -756,9 +756,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const near = MIRADORES.find(q => q.base && Math.hypot(player.pos.x - q.x, player.pos.z - q.z) < 18);
       if (near && miradorHint !== near) { miradorHint = near; toast('🔭 ' + near.name, 'Sube por la escalera: desde arriba los animales no te ven y se acercan más'); } else if (!near) miradorHint = null; }
     wildlife.update(dt, target, dayNight.hour, cars, dayNight.n); album.update(dt); fly.update(dt, flying, race.active || jobs.active);
-    const nf = dayNight.n;
+    // faros encendidos de 19:00 a 8:00; alumbran más cuanto más oscuro está
+    const nf = dayNight.lightsOn, beamK = nf * (0.25 + 0.75 * Math.min(1, dayNight.dark * 1.4));
     for (const c of cars) c.setLights(c.ai || c === driving ? nf : 0, c === driving ? input.brake || (input.axes().y < 0 && driving.speed > 0.5) : c.ai && c.speed < 1);
-    headlight.intensity = driving ? 700 * nf : 0; nearBeam.intensity = driving ? 160 * nf : 0;
+    headlight.intensity = driving ? 700 * beamK : 0; nearBeam.intensity = driving ? 160 * beamK : 0;
     missions.update(dt, target);
     race.update(dt, driving, target);
     jobs.update(dt, target, driving); jobs.tick(dt);
