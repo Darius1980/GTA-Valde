@@ -7,6 +7,9 @@ export const NOVEDADES = [
     '🎯 Visor de la escopeta con aumentos 2x, 4x y 8x: en el mando, RB abre el visor y va cambiando de aumento (con LT pulsado también cambia); en el ordenador, la rueda del ratón; en el móvil, cada toque en 🔍. El aumento se ve bajo el visor y la mira se mueve más despacio cuanto más aumento',
     '🕹 Los avisos de pesca y caza explican los botones del mando cuando juegas con mando',
   ] },
+  { v: '1.73', fecha: '27/11/2026', cambios: [
+    '🗺️ Agro Valde y la Cooperativa se pueden colocar desde el plano: un Negocio de tipo «Agro Valde» o «Cooperativa» mueve la nave a ese sitio, con la puerta hacia el camino más cercano',
+  ] },
   { v: '1.72', fecha: '27/11/2026', cambios: [
     '🚁 El helicóptero tiene daños como la avioneta: un golpe pequeño con el rotor, la cola o los patines contra un árbol, una casa o un muro lo abolla y puedes seguir volando (sube y corre menos cuanto más dañado); un golpe fuerte lo estrella',
     '🔧 Se repara solo si lo posas cerca de su H en el aeródromo. Los daños se ven en el marcador, al lado de la altura',
