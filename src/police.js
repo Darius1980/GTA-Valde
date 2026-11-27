@@ -97,6 +97,12 @@ export class Police {
     const before = this.wanted;
     if (what === 'atropello') this.wanted = Math.min(3, this.wanted + 1);
     else if (what === 'velocidad') this.wanted = Math.max(this.wanted, 1);
+    else if (what === 'robo') { // (1.58) alarma de un coche robado: multa aparte si te detienen
+      this.wanted = Math.max(this.wanted, 1); this.lostT = 0;
+      if (!this.ticket || this.ticket.fine < 150) this.ticket = { fine: 150, why: 'Por robar un coche' };
+      this.toast('🚓 La Guardia Civil ha oído la alarma', 'Viene una patrulla a por ti: escapa o te multarán');
+      return;
+    }
     else if (what === 'golpe') this.wanted = Math.min(3, Math.max(1, this.wanted + (this.wanted >= 2 ? 0 : 1)));
     if (this.wanted !== before) {
       this.lostT = 0;
@@ -173,7 +179,7 @@ export class Police {
       if (nearest < (driving ? 8 : 7) && still) this.bustT += dt; else this.bustT = Math.max(0, this.bustT - dt * 0.5);
       if (this.bustT > 2.5) {
         const tk = this.ticket, fine = 40 * this.wanted + (tk ? tk.fine : 0), paid = Math.min(this.wallet.money, fine); this.wallet.money -= paid;
-        const why = tk ? `${tk.kmh} km/h en ${tk.label} (máx. ${tk.limit})${tk.pts ? ` y ${tk.pts} puntos menos del carné` : ''}. ` : '';
+        const why = !tk ? '' : tk.why ? `${tk.why}. ` : `${tk.kmh} km/h en ${tk.label} (máx. ${tk.limit})${tk.pts ? ` y ${tk.pts} puntos menos del carné` : ''}. `;
         this.toast('🚓 Te ha detenido la Guardia Civil', `${why}Multa de ${fine} €${paid < fine ? ` (solo tenías ${paid} €)` : ''}`); this.sound?.('fail');
         this.clear(); this.cool = 20;
       }

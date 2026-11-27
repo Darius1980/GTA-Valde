@@ -191,5 +191,5 @@ export class Interiors {
     const In = this.inside?.In; if (In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = this.inside.kind === 'bar' ? (this.inside.tipo === 'restaurante' ? 'Pide algo o vende tu caza y pesca (E / 🚪)' : 'Pide algo en la barra (E / 🚪)') : this.inside.tipo === 'foto' ? 'Equipo de foto y venta de fotos (E / 🚪)' : this.inside.tipo === 'armeria' ? 'Escopetas, cañas y licencias (E / 🚪)' : ['carniceria', 'tienda'].includes(this.inside.tipo) ? 'Vende tu caza o pesca, o compra algo (E / 🚪)' : 'Compra algo en el mostrador (E / 🚪)';
     return null;
   }
-  get flags() { return this.rooms.map(r => [r.door[0], r.door[1], r.tipo === 'foto' ? 'foto' : r.tipo === 'armeria' ? 'armeria' : r.kind === 'tienda' ? 'shop' : r.kind || 'church']); }
+  get flags() { return this.rooms.map(r => [r.door[0], r.door[1], r.tipo === 'foto' ? 'foto' : r.tipo === 'armeria' ? 'armeria' : r.kind === 'tienda' ? 'shop' : r.kind || 'church', (r.icon ? r.icon + ' ' : '') + (r.name || '')]); }
 }

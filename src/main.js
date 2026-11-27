@@ -17,6 +17,7 @@ import { Missions, deliveryPoints, MARK_LAYER, beam } from './missions.js';
 import { Race } from './race.js';
 import { Police } from './police.js';
 import { SpeedTraps } from './radar.js';
+import { CarAlarms } from './alarma.js';
 import { Weather, weatherize } from './weather.js';
 import { Ambient, PlaneSound } from './sound.js';
 import { Radio } from './radio.js';
@@ -300,11 +301,11 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // nuevo a su sitio; si era tuyo (comprado o sacado del garaje), se quita
   const releaseCar = (c) => {
     c.speed = 0; c.idleT = 0; c.burnT = 0; c.warned = c.fireWarn = false; setFire?.(c, 0);
-    if (c.home || c.aiRespawn || c.aiKind) { c.owned = false; c.tune = 0; c.deco = null; c.color = palette[Math.random() * palette.length | 0]; c.repair(); c.fuel = 1; if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else aiSpawn(c); }
+    if (c.home || c.aiRespawn || c.aiKind) { c.owned = false; c.alarmDone = false; c.tune = 0; c.deco = null; c.color = palette[Math.random() * palette.length | 0]; c.repair(); c.fuel = 1; if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else aiSpawn(c); }
     else { scene.remove(c.mesh); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); }
   };
   casas.onPark = (c, p) => {
-    if (c !== driving || Math.abs(c.speed) > 1.5) return;
+    if (c !== driving || Math.abs(c.speed) > 1.5 || !c.owned) return;
     if (!casas.store(c, p)) return;
     if (c.mesh.userData.rider) c.mesh.userData.rider.visible = false;
     c.driver = false; player.exitCar(c); driving = null; scene.add(headlight);
@@ -327,7 +328,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       c.home = null; c.aiRespawn = null; c.aiKind = null; c.parkedIn = null; c.ai = null; c.asleep = false;
     }
     const g = casas.room(c.pos.x, c.pos.z);
-    toast('🔑 Este coche ya es tuyo', g ? `Cuando lo dejes, la grúa te lo lleva a tu garaje (${g.name})` : 'No tienes garaje con sitio: lo encontrarás en la calle donde lo dejes');
+    toast('🔑 Este coche ya es tuyo', c.alarmDone && !c.starter ? (g ? `Ya no es robado: guárdalo en tu garaje (${g.name}) o, si lo dejas, la grúa te lo lleva allí` : 'Ya no es robado. No tienes garaje con sitio: lo encontrarás en la calle donde lo dejes') : g ? `Cuando lo dejes, la grúa te lo lleva a tu garaje (${g.name})` : 'No tienes garaje con sitio: lo encontrarás en la calle donde lo dejes');
     save();
   };
   taller.onOwn = adopt;
@@ -353,6 +354,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   police.inTown = (x, z) => { if (Math.hypot(x - center[0], z - center[1]) < 260) return true; const v = region?.villageAt(x, z, 260); return !!v && Math.hypot(v.c[0] - x, v.c[1] - z) < (v.big ? 220 : 140); };
   // (1.48) controles de velocidad de la Guardia Civil en la autovía y las nacionales
   const speedTraps = new SpeedTraps({ scene, world, region, police, cars, scale: data.carScale || 1, isMobile, toast, sound, avoid: retos.radars || [] });
+  const alarms = new CarAlarms({ engine, police, toast }); // (1.58) alarma al coger un coche aparcado ajeno
   const _lisDir = new THREE.Vector3(), _lis = { x: 0, y: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
   const radio = new Radio(base, (a, b) => missions.toast(a, b)); let radioCar = null; // el coche donde se quedó puesta la radio
   const ambient = new Ambient(engine), planeSound = new PlaneSound(engine); ambient.loadSamples(base); online.lis = _lis;
@@ -365,7 +367,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const album = new Album({ toast, sound, colliders, pay: (v) => { missions.money += v; } });
   const fotoShop = new FotoShop({ album, toast, sound, money: { get: () => missions.money, add: (v) => { missions.money += v; } } });
   const drone = new Drone({ scene, terrain, colliders, toast, sound });
-  // (1.55) caza y pesca: licencias, escopeta y caña en la armería de Val; lo que se caza y pesca se vende en los comercios
+  // (1.64) caza y pesca: licencias, escopeta y caña en la armería de Val; lo que se caza y pesca se vende en los comercios
   const caza = new Caza({ scene, camera, canvas, terrain, outer, wildlife, region, colliders, input, toast, sound, ambient, personScale: world.personScale, money: { get: () => missions.money, add: (v) => { missions.money += v; } } });
   const videoRec = new VideoRec({ canvas, toast, sound }); // (1.41) grabar vídeo desde el dron
   videoRec.onStart = () => { videoRec.fp0 = fp; if (!fp) setView(true); }; videoRec.onStop = () => { if (!videoRec.fp0 && fp) setView(false); };
@@ -444,7 +446,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const cx = x + sx * 2, cz = z + sz * 2, px = x - sx * 2.5, pz = z - sz * 2.5;
       player.pos.set(px, terrain.height(px, pz), pz); player.heading = h;
       outer.prime(player.pos, dayNight.far);
-      const c = spawnVehicle(Math.random() < 0.3 ? 'suv' : 'sedan', palette[Math.random() * palette.length | 0], cx, cz, h); c.home = [cx, cz, h];
+      const c = spawnVehicle(Math.random() < 0.3 ? 'suv' : 'sedan', palette[Math.random() * palette.length | 0], cx, cz, h); c.home = [cx, cz, h]; c.starter = true;
       camState.yaw = h + Math.PI; camera.position.copy(player.pos).add(new THREE.Vector3(-Math.sin(h) * 6, 3, -Math.cos(h) * 6));
       placeEl.textContent = v.name;
     }
@@ -479,7 +481,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (resume.car) {
       let c = resume.car.owned ? cars.find(k => k.owned && k.kind === resume.car.kind && Math.hypot(k.pos.x - x, k.pos.z - z) < 8) : null;
       if (!c) c = spawnVehicle(resume.car.kind || 'sedan', resume.car.color ?? palette[0], x, z, h);
-      driving = c; c.driver = true; c.ai = null; c.mesh.add(headlight); player.enterCar(c);
+      driving = c; c.driver = true; c.ai = null; c.alarmDone = true; c.mesh.add(headlight); player.enterCar(c);
       if (c.mesh.userData.rider) c.mesh.userData.rider.visible = true;
     }
     camState.yaw = h + Math.PI; camera.position.copy(player.pos).add(new THREE.Vector3(-Math.sin(h) * 6, 3, -Math.cos(h) * 6));
@@ -573,7 +575,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         const [what, cost] = menu[Math.random() * menu.length | 0];
         if (missions.money >= cost) { missions.money -= cost; toast(title, `${bar ? 'Te tomas' : 'Compras'} ${what}: -${cost} €`); sound('ok'); } else toast(title, 'No te llega el dinero'); };
         if (r.tipo === 'foto') fotoShop.show();
-        else if (['carniceria', 'restaurante', 'tienda', 'armeria'].includes(r.tipo)) caza.shop(r, r.tipo === 'armeria' ? null : smallBuy); // (1.55) vender la caza y la pesca
+        else if (['carniceria', 'restaurante', 'tienda', 'armeria'].includes(r.tipo)) caza.shop(r, r.tipo === 'armeria' ? null : smallBuy); // (1.64) vender la caza y la pesca
         else smallBuy();
       }
       else if (caza.tryPick()) { save(); }
@@ -582,6 +584,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         let best = null, bd = 4.5;
         for (const c of cars) { if (c.racer || c.police || c.forSale || c.burnt) continue; const d = c.pos.distanceTo(player.pos) - 2.2 * (1 - c.s); if (d < bd) { bd = d; best = c; } }
         if (best) {
+          alarms.enter(best);
           driving = best; best.driver = true; best.ai = null; best.mesh.add(headlight); player.enterCar(best); camState.yaw = best.heading + Math.PI; camState.pitch = 0.18;
           if (best.mesh.userData.rider) best.mesh.userData.rider.visible = true;
         }
@@ -624,7 +627,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (c.burnt) { // calcinado: a los pocos segundos se lo llevan y vuelve nuevo a su sitio del pueblo
         c.burnT = (c.burnT || 0) + dt;
         if (c.burnT > 7 && c !== driving && tow(c, 'boom')) continue;
-        if (c.burnT > 7 && c !== driving) { c.burnT = 0; c.warned = false; if (!c.owned) c.color = palette[Math.random() * palette.length | 0]; c.repair(); c.fuel = 1; c.speed = 0; if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else if (c.aiKind) aiSpawn(c); }
+        if (c.burnT > 7 && c !== driving) { c.burnT = 0; c.warned = false; c.alarmDone = false; if (!c.owned) c.color = palette[Math.random() * palette.length | 0]; c.repair(); c.fuel = 1; c.speed = 0; if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else if (c.aiKind) aiSpawn(c); }
         continue;
       }
       if (!c.wrecked) { c.wreckT = 0; setFire(c, 0); continue; }
@@ -645,7 +648,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (c === driving || c.police || c.forSale || c.racer || c.health >= 100) { c.idleT = 0; continue; }
       c.idleT = (c.idleT || 0) + dt * 16;
       if (c.idleT < 300 || c.pos.distanceTo(focus) < 70 || (c.home && Math.hypot(c.home[0] - focus.x, c.home[1] - focus.z) < 70)) continue;
-      c.idleT = 0; if (!c.owned) c.color = palette[Math.random() * palette.length | 0];
+      c.idleT = 0; c.alarmDone = false; if (!c.owned) c.color = palette[Math.random() * palette.length | 0];
       c.repair(); c.fuel = 1; c.speed = 0;
       if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else if (c.aiKind) aiSpawn(c);
     }
@@ -761,9 +764,11 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const near = MIRADORES.find(q => q.base && Math.hypot(player.pos.x - q.x, player.pos.z - q.z) < 18);
       if (near && miradorHint !== near) { miradorHint = near; toast('🔭 ' + near.name, 'Sube por la escalera: desde arriba los animales no te ven y se acercan más'); } else if (!near) miradorHint = null; }
     wildlife.update(dt, target, dayNight.hour, cars, dayNight.n); album.update(dt); fly.update(dt, flying, race.active || jobs.active);
-    const nf = dayNight.n;
+    // faros encendidos de 19:00 a 8:00; alumbran más cuanto más oscuro está
+    const nf = dayNight.lightsOn, beamK = nf * (0.25 + 0.75 * Math.min(1, dayNight.dark * 1.4));
     for (const c of cars) c.setLights(c.ai || c === driving ? nf : 0, c === driving ? input.brake || (input.axes().y < 0 && driving.speed > 0.5) : c.ai && c.speed < 1);
-    headlight.intensity = driving ? 700 * nf : 0; nearBeam.intensity = driving ? 160 * nf : 0;
+    alarms.update(dt, _lis);
+    headlight.intensity = driving ? 700 * beamK : 0; nearBeam.intensity = driving ? 160 * beamK : 0;
     missions.update(dt, target);
     race.update(dt, driving, target);
     jobs.update(dt, target, driving); jobs.tick(dt);
@@ -866,7 +871,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (waypoint && (wayPillar.userData.at !== waypoint.at)) { wayPillar.userData.at = waypoint.at; wayPillar.position.set(waypoint.at[0], terrain.height(waypoint.at[0], waypoint.at[1]), waypoint.at[1]); }
     }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
-    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...casas.flags, ...taller.flags, ...retos.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air']), ...boats.map(b => [b.home[0], b.home[1], 'lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador'])], target: race.target || jobs.target || missions.target || fly.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
+    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...casas.flags, ...taller.flags, ...retos.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name])], target: race.target || jobs.target || missions.target || fly.target || waypoint?.at, route: race.route || jobs.route || waypoint?.route, targetColor: race.target ? '#3aa0e2' : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
     if (!photo.view) camera.fov += ((caza.fov ?? (fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving && gearBtn.dataset.g !== String(driving.gear)) { gearBtn.dataset.g = driving.gear; gearBtn.textContent = String(driving.gear); }
     const modeTxt = flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving?.boat ? '🚤 Lancha' : driving ? `${driving.gear}ª · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : drone.active ? `🛸 Dron · batería ${drone.batPct} %` : drone.parked ? `A pie · 🛸 ${drone.homing ? 'volviendo' : 'en espera'} ${drone.batPct} %` : 'A pie';
@@ -1169,7 +1174,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       // mando en el mapa: sticks mueven, gatillos acercan / alejan, A marca destino en la mirilla, R3/L3 vuelve a ti
       if (input.pad && !input.capture && !document.querySelector('#rankbox, #namebox')) {
         bigmap.padStep(input.pad, Math.min(rafDt, 0.1));
-        if (input.wasPressed('btn:action') && bigmap.aim) bigmap.onPick(bigmap.cx, bigmap.cz);
+        if (input.wasPressed('btn:action') && bigmap.aim) { const h = bigmap.pickAt(bigmap.W / 2, bigmap.H / 2, 22); bigmap.onPick(h ? h.x : bigmap.cx, h ? h.z : bigmap.cz); }
         if (input.wasPressed('btn:view') && mapState) { bigmap.cx = mapState.px; bigmap.cz = mapState.pz; bigmap.draw(); }
       } input.endFrame(); input.consumeLook(); requestAnimationFrame(frame); return; }
     const t0 = performance.now();
@@ -1180,7 +1185,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { caza, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
+  window.__game = { caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

@@ -1,4 +1,4 @@
-// (1.55) Caza y pesca. Con licencia y escopeta se cazan jabalíes, corzos, conejos y zorros de la fauna del monte
+// (1.64) Caza y pesca. Con licencia y escopeta se cazan jabalíes, corzos, conejos y zorros de la fauna del monte
 // (wildlife.js), cada uno en su temporada (según la fecha de verdad, como en Castilla y León); el lobo está protegido.
 // Con licencia y caña se pesca en los embalses (desde la orilla o desde la lancha) y en los ríos. Lo que cazas y
 // pescas va a la despensa y se vende en la carnicería, los restaurantes y las tiendas.
@@ -29,7 +29,7 @@ export const COMPRAN = {
 };
 export const precio = (it, tipo) => Math.max(1, Math.round((PRODUCTOS[it.k]?.eur || 0) * it.kg * ((COMPRAN[tipo] || {})[PRODUCTOS[it.k]?.cat] || 0)));
 
-// armería en Val, junto a la plaza: escopeta, caña, cartuchos y licencias
+// armería en Valde, junto a la plaza: escopeta, caña, cartuchos y licencias
 export const ARMERIA = { xy: [-19.9, 68.3], name: 'Armería El Tera', tipo: 'armeria' };
 
 // temporadas (mes 1-12, día): de [m, d] a [m, d], pueden cruzar el año
@@ -201,8 +201,8 @@ export class Caza {
   #startHunt(ctx, onFoot) {
     const s = this.s;
     if (!onFoot) return this.toast('🎯 Escopeta', 'Bájate del vehículo para cazar');
-    if (!s.gear.escopeta) return this.toast('🎯 Escopeta', 'No tienes escopeta: se compra en la Armería El Tera, junto a la plaza de Val');
-    if (!s.lic.caza) return this.toast('📜 Sin licencia de caza', 'Sácala en la Armería El Tera de Val (o en el menú de pausa · Caza y pesca)');
+    if (!s.gear.escopeta) return this.toast('🎯 Escopeta', 'No tienes escopeta: se compra en la Armería El Tera, junto a la plaza de Valde');
+    if (!s.lic.caza) return this.toast('📜 Sin licencia de caza', 'Sácala en la Armería El Tera de Valde (o en el menú de pausa · Caza y pesca)');
     if (this.region?.villageAt?.(ctx.player.pos.x, ctx.player.pos.z, 300)) return this.toast('🎯 Zona de seguridad', 'No se puede cazar a menos de 300 m del pueblo: sal al monte');
     if (this.mode === 'fish') this.stop(ctx);
     this.mode = 'hunt'; this.fp0 = ctx.fp; if (!ctx.fp) { ctx.setView?.(true); ctx.fp = true; }
@@ -224,7 +224,7 @@ export class Caza {
   }
   #shoot(ctx) {
     if (this.cool > performance.now()) return; this.cool = performance.now() + 900;
-    if (!this.s.ammo) { this.toast('🧨 Sin cartuchos', 'Se compran en la Armería El Tera de Val'); this.sound?.('fail'); return; }
+    if (!this.s.ammo) { this.toast('🧨 Sin cartuchos', 'Se compran en la Armería El Tera de Valde'); this.sound?.('fail'); return; }
     this.s.ammo--; this.save(); this.kick = 1; this.#bang();
     const cam = this.camera, o = new THREE.Vector3(), dir = new THREE.Vector3(); cam.getWorldPosition(o); cam.getWorldDirection(dir);
     // todo el monte se asusta con el tiro
@@ -285,8 +285,8 @@ export class Caza {
   // ---- pesca
   #startFish(ctx, boat) {
     const s = this.s;
-    if (!s.gear.cana) return this.toast('🎣 Sin caña', 'Se compra en la Armería El Tera, junto a la plaza de Val');
-    if (!s.lic.pesca) return this.toast('📜 Sin licencia de pesca', 'Sácala en la Armería El Tera de Val (o en el menú de pausa · Caza y pesca)');
+    if (!s.gear.cana) return this.toast('🎣 Sin caña', 'Se compra en la Armería El Tera, junto a la plaza de Valde');
+    if (!s.lic.pesca) return this.toast('📜 Sin licencia de pesca', 'Sácala en la Armería El Tera de Valde (o en el menú de pausa · Caza y pesca)');
     const sp = this.spot(ctx.player, boat, ctx.yaw);
     if (!sp) return this.toast('🎣 Aquí no hay agua', boat ? 'Para la lancha para echar la caña' : 'Ponte en la orilla de un embalse o de un río, mirando al agua');
     if (this.mode === 'hunt') this.stop(ctx);
@@ -411,7 +411,7 @@ export class Caza {
     this.#box(`${r.icon} ${esc(r.name)}`, () => `<p>Tienes <b>${this.money.get()} €</b>.</p>
       ${tipo === 'armeria' ? this.#gearHtml() + `<p><small>El pescado se vende en los restaurantes y tiendas; la caza, en la carnicería (Cárnicas La Culebra) y los restaurantes.</small></p>` : this.#sellHtml(tipo)}
       ${onSmall ? `<button data-small>${tipo === 'restaurante' ? '🍽️ Tomar algo' : '🛒 Comprar algo'}</button>` : ''}
-      ${tipo !== 'armeria' && !s.items.length ? '<p><small>Con licencia, caña o escopeta (de la Armería El Tera, en Val) puedes cazar y pescar y vender aquí lo que consigas.</small></p>' : ''}`);
+      ${tipo !== 'armeria' && !s.items.length ? '<p><small>Con licencia, caña o escopeta (de la Armería El Tera, en Valde) puedes cazar y pescar y vender aquí lo que consigas.</small></p>' : ''}`);
   }
   // menú de pausa: tu despensa, licencias y temporadas
   panel() {
@@ -420,7 +420,7 @@ export class Caza {
       <h4>Tu despensa (${s.items.length}/${MAX})</h4>${s.items.length ? `<div class="rl">${s.items.map(it => `<span>${PRODUCTOS[it.k].icon} ${PRODUCTOS[it.k].name} ${kgTxt(it.kg)} kg</span>`).join('')}</div>` : '<p>Vacía.</p>'}
       <p><small>La caza se vende en la carnicería y los restaurantes; el pescado, en los restaurantes y las tiendas.</small></p>
       <h4>Licencias</h4><div class="it">${ITEMS.filter(i => i.id[0] === 'l').map(it => `<div class="ii ${it.has(s) ? 'got' : ''}"><i>${it.icon}</i><div><b>${it.name}</b><small>${it.desc} · se tramita por internet</small></div>${it.has(s) ? '<span>✔ La tienes</span>' : `<button data-buy="${it.id}" ${this.money.get() < it.price ? 'disabled' : ''}>Sacarla · ${it.price} €</button>`}</div>`).join('')}</div>
-      <p><small>Equipo: ${s.gear.escopeta ? '🎯 escopeta' : 'sin escopeta'} · ${s.gear.cana ? '🎣 caña' : 'sin caña'} · 🧨 ${s.ammo} cartuchos. Se compran en la Armería El Tera, junto a la plaza de Val.</small></p>
+      <p><small>Equipo: ${s.gear.escopeta ? '🎯 escopeta' : 'sin escopeta'} · ${s.gear.cana ? '🎣 caña' : 'sin caña'} · 🧨 ${s.ammo} cartuchos. Se compran en la Armería El Tera, junto a la plaza de Valde.</small></p>
       <h4>Temporadas (fecha de hoy)</h4><div class="it">${['jabali', 'corzo', 'conejo', 'zorro', 'lobo'].map(k => { const on = enTemporada(k), n = PRODUCTOS[k]?.name || (k === 'zorro' ? 'Zorro' : 'Lobo'), ic = PRODUCTOS[k]?.icon || (k === 'zorro' ? '🦊' : '🐺');
         return `<div class="ii"><i>${ic}</i><div><b>${n}</b><small>${SEASON_TXT[k]}</small></div><span style="color:${on ? '#47d16c' : '#e2574c'}">${on ? 'Abierta' : k === 'lobo' ? 'Protegido' : 'Cerrada'}</span></div>`; }).join('')}
         <div class="ii"><i>🐠</i><div><b>Trucha (ríos)</b><small>del 1 de abril al 15 de octubre; en los embalses (carpa, barbo, black bass, lucio, tenca) todo el año</small></div><span style="color:${TROUT() ? '#47d16c' : '#e2574c'}">${TROUT() ? 'Abierta' : 'Cerrada'}</span></div></div>

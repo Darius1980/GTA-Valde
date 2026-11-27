@@ -305,7 +305,7 @@ body.drone #btns .btn.dr { display: flex; }
 
 #recb.rec { background: #c8261ecc; color: #fff; animation: recblink 1.2s infinite; }
 @keyframes recblink { 50% { opacity: 0.65; } }
-/* (1.55) caza y pesca */
+/* (1.64) caza y pesca */
 .cazab { display: inline-block; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
 .cazab.on { background: #f5c542b0; }
 #caza { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
