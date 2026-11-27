@@ -252,11 +252,32 @@ function contactShadow() {
   return (_cs = new THREE.CanvasTexture(c));
 }
 
+// (1.69) el texto siempre cabe: baja la letra hasta que entra a lo ancho y, si quedaría muy pequeña, lo parte en dos líneas
+export function fitText(g, text, x, y, maxW, maxH, weight = 'bold', family = 'system-ui, sans-serif') {
+  const font = (px) => `${weight} ${px}px ${family}`;
+  const fit = (t, px) => { g.font = font(px); const w = g.measureText(t).width; return w > maxW ? Math.max(8, Math.floor(px * maxW / w)) : px; };
+  let one = fit(text, Math.round(maxH * 0.86));
+  const words = text.split(' ');
+  if (one < maxH * 0.5 && words.length > 1) {
+    let best = null;
+    for (let i = 1; i < words.length; i++) {
+      const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
+      const px = Math.min(fit(a, Math.round(maxH * 0.44)), fit(b, Math.round(maxH * 0.44)));
+      if (!best || px > best.px) best = { px, a, b };
+    }
+    if (best && best.px > one * 1.15) {
+      g.font = font(best.px); g.textBaseline = 'middle';
+      g.fillText(best.a, x, y - best.px * 0.56); g.fillText(best.b, x, y + best.px * 0.56); return best.px;
+    }
+  }
+  g.font = font(one); g.textBaseline = 'middle'; g.fillText(text, x, y); return one;
+}
+
 export function textTex(text, bg, fg, w = 512, h = 72) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
   if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
-  g.fillStyle = fg; g.font = `bold ${Math.round(h * 0.62)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, w / 2, h / 2 + 2);
+  g.fillStyle = fg; g.textAlign = 'center';
+  fitText(g, text, w / 2, h / 2 + 2, w * 0.92, h * 0.78);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
