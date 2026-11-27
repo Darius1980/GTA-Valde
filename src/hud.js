@@ -236,8 +236,19 @@ export class BigMap {
     canvas.addEventListener('touchend', () => (pinch = null));
   }
   get k() { return this.zoom; }
+  // mando en el mapa de pausa: stick izquierdo (o derecho) mueve el mapa, gatillo derecho acerca e izquierdo aleja;
+  // mientras se usa sale una mirilla en el centro (A marca ahí el destino)
+  padStep(p, dt) {
+    if (!p || !this.s) return false;
+    const mx = p.lx + p.rx, my = -p.ly + p.ry, z = (p.rt || 0) - (p.lt || 0);
+    if (Math.abs(mx) < 0.01 && Math.abs(my) < 0.01 && Math.abs(z) < 0.05) return false;
+    const sp = 700 * dt / this.k; // unos 700 píxeles de pantalla por segundo con el stick a tope
+    this.cx += Math.max(-1, Math.min(1, mx)) * sp; this.cz += Math.max(-1, Math.min(1, my)) * sp;
+    if (Math.abs(z) >= 0.05) this.zoom = Math.max(0.025, Math.min(4, this.zoom * Math.exp(z * 2.2 * dt)));
+    this.aim = true; this.draw(); return true;
+  }
   zoomBy(f) { this.zoom = Math.max(0.025, Math.min(4, this.zoom * f)); this.draw(); }
-  open(state) { this.s = state; this.cx = state.px; this.cz = state.pz; this.resize(); this.draw(); }
+  open(state) { this.aim = false; this.s = state; this.cx = state.px; this.cz = state.pz; this.resize(); this.draw(); }
   resize() {
     const dpr = Math.min(2, devicePixelRatio), r = this.cv.getBoundingClientRect();
     this.W = r.width; this.H = r.height; this.cv.width = this.W * dpr; this.cv.height = this.H * dpr; this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -269,5 +280,6 @@ export class BigMap {
     const L = [50, 100, 250, 500, 1000, 2000, 5000].find(l => l * k > 70) || 5000;
     g.fillStyle = '#fff'; g.fillRect(16, H - 22, L * k, 4); g.font = '600 12px system-ui'; g.textAlign = 'left'; g.fillText(L >= 1000 ? `${L / 1000} km` : `${L} m`, 16, H - 34);
     g.fillText('N ↑', 16, 22);
+    if (this.aim) { g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 4; for (const c of ['rgba(0,0,0,.7)', '#fff']) { g.strokeStyle = c; g.lineWidth = c === '#fff' ? 2 : 4; g.beginPath(); g.arc(W / 2, H / 2, 10, 0, 7); g.moveTo(W / 2 - 18, H / 2); g.lineTo(W / 2 - 5, H / 2); g.moveTo(W / 2 + 5, H / 2); g.lineTo(W / 2 + 18, H / 2); g.moveTo(W / 2, H / 2 - 18); g.lineTo(W / 2, H / 2 - 5); g.moveTo(W / 2, H / 2 + 5); g.lineTo(W / 2, H / 2 + 18); g.stroke(); } }
   }
 }

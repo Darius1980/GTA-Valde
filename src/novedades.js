@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.50', fecha: '27/11/2026', cambios: [
+    '🎮 Mapa de pausa con mando: el stick mueve el mapa, el gatillo derecho acerca y el izquierdo aleja; sale una mirilla en el centro y con A marcas ahí tu destino (R3 vuelve a donde estás)',
+  ] },
   { v: '1.49', fecha: '27/11/2026', cambios: [
     '🔔 Si se publica una versión nueva mientras juegas, sale una ventanita abajo para actualizar ahora o más tarde (sigues en el mismo sitio al recargar)',
   ] },
