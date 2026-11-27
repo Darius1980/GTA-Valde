@@ -626,6 +626,13 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     for (const w of walkers) w.update(dt, cars, player, focus);
 
     // cámara en tercera persona con seguimiento suave
+    // (1.50) suelo de la cámara: el tablero de un puente solo cuenta si el coche/persona va por él; si pasa por debajo,
+    // la cámara se queda abajo con él (antes subía al tablero) y además no atraviesa el puente por encima
+    function camGround(p, t) {
+      const gy = terrain.height(p.x, p.z, t.y + 1) + 0.6; if (p.y < gy) p.y = gy;
+      const top = terrain.height(p.x, p.z);
+      if (top > t.y + 2.5) p.y = Math.max(gy, Math.min(p.y, top - 1.6)); // hay un puente encima: la cámara por debajo del tablero
+    }
     const target = flying ? flying.pos : driving ? driving.pos : drone.active ? drone.pos : player.pos;
     const dist = driving ? 3 + 5.5 * driving.s : drone.active ? 3.2 : interiors.inside ? 2.6 : camState.dist, height = driving ? 0.6 + driving.s : drone.active ? 0.4 : 1.55 * world.personScale;
     if (driving && Math.abs(look.dx) < 0.5) { // la cámara vuelve detrás del coche
@@ -639,13 +646,13 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const hit = target.y - terrain.height(target.x, target.z) < 12 ? colliders.raycast(target.x, target.z, tmp.x, tmp.z) : 1;
       const want = hit < 1 ? Math.max(0.15, hit - 0.4 / dist) : 1; camState.dk = (camState.dk ?? 1) + (want - (camState.dk ?? 1)) * (1 - Math.exp(-dt * (want < camState.dk ? 10 : 3)));
       tmp.x = target.x + (tmp.x - target.x) * camState.dk; tmp.z = target.z + (tmp.z - target.z) * camState.dk;
-      const gy = terrain.height(tmp.x, tmp.z) + 0.6; if (tmp.y < gy) tmp.y = gy;
+      camGround(tmp, target);
       camera.position.copy(tmp);
     } else {
     camState.dk = 1;
     const hitT = colliders.raycast(target.x, target.z, tmp.x, tmp.z);
     if (hitT < 1) { const k = Math.max(0.05, hitT - 0.4 / dist); tmp.x = target.x + (tmp.x - target.x) * k; tmp.z = target.z + (tmp.z - target.z) * k; }
-    const gy = terrain.height(tmp.x, tmp.z) + 0.6; if (tmp.y < gy) tmp.y = gy;
+    camGround(tmp, target);
     camera.position.lerp(tmp, hitT < 1 ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 12));
     }
     camera.lookAt(target.x, target.y + height, target.z);

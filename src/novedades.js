@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.52', fecha: '27/11/2026', cambios: [
+    '🌉 Al pasar con el coche por debajo de un puente, la cámara se queda abajo contigo en vez de subirse a la carretera de arriba',
+  ] },
   { v: '1.51', fecha: '27/11/2026', cambios: [
     '🚓 Controles de velocidad de la Guardia Civil en la autovía A-52 (120 km/h) y las nacionales N-525 y N-631 (90 km/h): aparecen al azar en el arcén, con la patrulla, un guardia y el radar',
     '📸 Si pasas por delante más rápido del límite, la patrulla sale detrás de ti con la sirena. Si te para, multa según el exceso (de 100 a 600 €, como las de la DGT); si les das esquinazo, te libras',
