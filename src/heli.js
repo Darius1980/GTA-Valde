@@ -98,6 +98,7 @@ export class Heli {
     const p = this.f.heliPark; this.pos.set(p.x, this.world.terrain.height(p.x, p.z), p.z);
     this.heading = p.h; this.pitch = 0; this.roll = 0; this.speed = 0; this.side = 0; this.vy = 0; this.yawRate = 0;
     this.throttle = 0; this.onGround = true; this.engine = false; this.rpm = 0;
+    this.health = 100; this.hitCool = 0; // (1.72) daños como la avioneta: los golpes pequeños abollan, uno fuerte lo estrella
     this.#pose(0);
   }
   get canExit() { return this.onGround && Math.abs(this.speed) < 3; }
@@ -126,19 +127,21 @@ export class Heli {
     const C = this.world.colliders, T = this.world.terrain;
     for (const q of this.#points()) {
       const agl = q.y - T.height(q.x, q.z), part = q.part === 'rotor' ? 'el rotor' : q.part === 'cola' ? 'la cola' : 'el helicóptero';
-      if (q.part === 'rotor' && agl < 0.2) return 'Has tocado el suelo con el rotor';
-      if (q.part === 'cola' && agl < 0.05 && !this.onGround) return 'Has tocado el suelo con la cola';
+      if (q.part === 'rotor' && agl < 0.2) return { why: 'Has tocado el suelo con el rotor', k: 1.6, q };
+      if (q.part === 'cola' && agl < 0.05 && !this.onGround) return { why: 'Has tocado el suelo con la cola', k: 0.6, q };
       const a = C.inside?.(q.x, q.z);
-      if (a && (a.roofY ? q.y < a.roofY(q.x, q.z) - 0.3 : agl < 11)) return `Has chocado ${part} contra una casa`;
-      if (!a && agl < 3 && C.nearest(q.x, q.z, 0.3, 'building')) return `Has chocado ${part} contra una casa`;
-      if (agl < 7 && C.nearest(q.x, q.z, 0.6, 'tree')) return `Has chocado ${part} contra un árbol`;
-      if (agl < 2.5 && C.nearest(q.x, q.z, 0.4, 'wall')) return `Has chocado ${part} contra un muro`;
+      if (a && (a.roofY ? q.y < a.roofY(q.x, q.z) - 0.3 : agl < 11)) return { why: `Has chocado ${part} contra una casa`, k: 1.4, q };
+      if (!a && agl < 3 && C.nearest(q.x, q.z, 0.3, 'building')) return { why: `Has chocado ${part} contra una casa`, k: 1.4, q };
+      if (agl < 7 && C.nearest(q.x, q.z, 0.6, 'tree')) return { why: `Has chocado ${part} contra un árbol`, k: q.part === 'rotor' ? 0.9 : 1, q };
+      if (agl < 2.5 && C.nearest(q.x, q.z, 0.4, 'wall')) return { why: `Has chocado ${part} contra un muro`, k: 0.9, q };
     }
     return null;
   }
   update(dt, input, toast) {
     const T = this.world.terrain, c = this.#controls(input);
     this.t += dt;
+    this.hitCool = Math.max(0, this.hitCool - dt); const pw = 0.55 + 0.45 * Math.max(0, this.health) / 100; // muy dañado sube y corre menos
+    if (this.onGround && this.health < 100 && Math.hypot(this.pos.x - this.f.heliPark.x, this.pos.z - this.f.heliPark.z) < 40) { this.health = Math.min(100, this.health + dt * 12); if (this.health >= 100 && input) toast?.('🔧 Helicóptero reparado', 'Los mecánicos del aeródromo lo han dejado como nuevo'); }
     // el rotor tarda unos 5 s en coger vueltas y se para poco a poco al apagarlo
     this.rpm = THREE.MathUtils.clamp(this.rpm + (this.engine ? dt / 5 : -dt / 9), 0, 1);
     const lift = c.up - c.down; // colectivo
@@ -157,13 +160,13 @@ export class Heli {
       this.airT = (this.airT || 0) + dt;
       const MAXV = 62, k = Math.min(1, dt * 1.6);
       // vertical: el colectivo manda la velocidad vertical; sin tocar nada se queda a la misma altura
-      const vyT = !input ? 0 : lift > 0 ? lift * 9 : lift * 7;
+      const vyT = !input ? 0 : lift > 0 ? lift * 9 * pw : lift * 7;
       this.vy += (vyT * this.rpm - (1 - this.rpm) * 8 - this.vy) * Math.min(1, dt * 2);
       // cerca del suelo baja solo despacio (como mucho 2 m/s), para posarse sin golpe aunque se mantenga ▼
       const agl0 = this.pos.y - T.height(this.pos.x, this.pos.z);
       if (agl0 < 9 && this.vy < -2) this.vy += (-2 - this.vy) * Math.min(1, dt * 5);
       // adelante/atrás: inclinar el morro acelera; soltar frena poco a poco
-      const want = c.y >= 0 ? c.y * MAXV : c.y * 12, acc = THREE.MathUtils.clamp((want - this.speed) * 0.45, -8, 7);
+      const want = c.y >= 0 ? c.y * MAXV * pw : c.y * 12, acc = THREE.MathUtils.clamp((want - this.speed) * 0.45, -8, 7);
       this.speed += acc * dt;
       // giro: a poca velocidad gira sobre sí mismo; deprisa vira inclinándose
       this.yawRate += (c.x * (1.15 - Math.min(0.55, Math.abs(this.speed) / 100)) - this.yawRate) * Math.min(1, dt * 3);
@@ -181,13 +184,18 @@ export class Heli {
         this.heading += Math.sign(d) * Math.min(Math.abs(d), dt * 0.9);
         if (!this.edgeWarn) { this.edgeWarn = true; toast?.('Fin del mapa', 'El helicóptero da la vuelta hacia Val de Santa María'); }
       } else this.edgeWarn = false;
-      if (this.pos.y - gy < 16 && this.airT > 0.4) { const why = this.#hit(); if (why) return this.#crash(toast, why); }
+      if (this.pos.y - gy < 16 && this.airT > 0.4 && this.hitCool <= 0) { const h = this.#hit(); if (h && this.#knock(h, toast)) return this.#crash(toast, h.why); }
       { const why = this.world.molinos?.hit(this.pos) || this.world.molinos?.hit({ x: this.pos.x, y: this.pos.y + 3 * this.s, z: this.pos.z }); if (why) return this.#crash(toast, why); }
       if (this.pos.y <= gy) {
         if (this.airT < 1.5) { this.pos.y = gy; this.vy = Math.max(this.vy, 0.5); }
         else {
           const soft = this.vy > -5 && Math.abs(this.speed) < 9 && Math.abs(this.roll) < 0.35;
-          if (!soft) return this.#crash(toast, Math.abs(this.speed) >= 9 ? 'Has tocado tierra demasiado deprisa: frena antes de bajar' : 'Has bajado muy de golpe: baja poco a poco');
+          if (!soft) { // (1.72) un aterrizaje duro rompe algo; muy duro o muy deprisa es fatal
+            const why = Math.abs(this.speed) >= 9 ? 'Has tocado tierra demasiado deprisa: frena antes de bajar' : 'Has bajado muy de golpe: baja poco a poco';
+            const dmg = Math.max(8, (-this.vy - 4) * 9 + Math.max(0, Math.abs(this.speed) - 8) * 3 + Math.max(0, Math.abs(this.roll) - 0.35) * 60);
+            if (this.vy < -12 || Math.abs(this.speed) > 25 || (this.health -= dmg) <= 0) return this.#crash(toast, why);
+            toast?.('💥 Aterrizaje duro', `Patines y chapa tocados: daños ${Math.round(100 - this.health)} %. Repáralo posándolo junto a su H`); this.onHit?.(dmg);
+          }
           this.onGround = true; this.pos.y = gy; this.vy = 0; this.speed = 0;
           const pad = Math.hypot(this.pos.x - this.f.heliPark.x, this.pos.z - this.f.heliPark.z) < 8;
           toast?.('🚁 Aterrizaje', pad ? '¡En plena H! Muy bien' : '¡Bien posado!');
@@ -199,8 +207,19 @@ export class Heli {
   #help(input) {
     return input?.pad ? 'Gatillo derecho sube, el izquierdo baja · stick adelante avanza, a los lados gira' : input?.touch ? '▲ sube, ▼ baja · joystick adelante avanza, atrás frena, a los lados gira' : 'Shift sube, Espacio baja · W avanza, S frena · A/D giran';
   }
+  // golpe: si aguanta, se abolla, se aparta del obstáculo y sigue volando; devuelve true si es un accidente fatal
+  #knock(h, toast) {
+    const v = Math.max(5, Math.abs(this.speed) + Math.abs(this.vy) * 0.5), dmg = v * h.k * 1.2;
+    if (v > 40 || (this.health -= dmg) <= 0) return true;
+    this.hitCool = 0.8;
+    const dx = this.pos.x - h.q.x, dz = this.pos.z - h.q.z, d = Math.hypot(dx, dz) || 1; // fuera del obstáculo
+    this.pos.x += dx / d * 1.5; this.pos.z += dz / d * 1.5;
+    this.speed *= -0.3; this.vy = Math.max(this.vy, 1.5); this.yawRate += (Math.random() - 0.5) * 1.2; this.roll += (Math.random() - 0.5) * 0.4;
+    toast?.('💥 ¡Golpe!', `${h.why}: daños ${Math.round(100 - this.health)} %. ${this.health < 35 ? 'Está muy tocado: aterriza en cuanto puedas' : 'Puedes seguir volando'}`);
+    this.onHit?.(dmg); return false;
+  }
   #crash(toast, why) {
-    toast?.('💥 Te has estrellado', why + '. El helicóptero vuelve al aeródromo.');
+    toast?.('💥 Te has estrellado', why + '. Accidente grave: el helicóptero vuelve al aeródromo, reparado.');
     this.crashed = true; this.reset(); return 'crash';
   }
   #pose(dt) {
