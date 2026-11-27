@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.67', fecha: '27/11/2026', cambios: [
+    '🚤 La estela de la lancha ya sale bien: junta desde la popa y abriéndose hacia atrás',
+    '🌉 La lancha de Valparaíso pasa por debajo del puente: el puente va más alto sobre el agua, y ese brazo del embalse ya se ve lleno y comunica con el resto',
+    '💧 Los embalses lejanos se ven llenos hasta la orilla: ya no asoman bancos de barro en los brazos',
+  ] },
   { v: '1.66', fecha: '27/11/2026', cambios: [
     '🗓️ El tiempo sigue la estación del año de verdad: nieve solo en invierno, nieblas de otoño e invierno por la mañana y tormentas de verano por la tarde',
     '🌡️ Junto al icono del tiempo sale la temperatura; tócalo para ver el viento y qué tiempo viene después',
