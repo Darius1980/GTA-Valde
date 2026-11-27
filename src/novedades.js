@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.85', fecha: '28/11/2026', cambios: [
+    '🌾 Agro Valde se ha mudado al sitio que le han marcado en el plano, dentro de Valde',
+  ] },
   { v: '1.84', fecha: '28/11/2026', cambios: [
     '🔒 Las casas, garajes, locales y negocios que otros jugadores con cuenta ya habían comprado antes de la 1.82 ahora salen vendidos para todos, aunque esos jugadores aún no hayan vuelto a entrar',
   ] },
