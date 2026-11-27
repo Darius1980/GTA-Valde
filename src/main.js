@@ -210,7 +210,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   let flying = null;
   player.pos.set(data.spawn[0], terrain.height(data.spawn[0], data.spawn[1]), data.spawn[1]);
   const palette = [0xb7beca, 0x8a1c1c, 0xf2f2f0, 0x1f3550, 0x2a2a2a, 0x6d6f5a, 0xc8b28a];
-  const cars = data.cars.map(([x, z, h], i) => { const c = new Car(world, palette[i % palette.length], i % 3 === 1 ? 'suv' : 'sedan', data.carScale || 1); c.place(x, z, h); c.home = [x, z, h]; scene.add(c.mesh); return c; });
+  const cars = data.cars.map(([x, z, h], i) => { const c = new Car(world, palette[i % palette.length], i % 3 === 1 ? 'suv' : i % 11 === 4 ? 'van' : i % 13 === 6 ? 'pickup' : 'sedan', data.carScale || 1); c.place(x, z, h); c.home = [x, z, h]; scene.add(c.mesh); return c; });
   world.cars = cars;
   let driving = null;
 
@@ -222,7 +222,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const aiSpawn = (c) => { if (c.aiRespawn) return c.aiRespawn(); const trunk = c.aiKind === 'trunk'; c.ai = new Driver(net, c, net.randomSpot(trunk ? isTrunk : isVillage), trunk ? 19 : 6.5); };
   const aiColors = [0xd8d8d0, 0x2c4a6e, 0x6e1f1f, 0x3a3f3a, 0xb59a5a, 0x1d1d1d];
   for (let i = 0; i < (isMobile ? 4 : 6); i++) {
-    const c = new Car(world, aiColors[i % aiColors.length], i % 3 === 2 ? 'suv' : 'sedan', data.carScale || 1);
+    const c = new Car(world, aiColors[i % aiColors.length], i % 3 === 2 ? 'suv' : i % 5 === 1 ? 'van' : 'sedan', data.carScale || 1);
     c.aiKind = i % 2 ? 'trunk' : 'village'; aiSpawn(c); scene.add(c.mesh); cars.push(c);
   }
   { // un tractor despacio por la nacional
@@ -234,7 +234,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const region = outer ? new Region({ roads: data.roads, outerRoads: outer.data.roads, places: outer.places, center: data.plaza?.start || data.spawn, title: data.title }) : null;
   const regionTraffic = region ? new RegionTraffic({
     region, outerRoads: outer.data.roads, innerRoads: data.roads, inner: 1500, count: isMobile ? 4 : 7, parked: isMobile ? 8 : 14,
-    makeCar: (i) => { const c = new Car(world, aiColors[(i + 2) % aiColors.length], i % 4 === 3 ? 'suv' : 'sedan', data.carScale || 1); scene.add(c.mesh); cars.push(c); return c; },
+    makeCar: (i) => { const c = new Car(world, aiColors[(i + 2) % aiColors.length], ['sedan', 'pickup', 'sedan', 'suv', 'van', 'sedan', 'sport'][i % 7], data.carScale || 1); scene.add(c.mesh); cars.push(c); return c; },
   }) : null;
   // vecinos paseando
   const walkers = [];
