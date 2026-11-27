@@ -194,7 +194,7 @@ export class Wildlife {
           const v = Math.abs(c.speed), m = MASS[g.kind] || 0.3, fwd = (a.pos.x - c.pos.x) * Math.sin(c.heading) + (a.pos.z - c.pos.z) * Math.cos(c.heading);
           c.damage?.(m * v * 1.6, 0, Math.sign(fwd || 1) * 1.6); c.speed *= 1 - Math.min(0.5, m * 0.35);
           a.dead = 25; a.speed = 0; a.pos.y = this.ground(a.pos.x, a.pos.z) + r * 0.4; a.mesh.position.copy(a.pos); a.mesh.rotation.set(0, a.heading, Math.PI / 2, 'YXZ');
-          this.onRunOver?.(g.kind, c, m * v); break;
+          this.onRunOver?.(g.kind, c, m * v, a); break;
         }
         if (a.dead !== undefined || !show) continue;
         a.pos.y = this.ground(a.pos.x, a.pos.z) + (g.kind === 'conejo' && a.speed > 1 ? Math.abs(Math.sin(performance.now() / 70)) * 0.15 : 0);

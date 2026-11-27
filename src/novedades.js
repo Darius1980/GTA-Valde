@@ -2,6 +2,14 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.79', fecha: '27/11/2026', cambios: [
+    '🔥 Encargos de bombero con la avioneta: en el círculo amarillo «ENCARGOS» del aeródromo a veces avisan de un incendio en el monte o en un campo. Se ve de lejos por la columna de humo',
+    '💧 Para cargar agua, pasa con la avioneta casi rozando un embalse (a menos de 3 m del agua; baliza azul en el mapa): baja suave, con las alas rectas y a más de 90 km/h, y sigue recto unos segundos hasta llenar el depósito. Si te posas despacio en el agua, se hunde',
+    '🚒 Pasa bajo (menos de 90 m) por encima de las llamas y la avioneta suelta el agua sola: cuanto más bajo, más apaga. El fuego crece y salta hacia donde sopla el viento; cobras al apagar todos los focos (más si es rápido)',
+  ] },
+  { v: '1.78', fecha: '27/11/2026', cambios: [
+    '🚗 Si atropellas un jabalí, un corzo o un conejo, se queda en la cuneta: bájate, recógelo con E (o ✋) y véndelo como carne en la carnicería o los restaurantes, igual que la caza',
+  ] },
   { v: '1.77', fecha: '27/11/2026', cambios: [
     '🚁 En los aeródromos (como el de Rionegro del Puente) ya no crece cereal ni hierba sobre la pista, la explanada, la H del helicóptero ni junto al hangar: los campos que pisaba el aeródromo se siembran solo por fuera',
   ] },
