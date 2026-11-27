@@ -221,7 +221,7 @@ export class Plane {
   }
   get atJob() { const j = this.f.job; return !!j && this.onGround && Math.abs(this.speed) < 3 && Math.hypot(this.pos.x - j.x, this.pos.z - j.z) < 10; }
   get canExit() { return this.onGround && Math.abs(this.speed) < 3; }
-  get altitude() { return this.pos.y - this.world.terrain.height(this.pos.x, this.pos.z); }
+  get altitude() { const g = this.world.terrain.height(this.pos.x, this.pos.z), w = this.world.waterY?.(this.pos.x, this.pos.z); return this.pos.y - (w != null ? Math.max(g, w) : g); }
   // mandos de vuelo: el acelerador es una palanca (gatillo derecho, ▲ o Shift la suben; gatillo izquierdo, ▼ o Espacio la bajan
   // y en tierra frenan). El joystick va como en un avión: tirar hacia atrás sube el morro y empujar lo baja; a los lados gira.
   #controls(input) {
@@ -263,7 +263,7 @@ export class Plane {
   }
   update(dt, input, toast) {
     const T = this.world.terrain, c = this.#controls(input);
-    this.hitCool = Math.max(0, (this.hitCool || 0) - dt); const pw = 0.55 + 0.45 * Math.max(0, this.health) / 100; // muy dañada tira menos
+    this.hitCool = Math.max(0, (this.hitCool || 0) - dt); const pw = (0.55 + 0.45 * Math.max(0, this.health) / 100) * (1 - 0.18 * (this.cargo || 0)); // muy dañada (o cargada de agua, 1.73) tira menos
     if (this.onGround && this.health < 100 && Math.abs(this.speed) < 1 && Math.hypot(this.pos.x - this.f.park.x, this.pos.z - this.f.park.z) < 40) { this.health = Math.min(100, this.health + dt * 12); if (this.health >= 100) toast?.('🔧 Avioneta reparada', 'Los mecánicos del aeródromo la han dejado como nueva'); }
     const VR = 24, STALL = 17, MAXV = 84; // hasta unos 300 km/h
     // palanca de gas: sube y baja mientras se mantiene; si se suelta se queda donde está
@@ -304,6 +304,13 @@ export class Plane {
       const fh = Math.cos(this.pitch) * this.speed;
       this.pos.x += Math.sin(this.heading) * fh * dt; this.pos.z += Math.cos(this.heading) * fh * dt; this.pos.y += this.vy * dt;
       const gy = T.height(this.pos.x, this.pos.z);
+      // (1.73) sobre un embalse el agua hace de suelo: rozándola rápido se carga agua (bomberos); posarse despacio la hunde
+      { const wy = this.world.waterY?.(this.pos.x, this.pos.z); this.onWater = false;
+        if (wy != null && this.pos.y < wy + 3.5 && this.airT > 0.5) this.onWater = true; // a menos de 3,5 m la toma de agua ya llega
+        if (wy != null && this.pos.y < wy + 1.2 && this.airT > 0.5) {
+          if (this.speed < 25 || this.vy < -8 || Math.abs(this.roll) > 0.5) return this.#crash(toast, this.speed < 25 ? 'Has amerizado demasiado despacio y la avioneta se ha hundido: para cargar agua roza el embalse a más de 90 km/h' : 'Has chocado contra el agua: baja más suave y con las alas rectas');
+          this.pos.y = wy + 1.2; this.vy = Math.max(this.vy, 0); this.pitch = Math.max(this.pitch, -0.05); this.speed -= 3 * dt; this.onWater = true;
+        } }
       // techo: 700 m sobre el suelo
       if (this.pos.y - gy > 700) { this.pos.y = gy + 700; this.vy = Math.min(0, this.vy); }
       // borde del mundo: da la vuelta

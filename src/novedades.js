@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.73', fecha: '27/11/2026', cambios: [
+    '🔥 Encargos de bombero con la avioneta: en el círculo amarillo «ENCARGOS» del aeródromo a veces avisan de un incendio en el monte o en un campo. Se ve de lejos por la columna de humo',
+    '💧 Para cargar agua, pasa con la avioneta casi rozando un embalse (a menos de 3 m del agua; baliza azul en el mapa): baja suave, con las alas rectas y a más de 90 km/h, y sigue recto unos segundos hasta llenar el depósito. Si te posas despacio en el agua, se hunde',
+    '🚒 Pasa bajo (menos de 90 m) por encima de las llamas y la avioneta suelta el agua sola: cuanto más bajo, más apaga. El fuego crece y salta hacia donde sopla el viento; cobras al apagar todos los focos (más si es rápido)',
+  ] },
   { v: '1.72', fecha: '27/11/2026', cambios: [
     '🚁 El helicóptero tiene daños como la avioneta: un golpe pequeño con el rotor, la cola o los patines contra un árbol, una casa o un muro lo abolla y puedes seguir volando (sube y corre menos cuanto más dañado); un golpe fuerte lo estrella',
     '🔧 Se repara solo si lo posas cerca de su H en el aeródromo. Los daños se ven en el marcador, al lado de la altura',
