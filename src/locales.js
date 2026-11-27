@@ -196,7 +196,7 @@ export class Locales {
           if (round) cyl(0.5, 0.5, 0.04, wood, 0, 0.75, 0, 20); else box(1.0, 0.05, 1.0, wood, 0, 0.75, 0);
           if (b.tipo === 'restaurante' && !round) box(1.06, 0.01, 1.06, M(ml === 3 ? 0xf6f2e8 : 0xb83a3a, 0.9), 0, 0.78, 0);
           cyl(0.04, 0.05, 0.74, leg, 0, 0.37, 0, 6);
-          for (const s of [-1, 1]) { box(0.42, 0.05, 0.42, seatM, s * 0.75, 0.45, 0); box(0.05, 0.5, 0.42, seatM, s * 0.95, 0.7, 0); seat(s * 0.75, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2); }
+          for (const s of [-1, 1]) { box(0.42, 0.05, 0.42, seatM, s * 0.75, 0.38, 0); box(0.05, 0.5, 0.42, seatM, s * 0.95, 0.63, 0); seat(s * 0.75, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2); }
           seg(-0.55, 0, 0.55, 0);
         }));
         if (ml === 3) piece('banco', 'Banco corrido', W / 2 - 0.35, 2, 0, ({ seg }) => { const m = M(tap || 0x6a1e1e, 0.6); box(0.6, 0.45, 5, m, 0, 0.23, 0); box(0.15, 0.6, 5, m, 0.27, 0.75, 0); seg(-0.3, -2.5, -0.3, 2.5); });
@@ -286,7 +286,7 @@ export class Locales {
   }
   #npc(opts, sitting = false) {
     const m = makeCharacter(opts); m.scale.setScalar(this.S);
-    if (sitting) { const p = m.userData.parts; p.hips.position.y = 0.48; p.lHip.rotation.x = p.rHip.rotation.x = -1.45; p.lKnee.rotation.x = p.rKnee.rotation.x = 1.45; p.lElbow.rotation.x = p.rElbow.rotation.x = -1; }
+    if (sitting) { const p = m.userData.parts; p.hips.position.y = 0.405 / this.S + 0.08; /* (1.82) sobre el asiento, no a través */ p.lHip.rotation.x = p.rHip.rotation.x = -1.45; p.lKnee.rotation.x = p.rKnee.rotation.x = 1.45; p.lElbow.rotation.x = p.rElbow.rotation.x = -1; }
     return m;
   }
   // --- fuera: cartel de «SE TRASPASA» y, una vez tuyo, la puerta lleva a tu sala

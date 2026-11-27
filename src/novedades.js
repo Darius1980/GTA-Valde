@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.83', fecha: '28/11/2026', cambios: [
+    '🪑 La gente de los bares y restaurantes se sienta encima de las sillas en vez de atravesarlas (sillas a la altura normal y respaldo bien puesto)',
+  ] },
   { v: '1.82', fecha: '28/11/2026', cambios: [
     '🏠 Las casas, garajes, locales y negocios en traspaso se venden una sola vez para todos: el primero que compra uno se lo queda, y los demás ven en la puerta el cartel «VENDIDA», «VENDIDO» o «TRASPASADO» con el nombre del dueño (y en el mapa, con un candado azul)',
     '🚗 Los coches que dejas aparcados se quedan ahí para todos los jugadores: los demás los ven donde los dejaste y pueden cogerlos. Si un coche tuyo lo coge otro, sigue siendo tuyo (no lo puede guardar en su garaje ni tunearlo)',
