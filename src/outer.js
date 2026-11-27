@@ -28,6 +28,25 @@ export class Outer {
     const mat = terrainMaterial(ortho, ortho, data.ortho.bounds, [9e5, 9e5, 9e5 + 1, 9e5 + 1], tex, null, null, this.mid, this.lc);
     this.terrainMat = mat; this.surfaces.push(mat);
     this.chunks = [];
+    // ---- (1.64) láminas de agua de embalses y lagunas: su nivel (el de la orilla) se calcula antes que el relieve, y en
+    // la rejilla lejana los fondos que asomaban hasta 0,6 m por encima del agua (orillas de barro de cuando se tomó el
+    // relieve) se hunden por debajo: el embalse se ve lleno hasta su orilla y las lanchas pasan por los brazos
+    const W0 = data.water || { polys: [], rivers: [] };
+    this.ponds = W0.polys.map(w => {
+      const hs = [];
+      for (let i = 0; i < w.p.length; i++) { const a = w.p[i], b = w.p[(i + 1) % w.p.length], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10)); for (let t = 0; t < k; t++) hs.push(terrain.ground(a[0] + (b[0] - a[0]) * t / k, a[1] + (b[1] - a[1]) * t / k)); }
+      hs.sort((a, b) => a - b); const y = hs[Math.floor(hs.length * 0.1)] + 0.35;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of w.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      return { p: w.p, y, x0, x1, z0, z1 };
+    });
+    for (const w of this.ponds) {
+      const i0 = Math.max(0, Math.floor((w.x0 - o) / cell)), i1 = Math.min(n - 1, Math.ceil((w.x1 - o) / cell)), j0 = Math.max(0, Math.floor((w.z0 - o) / cell)), j1 = Math.min(n - 1, Math.ceil((w.z1 - o) / cell));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const k = j * n + i; if (h[k] <= w.y - 0.6 || h[k] > w.y + 0.6) continue;
+        const x = o + i * cell, z = o + j * cell; if (Math.max(Math.abs(x), Math.abs(z)) < E - 200) continue; // el pueblo tiene su propio relieve
+        if (this.waterAt(x, z) === w.y) h[k] = w.y - 0.6;
+      }
+    }
     const H = (i, j) => h[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
     for (let cj = 0; cj < n - 1; cj += C) for (let ci = 0; ci < n - 1; ci += C) {
       const W = Math.min(C, n - 1 - ci) + 1, D = Math.min(C, n - 1 - cj) + 1;
@@ -56,22 +75,24 @@ export class Outer {
     this.tiles = new Map();
     const tile = (x, z) => { const k = `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`; if (!this.tiles.has(k)) this.tiles.set(k, { k, roads: [], b: [], trees: [], built: false, obj: null, cx: (Math.floor(x / TILE) + 0.5) * TILE, cz: (Math.floor(z / TILE) + 0.5) * TILE }); return this.tiles.get(k); };
     if (!data.roads.smoothed) smoothRoads(data.roads);
-    this.group.add(buildBridges(data.roads, terrain, tex, colliders));
     // ---- agua: láminas de embalses y lagunas a la altura de su orilla, y ríos y arroyos como cintas
     ({ mat: this.waterMat, U: this.waterU } = waterMaterial());
-    this.ponds = [];
-    const W = data.water || { polys: [], rivers: [] }, pondGeo = [];
-    for (const w of W.polys) {
-      const hs = [];
-      for (let i = 0; i < w.p.length; i++) { const a = w.p[i], b = w.p[(i + 1) % w.p.length], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10)); for (let t = 0; t < k; t++) hs.push(terrain.ground(a[0] + (b[0] - a[0]) * t / k, a[1] + (b[1] - a[1]) * t / k)); }
-      hs.sort((a, b) => a - b); const y = hs[Math.floor(hs.length * 0.1)] + 0.35;
+    const W = W0, pondGeo = [];
+    W.polys.forEach((w, wi) => {
+      const y = this.ponds[wi].y;
       const shape = new THREE.Shape(w.p.map(q => new THREE.Vector2(q[0], -q[1])));
       for (const hl of w.h || []) shape.holes.push(new THREE.Path(hl.map(q => new THREE.Vector2(q[0], -q[1]))));
       const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); pondGeo.push(stillFlow(g));
-      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of w.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-      this.ponds.push({ p: w.p, y, x0, x1, z0, z1 });
-    }
+    });
     for (const g of pondGeo) { const m = new THREE.Mesh(g, this.waterMat); m.receiveShadow = true; m.renderOrder = 2; this.group.add(m); }
+    // (1.64) los puentes sobre un embalse dejan paso a las lanchas: el tablero va al menos 3 m por encima del agua
+    // (rampa suave desde los estribos). Antes el de Valparaíso quedaba a metro y medio y la lancha no pasaba
+    for (const r of data.roads) {
+      if (!r.bridge) continue; const P = r.deckP || r.p;
+      for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5));
+        for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, wy = this.waterAt(x, z); if (wy != null && terrain.ground(x, z) < wy) (r.clr = r.clr || []).push([x, z, wy + 3, 3, 0.15]); } }
+    }
+    this.group.add(buildBridges(data.roads, terrain, tex, colliders));
     for (const r of data.roads) { // cada carretera se trocea por teselas
       let cur = null, curT = null; const RP = r.deckP || r.p; // los pasos elevados, con sus rampas
       for (let i = 0; i < RP.length - 1; i++) {
