@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.47', fecha: '27/11/2026', cambios: [
+    '✅ Si ya tienes la última versión, el juego ya no te pide refrescar ni actualizar: te dice que estás al día',
+    '🔄 «Buscar versión nueva» del menú comprueba primero si hay una: si no la hay, no vuelve a descargar el juego',
+  ] },
   { v: '1.46', fecha: '27/11/2026', cambios: [
     '🏷️ Un garaje más en venta en Val, y las casas en venta que se movieron en el plano ya están en su casa de verdad',
   ] },
@@ -223,31 +227,41 @@ const KEY = 'valde.version';
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const newer = (a, b) => { const p = (s) => String(s).split('.').map(Number); const x = p(a), y = p(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 
-// borra la caché y recarga desde la red
+// borra la caché y recarga desde la red (con ?_r= para que el navegador no devuelva una página vieja guardada)
 export function refresh() {
   Promise.all([window.caches?.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))), navigator.serviceWorker?.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister())))])
-    .catch(() => {}).finally(() => location.reload());
+    .catch(() => {}).finally(() => { try { const u = new URL(location.href); u.searchParams.set('_r', Date.now().toString(36)); location.replace(u.href); } catch (_) { location.reload(); } });
 }
+
+// en la app de Android el juego va dentro del APK: la versión publicada se mira en la web (GitHub Pages)
+export const IN_APP = !!window.Capacitor?.isNativePlatform?.();
+const REMOTE = IN_APP ? 'https://darius1980.github.io/GTA-Valde/version.json' : null;
+// versión publicada en el servidor (null si no se sabe: sin conexión, artifact, etc.)
+export async function remoteVersion() {
+  if (!REMOTE && (!/^https?:$/.test(location.protocol) || window.claude?.use)) return null;
+  try { const r = await fetch(REMOTE || new URL('version.json', location.href).href, { cache: 'no-store' }); if (r.ok) return String((await r.json()).v || '') || null; } catch (_) {}
+  return null;
+}
+export const isNewer = (remote) => !!remote && newer(remote, VERSION);
 
 // se enseña al entrar si hay cambios que el jugador no ha visto o si en el servidor hay una versión más nueva
 export async function showNews() {
   let seen = null; try { seen = localStorage.getItem(KEY); } catch (_) {}
-  let remote = null;
-  if (/^https?:$/.test(location.protocol) && !window.claude?.use) {
-    try { const r = await fetch(new URL('version.json', location.href).href, { cache: 'no-store' }); if (r.ok) remote = (await r.json()).v; } catch (_) {}
-  }
-  const outdated = remote && newer(remote, VERSION);
+  // quita el ?_r= que deja «Refrescar juego» para que no se quede en la barra
+  try { const u = new URL(location.href); if (u.searchParams.has('_r')) { u.searchParams.delete('_r'); history.replaceState(history.state, '', u.href); } } catch (_) {}
+  const remote = await remoteVersion();
+  const outdated = isNewer(remote);
   if (!outdated && seen === VERSION) return;
   // las versiones nuevas hasta el último resumen (incluido), que ya cuenta lo anterior
   const cut = NOVEDADES.findIndex(n => n.resumen), list = cut >= 0 ? NOVEDADES.slice(0, cut + 1) : NOVEDADES;
   const items = list.filter(n => !seen || newer(n.v, seen) || n.resumen).slice(0, 3);
   const box = document.createElement('div'); box.id = 'newsbox';
   box.innerHTML = `<div class="nw"><b>GTA Valde</b><p class="dev">Juego en continuo desarrollo · versión <i>${esc(VERSION)}</i></p>
-    ${outdated ? `<p class="up">Hay una versión más nueva (<i>${esc(remote)}</i>). Refresca para jugar con los últimos cambios.</p>` : ''}
+    ${outdated ? `<p class="up">Hay una versión más nueva (<i>${esc(remote)}</i>). ${IN_APP ? 'Instala el APK nuevo o juega en la web para tener los últimos cambios.' : 'Refresca para jugar con los últimos cambios.'}</p>` : remote ? '<p class="ok">✅ Ya tienes la última versión.</p>' : ''}
     ${items.length ? `<div class="nl">${items.map(n => `<h4>${n.titulo ? esc(n.titulo) : `Versión ${esc(n.v)}`} · ${esc(n.fecha)}</h4><ul>${n.cambios.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('')}</div>` : ''}
-    <div class="nb"><button data-n="refresh" class="${outdated ? 'pri' : ''}">🔄 Refrescar juego</button><button data-n="ok" class="${outdated ? '' : 'pri'}">Jugar</button></div></div>`;
+    <div class="nb">${outdated && !IN_APP ? '<button data-n="refresh" class="pri">🔄 Refrescar juego</button>' : ''}<button data-n="ok" class="${outdated && !IN_APP ? '' : 'pri'}">Jugar</button></div></div>`;
   document.body.appendChild(box);
   for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => e.stopPropagation());
   box.querySelector('[data-n=ok]').addEventListener('click', () => { try { localStorage.setItem(KEY, VERSION); } catch (_) {} box.remove(); });
-  box.querySelector('[data-n=refresh]').addEventListener('click', () => { box.querySelector('[data-n=refresh]').textContent = 'Descargando…'; refresh(); });
+  const rb = box.querySelector('[data-n=refresh]'); rb?.addEventListener('click', () => { rb.textContent = 'Descargando…'; refresh(); });
 }

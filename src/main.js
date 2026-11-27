@@ -10,7 +10,7 @@ import { Animals } from './animals.js';
 import { Player } from './player.js';
 import { Car } from './car.js';
 import { Minimap, EngineSound, BigMap, MapTiles } from './hud.js';
-import { showNews, refresh, VERSION } from './novedades.js';
+import { showNews, refresh, VERSION, remoteVersion, isNewer, IN_APP } from './novedades.js';
 import { DayNight } from './daynight.js';
 import { RoadNet, Driver, Walker } from './traffic.js';
 import { Missions, deliveryPoints, MARK_LAYER, beam } from './missions.js';
@@ -1002,8 +1002,14 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else { setPause(false); trip.choose(); }
     }
     else if (a === 'restart') { window.__valdeNoResume = true; try { localStorage.removeItem('valde.resume'); } catch (_) {} location.reload(); } // reiniciar: al menú de salida
-    else if (a === 'update') { // borra lo guardado y recarga desde la red
-      toast('🔄 Actualizando', 'Descargando la última versión…'); refresh();
+    else if (a === 'update') { // mira la versión publicada: si ya es la que tiene, solo lo dice; si hay una nueva, borra lo guardado y recarga
+      toast('🔄 Buscando', 'Mirando si hay una versión nueva…');
+      remoteVersion().then(rv => {
+        if (rv && !isNewer(rv)) toast('✅ Al día', `Ya tienes la última versión (${VERSION})`);
+        else if (rv && IN_APP) toast('🔄 Versión nueva', `Hay una versión más nueva (${rv}): instala el APK nuevo o juega en la web`);
+        else if (IN_APP) toast('🔄 Sin conexión', 'No se ha podido comprobar la versión');
+        else { toast('🔄 Actualizando', rv ? `Descargando la versión ${rv}…` : 'Descargando la última versión…'); refresh(); }
+      });
     }
     else if (a === 'exit') { // en la app de Android se cierra; en el navegador se intenta cerrar la pestaña
       const app = window.Capacitor?.Plugins?.App; if (app?.exitApp) app.exitApp();
