@@ -5,6 +5,7 @@ export const NOVEDADES = [
   { v: '1.74', fecha: '27/11/2026', cambios: [
     '🔧 Repara el coche en tu propio garaje: al pararlo en la plaza verde, si está dañado te dice cuánto cuesta repararlo y te pregunta si quieres. Si dices que sí, se guarda como nuevo; si no, se guarda tal cual',
     '🔧 Si tienes un coche dañado dentro del garaje (por ejemplo, uno que te ha traído la grúa), al llegar a pie a la puerta también te ofrece repararlo. Cuesta lo mismo que en el taller de Otero',
+  ] },
   { v: '1.73', fecha: '27/11/2026', cambios: [
     '🗺️ Agro Valde y la Cooperativa se pueden colocar desde el plano: un Negocio de tipo «Agro Valde» o «Cooperativa» mueve la nave a ese sitio, con la puerta hacia el camino más cercano',
   ] },
