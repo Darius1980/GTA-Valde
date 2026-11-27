@@ -1,4 +1,4 @@
-// Marcas de pintura del taller de Otero (pedido de Darío, 1.47): franjas, calavera, llamas, número, estrella o rayo, en el
+// Marcas de pintura del taller de Otero (pedido de Darío, 1.48): franjas, calavera, llamas, número, estrella o rayo, en el
 // color que elijas. Se pegan a la carrocería buscando su superficie con rayos, así valen para turismo, todoterreno,
 // tractor y moto sin medir cada modelo a mano.
 import * as THREE from 'three';

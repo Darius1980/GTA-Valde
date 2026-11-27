@@ -229,6 +229,7 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 #newsbox p { margin: 0; font-size: 14px; line-height: 1.4; }
 #newsbox i { font-style: normal; font-weight: 700; color: #f5c542; }
 #newsbox .up { background: #1f5130; border-radius: 8px; padding: 8px 10px; }
+#newsbox .ok { color: #8fd19e; font-size: 13px; }
 #newsbox .nl { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; min-height: 0; flex: 1 1 auto; font-size: 13px; line-height: 1.4; }
 #newsbox h4 { margin: 8px 0 4px; font-size: 13px; color: #9fb3c8; }
 #newsbox ul { margin: 0; padding-left: 18px; }
