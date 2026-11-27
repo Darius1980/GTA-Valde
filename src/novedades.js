@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.57', fecha: '27/11/2026', cambios: [
+    '💬 En el mapa de pausa, al pasar el ratón por encima de un punto (o tocarlo con el dedo, o ponerle la mirilla del mando) sale una burbuja que dice qué es y a qué distancia está: tienda, bar, gasolinera, casa en venta y su precio, carrera, trabajo, radar, jugador…',
+    '📍 Si tocas un punto (o pulsas A con la mirilla encima) el destino se marca justo en él',
+  ] },
   { v: '1.56', fecha: '27/11/2026', cambios: [
     '🌇 Anochecer y amanecer mucho más suaves: la luz se va (y vuelve) poco a poco, sin quedarse a oscuras de golpe, y el crepúsculo dura el doble',
     '🚗 Los faros de los coches y las farolas se encienden a las 19:00 y siguen encendidos hasta las 8:00 de la mañana, para que siempre se vea la carretera',

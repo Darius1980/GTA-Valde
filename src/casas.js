@@ -141,7 +141,7 @@ export class Casas {
     g.fillStyle = '#222'; g.font = 'bold 30px system-ui, sans-serif'; g.fillText(`${tipoOf(p.tipo)[0]} · ${p.price} €`, 128, 96);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
-  get flags() { return this.list.map(p => this.own(p) ? [p.spot[0], p.spot[1], 'micasa'] : [p.door[0], p.door[1], 'casa']); }
+  get flags() { return this.list.map(p => this.own(p) ? [p.spot[0], p.spot[1], 'micasa', `🏠 Es tuyo: ${p.name}`] : [p.door[0], p.door[1], 'casa', `🏷️ Se vende: ${p.name} · ${p.price} €`]); }
   // garaje con sitio libre (el más cercano a x, z)
   room(x = 0, z = 0) { let best = null, bd = Infinity; for (const p of this.list) if (this.own(p) && this.carsIn(p).length < p.cap) { const d = Math.hypot(p.spot[0] - x, p.spot[1] - z); if (d < bd) { bd = d; best = p; } } return best; }
   // guarda un coche (datos) en un garaje; why: 'guardar' (lo has dejado tú), 'grua' (abandonado) o 'boom' (ha explotado)

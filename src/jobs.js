@@ -56,7 +56,7 @@ export class Jobs {
   place(m, [x, z]) { m.position.set(x, this.world.terrain.height(x, z), z); m.userData.at = [x, z]; }
   get active() { return this.state !== 'idle'; }
   get target() { return this.state === 'go' ? this.dropM.userData.at : this.state === 'pickup' ? this.job.at : null; }
-  get flags() { return this.state === 'idle' ? this.defs.filter(d => d.marker.visible).map(d => [...d.marker.userData.at, d.id]) : []; }
+  get flags() { return this.state === 'idle' ? this.defs.filter(d => d.marker.visible).map(d => [...d.marker.userData.at, d.id, `${d.icon} Trabajo: ${d.name}`]) : []; }
   newFare(from) {
     const d = this.defs.find(x => x.id === 'taxi');
     // fuera del pueblo principal, el pasajero espera en una calle del pueblo en el que estás

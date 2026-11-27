@@ -107,6 +107,9 @@ export class Minimap {
 }
 
 // colores de los puntos del minimapa
+// qué es cada punto (burbuja del mapa de pausa) si la marca no trae su propio nombre
+const KIND = { race: ['🏁', 'Salida de carrera'], leche: ['🥛', 'Trabajo: la leche'], correo: ['✉️', 'Trabajo: el correo'], taxi: ['🚕', 'Trabajo: taxi'], gas: ['⛽', 'Gasolinera'], taller: ['🔧', 'Taller'], shop: ['🛒', 'Tienda'], bar: ['🍺', 'Bar'], church: ['⛪', 'Iglesia'], air: ['✈️', 'Aeródromo'], neg: ['📦', 'Reparto'], mirador: ['🔭', 'Mirador'], foto: ['📷', 'Tienda de fotos'], casa: ['🏷️', 'Se vende'], micasa: ['🏠', 'Tu casa'], radar: ['📸', 'Radar de velocidad'], lancha: ['🚤', 'Lancha'] };
+const flagLabel = (f) => { const [ic, gen] = KIND[f[2]] || ['📍', 'Punto']; const n = f[3]; return !n ? `${ic} ${gen}` : /^\p{Extended_Pictographic}/u.test(n) ? n : `${ic} ${n}`; };
 const FLAG = { leche: '#f2f2f2', correo: '#f0a020', taxi: '#2ed1ff', gas: '#ff8c1a', taller: '#2ec4c4', shop: '#d84fd8', bar: '#8b5a2b', church: '#c9b48a', air: '#ffffff', neg: '#ffb300', mirador: '#7bc96f', foto: '#ff5fa2', casa: '#f2e2b8', micasa: '#47d16c', radar: '#9aa3ad', lancha: '#2a8bd8' };
 
 export class EngineSound {
@@ -223,10 +226,14 @@ export class BigMap {
     let drag = null, pinch = null;
     const pt = e => [e.clientX, e.clientY];
     let down = null, moved = false;
+    // ratón: al pasar por encima de un punto sale qué es
+    const local = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    canvas.addEventListener('pointermove', e => { if (drag || e.pointerType !== 'mouse') return; this.aim = false; this.hover = local(e); this.draw(); });
+    canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && this.hover) { this.hover = null; this.draw(); } });
     canvas.addEventListener('pointerdown', e => { drag = pt(e); down = drag; moved = false; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', e => { if (!drag || pinch) return; const [x, y] = pt(e); if (Math.hypot(x - down[0], y - down[1]) > 8) moved = true; this.cx -= (x - drag[0]) / this.k; this.cz -= (y - drag[1]) / this.k; drag = [x, y]; this.draw(); });
     // un toque sin arrastrar marca (o quita) el destino
-    canvas.addEventListener('pointerup', e => { drag = null; if (down && !moved && !pinch && this.onPick) { const r = canvas.getBoundingClientRect(); this.onPick(this.cx + (e.clientX - r.left - this.W / 2) / this.k, this.cz + (e.clientY - r.top - this.H / 2) / this.k); } down = null; }); canvas.addEventListener('pointercancel', () => (drag = null));
+    canvas.addEventListener('pointerup', e => { drag = null; if (down && !moved && !pinch && this.onPick) { const [sx, sy] = local(e), h = this.pickAt(sx, sy, e.pointerType === 'mouse' ? 14 : 26); this.hover = h ? [h.sx, h.sy] : null; this.aim = false; if (h) this.onPick(h.x, h.z); else this.onPick(this.cx + (sx - this.W / 2) / this.k, this.cz + (sy - this.H / 2) / this.k); } down = null; }); canvas.addEventListener('pointercancel', () => (drag = null));
     canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
     canvas.addEventListener('touchmove', e => {
       if (e.touches.length !== 2) { pinch = null; return; }
@@ -236,6 +243,20 @@ export class BigMap {
     canvas.addEventListener('touchend', () => (pinch = null));
   }
   get k() { return this.zoom; }
+  // el punto del mapa más cercano a (sx, sy) en pantalla, con lo que es
+  pickAt(sx, sy, r = 16) {
+    const s = this.s; if (!s) return null;
+    const X = x => this.W / 2 + (x - this.cx) * this.k, Y = z => this.H / 2 + (z - this.cz) * this.k;
+    let best = null, bd = r;
+    const t = (x, z, label) => { const d = Math.hypot(X(x) - sx, Y(z) - sy); if (d < bd) { bd = d; best = { x, z, sx: X(x), sy: Y(z), label }; } };
+    for (const f of s.flags || []) t(f[0], f[1], flagLabel(f));
+    for (const o of s.others || []) t(o[0], o[1], `🟢 ${o[2]} (jugador${o[3] === 'coche' ? ', en coche' : o[3] === 'avion' ? ', en avioneta' : ''})`);
+    if (s.target) t(s.target[0], s.target[1], s.targetColor === '#3aa0e2' ? '🏁 Meta de la carrera' : s.targetColor === '#d64fd8' ? '📍 Tu destino' : '⭐ Objetivo de la misión');
+    if (this.way) t(this.way[0], this.way[1], '📍 Tu destino (tócalo para quitarlo)');
+    t(s.px, s.pz, '🧍 Estás aquí');
+    if (best && s.px !== undefined && !best.label.startsWith('🧍')) { const m = Math.hypot(best.x - s.px, best.z - s.pz); best.label += ` · a ${m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km'}`; }
+    return best;
+  }
   // mando en el mapa de pausa: stick izquierdo (o derecho) mueve el mapa, gatillo derecho acerca e izquierdo aleja;
   // mientras se usa sale una mirilla en el centro (A marca ahí el destino)
   padStep(p, dt) {
@@ -245,10 +266,10 @@ export class BigMap {
     const sp = 700 * dt / this.k; // unos 700 píxeles de pantalla por segundo con el stick a tope
     this.cx += Math.max(-1, Math.min(1, mx)) * sp; this.cz += Math.max(-1, Math.min(1, my)) * sp;
     if (Math.abs(z) >= 0.05) this.zoom = Math.max(0.025, Math.min(4, this.zoom * Math.exp(z * 2.2 * dt)));
-    this.aim = true; this.draw(); return true;
+    this.aim = true; this.hover = null; this.draw(); return true;
   }
   zoomBy(f) { this.zoom = Math.max(0.025, Math.min(4, this.zoom * f)); this.draw(); }
-  open(state) { this.aim = false; this.s = state; this.cx = state.px; this.cz = state.pz; this.resize(); this.draw(); }
+  open(state) { this.aim = false; this.hover = null; this.s = state; this.cx = state.px; this.cz = state.pz; this.resize(); this.draw(); }
   resize() {
     const dpr = Math.min(2, devicePixelRatio), r = this.cv.getBoundingClientRect();
     this.W = r.width; this.H = r.height; this.cv.width = this.W * dpr; this.cv.height = this.H * dpr; this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -280,6 +301,19 @@ export class BigMap {
     const L = [50, 100, 250, 500, 1000, 2000, 5000].find(l => l * k > 70) || 5000;
     g.fillStyle = '#fff'; g.fillRect(16, H - 22, L * k, 4); g.font = '600 12px system-ui'; g.textAlign = 'left'; g.fillText(L >= 1000 ? `${L / 1000} km` : `${L} m`, 16, H - 34);
     g.fillText('N ↑', 16, 22);
+    // burbuja: qué es el punto que tienes debajo (ratón, dedo o mirilla del mando)
+    const hp = this.aim ? [W / 2, H / 2] : this.hover, h = hp && this.pickAt(hp[0], hp[1], this.aim ? 22 : 26);
+    if (h) {
+      g.font = '600 14px system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      const tw = Math.min(g.measureText(h.label).width, W - 40), bw = tw + 22, bh = 32;
+      let bx = Math.max(8, Math.min(W - bw - 8, h.sx - bw / 2)), by = h.sy - bh - 16; const below = by < 8; if (below) by = h.sy + 16;
+      g.fillStyle = 'rgba(10,14,20,.9)'; g.strokeStyle = '#f5c542'; g.lineWidth = 1.5;
+      g.beginPath(); g.roundRect ? g.roundRect(bx, by, bw, bh, 9) : g.rect(bx, by, bw, bh); g.fill(); g.stroke();
+      const ax = Math.max(bx + 12, Math.min(bx + bw - 12, h.sx)); g.beginPath();
+      if (below) { g.moveTo(ax - 7, by); g.lineTo(h.sx, h.sy + 6); g.lineTo(ax + 7, by); } else { g.moveTo(ax - 7, by + bh); g.lineTo(h.sx, h.sy - 6); g.lineTo(ax + 7, by + bh); }
+      g.closePath(); g.fill(); g.stroke(); g.fillStyle = 'rgba(10,14,20,.9)'; g.fillRect(ax - 6, below ? by + 1 : by + bh - 3, 12, 3);
+      g.fillStyle = '#fff'; g.fillText(h.label, bx + 11, by + bh / 2 + 1, tw);
+    }
     if (this.aim) { g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 4; for (const c of ['rgba(0,0,0,.7)', '#fff']) { g.strokeStyle = c; g.lineWidth = c === '#fff' ? 2 : 4; g.beginPath(); g.arc(W / 2, H / 2, 10, 0, 7); g.moveTo(W / 2 - 18, H / 2); g.lineTo(W / 2 - 5, H / 2); g.moveTo(W / 2 + 5, H / 2); g.lineTo(W / 2 + 18, H / 2); g.moveTo(W / 2, H / 2 - 18); g.lineTo(W / 2, H / 2 - 5); g.moveTo(W / 2, H / 2 + 5); g.lineTo(W / 2, H / 2 + 18); g.stroke(); } }
   }
 }
