@@ -102,7 +102,10 @@ export class Molinos {
   update(dt, night = 0, camera = null) {
     if (!this.list.length) return;
     this.t += dt;
-    for (const m of this.list) m.rotor.rotation.z -= m.speed * dt;
+    // (1.55) giran según el viento: paradas con calma (menos de 3 m/s), a tope con 11 m/s o más; en tormenta muy fuerte se frenan por seguridad
+    const w = this.wind ?? 7, want = w < 3 ? 0 : w > 22 ? 0.3 : Math.min(1, (w - 3) / 8);
+    this.windK = (this.windK ?? want) + (want - (this.windK ?? want)) * Math.min(1, dt * 0.15);
+    for (const m of this.list) m.rotor.rotation.z -= m.speed * this.windK * dt;
     // pulso de baliza: sube, se mantiene y se apaga despacio cada 2 s, todos los molinos a la vez
     const ph = this.t % 2, k = ph < 0.25 ? ph / 0.25 : ph < 0.75 ? 1 : ph < 1.25 ? 1 - (ph - 0.75) / 0.5 : 0, lit = night > 0.3;
     const a = lit ? k * k * (3 - 2 * k) : 0;

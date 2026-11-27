@@ -285,7 +285,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   }
   let rankMoney = missions.money; // lo que se gana (no lo que se gasta) suma al ranking de dinero
   const weather = new Weather({ scene, isMobile }); for (const m of surfaces) weatherize(m, weather.U); outer?.setWeather(weather.U);
+  weather.outer = outer; weather.ground = (x, z) => terrain.height(x, z); weather.thunder = (d, inside) => ambient.thunder?.(d, inside);
   if (saved?.weather) weather.set(saved.weather);
+  weather.toast = toast; // avisos de tormenta, nieve, hielo y charcos
   online.weather = weather; online.engine = engine; // las avionetas de los demás se oyen
   const shops = new Shops({ scene, world, data, center, colliders, spawnVehicle, wallet: missions, toast, sound, sites, owned: (saved?.owned || []).map(v => v.kind) });
   const jobs = new Jobs({ scene, world, data, center, drops: deliveryPoints(data), ui, toast, sound, wallet: missions, personScale: world.personScale });
@@ -394,7 +396,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const offerEl = document.getElementById('offer'), offerUI = { id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
   for (const [sel, k] of [['.yes', 'accept'], ['.no', 'reject']]) { const b = offerEl.querySelector(sel); const f = (e) => { e.preventDefault(); e.stopPropagation(); offerUI[k] = true; }; b.addEventListener('click', f); b.addEventListener('touchstart', f, { passive: false }); }
   const fade = document.getElementById('fade'), wxEl = document.getElementById('wx'), minimapEl = document.getElementById('minimap');
-  wxEl.textContent = weather.info.icon;
+  wxEl.textContent = weather.label;
+  wxEl.addEventListener('click', () => { const f = weather.forecast; toast(f.title, f.sub); });
   // dónde estaba el jugador: si el móvil cierra el juego en segundo plano (Android lo hace para liberar memoria), al volver
   // se sigue en el mismo sitio y en el mismo coche en vez de empezar de cero
   const saveResume = () => {
@@ -745,7 +748,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     dayNight.cloud = weather.cur.cloud; dayNight.update(dt, target);
     weather.inside = !!interiors.inside;
     weather.update(dt, interiors.inside ? new THREE.Vector3(0, -999, 0) : camera.position, dayNight, sun, hemi, sky);
-    world.grip = weather.grip; world.snow = weather.U.snow.value; // la nieve cuajada hace patinar
+    world.grip = weather.grip; world.snow = Math.max(weather.U.snow.value, weather.ice * 0.85); world.aqua = weather.aqua; // la nieve cuajada y el hielo hacen patinar
+    weather.splash(dt, cars, camera.position); if (molinos) molinos.wind = weather.wind.speed;
     for (const c of cars) if (c === driving || (c.ai && c.pos.distanceToSquared(target) < 3600)) c.wipers(dt, weather.raining);
     animals.update(dt, target, cars, dayNight);
     { const m = !driving && !flying ? onMirador(player.pos) : null; wildlife.hidden = !!m;
@@ -785,7 +789,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     camera.getWorldDirection(_lisDir); { const l = Math.hypot(_lisDir.x, _lisDir.z) || 1; _lis.x = camera.position.x; _lis.y = camera.position.y; _lis.z = camera.position.z; _lis.fx = _lisDir.x / l; _lis.fz = _lisDir.z / l; }
     online.update(dt, meState());
     if (missions.money !== rankMoney) { ranking.earn(missions.money - rankMoney); rankMoney = missions.money; } ranking.update();
-    ambient.update(dt, { lis: _lis, animals, cabin: driving || flying ? 1 : 0, day: 1 - dayNight.n, night: dayNight.n, rain: interiors.inside ? 0 : weather.cur.rain, wind: interiors.inside ? 0 : Math.max(weather.cur.snow, weather.cur.fog * 0.5), siren: police.siren, music: plaza.musicLevel, inside: !!interiors.inside , hour: dayNight.hour, open: !!outer && Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 500 && !(region?.villageAt(target.x, target.z, 450)), edge: Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 250 });
+    ambient.update(dt, { lis: _lis, animals, cabin: driving || flying ? 1 : 0, day: 1 - dayNight.n, night: dayNight.n, rain: interiors.inside ? 0 : weather.cur.rain, wind: interiors.inside ? 0 : Math.max(weather.cur.snow, weather.cur.fog * 0.5, Math.min(1, Math.max(0, weather.wind.speed - 4) / 14)), siren: police.siren, music: plaza.musicLevel, inside: !!interiors.inside , hour: dayNight.hour, open: !!outer && Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 500 && !(region?.villageAt(target.x, target.z, 450)), edge: Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 250 });
     if (rail) { // el AVE: sale cada dos horas en cada sentido
       rail.update(dt, dayNight.hour, target, dayNight.n, cars, driving); trainSound.update(rail, driving || flying ? 1 : 0);
       railHitCd -= dt;
@@ -862,7 +866,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (driving && gearBtn.dataset.g !== String(driving.gear)) { gearBtn.dataset.g = driving.gear; gearBtn.textContent = String(driving.gear); }
     const modeTxt = flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %` : driving?.boat ? '🚤 Lancha' : driving ? `${driving.gear}ª · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : drone.active ? `🛸 Dron · batería ${drone.batPct} %` : drone.parked ? `A pie · 🛸 ${drone.homing ? 'volviendo' : 'en espera'} ${drone.batPct} %` : 'A pie';
     if (hud.mode.innerHTML !== modeTxt) hud.mode.innerHTML = modeTxt;
-    if ((frameNo & 15) === 0) { const w = weather.info.icon; if (wxEl.textContent !== w) wxEl.textContent = w; }
+    if ((frameNo & 15) === 0) { const w = weather.label; if (wxEl.textContent !== w) wxEl.textContent = w; }
     if ((frameNo & 15) === 0) clockEl.textContent = (dayNight.n > 0.5 ? '🌙 ' : '') + dayNight.clock;
     hud.speed.textContent = flying ? `${Math.round(Math.abs(flying.speed) * 3.6)} km/h` : driving ? `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` : '';
     const near = !driving && cars.some(c => !c.police && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5);

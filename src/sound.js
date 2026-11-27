@@ -285,6 +285,22 @@ export class Ambient {
     }
     return 64 * e;
   }
+  // (1.55) trueno: llega d/340 s después del rayo; cerca, un chasquido seco y un estampido; lejos, solo el retumbar grave
+  thunder(d, inside = false) {
+    if (!this.ready || !this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + d / 340, near = Math.max(0, 1 - d / 1200), vol = (0.5 / (1 + d / 600)) * (inside ? 0.4 : 1);
+    const out = ctx.createGain(); out.gain.value = 1; out.connect(this.bus);
+    if (near > 0.2) this.burst(t0, 0.25, 0.5 * vol * near, 2400, 'highpass', out); // el chasquido
+    const s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(220 + 500 * near, t0); lp.frequency.exponentialRampToValueAtTime(90, t0 + 5);
+    const g = ctx.createGain(), dur = 4 + Math.random() * 3 + d / 1000;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol * (0.6 + near), t0 + 0.08 + 0.3 * (1 - near));
+    let t = t0 + 0.4; // retumbos: varios golpes que van apagándose
+    while (t < t0 + dur - 0.6) { const k = 1 - (t - t0) / dur; g.gain.linearRampToValueAtTime(vol * k * (0.35 + 0.65 * Math.random()), t); t += 0.25 + Math.random() * 0.6; }
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(lp); lp.connect(g); g.connect(out); s.start(t0, Math.random()); s.stop(t0 + dur + 0.1);
+    if (this.rev) { const w = ctx.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(this.rev); }
+  }
   update(dt, { day, night, rain, wind, siren, music, inside, hour = 12, open = false, edge = false, lis = null, animals = null, cabin = 0 }) {
     if (lis) this.lis = lis;
     if (this.bus) { const t = this.ctx.currentTime; this.bus.gain.setTargetAtTime(cabin ? 0.22 : 1, t, 0.15); this.busLP.frequency.setTargetAtTime(cabin ? 650 : 20000, t, 0.15); }
