@@ -16,6 +16,7 @@ import { RoadNet, Driver, Walker } from './traffic.js';
 import { Missions, deliveryPoints, MARK_LAYER, beam } from './missions.js';
 import { Race } from './race.js';
 import { Police } from './police.js';
+import { SpeedTraps } from './radar.js';
 import { Weather, weatherize } from './weather.js';
 import { Ambient, PlaneSound } from './sound.js';
 import { Radio } from './radio.js';
@@ -325,6 +326,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // ¿fuera del casco de Valde? (alguno de los puntos a más de 350 m de la plaza)
   police.far = (...pts) => { for (let i = 0; i < pts.length; i += 2) if (Math.hypot(pts[i] - center[0], pts[i + 1] - center[1]) > 350) return true; return false; };
   police.inTown = (x, z) => { if (Math.hypot(x - center[0], z - center[1]) < 260) return true; const v = region?.villageAt(x, z, 260); return !!v && Math.hypot(v.c[0] - x, v.c[1] - z) < (v.big ? 220 : 140); };
+  // (1.48) controles de velocidad de la Guardia Civil en la autovía y las nacionales
+  const speedTraps = new SpeedTraps({ scene, world, region, police, cars, scale: data.carScale || 1, isMobile, toast, sound, avoid: retos.radars || [] });
   const _lisDir = new THREE.Vector3(), _lis = { x: 0, y: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
   const radio = new Radio(base, (a, b) => missions.toast(a, b)); let radioCar = null; // el coche donde se quedó puesta la radio
   const ambient = new Ambient(engine), planeSound = new PlaneSound(engine); ambient.loadSamples(base); online.lis = _lis;
@@ -704,6 +707,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     race.update(dt, driving, target);
     jobs.update(dt, target, driving); jobs.tick(dt);
     police.update(dt, target, driving, center, !!interiors.inside);
+    speedTraps.update(dt, target, driving);
     const shopHint = shops.update(dt, driving, player) || casas.update(dt, driving, player) || taller.update(dt, driving) || retos.update(dt, driving, player);
     plaza.update(dt, dayNight, target, toast);
     // puertas del bar y de la iglesia
@@ -1100,7 +1104,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
+  window.__game = { speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; } };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 
