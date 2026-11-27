@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeVehicle } from './models.js';
+import { applyDeco } from './deco.js';
 
 // punto (x, z) del mundo en coordenadas locales del coche, sin escala
 function localHit(car, x, z) {
@@ -35,10 +36,12 @@ export class Car {
     this.health = 100; this.smoke = []; this.gear = 1;
   }
   get wrecked() { return this.health <= 0; }
+  // marcas de pintura del taller (deco.js): { t, c, n } o null
+  setDeco(d) { this.deco = d && d.t ? { t: d.t, c: d.c, n: d.n } : null; applyDeco(this.mesh, this.kind, this.deco); }
   get R() { return this.spec.r * this.s; }
   // taller: carrocería nueva (sin abolladuras) y motor como nuevo
   repair() {
-    const old = this.mesh, m = makeVehicle(this.kind, this.color); m.scale.setScalar(this.s);
+    const old = this.mesh, m = makeVehicle(this.kind, this.color); if (this.deco) applyDeco(m, this.kind, this.deco); m.scale.setScalar(this.s);
     m.position.copy(old.position); m.quaternion.copy(old.quaternion);
     const parent = old.parent; for (const c of [...old.children]) if (c.isLight || c.userData.keep) m.add(c);
     if (parent) { parent.remove(old); parent.add(m); }
