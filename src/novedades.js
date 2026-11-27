@@ -2,11 +2,21 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
-  { v: '1.79', fecha: '27/11/2026', cambios: [
+  { v: '1.81', fecha: '27/11/2026', cambios: [
     '🏠 Las casas, locales y garajes se venden una sola vez para todos: el primero que compra uno se lo queda, y los demás ven en la puerta el cartel «VENDIDA de…» con su nombre (y en el mapa, en azul)',
     '🚗 Los coches que dejas aparcados se quedan ahí para todos los jugadores: los demás los ven donde los dejaste y pueden cogerlos. Si un coche tuyo lo coge otro, sigue siendo tuyo (no lo puede guardar en su garaje ni tunearlo)',
     '✈️ La avioneta y el helicóptero también: si los dejas lejos del aeródromo, los demás los encuentran allí. Mientras alguien vuela con ellos, nadie más puede subirse',
     '🚛 Tus coches ya no se los lleva la grúa por dejarlos en la calle; si otro jugador destroza uno tuyo, la grúa lleva los restos a tu garaje',
+  ] },
+  { v: '1.80', fecha: '27/11/2026', cambios: [
+    '🏪 Ya puedes comprar negocios: los bares, restaurantes y tiendas de la comarca tienen un cartel de «SE TRASPASA» en la puerta (o cómpralo dentro, en la barra), y hay locales vacíos en venta en Valde y en cada pueblo',
+    '🛠️ Reforma tu negocio por dentro a tu gusto: suelo, paredes, barra o mostrador, mesas o estanterías, luz y decoración, cada parte con varios acabados y su precio. Lo ves cambiar al momento',
+    '💼 Tus negocios dan dinero cada día del juego: cuanto mejor reformados, más clientes y más ganas. En un local vacío eliges qué abres (bar, restaurante, tienda, panadería, carnicería o farmacia) y le pones nombre',
+  ] },
+  { v: '1.79', fecha: '27/11/2026', cambios: [
+    '🔥 Encargos de bombero con la avioneta: en el círculo amarillo «ENCARGOS» del aeródromo a veces avisan de un incendio en el monte o en un campo. Se ve de lejos por la columna de humo',
+    '💧 Para cargar agua, pasa con la avioneta casi rozando un embalse (a menos de 3 m del agua; baliza azul en el mapa): baja suave, con las alas rectas y a más de 90 km/h, y sigue recto unos segundos hasta llenar el depósito. Si te posas despacio en el agua, se hunde',
+    '🚒 Pasa bajo (menos de 90 m) por encima de las llamas y la avioneta suelta el agua sola: cuanto más bajo, más apaga. El fuego crece y salta hacia donde sopla el viento; cobras al apagar todos los focos (más si es rápido)',
   ] },
   { v: '1.78', fecha: '27/11/2026', cambios: [
     '🚗 Si atropellas un jabalí, un corzo o un conejo, se queda en la cuneta: bájate, recógelo con E (o ✋) y véndelo como carne en la carnicería o los restaurantes, igual que la caza',

@@ -1,0 +1,332 @@
+// Negocios en propiedad (pedido de Darío, 1.80): se compra el traspaso de un bar, restaurante o tienda de la comarca
+// (letrero «SE TRASPASA» junto a la puerta), o un local vacío, y se reforma por dentro a tu gusto: suelo, paredes,
+// barra o mostrador, mesas o estanterías, luz y decoración, cada parte con sus acabados y su precio. El negocio da
+// dinero cada día del juego, más cuanto mejor esté reformado (y con más clientes dentro).
+// Todos los negocios tuyos usan la misma sala, lejos del mapa, que se monta con la reforma del que entras.
+import * as THREE from 'three';
+import { makeCharacter, animateCharacter, textTex } from './models.js';
+import { signTex } from './negocios.js';
+
+const KEY = 'valde.locales';
+export const BIZ = { // icono, nombre, ganancia base al día, precio del traspaso
+  bar: ['🍺', 'Bar', 260, 8000], restaurante: ['🍽️', 'Restaurante', 330, 12000], tienda: ['🛒', 'Tienda', 230, 7000],
+  panaderia: ['🥖', 'Panadería', 210, 6000], carniceria: ['🥩', 'Carnicería', 230, 6500], farmacia: ['💊', 'Farmacia', 300, 10000],
+};
+const isBar = (t) => t === 'bar' || t === 'restaurante';
+// partes que se reforman; cada una con 4 acabados [nombre, precio]. El 0 es lo que había (o nada, en un local vacío)
+const PARTS = [
+  { id: 'suelo', icon: '🟫', name: 'Suelo', opts: () => [['Baldosa vieja', 0], ['Terrazo', 300], ['Tarima de madera', 750], ['Mármol', 1500]] },
+  { id: 'pared', icon: '🧱', name: 'Paredes', opts: () => [['Desconchadas', 0], ['Pintadas', 200], ['Azulejo con zócalo', 600], ['Piedra vista y madera', 1300]] },
+  { id: 'barra', icon: '🪵', name: (t) => isBar(t) ? 'Barra' : 'Mostrador', opts: (t, empty) => [[empty ? 'Sin ' + (isBar(t) ? 'barra' : 'mostrador') : isBar(t) ? 'Barra vieja' : 'Mostrador viejo', 0], ['De madera', 500], ['Acero y granito', 1200], ['Roble y latón', 2200]] },
+  { id: 'mueble', icon: '🪑', name: (t) => isBar(t) ? 'Mesas y sillas' : 'Estanterías', opts: (t, empty) => isBar(t)
+    ? [[empty ? 'Ninguna' : 'Dos mesas viejas', 0], ['Dos mesas de terraza', 250], ['Cuatro mesas de madera', 700], ['Seis mesas y banco corrido', 1500]]
+    : [[empty ? 'Ninguna' : 'Estanterías viejas', 0], ['Estanterías metálicas', 300], ['De madera con nevera', 800], ['Expositores iluminados', 1600]] },
+  { id: 'luz', icon: '💡', name: 'Iluminación', opts: () => [['Una bombilla', 0], ['Fluorescentes', 150], ['Lámparas cálidas', 450], ['Focos de diseño', 900]] },
+  { id: 'deco', icon: '🖼️', name: 'Decoración', opts: (t) => [['Nada', 0], ['Cuadros y plantas', 200], [isBar(t) ? 'Tele y cafetera' : 'Escaparate y carteles', 600], ['Todo y rótulo de neón', 1300]] },
+];
+const MAXQ = PARTS.length * 3;
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const std = (c, r = 0.8, m = 0, e = 0.35) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: c, emissiveIntensity: e });
+function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; }
+function rnd(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+
+// texturas de cada acabado (se hacen una vez)
+const FLOOR = [
+  () => canvasTex(256, 256, (g) => { const r = rnd(3); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const k = 0.85 + r() * 0.2; g.fillStyle = (i + j) % 2 ? `rgb(${150 * k},${132 * k},${105 * k})` : `rgb(${105 * k},${88 * k},${66 * k})`; g.fillRect(i * 32, j * 32, 32, 32); }
+    g.strokeStyle = '#3a302680'; g.lineWidth = 1.5; for (let i = 0; i < 10; i++) { g.beginPath(); let x = r() * 256, y = r() * 256; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 40; g.lineTo(x, y); } g.stroke(); } }, [3, 4]),
+  () => canvasTex(256, 256, (g) => { g.fillStyle = '#b9b4aa'; g.fillRect(0, 0, 256, 256); const r = rnd(5); for (let i = 0; i < 2600; i++) { g.fillStyle = ['#7d776c', '#e7e2d6', '#8f6a4a', '#5c5a56'][i % 4]; g.fillRect(r() * 256, r() * 256, 2 + r() * 3, 2 + r() * 3); } g.strokeStyle = '#8d887e'; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256); }, [3, 4]),
+  () => canvasTex(256, 256, (g) => { const r = rnd(7); for (let j = 0; j < 8; j++) { const off = (j % 2) * 64; for (let i = -1; i < 3; i++) { const k = 0.85 + r() * 0.25; g.fillStyle = `rgb(${150 * k},${96 * k},${55 * k})`; g.fillRect(i * 128 + off, j * 32, 128, 32); g.strokeStyle = '#3d2510'; g.lineWidth = 2; g.strokeRect(i * 128 + off, j * 32, 128, 32); } }
+    g.globalAlpha = 0.15; g.strokeStyle = '#2a1608'; for (let i = 0; i < 60; i++) { const y = r() * 256; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(80, y + 3, 170, y - 3, 256, y + 1); g.stroke(); } }, [3, 4]),
+  () => canvasTex(256, 256, (g) => { g.fillStyle = '#eeece6'; g.fillRect(0, 0, 256, 256); const r = rnd(11); g.strokeStyle = '#9a9a9e90'; for (let i = 0; i < 14; i++) { g.lineWidth = 0.6 + r() * 1.6; g.beginPath(); let x = r() * 256, y = 0; g.moveTo(x, y); while (y < 256) { x += (r() - 0.5) * 30; y += 12 + r() * 20; g.lineTo(x, y); } g.stroke(); }
+    g.strokeStyle = '#c8c6c0'; g.lineWidth = 2; g.strokeRect(1, 1, 127, 127); g.strokeRect(129, 1, 126, 127); g.strokeRect(1, 129, 127, 126); g.strokeRect(129, 129, 126, 126); }, [3, 4]),
+];
+const WALL = [
+  () => canvasTex(256, 256, (g) => { g.fillStyle = '#cdbf9f'; g.fillRect(0, 0, 256, 256); const r = rnd(13); for (let i = 0; i < 16; i++) { g.fillStyle = ['#a59a83', '#8f8676', '#b8ab90'][i % 3]; g.beginPath(); const x = r() * 256, y = r() * 256; g.ellipse(x, y, 8 + r() * 26, 5 + r() * 14, r() * 3, 0, 7); g.fill(); } g.fillStyle = '#6b5d4a'; g.fillRect(0, 200, 256, 56); }, [3, 1]),
+  () => canvasTex(256, 256, (g) => { g.fillStyle = '#efe2c4'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#c9a46a'; g.fillRect(0, 214, 256, 42); g.fillStyle = '#a5824e'; g.fillRect(0, 210, 256, 5); }, [3, 1]),
+  () => canvasTex(256, 256, (g) => { g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#2f6f8f' : '#e9eef0'; g.fillRect(i * 32 + 1, 150 + j * 26 + 1, 30, 24); } g.fillStyle = '#1d4a60'; g.fillRect(0, 146, 256, 5); }, [3, 1]),
+  () => canvasTex(256, 256, (g) => { const r = rnd(17); g.fillStyle = '#8f8270'; g.fillRect(0, 0, 256, 256); for (let j = 0; j < 7; j++) { let x = -r() * 40; while (x < 256) { const w = 30 + r() * 40, k = 0.8 + r() * 0.35; g.fillStyle = `rgb(${190 * k},${170 * k},${140 * k})`; g.fillRect(x + 2, j * 26 + 2, w - 4, 22); x += w; } }
+    for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#6d4224' : '#5c3519'; g.fillRect(i * 16, 184, 16, 72); } g.fillStyle = '#3d220e'; g.fillRect(0, 182, 256, 4); }, [3, 1]),
+];
+const LIGHT_E = [0.42, 0.6, 0.66, 0.78]; // cuánto brillan las cosas con cada iluminación (las salas no tienen luces de verdad)
+const LIGHT_TINT = [0xffe2b0, 0xeef4ff, 0xffd8a0, 0xfff4e4];
+
+export class Locales {
+  constructor({ scene, world, data, interiors, casas, saved, toast, sound, wallet, playerName, extra }) {
+    Object.assign(this, { scene, world, interiors, casas, toast, sound, wallet, playerName, extra });
+    this.state = { own: [], biz: {}, day: null };
+    try { const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.own)) this.state = { own: s.own, biz: s.biz || {}, day: s.day ?? null }; } catch (_) {}
+    this.S = world.personScale; this.offers = []; this.hint = '';
+    this.#buildRoom((data.half || 1000) + 780);
+    // 1) traspasos: los bares, restaurantes y tiendas que ya tienen interior (el bar de Valde y los del plano)
+    this.list = [];
+    for (const r of interiors.rooms) {
+      const tipo = r.kind === 'bar' && !r.tipo ? 'bar' : r.tipo; if (!BIZ[tipo]) continue;
+      const it = { id: 'n' + hash(r.name + Math.round(r.door[0]) + ',' + Math.round(r.door[1])), src: 'neg', name: r.name, tipo, door: r.door, price: BIZ[tipo][3], room: r };
+      this.list.push(it);
+    }
+    // 2) locales vacíos: los que Casas elige (o Darío marca en el plano) como «local». Se quitan de Casas, salvo si ya
+    // los compraste como garaje en una versión anterior
+    for (const p of casas.list.filter(p => p.tipo === 'local' && !casas.own(p))) {
+      if (p.sign) { this.scene.remove(p.sign); p.sign = null; }
+      casas.list.splice(casas.list.indexOf(p), 1);
+      this.list.push({ id: p.id, src: 'local', name: p.name, place: p.name.replace(/^Local en /, ''), tipo: null, door: p.door, price: p.price, c: p.c });
+    }
+    for (const it of this.list) { if (this.own(it)) this.#open(it); else this.#saleSign(it); }
+  }
+  own(it) { return this.state.own.includes(it.id); }
+  biz(it) { return this.state.biz[it.id] || (this.state.biz[it.id] = { tipo: it.tipo, name: it.name, lv: {}, got: {} }); }
+  save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); }
+  quality(it) { const b = this.biz(it); return PARTS.reduce((a, p) => a + (b.lv[p.id] || 0), 0) / MAXQ; }
+  isOpen(it) { const b = this.biz(it); return !!b.tipo && (it.src !== 'local' || ((b.lv.barra || 0) > 0 && (b.lv.mueble || 0) > 0)); }
+  daily(it) { const b = this.biz(it); return this.isOpen(it) ? Math.round(BIZ[b.tipo][2] * (0.4 + 1.6 * this.quality(it)) / 5) * 5 : 0; }
+  clients(it) { return this.isOpen(it) ? 1 + Math.round(this.quality(it) * 6) : 0; }
+
+  // --- la sala que se monta con la reforma: cáscara fija (suelo, paredes, techo) y lo de dentro, que se rehace
+  #buildRoom(ox) {
+    const oz = 0, W = 10, D = 12, H = 3.4, g = new THREE.Group(), col = this.world.colliders; this.scene.add(g);
+    Object.assign(this, { ox, oz, W, D, H, group: g });
+    this.floorM = new THREE.MeshStandardMaterial({ roughness: 0.55, emissiveIntensity: 0.5 }); this.wallM = new THREE.MeshStandardMaterial({ roughness: 0.9, emissiveIntensity: 0.5 }); this.ceilM = std(0xe8e2d4, 0.9, 0, 0.5);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, D), this.floorM); fl.rotation.x = -Math.PI / 2; fl.position.set(ox, 0.01, oz); g.add(fl);
+    const ce = new THREE.Mesh(new THREE.PlaneGeometry(W, D), this.ceilM); ce.rotation.x = Math.PI / 2; ce.position.set(ox, H, oz); g.add(ce);
+    for (const [x, z, w, ry] of [[ox, oz - D / 2, W, 0], [ox, oz + D / 2, W, Math.PI], [ox - W / 2, oz, D, Math.PI / 2], [ox + W / 2, oz, D, -Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, H), this.wallM); m.position.set(x, H / 2, z); m.rotation.y = ry; g.add(m); }
+    col.addSegment(ox - W / 2, oz - D / 2, ox + W / 2, oz - D / 2, 'wall'); col.addSegment(ox - W / 2, oz + D / 2, ox + W / 2, oz + D / 2, 'wall');
+    col.addSegment(ox - W / 2, oz - D / 2, ox - W / 2, oz + D / 2, 'wall'); col.addSegment(ox + W / 2, oz - D / 2, ox + W / 2, oz + D / 2, 'wall');
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.3), std(0x5a3a22, 0.7, 0, 0.3)); door.position.set(ox, 1.15, oz + D / 2 - 0.02); door.rotation.y = Math.PI; g.add(door);
+    this.dyn = new THREE.Group(); g.add(this.dyn); this.cols = [];
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.5), new THREE.MeshBasicMaterial({ map: textTex('MI NEGOCIO', '#3a2a1c', '#f5c542') })); name.position.set(ox, 3.0, oz - D / 2 + 0.42); g.add(name);
+    this.In = { spawn: [ox, oz + D / 2 - 1.2, Math.PI], box: [ox - W / 2, oz - D / 2, ox + W / 2, oz + D / 2], counter: [ox, oz - D / 2 + 3.2], name, bg: '#3a2a1c', fg: '#f5c542' };
+    this.interiors.boxes.push(this.In.box); // suelo plano a cota 0
+    this.floorT = FLOOR.map(f => null); this.wallT = WALL.map(f => null);
+  }
+  #furnish(it) {
+    const b = this.biz(it), lv = (k) => b.lv[k] || 0, empty = it.src === 'local', bar = isBar(b.tipo), { ox, oz, W, D } = this, col = this.world.colliders;
+    // fuera lo de antes (mallas y choques)
+    if (this.cols.length) col.removeRecorded(this.cols); this.cols = [];
+    for (const o of [...this.dyn.children]) { this.dyn.remove(o); o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (m.material.map && m.material.userData.own) m.material.map.dispose(); } }); }
+    this.staff = null; this.people = [];
+    const fi = lv('suelo'), wi = lv('pared');
+    this.floorT[fi] ||= FLOOR[fi](); this.wallT[wi] ||= WALL[wi]();
+    this.floorM.map = this.floorT[fi]; this.floorM.color.set(0xffffff); this.wallM.map = this.wallT[wi]; this.wallM.color.set(0xffffff);
+    const E = LIGHT_E[lv('luz')], tint = new THREE.Color(LIGHT_TINT[lv('luz')]);
+    this.floorM.emissive.copy(tint).multiplyScalar(0.55); this.floorM.emissiveIntensity = E; this.floorM.emissiveMap = this.floorM.map;
+    this.wallM.emissive.copy(tint).multiplyScalar(0.6); this.wallM.emissiveIntensity = E; this.wallM.emissiveMap = this.wallM.map;
+    this.floorM.needsUpdate = this.wallM.needsUpdate = true;
+    const g = this.dyn, k = E / 0.6, M = (c, r = 0.8, m = 0) => std(c, r, m, 0.32 * k);
+    const box = (w, h, d, mat, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
+    const cyl = (r0, r1, h, mat, x, y, z, n = 12) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, n), mat); o.position.set(x, y, z); g.add(o); return o; };
+    const prevRec = col.rec; col.rec = [];
+    // barra o mostrador, a lo largo del fondo
+    const bz = oz - D / 2 + 2.2, bl = lv('barra');
+    if (!(empty && bl === 0)) {
+      const body = [M(0x6b4a2e, 0.7), M(0x7a4f2a, 0.6), M(0x9aa3aa, 0.35, 0.7), M(0x5a3418, 0.45)][bl], top = [M(0x8a8478, 0.5), M(0x5e3a1e, 0.45), M(0x3a3a3c, 0.25, 0.1), M(0x2a1a10, 0.3)][bl];
+      const L = bar ? 6.4 : 5;
+      box(L, 1.05, 0.7, body, ox, 0.52, bz); box(L + 0.12, 0.07, 0.86, top, ox, 1.08, bz);
+      if (bl === 3) { box(L, 0.05, 0.05, M(0xc8a040, 0.25, 0.9), ox, 0.22, bz + 0.48); box(L, 0.04, 0.04, M(0xc8a040, 0.25, 0.9), ox, 1.13, bz + 0.44); }
+      if (bl === 2) for (let i = 0; i < 5; i++) box(0.02, 0.9, 0.01, M(0x606870, 0.3, 0.8), ox - L / 2 + 0.6 + i * (L - 1.2) / 4, 0.52, bz + 0.36);
+      col.addSegment(ox - L / 2, bz, ox + L / 2, bz, 'wall');
+      if (bar) { // taburetes y botellero
+        for (let i = 0; i < 4; i++) { const x = ox - 2.3 + i * 1.5, z = bz + 0.75; cyl(0.03, 0.03, 0.74, M(0x9aa0a6, 0.3, 0.8), x, 0.37, z, 6); cyl(0.2, 0.2, 0.06, M([0x8a1c1c, 0x2a5a2a, 0x2a2a2a, 0x6a3a1a][bl], 0.6), x, 0.77, z); }
+        box(L, 2.1, 0.32, body, ox, 1.6, oz - D / 2 + 0.18);
+        const cols = [0x2a6a2a, 0x8a5a1a, 0xd8d0b0, 0x5a1a1a, 0x1a3a6a, 0xc0a040];
+        for (let i = 0; i < 12 + bl * 8; i++) cyl(0.04, 0.045, 0.28, M(cols[i % 6], 0.15, 0.2), ox - L / 2 + 0.3 + (i % 16) * (L - 0.6) / 15, 1.05 + (i / 16 | 0) * 0.55, oz - D / 2 + 0.3, 8);
+      } else {
+        const goods = { panaderia: [0xc8904a, 0xe0b070, 0xa86a2a], carniceria: [0xa8323a, 0xd86a6a, 0xf0d0c0], farmacia: [0xffffff, 0x3a9a5a, 0x2e86c1] }[b.tipo] || [0xc0392b, 0x2e86c1, 0xf1c40f, 0x27ae60, 0xe67e22];
+        box(L, 2.0, 0.4, body, ox, 1.6, oz - D / 2 + 0.2);
+        for (let i = 0; i < 16 + bl * 4; i++) box(0.26, 0.3, 0.24, M(goods[i % goods.length], 0.55), ox - L / 2 + 0.35 + (i % 12) * (L - 0.7) / 11, 1.0 + (i / 12 | 0) * 0.6, oz - D / 2 + 0.5);
+        if (b.tipo === 'panaderia' || b.tipo === 'carniceria') { const v = new THREE.Mesh(new THREE.BoxGeometry(L - 0.4, 0.35, 0.5), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0.35, roughness: 0.1 })); v.position.set(ox, 1.3, bz); g.add(v); }
+      }
+    }
+    // mesas o estanterías
+    const ml = lv('mueble'), seats = [];
+    if (!(empty && ml === 0)) {
+      if (bar) {
+        const n = [2, 2, 4, 6][ml], wood = [M(0x6a4a30, 0.7), M(0xf0f0ea, 0.5), M(0x7a4a26, 0.55), M(0x5a3418, 0.45)][ml], leg = M(ml === 1 ? 0xdedede : 0x3a3a3a, 0.4, 0.5);
+        const spots = [[-2.6, 1.0], [2.6, 1.0], [-2.6, 3.4], [2.6, 3.4], [-0.1, 2.2], [0, 4.4]].slice(0, n);
+        for (const [dx, dz] of spots) {
+          const x = ox + dx, z = oz + dz, round = ml === 1;
+          if (round) cyl(0.5, 0.5, 0.04, wood, x, 0.75, z, 20); else box(1.0, 0.05, 1.0, wood, x, 0.75, z);
+          if (b.tipo === 'restaurante' && !round) box(1.06, 0.01, 1.06, M(ml === 3 ? 0xf6f2e8 : 0xb83a3a, 0.9), x, 0.78, z);
+          cyl(0.04, 0.05, 0.74, leg, x, 0.37, z, 6);
+          for (const s of [-1, 1]) { box(0.42, 0.05, 0.42, wood, x + s * 0.75, 0.45, z); box(0.05, 0.5, 0.42, wood, x + s * 0.95, 0.7, z); seats.push([x + s * 0.75, z, s > 0 ? -Math.PI / 2 : Math.PI / 2]); }
+          col.addSegment(x - 0.55, z, x + 0.55, z, 'wall');
+        }
+        if (ml === 3) { // banco corrido de cuero en la pared de la derecha
+          box(0.6, 0.45, 5, M(0x6a1e1e, 0.6), ox + W / 2 - 0.35, 0.23, oz + 2); box(0.15, 0.6, 5, M(0x6a1e1e, 0.6), ox + W / 2 - 0.08, 0.75, oz + 2);
+          col.addSegment(ox + W / 2 - 0.65, oz - 0.5, ox + W / 2 - 0.65, oz + 4.5, 'wall');
+        }
+      } else {
+        const mat = [M(0x6a5a48, 0.8), M(0xb0b6ba, 0.35, 0.6), M(0x8a6038, 0.6), M(0xf2f2f2, 0.4)][ml];
+        const goods = { panaderia: [0xc8904a, 0xe0b070, 0xa86a2a], carniceria: [0xa8323a, 0xd86a6a, 0xd8a070], farmacia: [0xffffff, 0x3a9a5a, 0x2e86c1, 0xf0a0c0] }[b.tipo] || [0xc0392b, 0x2e86c1, 0xf1c40f, 0x27ae60, 0xe67e22, 0x8e44ad];
+        for (const sx of [-1, 1]) {
+          const x = ox + sx * (W / 2 - 0.35); box(0.6, 2.2, D - 5, mat, x, 1.1, oz + 1.2);
+          col.addSegment(x - sx * 0.3, oz - D / 2 + 3, x - sx * 0.3, oz + D / 2 - 2, 'wall');
+          for (let y = 0; y < 4; y++) for (let q = 0; q < 11 - (ml === 0 ? 4 : 0); q++) box(0.24, 0.3, 0.4, M(goods[(q + y * 2) % goods.length], 0.55), x - sx * 0.32, 0.45 + y * 0.5, oz - D / 2 + 3.4 + q * 0.6);
+          if (ml === 3) box(0.04, 2.1, D - 5.2, new THREE.MeshBasicMaterial({ color: 0xfff4d0 }), x - sx * 0.31, 1.1, oz + 1.2);
+        }
+        if (ml >= 2) { box(1.2, 1.9, 0.7, M(0xe8eef0, 0.3, 0.3), ox + 3.2, 0.95, oz + D / 2 - 2.6); const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.6), new THREE.MeshBasicMaterial({ color: 0xa8d8f0, transparent: true, opacity: 0.6 })); gl.position.set(ox + 3.2, 1.0, oz + D / 2 - 2.24); gl.rotation.y = 0; g.add(gl); }
+        if (ml >= 1) { box(0.9, 1.2, 2.6, mat, ox, 0.6, oz + 1.2); col.addSegment(ox, oz - 0.1, ox, oz + 2.5, 'wall'); for (let q = 0; q < 8; q++) box(0.3, 0.25, 0.3, M(goods[q % goods.length], 0.55), ox + (q % 2 ? 0.22 : -0.22), 1.33, oz + 0.2 + (q >> 1) * 0.6); }
+      }
+    }
+    // luces
+    const ll = lv('luz'), glow = (c) => new THREE.MeshBasicMaterial({ color: c });
+    if (ll === 0) { cyl(0.01, 0.01, 0.5, M(0x222222), ox, this.H - 0.25, oz + 1, 4); const s = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), glow(0xfff0c0)); s.position.set(ox, this.H - 0.55, oz + 1); g.add(s); }
+    if (ll === 1) for (const z of [-2, 1, 4]) for (const x of [-2.2, 2.2]) box(1.2, 0.05, 0.14, glow(0xf4f8ff), ox + x, this.H - 0.04, oz + z);
+    if (ll === 2) for (const [x, z] of [[-2.6, 1], [2.6, 1], [-2.6, 3.4], [2.6, 3.4], [0, -1.6], [0, 2.2]]) { cyl(0.008, 0.008, 1.0, M(0x222222), ox + x, this.H - 0.5, oz + z, 4); const sh = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.25, 16, 1, true), std(0x2f5a3a, 0.6, 0.2, 0.3)); sh.material.side = THREE.DoubleSide; sh.position.set(ox + x, this.H - 1.1, oz + z); g.add(sh); const s = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), glow(0xffd090)); s.position.set(ox + x, this.H - 1.18, oz + z); g.add(s); }
+    if (ll === 3) { for (const x of [-2.5, 0, 2.5]) { box(0.06, 0.04, D - 2, M(0x1a1a1a, 0.4, 0.6), ox + x, this.H - 0.03, oz); for (let i = 0; i < 4; i++) { cyl(0.07, 0.05, 0.16, M(0x1a1a1a, 0.4, 0.6), ox + x, this.H - 0.14, oz - 4 + i * 2.8, 10); const s = new THREE.Mesh(new THREE.CircleGeometry(0.05, 10), glow(0xfffbe8)); s.rotation.x = Math.PI / 2; s.position.set(ox + x, this.H - 0.23, oz - 4 + i * 2.8); g.add(s); } } }
+    // decoración
+    const dl = lv('deco');
+    if (dl >= 1) {
+      const pics = [['#3a6a9a', '#d8c070'], ['#7a3a2a', '#e8d8b0'], ['#2a5a3a', '#c8d8a0']];
+      pics.forEach(([a, c], i) => { const t = canvasTex(128, 96, (x, w, h) => { x.fillStyle = a; x.fillRect(0, 0, w, h); x.fillStyle = c; x.beginPath(); x.arc(30 + i * 20, 40, 18, 0, 7); x.fill(); x.fillStyle = '#ffffff40'; x.fillRect(0, 60, w, 36); x.strokeStyle = '#3a2410'; x.lineWidth = 10; x.strokeRect(0, 0, w, h); });
+        const m = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35 * k }); m.userData.own = true; const p = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.68), m); p.position.set(ox - W / 2 + 0.02, 1.9, oz - 1.5 + i * 2.2); p.rotation.y = Math.PI / 2; g.add(p); });
+      for (const [x, z] of [[ox - W / 2 + 0.45, oz + D / 2 - 0.5], [ox + W / 2 - 0.45, oz + D / 2 - 0.5]]) { cyl(0.2, 0.15, 0.4, M(0xa0522d, 0.8), x, 0.2, z, 12); const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.38, 1), M(0x3f7a32, 0.9)); f.position.set(x, 0.75, z); f.scale.y = 1.3; g.add(f); col.addSegment(x - 0.2, z, x + 0.2, z, 'wall'); }
+    }
+    if (dl >= 2) {
+      if (bar) {
+        const tv = canvasTex(256, 144, (c, w, h) => { c.fillStyle = '#2a8a3a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(10, 10, w - 20, h - 20); c.beginPath(); c.moveTo(w / 2, 10); c.lineTo(w / 2, h - 10); c.stroke(); c.beginPath(); c.arc(w / 2, h / 2, 20, 0, 7); c.stroke(); c.fillStyle = '#000'; c.fillRect(0, 0, 90, 22); c.fillStyle = '#fff'; c.font = 'bold 15px sans-serif'; c.fillText('ZAM 2 - 1', 6, 16); });
+        const tm = new THREE.MeshBasicMaterial({ map: tv }); tm.userData.own = true; box(1.5, 0.9, 0.06, M(0x111111, 0.3), ox + W / 2 - 0.06, 2.4, oz - 0.5, -Math.PI / 2); const s = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.8), tm); s.position.set(ox + W / 2 - 0.1, 2.4, oz - 0.5); s.rotation.y = -Math.PI / 2; g.add(s);
+        box(0.5, 0.45, 0.45, M(0xb0b4b8, 0.3, 0.8), ox + 2.4, 1.33, bz - 0.05); box(0.12, 0.1, 0.12, M(0x1a1a1a), ox + 2.3, 1.2, bz + 0.2);
+      } else {
+        for (const [x, t, c] of [[-2.8, 'OFERTA', '#c0392b'], [2.8, 'NOVEDAD', '#1f7a4a']]) { const tt = textTex(t, c, '#fff', 256, 72), m = new THREE.MeshBasicMaterial({ map: tt }); m.userData.own = true; const p = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.3), m); p.position.set(ox + x, 2.85, oz + D / 2 - 0.03); p.rotation.y = Math.PI; g.add(p); }
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.4), new THREE.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.55 })); win.position.set(ox - 2.6, 1.5, oz + D / 2 - 0.02); win.rotation.y = Math.PI; g.add(win);
+      }
+    }
+    if (dl >= 3) {
+      const nt = textTex(b.name.toUpperCase(), null, '#ff4fd8', 1024, 110), nm = new THREE.MeshBasicMaterial({ map: nt, transparent: true }); nm.userData.own = true;
+      const n = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.45), nm); n.position.set(ox - W / 2 + 0.03, 2.75, oz + 1.6); n.rotation.y = Math.PI / 2; g.add(n);
+      if (bar) { box(0.8, 1.5, 0.5, M(0x8a1a4a, 0.4, 0.3), ox + W / 2 - 0.4, 0.75, oz + D / 2 - 1.8); box(0.6, 0.5, 0.02, new THREE.MeshBasicMaterial({ color: 0xffc040 }), ox + W / 2 - 0.66, 1.1, oz + D / 2 - 1.8, -Math.PI / 2); col.addSegment(ox + W / 2 - 0.7, oz + D / 2 - 2.1, ox + W / 2 - 0.7, oz + D / 2 - 1.5, 'wall'); }
+      const rug = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3), std(0x7a2a2a, 0.95, 0, 0.3 * k)); rug.rotation.x = -Math.PI / 2; rug.position.set(ox, 0.02, oz + 3.2); g.add(rug);
+    }
+    this.cols = col.rec; col.rec = prevRec;
+    // quien atiende y los clientes (más cuanto mejor está)
+    if (b.tipo && !(empty && bl === 0)) { this.staff = this.#npc({ shirt: 0xf4f4f4, pants: 0x1a1a1a, hair: 0x3a2a1a }); this.staff.position.set(ox + 0.4, 0.02, bz - 0.9); g.add(this.staff); }
+    const n = this.clients(it), r = rnd(hash(it.id) + n);
+    const spots = bar ? [...seats].sort(() => r() - 0.5) : [];
+    for (let i = 0; i < n; i++) {
+      const sit = bar && i < spots.length, m = this.#npc({ shirt: [0x6a2e2e, 0x2f4f6f, 0x4a6a3a, 0x8a6a2a, 0x5a3a6a][i % 5], pants: [0x2a2a3a, 0x3a3020, 0x1a1a1a][i % 3], hair: [0x8a8a8a, 0x2a1e16, 0x6a4a2a][i % 3] }, sit);
+      if (sit) { const [x, z, a] = spots[i]; m.position.set(x, 0.02, z); m.rotation.y = a; }
+      else { m.position.set(ox - 2.4 + r() * 4.8, 0.02, bar ? bz + 1.2 : oz - 1 + r() * 5); m.rotation.y = bar ? Math.PI : r() * 6.28; }
+      g.add(m); this.people.push(m);
+    }
+  }
+  #npc(opts, sitting = false) {
+    const m = makeCharacter(opts); m.scale.setScalar(this.S);
+    if (sitting) { const p = m.userData.parts; p.hips.position.y = 0.48; p.lHip.rotation.x = p.rHip.rotation.x = -1.45; p.lKnee.rotation.x = p.rKnee.rotation.x = 1.45; p.lElbow.rotation.x = p.rElbow.rotation.x = -1; }
+    return m;
+  }
+  // --- fuera: cartel de «SE TRASPASA» y, una vez tuyo, la puerta lleva a tu sala
+  #saleSign(it) {
+    const T = this.world.terrain, [x, z, h] = it.door, c = document.createElement('canvas'); c.width = 256; c.height = 150; const g = c.getContext('2d');
+    g.fillStyle = '#1f5f8b'; g.fillRect(0, 0, 256, 150); g.fillStyle = '#fff'; g.fillRect(6, 6, 244, 138); g.fillStyle = '#1f5f8b'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const fit = (t, y, px) => { let s = px; g.font = `800 ${s}px system-ui, sans-serif`; while (g.measureText(t).width > 228 && s > 12) { s -= 2; g.font = `800 ${s}px system-ui, sans-serif`; } g.fillText(t, 128, y); };
+    fit(it.src === 'local' ? 'SE VENDE LOCAL' : 'SE TRASPASA', 40, 38); g.fillStyle = '#222'; fit(it.src === 'local' ? 'Para abrir tu negocio' : BIZ[it.tipo][1] + ' en marcha', 82, 22); fit(`${it.price} €`, 118, 30);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Group(), board = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.64), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: -2 })); board.position.y = 1.25; s.add(board);
+    if (it.src === 'local') { // en la fachada, junto a la puerta, como el «SE VENDE» de las casas
+      const wx = x - Math.sin(h) * 1.24, wz = z - Math.cos(h) * 1.24; s.position.set(wx + Math.cos(h) * 1.1, Math.max(T.height(wx, wz), T.height(x, z)) + 0.75, wz - Math.sin(h) * 1.1);
+    } else { // caballete en la acera, a un lado de la puerta
+      const leg = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.9 });
+      for (const k of [-0.45, 0.45]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.05), leg); l.position.set(k, 0.75, -0.08); l.rotation.x = 0.12; s.add(l); }
+      const px = x + Math.cos(h) * 1.6, pz = z - Math.sin(h) * 1.6; s.position.set(px, T.height(px, pz), pz);
+    }
+    s.rotation.y = h; this.scene.add(s); it.sign = s;
+  }
+  #open(it) {
+    if (it.sign) { this.scene.remove(it.sign); it.sign = null; }
+    const b = this.biz(it), In = this.In;
+    if (it.src === 'neg') { const r = it.room; r.spawn = In.spawn; r.box = In.box; r.In = In; r.own = it; r.kind = isBar(b.tipo) ? 'bar' : 'tienda'; }
+    else {
+      if (!it.room) { this.interiors.addRoom(b.name, b.tipo ? BIZ[b.tipo][0] : '🏪', it.door, In.spawn, In.box, 'tienda', In); it.room = this.interiors.rooms.at(-1); }
+      const r = it.room; r.own = it; r.tipo = b.tipo; r.name = b.name; r.icon = b.tipo ? BIZ[b.tipo][0] : '🏪'; r.kind = isBar(b.tipo) ? 'bar' : 'tienda';
+      this.#frontSign(it);
+    }
+  }
+  // letrero del local ya abierto (con su nombre), sobre la puerta
+  #frontSign(it) {
+    const b = this.biz(it); if (it.front) { this.scene.remove(it.front); it.front.traverse(m => m.material?.map?.dispose()); it.front = null; } if (!b.tipo) return;
+    const T = this.world.terrain, [x, z, h] = it.door, wx = x - Math.sin(h) * 1.22, wz = z - Math.cos(h) * 1.22;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.75), new THREE.MeshStandardMaterial({ map: signTex(b.name, b.tipo), roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0.08, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.material.emissiveMap = m.material.map; m.position.set(wx, Math.max(T.height(wx, wz), T.height(x, z)) + 2.9, wz); m.rotation.y = h; this.scene.add(m); it.front = m;
+  }
+  #roomName(v) { const t = this.In.name.material.map; this.In.name.material.map = textTex(v.toUpperCase(), this.In.bg, this.In.fg, 1024, 110); t.dispose(); }
+  enter(r) { const it = r.own; if (!it) return; this.cur = it; this.#furnish(it); }
+  buy(it) {
+    if (this.own(it)) return;
+    if (this.wallet.money < it.price) { this.toast(`🏪 ${it.name}`, `Cuesta ${it.price} € y tienes ${this.wallet.money} €`); this.sound?.('fail'); return; }
+    this.wallet.money -= it.price; this.state.own.push(it.id); const b = this.biz(it); b.tipo = it.tipo; b.name = it.name; this.save(); this.#open(it); this.sound?.('ok');
+    if (it.src === 'neg') this.toast(`🔑 ¡${it.name} es tuyo!`, `-${it.price} € · Entra y, en la barra o el mostrador, reforma el local a tu gusto. Cuanto mejor esté, más clientes y más ganas cada día`);
+    else this.toast('🔑 ¡Local comprado!', `-${it.price} € · Entra, elige qué negocio abres, ponle nombre y móntale barra o mostrador y muebles para abrirlo`);
+    if (this.interiors.inside === it.room) this.enter(it.room);
+  }
+  // ofertas de compra: junto a la puerta o el cartel, o dentro del bar o la tienda, en la barra
+  update(dt, driving, player, dayNight) {
+    this.offers = [];
+    if (this.staff) animateCharacter(this.staff, 0, dt);
+    // la caja: cada día del juego que pasa, lo que han hecho tus negocios (como mucho 3 días seguidos sin jugar)
+    if (dayNight) {
+      if (this.state.day == null) { this.state.day = dayNight.day; this.save(); }
+      else if (dayNight.day > this.state.day) {
+        const days = Math.min(3, dayNight.day - this.state.day); this.state.day = dayNight.day;
+        const mine = this.list.filter(it => this.own(it) && this.daily(it) > 0), tot = mine.reduce((a, it) => a + this.daily(it), 0) * days;
+        if (tot > 0) { this.wallet.money += tot; this.sound?.('ok'); this.toast('💼 Caja de tus negocios', `+${tot} € · ${mine.map(it => `${this.biz(it).name} ${this.daily(it) * days} €`).join(' · ')}`); }
+        this.save();
+      }
+    }
+    if (driving) return;
+    const P = player.pos, inside = this.interiors.inside;
+    for (const it of this.list) {
+      if (this.own(it)) continue;
+      const near = inside ? inside === it.room && Math.hypot(P.x - this.interiors.inside.In.counter[0], P.z - this.interiors.inside.In.counter[1]) < 1.8
+        : Math.hypot(P.x - it.door[0], P.z - it.door[1]) < 3.2 || (it.sign && Math.hypot(P.x - it.sign.position.x, P.z - it.sign.position.z) < 2.2);
+      if (!near) continue;
+      const m = this.wallet.money;
+      this.offers.push({ id: 'local:' + it.id, text: m >= it.price ? `🏪 ${it.src === 'local' ? `Local en venta (${it.place})` : `Se traspasa ${it.name}`} por ${it.price} €. ¿Lo compras?` : `🏪 ${it.src === 'local' ? 'Local en venta' : 'Se traspasa ' + it.name}: ${it.price} € y tienes ${m} €`,
+        go: () => this.buy(it) });
+    }
+  }
+  get flags() { return this.list.map(it => this.own(it) ? [it.door[0], it.door[1], 'minegocio', `💼 Tu negocio: ${this.biz(it).name}${this.daily(it) ? ` · ${this.daily(it)} €/día` : ' · sin abrir'}`] : [it.door[0], it.door[1], 'traspaso', `🏪 ${it.src === 'local' ? 'Local en venta' : 'Se traspasa ' + it.name} · ${it.price} €`]); }
+
+  // --- el panel de tu negocio: elegir qué abres, nombre, reforma por partes y lo que da
+  show(r) {
+    const it = r.own; if (!it) return;
+    document.getElementById('rankbox')?.remove();
+    const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox localbox';
+    const draw = () => {
+      const b = this.biz(it), m = this.wallet.money, empty = it.src === 'local';
+      let html = `<div class="rk"><div class="rkh"><b>${b.tipo ? BIZ[b.tipo][0] : '🏪'} ${esc(b.name)}</b><button data-r="x">✕</button></div><p>Tienes <b>${m} €</b>.</p>`;
+      if (!b.tipo) {
+        html += `<h4>¿Qué negocio abres?</h4><div class="it">${Object.entries(BIZ).map(([k, v]) => `<div class="ii"><i>${v[0]}</i><div><b>${v[1]}</b><small>Hasta ${Math.round(v[2] * 2 / 5) * 5} € al día bien reformado</small></div><button data-tipo="${k}">Elegir</button></div>`).join('')}</div>`;
+      } else {
+        const d = this.daily(it), q = Math.round(this.quality(it) * 100);
+        html += `<p>${this.isOpen(it) ? `Abierto · reforma al <b>${q} %</b> · <b>${d} €</b> cada día del juego · ${this.clients(it)} cliente${this.clients(it) > 1 ? 's' : ''}` : `<b>Cerrado</b>: ponle ${isBar(b.tipo) ? 'barra' : 'mostrador'} y ${isBar(b.tipo) ? 'mesas' : 'estanterías'} para abrir`}</p>`;
+        if (empty) html += `<div class="ii"><i>✏️</i><div><b>Nombre</b><small><input data-name maxlength="22" value="${esc(b.name)}"></small></div><button data-rename>Cambiar</button></div>`;
+        for (const p of PARTS) {
+          const opts = p.opts(b.tipo, empty), cur = b.lv[p.id] || 0, got = b.got[p.id] || 1;
+          html += `<h4>${p.icon} ${typeof p.name === 'function' ? p.name(b.tipo) : p.name}</h4><div class="lo">${opts.map(([n, c], i) => { const has = i === 0 || got & (1 << i);
+            return `<button data-p="${p.id}" data-i="${i}" class="${i === cur ? 'on' : ''}" ${i === cur || (!has && m < c) ? 'disabled' : ''}><b>${esc(n)}</b><small>${i === cur ? '✔ Puesto' : has ? 'Ya lo tienes' : c + ' €'}</small></button>`; }).join('')}</div>`;
+        }
+        if (this.extra?.(r)) html += `<button data-extra class="pri">${esc(this.extra(r).label)}</button>`;
+      }
+      const st = box.querySelector('.rk')?.scrollTop || 0; html += '</div>'; box.innerHTML = html; box.querySelector('.rk').scrollTop = st;
+      box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
+      for (const e of box.querySelectorAll('[data-tipo]')) e.addEventListener('click', () => {
+        const b = this.biz(it), t = e.dataset.tipo, who = (this.playerName?.() || '').trim(); b.tipo = t; b.name = `${BIZ[t][1]} ${who ? 'de ' + who : 'en ' + it.place}`.slice(0, 22);
+        this.save(); this.#open(it); this.#furnish(it); this.#roomName(b.name); this.sound?.('ok'); draw();
+      });
+      box.querySelector('[data-rename]')?.addEventListener('click', () => {
+        const v = box.querySelector('[data-name]').value.trim().slice(0, 22); if (!v) return; const b = this.biz(it); b.name = v; this.save(); this.#open(it); this.#furnish(it);
+        this.#roomName(v); this.sound?.('ok'); draw();
+      });
+      for (const e of box.querySelectorAll('[data-p]')) e.addEventListener('click', () => {
+        const b = this.biz(it), p = PARTS.find(q => q.id === e.dataset.p), i = +e.dataset.i, [n, c] = p.opts(b.tipo, empty)[i], got = b.got[p.id] || 1, has = i === 0 || got & (1 << i);
+        if (!has) { if (this.wallet.money < c) return; this.wallet.money -= c; b.got[p.id] = got | (1 << i); }
+        b.lv[p.id] = i; this.save(); this.#furnish(it); this.sound?.('ok'); if (!has) this.toast('🛠️ Reforma', `${n}: -${c} € · ahora da ${this.daily(it)} € al día`); draw();
+      });
+      box.querySelector('[data-extra]')?.addEventListener('click', () => { box.remove(); this.extra(r).go(); });
+    };
+    draw(); document.body.appendChild(box);
+    for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
+    for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  }
+}

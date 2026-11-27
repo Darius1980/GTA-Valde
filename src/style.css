@@ -331,3 +331,15 @@ body.touch #caza .ammo { top: 34%; }
 #caza .reel .bar em { position: absolute; top: -1px; font-style: normal; font-size: 13px; transform: translateX(-50%); }
 #caza .reel .bar em::after { content: '🐟'; }
 #btns [data-btn="fire"] { background: rgba(170,40,30,.5); }
+/* (1.80) panel de tu negocio: a un lado y casi transparente, para ver la reforma mientras eliges */
+#rankbox.localbox { background: transparent; justify-content: flex-end; pointer-events: none; }
+#rankbox.localbox .rk { pointer-events: auto; width: min(380px, 100%); background: #0a0e14d8; overflow-y: auto; touch-action: pan-y; }
+.localbox .lo { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+#rankbox.localbox .lo button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 6px 8px; }
+#rankbox.localbox .lo button b { font-size: 12px; }
+#rankbox.localbox .lo button small { font-size: 11px; opacity: .75; }
+#rankbox.localbox .lo button.on { background: #f5c542; color: #1a1306; }
+#rankbox.localbox .lo button:disabled:not(.on) { background: #333; color: #999; }
+#rankbox.localbox .pri { background: #47d16c; color: #08200f; }
+.localbox input { font: 600 13px system-ui; padding: 4px 6px; border-radius: 6px; border: 1px solid #ffffff40; background: #ffffff14; color: #fff; width: 100%; box-sizing: border-box; }
+@media (max-width: 640px) { #rankbox.localbox { align-items: flex-end; padding: 8px; } #rankbox.localbox .rk { max-height: 58%; width: 100%; } }

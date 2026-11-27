@@ -87,6 +87,26 @@ export class Casas {
         }
       }
     }
+    // (1.80) locales vacíos para abrir tu negocio: 2 en Valde y 1 en cada pueblo de alrededor (los lleva Locales)
+    {
+      const ctr = data.plaza?.start || data.spawn || [0, 0], E = data.half || 1796;
+      const spots = [{ name: 'Valde', c: ctr, n: 2, R: 260, roads: data.roads, blds: data.buildings }];
+      for (const pl of outer?.places || []) {
+        if (!['village', 'town', 'hamlet'].includes(pl.kind) || Math.hypot(pl.c[0] - ctr[0], pl.c[1] - ctr[1]) < 600) continue;
+        const inner = Math.max(Math.abs(pl.c[0]), Math.abs(pl.c[1])) < E + 300;
+        spots.push({ name: pl.name, c: pl.c, n: 1, R: 220, roads: inner ? [...outer.data.roads, ...data.roads] : outer.data.roads, blds: [...(outer.data.groups || []).flatMap(g => g.b || []), ...(inner ? data.buildings : [])] });
+      }
+      for (const sp of spots) {
+        const rnd = rng(hash('local' + sp.name)), [px, pz] = sp.c, near = sp.roads.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < sp.R + 150));
+        const cand = [];
+        for (const b of sp.blds) { if (b.id === data.church) continue; const c = cen(b.p); if (Math.hypot(c[0] - px, c[1] - pz) > sp.R || !free(c)) continue; const a = area(b.p); if (b.use === 'res' && a > 60 && a < 260) cand.push({ b, c, a, r: rnd() }); }
+        cand.sort((x, y) => x.r - y.r); let n = 0;
+        for (const o of cand.slice(0, 40)) {
+          if (n >= sp.n) break; if (!far(o.c, 30)) continue; const d = doorOf(o.b.p, near); if (!d) continue;
+          list.push({ id: 'l' + hash(sp.name + o.c.join()), tipo: 'local', name: `Local en ${sp.name}`, c: o.c, ...d, price: Math.round(Math.min(5000, Math.max(2500, o.a * 25)) / 100) * 100, cap: 2 }); n++;
+        }
+      }
+    }
     this.auto = list.map(p => ({ id: p.id, t: p.tipo, n: p.name, x: +p.door[0].toFixed(1), z: +p.door[1].toFixed(1), p: p.price })); // para el plano
     // (1.43) lo que Darío marca en el plano como en venta (casa, local o garaje, con su precio). (1.44) Una marca con ref
     // cambia una de las elegidas por el juego (tipo y precio) o la quita (tipo 'no'), salvo si ya la tienes comprada
