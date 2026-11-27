@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.55', fecha: '27/11/2026', cambios: [
+    '🎯 Caza: en la Armería El Tera, junto a la plaza de Val, se compran la escopeta con visor, los cartuchos y la licencia. Con la tecla H o 🎯 sales a cazar jabalíes, corzos y conejos en el monte, lejos de los pueblos',
+    '📅 Cada animal en su temporada (según la fecha de verdad): el jabalí todo el año, el conejo de octubre a enero, el corzo en primavera y verano. El lobo está protegido: si lo matas, o cazas fuera de temporada o de noche, el guarda te multa',
+    '🎣 Pesca: con caña y licencia, en la orilla de los embalses y del río, o parado en la lancha. Tecla T o 🎣; cuando se hunde el corcho, engancha y recoge sin tensar demasiado el sedal o se rompe. Carpas, barbos, black bass, lucios, tencas y truchas',
+    '💶 Lo que cazas y pescas va a tu despensa y se vende: la caza en la carnicería y los restaurantes, el pescado en los restaurantes y las tiendas. En el menú de pausa, «Caza y pesca» muestra la despensa, las licencias y las temporadas',
+  ] },
   { v: '1.54', fecha: '27/11/2026', cambios: [
     '🚤 Lanchas en los embalses: hay cuatro, amarradas en un embarcadero de madera (dos en Agavanzal y dos en Valparaíso), marcadas en azul en el mapa',
     '🚤 Se suben con E o 🚪 y navegan solo por el agua; para bajarte, para y arrímate a la orilla o al embarcadero. Si la dejas por ahí, al rato vuelve sola a su sitio',

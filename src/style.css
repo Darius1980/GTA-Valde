@@ -305,3 +305,28 @@ body.drone #btns .btn.dr { display: flex; }
 
 #recb.rec { background: #c8261ecc; color: #fff; animation: recblink 1.2s infinite; }
 @keyframes recblink { 50% { opacity: 0.65; } }
+/* (1.55) caza y pesca */
+.cazab { display: inline-block; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+.cazab.on { background: #f5c542b0; }
+#caza { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+#caza > div { display: none; }
+#caza.hunt .cross, #caza.hunt .ammo { display: block; }
+#caza .cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+#caza .cross::before, #caza .cross::after { content: ''; position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+#caza .cross::before { left: 12px; top: 0; width: 2px; height: 26px; }
+#caza .cross::after { top: 12px; left: 0; height: 2px; width: 26px; }
+#caza.zoom .scope { display: block; position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0, transparent min(38vw, 38vh), #000 calc(min(38vw, 38vh) + 2px)); }
+#caza.zoom .scope::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #000c; }
+#caza.zoom .scope::after { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: #000c; }
+#caza.zoom .cross { display: none; }
+#caza .ammo { position: absolute; right: 16px; top: 50%; font: 700 15px system-ui; color: #fff; text-shadow: 0 1px 3px #000; }
+body.touch #caza .ammo { top: 34%; }
+#caza .reel.on { display: block; position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); width: min(340px, 82vw); background: #0a0e14d0; border-radius: 12px; padding: 8px 12px; color: #fff; font: 600 13px system-ui; }
+#caza .reel .rh { display: flex; justify-content: space-between; margin-bottom: 5px; }
+#caza .reel.run .rh b { color: #ff6a50; }
+#caza .reel .bar { position: relative; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #2f7d3255 0 45%, #c9a22755 45% 75%, #b3302255 75%); overflow: hidden; }
+#caza .reel .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #47d16c; border-radius: 7px; transition: width .08s; }
+#caza .reel .bar i.warm { background: #f5c542; } #caza .reel .bar i.hot { background: #ff5a3c; }
+#caza .reel .bar em { position: absolute; top: -1px; font-style: normal; font-size: 13px; transform: translateX(-50%); }
+#caza .reel .bar em::after { content: '🐟'; }
+#btns [data-btn="fire"] { background: rgba(170,40,30,.5); }
