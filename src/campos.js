@@ -67,7 +67,7 @@ export class Campos {
       return { i, id: f.r || 'c' + i, p, a: f.a, crop: CODES[f.c] || 'prado', stage: f.s ?? 1, x0, x1, z0, z1, c: [cx / p.length, cz / p.length], pueblo: f.v ?? -1 };
     });
     this.villages = villages;
-    // (1.73, Darío) nada de siembra en pistas, helipuertos ni explanadas: blocked(x, z) dice si ahí no puede crecer nada.
+    // (1.77, Darío) nada de siembra en pistas, helipuertos ni explanadas: blocked(x, z) dice si ahí no puede crecer nada.
     // Un campo que queda casi entero dentro pasa a ser prado (sin matas, sin fumigar ni venderse); si solo lo toca, se
     // siembra lo de fuera.
     this.blocked = blocked;
