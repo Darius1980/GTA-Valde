@@ -108,7 +108,7 @@ export class Minimap {
 
 // colores de los puntos del minimapa
 // qué es cada punto (burbuja del mapa de pausa) si la marca no trae su propio nombre
-const KIND = { race: ['🏁', 'Salida de carrera'], leche: ['🥛', 'Trabajo: la leche'], correo: ['✉️', 'Trabajo: el correo'], taxi: ['🚕', 'Trabajo: taxi'], gas: ['⛽', 'Gasolinera'], taller: ['🔧', 'Taller'], shop: ['🛒', 'Tienda'], bar: ['🍺', 'Bar'], church: ['⛪', 'Iglesia'], air: ['✈️', 'Aeródromo'], neg: ['📦', 'Reparto'], mirador: ['🔭', 'Mirador'], foto: ['📷', 'Tienda de fotos'], casa: ['🏷️', 'Se vende'], vendida: ['🔒', 'Vendida'], micasa: ['🏠', 'Tu casa'], radar: ['📸', 'Radar de velocidad'], lancha: ['🚤', 'Lancha'], armeria: ['🎯', 'Armería'], traspaso: ['🏪', 'Negocio en venta'], minegocio: ['💼', 'Tu negocio'] };
+const KIND = { race: ['🏁', 'Salida de carrera'], leche: ['🥛', 'Trabajo: la leche'], correo: ['✉️', 'Trabajo: el correo'], taxi: ['🚕', 'Trabajo: taxi'], gas: ['⛽', 'Gasolinera'], taller: ['🔧', 'Taller'], shop: ['🛒', 'Tienda'], bar: ['🍺', 'Bar'], church: ['⛪', 'Iglesia'], air: ['✈️', 'Aeródromo'], neg: ['📦', 'Reparto'], mirador: ['🔭', 'Mirador'], foto: ['📷', 'Tienda de fotos'], casa: ['🏷️', 'Se vende'], vendida: ['🔒', 'Vendida'], micasa: ['🏠', 'Tu casa'], radar: ['📸', 'Radar de velocidad'], lancha: ['🚤', 'Lancha'], armeria: ['🎯', 'Armería'], traspaso: ['🏪', 'Negocio en venta'], minegocio: ['💼', 'Tu negocio'], ev: ['⚡', 'Tu coche eléctrico'] };
 const flagLabel = (f) => { const [ic, gen] = KIND[f[2]] || ['📍', 'Punto']; const n = f[3]; return !n ? `${ic} ${gen}` : /^\p{Extended_Pictographic}/u.test(n) ? n : `${ic} ${n}`; };
 const FLAG = { leche: '#f2f2f2', correo: '#f0a020', taxi: '#2ed1ff', gas: '#ff8c1a', taller: '#2ec4c4', shop: '#d84fd8', bar: '#8b5a2b', church: '#c9b48a', air: '#ffffff', neg: '#ffb300', mirador: '#7bc96f', foto: '#ff5fa2', casa: '#f2e2b8', vendida: '#5f8fbf', micasa: '#47d16c', radar: '#9aa3ad', lancha: '#2a8bd8', fincav: '#e0503a', finca: '#8fdc5a', agro: '#6fbf3a', coop: '#d9a640', armeria: '#6b8e23', traspaso: '#7fd3ff', minegocio: '#ffcc33' };
 
@@ -204,9 +204,43 @@ export class EngineSound {
       o.connect(g); g.connect(this.ctx.destination); o.start(t + i * 0.1); o.stop(t + i * 0.1 + 0.3);
     });
   }
-  update(on, speed, throttle, gear = 1) {
+  // (1.93) motor eléctrico: el silbido del inversor y del motor, que sube con la velocidad (y algo más con el pie
+  // en el acelerador), sin explosiones ni ralentí. Se crea la primera vez que se conduce uno
+  #evNodes() {
+    if (this.ev) return this.ev;
+    const ctx = this.ctx, out = ctx.createGain(); out.gain.value = 0;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8; bp.frequency.value = 900;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800;
+    const osc = [['sine', 1, 0.6], ['triangle', 2.01, 0.25], ['sine', 3.02, 0.12], ['sine', 0.5, 0.35]].map(([type, k, g]) => {
+      const o = ctx.createOscillator(), gn = ctx.createGain(); o.type = type; o.frequency.value = 120 * k; gn.gain.value = g; o.connect(gn); gn.connect(bp); o.start(); return [o, k];
+    });
+    bp.connect(lp); lp.connect(out); out.connect(ctx.destination);
+    return (this.ev = { out, bp, osc });
+  }
+  // el pitido doble de cuando llega el coche que has llamado (o se cierra)
+  chirp(vol = 0.12) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime + 0.02;
+    for (const k of [0, 0.18]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 880;
+      g.gain.setValueAtTime(0, t + k); g.gain.linearRampToValueAtTime(vol, t + k + 0.01); g.gain.setValueAtTime(vol, t + k + 0.1); g.gain.linearRampToValueAtTime(0, t + k + 0.12);
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200; o.connect(f); f.connect(g); g.connect(ctx.destination); o.start(t + k); o.stop(t + k + 0.15);
+    }
+  }
+  update(on, speed, throttle, gear = 1, ev = false) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    if (ev || this.ev) {
+      const n = this.#evNodes(), v = Math.abs(speed), on2 = on && ev;
+      for (const [o, k] of n.osc) o.frequency.setTargetAtTime((90 + v * 21 + Math.abs(throttle) * 40) * k, t, 0.12);
+      n.bp.frequency.setTargetAtTime(500 + v * 45, t, 0.15);
+      n.out.gain.setTargetAtTime(on2 ? 0.012 + Math.min(0.05, v * 0.0016) + 0.03 * Math.abs(throttle) * Math.min(1, v / 4 + 0.3) : 0, t, 0.15);
+      if (on2) { // sin motor de explosión: solo rodadura y aire
+        this.gn.gain.setTargetAtTime(0, t, 0.1);
+        this.roadG.gain.setTargetAtTime(Math.min(0.1, v * 0.0038), t, 0.3); this.nf.frequency.setTargetAtTime(300 + v * 25, t, 0.3);
+        return;
+      }
+    }
     // rpm según la marcha: la corta llega arriba a ~13,5 m/s y la larga a ~29 m/s
     const v = Math.abs(speed), rpm = 0.2 + Math.min(1.05, v / ([13.5, 29, 58][gear - 1] || 13.5)) * 0.7 + Math.abs(throttle) * 0.06;
     const firing = (800 + Math.min(1, rpm - 0.2) * 5600) / 30; // explosiones por segundo: ralentí 800 rpm ≈ 27 Hz

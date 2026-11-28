@@ -26,6 +26,8 @@ export const SPEC = {
   sport:   { g1: [7.2, 15], g2: [4.6, 35], g3: [7.0, 76], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.6, slope: 1.1, off: 1.3, range: 35000, mass: 0.9, name: 'Deportivo' },
   van:     { g1: [4.8, 12.5], g2: [3.2, 26], g3: [4.6, 50], circ: [-1.5, 0, 1.5], r: 1.0, wb: 2.95, slope: 1.1, off: 0.8, range: 50000, mass: 1.7, name: 'Furgoneta' },
   pickup:  { g1: [5.8, 13.5], g2: [3.7, 29], g3: [5.4, 57], circ: [-1.4, 0, 1.4], r: 1.0, wb: 2.75, slope: 0.4, off: 0.2, range: 42000, mass: 1.6, name: 'Pickup' },
+  // (1.93) eléctrico: sin marchas (un solo tirón fuerte desde parado hasta la punta) y batería en vez de depósito
+  ev:      { g1: [8.6, 68], g2: [8.6, 68], g3: [8.6, 68], ev: true, circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.7, slope: 0.9, off: 1.1, range: 60000, mass: 1.3, name: 'Eléctrico' },
   moto:    { g1: [7.5, 16], g2: [4.8, 33], g3: [6.8, 66], circ: [-0.55, 0.55], r: 0.45, wb: 1.4, slope: 0.8, off: 0.8, range: 45000, mass: 0.25, name: 'Moto' },
 };
 const TUNE_K = [1, 1.12, 1.25, 1.4]; // etapas de potencia del taller de Otero (taller.js)
@@ -150,7 +152,7 @@ export class Car {
       if (input.brake) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 14 * grip * dt);
       else if (throttle > 0) { // tres marchas: 1ª tirón, 2ª media y 3ª punta (hasta unos 180 km/h); cada vehículo tiene las suyas
         const tk = TUNE_K[this.tune || 0] || 1, [F00, V0] = this.gear === 3 ? this.spec.g3 : this.gear === 2 ? this.spec.g2 : this.spec.g1, F0 = F00 * tk, V = V0 * tk, v = Math.max(0, this.speed); // tk: potencia del taller
-        const F = F0 * (1 - (v / V) ** 2) * (this.gear > 1 ? Math.min(1, 0.35 + v / (V * 0.4)) : 1); // en marcha larga y despacio, poco tirón
+        const F = F0 * (1 - (v / V) ** 2) * (this.gear > 1 && !this.spec.ev ? Math.min(1, 0.35 + v / (V * 0.4)) : 1); // en marcha larga y despacio, poco tirón
         this.speed += (this.speed < 0 ? 8 * grip : Math.max(-1.5, F * (0.7 + 0.3 * grip))) * throttle * dt;
       }
       else if (throttle < 0) this.speed += (this.speed > 0 ? 9 * grip : 2.5 * (1 + this.speed / 8)) * throttle * dt;

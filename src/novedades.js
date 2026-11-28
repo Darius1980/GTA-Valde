@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.93', fecha: '28/11/2026', cambios: [
+    '⚡ Coche eléctrico nuevo en el Concesionario Valde (2500 €), en su sitio bajo el cartel: berlina blanca de morro liso, techo de cristal y línea de luces atrás. Sin marchas: un tirón fuerte desde parado y casi sin ruido, solo el silbido del motor',
+    '📲 Viene solo a buscarte estés donde estés: pulsa L, ▼ en la cruceta del mando, el botón 📲 en el móvil o «Llamar a mi coche eléctrico» en la pausa. Va sin conductor por las calles y carreteras, frena en las curvas y ante los coches y la gente, y para a tu lado (si estás en el campo, te espera en el camino más cercano)',
+    '🗺️ En el mapa ves dónde está tu eléctrico y por dónde viene. Si estaba en tu garaje, sale de él; si está muy lejos, aparece ya de camino para no tenerte esperando. Si te mueves, te sigue',
+    '🔌 Se carga en el poste de cualquier gasolinera, más barato que llenar el depósito',
+  ] },
   { v: '1.92', fecha: '28/11/2026', cambios: [
     '📻 Cada vehículo se queda con su emisora: si dejas un coche, la avioneta o el helicóptero con la radio puesta, quien se suba después (tú u otro jugador) la oye sintonizada al momento. Si la dejaste apagada, sigue apagada',
   ] },

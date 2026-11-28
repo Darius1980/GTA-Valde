@@ -12,12 +12,14 @@ export const FOR_SALE = [
   { kind: 'van', color: 0xf2f2f0, price: 800 },
   { kind: 'pickup', color: 0x1d4fa3, price: 900 },
   { kind: 'sport', color: 0xe0651a, price: 1500 },
+  // (1.93, Darío) el eléctrico, en su sitio bajo el cartel: viene solo a buscarte donde estés
+  { kind: 'ev', color: 0xe9edf0, price: 2500 },
 ];
 
 // (1.86, Darío) lo que paga el concesionario por un coche que le vendes: según el modelo y los daños; uno robado
 // (sin papeles) vale mucho menos y solo te compran uno cada pocos minutos. Uno tuyo pero sin factura (un robado que
 // cambiaste en el taller de Otero) va a medias: paga algo más que robado, pero también uno cada pocos minutos
-export const VALUE = { tractor: 300, moto: 450, sedan: 600, '4x4': 650, suv: 750, van: 800, pickup: 900, sport: 1500 };
+export const VALUE = { tractor: 300, moto: 450, sedan: 600, '4x4': 650, suv: 750, van: 800, pickup: 900, sport: 1500, ev: 2500 };
 const TUNE_SPENT = [0, 250, 800, 1800]; // lo pagado en potencia en el taller de Otero
 export const STOLEN_WAIT = 240; // segundos entre dos coches robados vendidos
 export function sellPrice(car) {
@@ -87,7 +89,7 @@ export class Shops {
       scene.add(g);
       FOR_SALE.forEach((v, i) => {
         if (owned.includes(v.kind)) return;
-        const lx = -5 + (i % 3) * 5, lz = i < 3 ? 2.5 : -3.5; // dos filas de tres
+        const lx = i < 6 ? -5 + (i % 3) * 5 : 0, lz = i < 3 ? 2.5 : i < 6 ? -3.5 : -7.6; // dos filas de tres y el eléctrico delante del cartel
         const x = b.x + Math.cos(b.h) * lx + Math.sin(b.h) * lz, z = b.z - Math.sin(b.h) * lx + Math.cos(b.h) * lz;
         const car = spawnVehicle(v.kind, v.color, x, z, b.h + Math.PI / 2); car.forSale = v;
         const board = sign(`${SPEC[v.kind].name} · ${v.price} €`, '#ffffff', '#13324d', 2.4, 0.5);
@@ -129,8 +131,8 @@ export class Shops {
   get flags() { return this.places.map(p => [p.x, p.z, p.kind, p.kind === 'shop' ? '🚗 Concesionario: compra y venta de coches' : p.name]); }
   // al pulsar E/🚪 a pie junto a un vehículo en venta: comprarlo
   tryBuy(player) {
-    for (const c of this.forSale) {
-      if (!c.forSale || c.pos.distanceTo(player.pos) > 3.2 * c.s + 1.5) continue;
+    const near = this.forSale.filter(c => c.forSale && c.pos.distanceTo(player.pos) <= 3.2 * c.s + 1.5).sort((a, b) => a.pos.distanceTo(player.pos) - b.pos.distanceTo(player.pos)); // el más cercano
+    for (const c of near) {
       const v = c.forSale;
       if (this.wallet.money < v.price) { this.toast('No te llega', `${SPEC[v.kind].name}: ${v.price} € · tienes ${this.wallet.money} €`); this.sound?.('fail'); return true; }
       this.wallet.money -= v.price; c.forSale = null; c.owned = true; c.papeles = true; this.scene.remove(c.board);
@@ -144,7 +146,7 @@ export class Shops {
     const t = performance.now() / 1000; let hint = ''; this.offer = null;
     for (const p of this.places) if (p.marker) { p.marker.userData.col.material.opacity = 0.22 + 0.1 * Math.sin(t * 3); }
     const pos = driving ? driving.pos : player.pos;
-    for (const c of this.forSale) if (c.forSale && !driving && c.pos.distanceTo(player.pos) < 3.2 * c.s + 1.5) hint = `Comprar ${SPEC[c.forSale.kind].name.toLowerCase()} por ${c.forSale.price} € (E / 🚪)`;
+    let hb = Infinity; for (const c of this.forSale) { const d = c.pos.distanceTo(player.pos); if (c.forSale && !driving && d < 3.2 * c.s + 1.5 && d < hb) { hb = d; hint = `Comprar ${SPEC[c.forSale.kind].name.toLowerCase()} por ${c.forSale.price} € (E / 🚪)`; } }
     if (this.cool > 0) this.cool -= dt;
     if (this.sellBeam) this.sellBeam.userData.col.material.opacity = 0.22 + 0.1 * Math.sin(t * 3);
     if (this.sellSpot) {
@@ -177,11 +179,12 @@ export class Shops {
       if (!driving) { hint = 'Ven en coche para repostar'; continue; }
       if (Math.abs(driving.speed) > 1.5) { hint = 'Para aquí'; continue; }
       if (p.kind === 'gas') {
-        if (driving.fuel > 0.97) { hint = '⛽ El depósito ya está lleno'; continue; }
-        const cost = Math.max(1, Math.ceil((1 - driving.fuel) * 35));
-        this.offer = { id: 'shop:gas', text: `⛽ Llenar el depósito por ${cost} €`, go: () => {
-          if (this.wallet.money < cost) { this.toast('⛽ No te llega', `Llenar cuesta ${cost} €`); this.sound?.('fail'); return; }
-          this.wallet.money -= cost; driving.fuel = 1; this.toast('⛽ Depósito lleno', `-${cost} €`); this.sound?.('ok'); } };
+        const ev = driving.spec?.ev; // (1.93) el eléctrico se carga en el poste de la gasolinera, más barato
+        if (driving.fuel > 0.97) { hint = ev ? '🔌 La batería ya está cargada' : '⛽ El depósito ya está lleno'; continue; }
+        const cost = Math.max(1, Math.ceil((1 - driving.fuel) * (ev ? 18 : 35)));
+        this.offer = { id: 'shop:gas', text: ev ? `🔌 Cargar la batería por ${cost} €` : `⛽ Llenar el depósito por ${cost} €`, go: () => {
+          if (this.wallet.money < cost) { this.toast(ev ? '🔌 No te llega' : '⛽ No te llega', `${ev ? 'Cargar' : 'Llenar'} cuesta ${cost} €`); this.sound?.('fail'); return; }
+          this.wallet.money -= cost; driving.fuel = 1; this.toast(ev ? '🔌 Batería cargada' : '⛽ Depósito lleno', `-${cost} €`); this.sound?.('ok'); } };
       }
     }
     return hint;

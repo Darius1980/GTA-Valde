@@ -146,16 +146,20 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
   const plate = std(0xf2f2f2, 0.5);
   // (1.50) además: deportivo (bajo, dos puertas, alerón), furgoneta (alta, caja cerrada) y pickup (cabina y caja abierta)
   const sport = kind === 'sport', van = kind === 'van', pick = kind === 'pickup';
+  // (1.93, Darío) eléctrico: berlina baja de morro liso (sin rejilla), techo de cristal, línea de luces y llantas aerodinámicas
+  const ev = kind === 'ev';
   const suv = kind === 'suv' || kind === 'police' || kind === '4x4' || pick, lift = suv ? 0.16 : van ? 0.06 : 0, belt = sport ? 0.8 : 1.0 + lift;
   const body = new THREE.Group(); root.add(body);
-  const lower = sport ? [[-2.1, 0.28], [-2.18, 0.62], [-2.02, belt], [1.3, belt + 0.02], [2.02, belt - 0.16], [2.22, belt - 0.4], [2.14, 0.3], [1.9, 0.26]]
+  const lower = ev ? [[-2.12, 0.3], [-2.17, 0.66], [-2.02, belt - 0.04], [-1.7, belt], [1.2, belt], [1.95, belt - 0.2], [2.24, belt - 0.5], [2.17, 0.3], [1.9, 0.26]]
+    : sport ? [[-2.1, 0.28], [-2.18, 0.62], [-2.02, belt], [1.3, belt + 0.02], [2.02, belt - 0.16], [2.22, belt - 0.4], [2.14, 0.3], [1.9, 0.26]]
     : van ? [[-2.28, 0.36], [-2.3, belt], [1.45, belt], [2.12, belt - 0.2], [2.24, belt - 0.5], [2.18, 0.38], [1.95, 0.34]]
     : suv
     ? [[-2.05, 0.38], [-2.1, 0.7], [-2.08, belt], [1.25, belt], [1.95, belt - 0.1], [2.12, belt - 0.32], [2.1, 0.42], [1.9, 0.36]]
     : [[-2.08, 0.32], [-2.14, 0.72], [-1.98, belt - 0.02], [1.2, belt], [1.98, belt - 0.15], [2.14, belt - 0.42], [2.08, 0.34], [1.9, 0.3]];
   body.add(extrudeProfile(lower.map(([z, y]) => [z, y + (y < 0.5 ? lift * 0.5 : 0)]), van ? 1.84 : 1.78, paint, 0.09));
-  const top = belt + (van ? 1.0 : suv ? 0.62 : sport ? 0.4 : 0.46);
-  const cabin = sport ? [[-1.75, belt - 0.02], [-0.85, top - 0.02], [0.15, top], [1.25, belt - 0.02]]
+  const top = belt + (van ? 1.0 : suv ? 0.62 : sport ? 0.4 : ev ? 0.47 : 0.46);
+  const cabin = ev ? [[-1.98, belt - 0.02], [-1.2, top - 0.03], [0.28, top], [1.32, belt - 0.02]]
+    : sport ? [[-1.75, belt - 0.02], [-0.85, top - 0.02], [0.15, top], [1.25, belt - 0.02]]
     : van ? [[0.7, belt - 0.02], [0.7, top - 0.04], [0.95, top - 0.04], [1.5, belt - 0.02]]
     : pick ? [[-0.55, belt - 0.02], [-0.55, top - 0.04], [0.55, top], [1.25, belt - 0.02]]
     : suv
@@ -167,7 +171,10 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
     : van ? [[-2.28, belt - 0.02], [-2.28, top + 0.04], [0.75, top + 0.04], [0.75, belt - 0.02]]
     : pick ? [[-0.55, top - 0.06], [-0.55, top + 0.03], [0.5, top + 0.05], [0.58, top - 0.02]]
     : suv ? [[-1.98, top - 0.06], [-1.96, top + 0.03], [0.5, top + 0.05], [0.58, top - 0.02]] : [[-1.5, top - 0.06], [-1.46, top + 0.03], [0.3, top + 0.04], [0.4, top - 0.02]];
-  body.add(extrudeProfile(roofP, van ? 1.84 : 1.56, paint, 0.04));
+  if (ev) { // techo entero de cristal con dos filos del color de la carrocería
+    body.add(extrudeProfile([[-1.2, top - 0.05], [-1.16, top + 0.02], [0.24, top + 0.03], [0.32, top - 0.02]], 1.5, glass, 0.04));
+    for (const s of [-1, 1]) { const r = box(0.06, 0.05, 1.62, paint, 0.77 * s, top - 0.02, -0.45, 0.02); r.rotation.x = 0.02; body.add(r); }
+  } else body.add(extrudeProfile(roofP, van ? 1.84 : 1.56, paint, 0.04));
   if (van) for (const s of [-1, 1]) { const w = box(0.02, 0.42, 0.55, glass, 0.93 * s, belt + 0.42, 0.42, 0); w.userData.noDent = true; body.add(w); } // ventanillas de las puertas
   if (sport) { // alerón
     for (const s of [-1, 1]) body.add(box(0.06, 0.16, 0.08, black, 0.62 * s, belt + 0.1, -1.95, 0.01));
@@ -184,15 +191,23 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
       const m = box(0.05, L, 0.09, paint, 0.79 * s, (a[1] + b[1]) / 2, (a[0] + b[0]) / 2, 0); m.rotation.x = -Math.atan2(dz, dy); body.add(m);
     }
   };
-  if (!van && !sport && !pick) pil([suv ? -0.6 : -0.45, belt], [suv ? -0.6 : -0.45, top]);
+  if (!van && !sport && !pick && !ev) pil([suv ? -0.6 : -0.45, belt], [suv ? -0.6 : -0.45, top]);
   if (suv && kind !== 'police' && !pick) { body.add(box(1.3, 0.04, 1.8, black, 0, top + 0.1, -0.7, 0.01)); } // baca
   if (kind === '4x4') { body.add(box(0.7, 0.7, 0.25, tyre, 0, belt - 0.1, -2.25, 0.2)); body.add(box(1.9, 0.12, 0.2, black, 0, 0.55, 2.25, 0.04)); } // rueda de repuesto y defensa
   const zf = van ? 0.06 : sport ? 0.07 : 0, zr = van ? -0.14 : sport ? -0.05 : 0;
   body.add(box(1.82, 0.16, 0.16, black, 0, 0.45 + lift * 0.5, 2.06 + zf, 0.05)); body.add(box(1.82, 0.16, 0.16, black, 0, 0.45 + lift * 0.5, -2.04 + zr, 0.05));
   body.add(box(1.82, 0.08, 3.0, black, 0, 0.38 + lift * 0.5, 0.05, 0.03)); // faldones
-  body.add(box(0.9, 0.16, 0.04, black, 0, belt - 0.33, 2.16 + zf, 0.02)); // rejilla
+  if (ev) body.add(box(1.0, 0.07, 0.04, black, 0, 0.56, 2.15, 0.02)); // toma de aire baja (no lleva rejilla)
+  else body.add(box(0.9, 0.16, 0.04, black, 0, belt - 0.33, 2.16 + zf, 0.02)); // rejilla
   body.add(box(0.52, 0.11, 0.02, plate, 0, 0.47 + lift * 0.5, 2.17 + zf, 0.01)); body.add(box(0.52, 0.11, 0.02, plate, 0, belt - 0.32, -2.19 + zr, 0.01));
+  if (ev) body.add(box(1.5, 0.06, 0.05, rear, 0, belt - 0.1, -2.04, 0.02)); // línea de luz de lado a lado
   for (const s of [-1, 1]) {
+    if (ev) { // faros finos y rasgados; pilotos que rodean la esquina
+      const f = box(0.42, 0.06, 0.06, light, 0.6 * s, belt - 0.3, 2.06, 0.02); f.rotation.y = -0.25 * s; body.add(f);
+      body.add(box(0.34, 0.1, 0.06, rear, 0.66 * s, belt - 0.13, -2.03, 0.03));
+      body.add(box(0.07, 0.07, 0.17, paint, 0.93 * s, belt + 0.06, 1.0, 0.03)); // retrovisor (las manetas van enrasadas)
+      continue;
+    }
     body.add(box(0.34, 0.11, 0.06, light, 0.62 * s, belt - 0.25, 2.16 + zf, 0.03));
     body.add(box(0.3, 0.13, 0.06, rear, 0.66 * s, belt - 0.2, -2.17 + zr, 0.03));
     body.add(box(0.07, 0.07, 0.17, paint, 0.93 * s, belt + 0.06, 1.05, 0.03)); // retrovisor
@@ -200,7 +215,8 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
     body.add(box(0.02, 0.03, 0.17, chrome, 0.9 * s, belt - 0.12, -0.9, 0.01));
   }
   const wheels = [];
-  const R = kind === '4x4' || pick ? 0.42 : suv ? 0.38 : van ? 0.35 : 0.33;
+  const R = kind === '4x4' || pick ? 0.42 : suv ? 0.38 : van ? 0.35 : ev ? 0.35 : 0.33;
+  const aero = ev ? std(0x3b3f45, 0.35, 0.7) : null;
   const wg = new THREE.CylinderGeometry(R, R, 0.23, 24); wg.rotateZ(Math.PI / 2);
   const tg = new THREE.TorusGeometry(R - 0.06, 0.06, 8, 24); tg.rotateY(Math.PI / 2);
   const rg = new THREE.CylinderGeometry(R * 0.62, R * 0.62, 0.24, 16); rg.rotateZ(Math.PI / 2);
@@ -210,8 +226,9 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
     const spin = new THREE.Group(); pivot.add(spin);
     const t = new THREE.Mesh(wg, tyre); t.castShadow = true; spin.add(t);
     for (const sx of [-0.1, 0.1]) { const tt = new THREE.Mesh(tg, tyre); tt.position.x = sx; spin.add(tt); }
-    spin.add(new THREE.Mesh(rg, rim));
-    for (let k = 0; k < 5; k++) { const sp = box(0.25, 0.05, R * 1.1, rim, 0, 0, 0, 0); sp.rotation.x = k * Math.PI * 2 / 5; spin.add(sp); }
+    spin.add(new THREE.Mesh(rg, aero || rim));
+    if (ev) { spin.add(box(0.25, R * 0.3, R * 0.3, rim, 0, 0, 0, 0.04)); } // llanta lisa con el buje claro
+    else for (let k = 0; k < 5; k++) { const sp = box(0.25, 0.05, R * 1.1, rim, 0, 0, 0, 0); sp.rotation.x = k * Math.PI * 2 / 5; spin.add(sp); }
     root.add(pivot); wheels.push({ pivot, spin, front: z > 0, R });
   }
   // limpiaparabrisas: pivotan en la base del parabrisas
