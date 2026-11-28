@@ -2,6 +2,8 @@
 
 Juego de mundo abierto en 3D para el navegador ambientado en **Val de Santa María (Zamora)**, reconstruido a escala real con datos abiertos.
 
+> © 2026 Darío. **Todos los derechos reservados.** El código es público solo para verlo y jugar: no se puede copiar, modificar, redistribuir ni usar sin permiso del autor. Ver [LICENSE](LICENSE).
+
 ## Jugar
 
 - Ordenador: WASD o flechas para moverte, ratón para la cámara (clic para capturarlo), Shift para correr, Espacio para saltar o frenar, E para subir o bajar del coche.
