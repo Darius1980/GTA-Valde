@@ -69,16 +69,24 @@ class RaceDriver {
     if (this.go && !this.done) {
       // errores: a veces se va largo en una curva o se distrae
       this.nextMistake -= dt;
-      if (this.nextMistake <= 0) { this.nextMistake = 8 + Math.random() * 14; this.slip = 1.2 + Math.random(); this.slipDir = Math.random() < 0.5 ? -1 : 1; }
+      if (this.nextMistake <= 0) { this.nextMistake = 14 + Math.random() * 16; this.slip = 0.8 + Math.random() * 0.6; this.slipDir = Math.random() < 0.5 ? -1 : 1; }
       this.nextLane -= dt;
       if (this.nextLane <= 0) { this.nextLane = 3 + Math.random() * 5; this.baseLane = (Math.random() * 2 - 1) * 1.1; }
+      // tapona: si el jugador viene pegado detrás, se cruza en su trayectoria para que no le adelante
+      const P = this.player, gap = this.playerS - this.s;
+      if (P && gap < -3 && gap > -22) {
+        const o = this.path.at(this.s, 0), n = this.path.at(this.s, 1), nx = n.x - o.x, nz = n.z - o.z, nn = nx * nx + nz * nz || 1;
+        this.baseLane = THREE.MathUtils.clamp(((P.pos.x - o.x) * nx + (P.pos.z - o.z) * nz) / nn, -1.1, 1.1); this.nextLane = 1.2;
+      }
     }
     this.stun = Math.max(0, this.stun - dt); this.slip = Math.max(0, this.slip - dt);
     const health = 0.55 + 0.45 * c.health / 100;
-    let target = !this.go || this.done || c.wrecked ? 0 : this.pace * health * (1 - Math.min(0.6, this.path.turn(this.s, 10 + c.speed) * 0.55));
+    let target = !this.go || this.done || c.wrecked ? 0 : this.pace * health * (1 - Math.min(0.5, this.path.turn(this.s, 10 + c.speed) * 0.45));
+    // si se queda atrás aprieta (hasta un 20 % más), para que no baste con una buena salida
+    const behind = (this.playerS ?? this.s) - this.s; if (behind > 20) target *= 1 + Math.min(0.2, (behind - 20) / 250);
     if (this.stun > 0) target *= 0.3;
     if (this.slip > 0) target *= 0.55;
-    c.speed += THREE.MathUtils.clamp(target - c.speed, -8 * dt, 3.6 * dt);
+    c.speed += THREE.MathUtils.clamp(target - c.speed, -8 * dt, 4.8 * dt);
     if (c.speed < 0) c.speed *= 0.9;
     this.s += Math.max(0, c.speed) * dt;
     // carril: cambia de vez en cuando y, al equivocarse, se abre hacia fuera
@@ -173,7 +181,7 @@ export class Race {
     const place = (c, s, lane) => { const p = this.path.at(s, lane), q = this.path.at(s + 3, lane); c.pos.x = p.x; c.pos.z = p.z; c.heading = Math.atan2(q.x - p.x, q.z - p.z); c.speed = 0; };
     place(car, 14, lanes[1]);
     const cols = [0xf2c200, 0x1b7f3a, 0xe8e8e8];
-    this.rivals = (trial ? [] : [[14, lanes[0], 12.5], [6, lanes[1], 13.5], [6, lanes[0], 11.5]]).map(([s, lane, pace], k) => {
+    this.rivals = (trial ? [] : [[14, lanes[0], 15], [6, lanes[1], 16.2], [6, lanes[0], 14]]).map(([s, lane, pace], k) => {
       const c = this.makeCar(cols[k]); c.ai = new RaceDriver(c, this.path, lane, pace * circuit.pace, s); c.racer = true; return c;
     });
     this.onStart?.(car);
@@ -210,6 +218,7 @@ export class Race {
       return;
     }
     this.time += dt;
+    { const ps = this.playerS(); for (const r of this.rivals) { r.ai.playerS = ps; r.ai.player = this.car; } }
     // los rivales también se tocan entre ellos
     for (let i = 0; i < this.rivals.length; i++) for (let j = i + 1; j < this.rivals.length; j++) {
       const A = this.rivals[i], B = this.rivals[j], d = Math.hypot(A.pos.x - B.pos.x, A.pos.z - B.pos.z);

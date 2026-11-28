@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.89', fecha: '28/11/2026', cambios: [
+    '🏁 Las carreras contra rivales son más difíciles: los tres coches corren bastante más (en torno a un 20 %), aceleran antes, frenan menos en las curvas y se equivocan menos',
+    '😤 Si te quedas detrás de un rival pegado a él, se cruza para taparte el paso: busca el hueco por el otro lado',
+    '💨 Y si los dejas atrás, aprietan para recuperar: una buena salida ya no basta, hay que ir rápido toda la carrera',
+  ] },
   { v: '1.88', fecha: '28/11/2026', cambios: [
     '✈️ Fumigar es más fácil: ahora cuenta todo el trozo por el que pasas aunque el juego vaya a tirones (antes quedaban huecos sin fumigar), la avioneta fumiga una franja más ancha y hasta 45 m de altura, y basta con cubrir el 70 % del campo',
     '🛸 Con el dron agrícola también: franja más ancha y hasta 18 m de altura',
