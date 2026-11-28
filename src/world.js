@@ -248,6 +248,19 @@ export class Colliders {
     return best;
   }
   // Punto más cercano de una pared de edificio a (x, z), con la normal que apunta hacia (x, z)
+  // (1.88) muro o pila de puente a la altura y: respeta por dónde empieza (y0, por debajo del tablero se pasa) y dónde
+  // acaba (top). Los muros sin altura propia solo cuentan cerca del suelo (agl < 2,5 m), como antes
+  wallAt(x, z, y, r, agl) {
+    const c = this.cell;
+    for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) {
+      for (const s of this.map.get(this.key(i, j)) || []) {
+        if (s.kind !== 'wall' || (s.y0 !== undefined && y < s.y0) || (s.top !== undefined ? y >= s.top : agl >= 2.5)) continue;
+        const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L));
+        if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < r) return true;
+      }
+    }
+    return false;
+  }
   nearest(x, z, maxD, kind = 'building') {
     const c = this.cell; let best = null, bd = maxD;
     for (let i = Math.floor((x - maxD) / c); i <= Math.floor((x + maxD) / c); i++) for (let j = Math.floor((z - maxD) / c); j <= Math.floor((z + maxD) / c); j++) {

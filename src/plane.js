@@ -228,7 +228,7 @@ export class Plane {
   }
   get atJob() { const j = this.f.job; return !!j && this.onGround && Math.abs(this.speed) < 3 && Math.hypot(this.pos.x - j.x, this.pos.z - j.z) < 10; }
   get canExit() { return this.onGround && Math.abs(this.speed) < 3; }
-  get altitude() { const g = this.world.terrain.height(this.pos.x, this.pos.z), w = this.world.waterY?.(this.pos.x, this.pos.z); return this.pos.y - (w != null ? Math.max(g, w) : g); }
+  get altitude() { const g = this.world.terrain.height(this.pos.x, this.pos.z, this.pos.y), w = this.world.waterY?.(this.pos.x, this.pos.z); return this.pos.y - (w != null ? Math.max(g, w) : g); }
   // mandos de vuelo: el acelerador es una palanca (gatillo derecho, ▲ o Shift la suben; gatillo izquierdo, ▼ o Espacio la bajan
   // y en tierra frenan). El joystick va como en un avión: tirar hacia atrás sube el morro y empujar lo baja; a los lados gira.
   #controls(input) {
@@ -257,14 +257,14 @@ export class Plane {
   #hit(rolling) {
     const C = this.world.colliders, T = this.world.terrain;
     for (const q of this.#points()) {
-      const agl = q.y - T.height(q.x, q.z), part = q.wing ? `el ala ${q.wing}` : 'la avioneta';
+      const agl = q.y - T.height(q.x, q.z, q.y), part = q.wing ? `el ala ${q.wing}` : 'la avioneta';
       if (!rolling && agl < 0.05 && q.wing) return { why: `Has tocado el suelo con ${part}`, k: 0.45, q };
       // casas: dentro de la planta y por debajo de su tejado (no una caja de 11 m de alto con 1,2 m de margen)
       const a = C.inside?.(q.x, q.z);
       if (a && (a.roofY ? q.y < a.roofY(q.x, q.z) - 0.3 : agl < 11)) return { why: `Has chocado ${part} contra una casa`, k: 1.4, q };
       if (!a && agl < 3 && C.nearest(q.x, q.z, 0.3, 'building')) return { why: `Has chocado ${part} contra una casa`, k: 1.4, q };
       if (agl < 7 && C.nearest(q.x, q.z, rolling ? 0.5 : 0.9, 'tree')) return { why: `Has chocado ${part} contra un árbol`, k: q.wing ? 0.7 : 1, q };
-      if (agl < 2.5 && C.nearest(q.x, q.z, 0.5, 'wall')) return { why: `Has chocado ${part} contra un muro`, k: 0.9, q };
+      if (C.wallAt ? C.wallAt(q.x, q.z, q.y, 1.1, agl) : agl < 2.5 && C.nearest(q.x, q.z, 0.5, 'wall')) return { why: `Has chocado ${part} contra un muro`, k: 0.9, q };
     }
     return null;
   }
@@ -304,13 +304,13 @@ export class Plane {
       const vyT = Math.sin(this.pitch) * this.speed - (1 - lift) * 6;
       this.vy += (vyT - this.vy) * Math.min(1, dt * 2.5);
       // cerca del suelo la avioneta se posa sola (efecto suelo): baja como mucho a 2,5 m/s si no va lanzada
-      const agl = this.pos.y - T.height(this.pos.x, this.pos.z);
+      const agl = this.pos.y - T.height(this.pos.x, this.pos.z, this.pos.y);
       if (agl < 10 && this.vy < -2.5) this.vy += (-2.5 - this.vy) * Math.min(1, dt * 4);
       // más resistencia con poco gas (flaps): así frena de verdad para aterrizar
       if (this.throttle < 0.5) this.speed -= (0.5 - this.throttle) * 0.004 * this.speed * this.speed * dt;
       const fh = Math.cos(this.pitch) * this.speed;
       this.pos.x += Math.sin(this.heading) * fh * dt; this.pos.z += Math.cos(this.heading) * fh * dt; this.pos.y += this.vy * dt;
-      const gy = T.height(this.pos.x, this.pos.z);
+      const gy = T.height(this.pos.x, this.pos.z, this.pos.y); // (1.88) bajo un puente el tablero de encima no es el suelo
       // (1.73) sobre un embalse el agua hace de suelo: rozándola rápido se carga agua (bomberos); posarse despacio la hunde
       { const wy = this.world.waterY?.(this.pos.x, this.pos.z); this.onWater = false;
         if (wy != null && this.pos.y < wy + 3.5 && this.airT > 0.5) this.onWater = true; // a menos de 3,5 m la toma de agua ya llega

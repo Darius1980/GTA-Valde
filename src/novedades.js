@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.90', fecha: '28/11/2026', cambios: [
+    '🌉 La avioneta y el helicóptero pueden pasar por debajo de los puentes y viaductos (por los ojos entre las pilas): antes chocaban porque el juego tomaba el tablero de arriba como si fuera el suelo. Ahora solo hay golpe si rozas una pila o el tablero',
+  ] },
   { v: '1.89', fecha: '28/11/2026', cambios: [
     '🏁 Las carreras contra rivales son más difíciles: los tres coches corren bastante más (en torno a un 20 %), aceleran antes, frenan menos en las curvas y se equivocan menos',
     '😤 Si te quedas detrás de un rival pegado a él, se cruza para taparte el paso: busca el hueco por el otro lado',

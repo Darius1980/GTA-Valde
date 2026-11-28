@@ -102,7 +102,7 @@ export class Heli {
     this.#pose(0);
   }
   get canExit() { return this.onGround && Math.abs(this.speed) < 3; }
-  get altitude() { return this.pos.y - this.world.terrain.height(this.pos.x, this.pos.z); }
+  get altitude() { return this.pos.y - this.world.terrain.height(this.pos.x, this.pos.z, this.pos.y); }
   get ready() { return this.rpm > 0.95; }
   #controls(input) {
     if (!input) return { x: 0, y: 0, up: 0, down: 0 };
@@ -126,14 +126,14 @@ export class Heli {
   #hit() {
     const C = this.world.colliders, T = this.world.terrain;
     for (const q of this.#points()) {
-      const agl = q.y - T.height(q.x, q.z), part = q.part === 'rotor' ? 'el rotor' : q.part === 'cola' ? 'la cola' : 'el helicóptero';
+      const agl = q.y - T.height(q.x, q.z, q.y), part = q.part === 'rotor' ? 'el rotor' : q.part === 'cola' ? 'la cola' : 'el helicóptero';
       if (q.part === 'rotor' && agl < 0.2) return { why: 'Has tocado el suelo con el rotor', k: 1.6, q };
       if (q.part === 'cola' && agl < 0.05 && !this.onGround) return { why: 'Has tocado el suelo con la cola', k: 0.6, q };
       const a = C.inside?.(q.x, q.z);
       if (a && (a.roofY ? q.y < a.roofY(q.x, q.z) - 0.3 : agl < 11)) return { why: `Has chocado ${part} contra una casa`, k: 1.4, q };
       if (!a && agl < 3 && C.nearest(q.x, q.z, 0.3, 'building')) return { why: `Has chocado ${part} contra una casa`, k: 1.4, q };
       if (agl < 7 && C.nearest(q.x, q.z, 0.6, 'tree')) return { why: `Has chocado ${part} contra un árbol`, k: q.part === 'rotor' ? 0.9 : 1, q };
-      if (agl < 2.5 && C.nearest(q.x, q.z, 0.4, 'wall')) return { why: `Has chocado ${part} contra un muro`, k: 0.9, q };
+      if (C.wallAt ? C.wallAt(q.x, q.z, q.y, 0.9, agl) : agl < 2.5 && C.nearest(q.x, q.z, 0.4, 'wall')) return { why: `Has chocado ${part} contra un muro`, k: 0.9, q };
     }
     return null;
   }
@@ -163,7 +163,7 @@ export class Heli {
       const vyT = !input ? 0 : lift > 0 ? lift * 9 * pw : lift * 7;
       this.vy += (vyT * this.rpm - (1 - this.rpm) * 8 - this.vy) * Math.min(1, dt * 2);
       // cerca del suelo baja solo despacio (como mucho 2 m/s), para posarse sin golpe aunque se mantenga ▼
-      const agl0 = this.pos.y - T.height(this.pos.x, this.pos.z);
+      const agl0 = this.pos.y - T.height(this.pos.x, this.pos.z, this.pos.y);
       if (agl0 < 9 && this.vy < -2) this.vy += (-2 - this.vy) * Math.min(1, dt * 5);
       // adelante/atrás: inclinar el morro acelera; soltar frena poco a poco
       const want = c.y >= 0 ? c.y * MAXV * pw : c.y * 12, acc = THREE.MathUtils.clamp((want - this.speed) * 0.45, -8, 7);
@@ -176,7 +176,7 @@ export class Heli {
       this.roll += (this.yawRate * Math.min(1, Math.abs(this.speed) / 25) * 0.45 - this.roll) * k;
       const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
       this.pos.x += (fx * this.speed - fz * this.side) * dt; this.pos.z += (fz * this.speed + fx * this.side) * dt; this.pos.y += this.vy * dt;
-      const gy = T.height(this.pos.x, this.pos.z);
+      const gy = T.height(this.pos.x, this.pos.z, this.pos.y);
       if (this.pos.y - gy > 700) { this.pos.y = gy + 700; this.vy = Math.min(0, this.vy); }
       const lim = (this.world.edge || 9000);
       if (Math.max(Math.abs(this.pos.x), Math.abs(this.pos.z)) > lim) {
