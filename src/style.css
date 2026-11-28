@@ -353,3 +353,38 @@ body.touch #caza .ammo { top: 34%; }
 #rankbox.localbox .sw button { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid #ffffff30; font-size: 12px; }
 #rankbox.localbox .sw button.on { border-color: #f5c542; box-shadow: 0 0 0 2px #f5c542; }
 #rankbox.localbox [data-reset] { width: 100%; }
+/* (1.94) chat entre los conectados: botón 💬 arriba, últimos mensajes abajo a la izquierda y ventana para escribir */
+#chatb { display: inline-block; position: relative; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+#chatb[hidden] { display: none; }
+#chatb i { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e0352b; color: #fff; font: 800 11px/17px system-ui; font-style: normal; text-align: center; text-shadow: none; }
+#chatb i[hidden] { display: none; }
+#chatfeed { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: 56px; z-index: 3; width: min(420px, 46vw); display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
+#chatfeed div { align-self: flex-start; max-width: 100%; background: rgba(0,0,0,.5); color: #fff; border-radius: 9px; padding: 4px 9px; font-size: 14px; line-height: 1.3; text-shadow: 0 1px 2px #000; overflow-wrap: anywhere; transition: opacity 2.5s; }
+#chatfeed div.old { opacity: 0; }
+#chatfeed b { color: #7ee08a; }
+body.touch #chatfeed { bottom: max(24px, env(safe-area-inset-bottom)); left: calc(max(24px, env(safe-area-inset-left)) + 146px); width: min(300px, calc(100vw - 340px)); } /* a la derecha del joystick */
+@media (max-aspect-ratio: 1/1) { body.touch #chatfeed { left: max(12px, env(safe-area-inset-left)); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 142px); width: min(300px, 70vw); } }
+body.touch #chatfeed div { font-size: 13px; }
+#chatbox { position: fixed; z-index: 9; left: max(14px, env(safe-area-inset-left)); bottom: 56px; width: min(420px, calc(100vw - 28px)); max-height: min(70vh, 560px); display: flex; flex-direction: column; gap: 8px; background: #0a0e14eb; color: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 6px 24px #0008; font-size: 14px; }
+#chatbox.touch { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-height: 78vh; }
+#chatbox .ch { display: flex; align-items: center; gap: 8px; }
+#chatbox .ch b { font: 900 22px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: 1px; }
+#chatbox .cn { flex: 1; font-size: 12px; opacity: .75; }
+#chatbox button { border: 0; border-radius: 9px; padding: 7px 10px; font: 700 14px system-ui; background: #ffffff1a; color: #fff; cursor: pointer; }
+#chatbox .cl { flex: 1 1 auto; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; overscroll-behavior: contain; }
+#chatbox .cl div { background: #ffffff12; border-radius: 9px; padding: 5px 9px; overflow-wrap: anywhere; align-self: flex-start; max-width: 92%; }
+#chatbox .cl div.me { background: #2e9e4f55; align-self: flex-end; }
+#chatbox .cl b { color: #7ee08a; } #chatbox .cl .me b { color: #f5c542; }
+#chatbox .cl small { opacity: .6; font-size: 11px; }
+#chatbox .c0 { opacity: .7; margin: 6px 0; }
+#chatbox .ch, #chatbox .cq, #chatbox .cf, #chatbox .ce, #chatbox .ck { flex: 0 0 auto; }
+body.chatopen #online { display: none; }
+#chatbox .cq { display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; scrollbar-width: thin; }
+#chatbox .cq button { flex: 0 0 auto; padding: 5px 9px; font-size: 13px; border-radius: 14px; }
+#chatbox .cq button.on { background: #f5c542; color: #1a1306; }
+#chatbox .cf { display: flex; gap: 6px; }
+#chatbox .cf input { flex: 1; min-width: 0; font: 600 16px system-ui; padding: 9px 11px; border-radius: 10px; border: 2px solid #f5c542aa; background: #ffffff14; color: #fff; outline: none; user-select: text; -webkit-user-select: text; }
+#chatbox .cf button { background: #47d16c; color: #08220f; }
+#chatbox .ce { margin: 0; color: #ff9b8b; font-size: 13px; } #chatbox .ce:empty { display: none; }
+#chatbox .ck { margin: 0; font-size: 11px; opacity: .6; }
+#chatbox .padhint { display: none; } body.pad #chatbox .padhint { display: inline; }

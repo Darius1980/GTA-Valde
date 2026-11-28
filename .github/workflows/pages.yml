@@ -45,5 +45,6 @@ jobs:
             partidas/**
             presencia_data.php
             mundo_data.php
+            chat_data.php
             reportes_data.php
             reportes/**

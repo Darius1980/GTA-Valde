@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.94', fecha: '28/11/2026', cambios: [
+    '💬 Chat entre los jugadores conectados: pulsa Y, el botón 💬 de arriba o «Chat con los conectados» en la pausa, escribe y dale a Intro. Los demás lo ven abajo a la izquierda y en un bocadillo encima de tu muñeco',
+    '⚡ Frases rápidas para no tener que escribir («¿Echamos una carrera?», «¿Dónde estás?», «Voy para allá»…): en el móvil se tocan y con el mando mantén Select, elige con ◀ ▶ y manda con A (B cierra)',
+    '🔴 Si te escriben con el chat cerrado suena un aviso suave y el botón 💬 muestra cuántos mensajes tienes sin leer. Al abrirlo ves lo que se ha dicho en las últimas horas',
+    '🙊 Mensajes de hasta 140 letras, sin mandar muchos seguidos; las palabrotas salen tapadas con asteriscos',
+  ] },
   { v: '1.93', fecha: '28/11/2026', cambios: [
     '⚡ Coche eléctrico nuevo en el Concesionario Valde (2500 €), en su sitio bajo el cartel: berlina blanca de morro liso, techo de cristal y línea de luces atrás. Sin marchas: un tirón fuerte desde parado y casi sin ruido, solo el silbido del motor',
     '📲 Viene solo a buscarte estés donde estés: pulsa L, ▼ en la cruceta del mando, el botón 📲 en el móvil o «Llamar a mi coche eléctrico» en la pausa. Va sin conductor por las calles y carreteras, frena en las curvas y ante los coches y la gente, y para a tu lado (si estás en el campo, te espera en el camino más cercano)',

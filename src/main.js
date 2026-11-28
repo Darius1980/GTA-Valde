@@ -28,6 +28,7 @@ import { Shops, findShopSites, findVillageGas } from './shops.js';
 import { Jobs } from './jobs.js';
 import { Ranking } from './ranking.js';
 import { Online } from './online.js';
+import { Chat } from './chat.js';
 import { Report } from './report.js';
 import { Wildlife, SPECIES as WSPECIES } from './wildlife.js';
 import { Casas } from './casas.js';
@@ -304,6 +305,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   if (saved?.weather) weather.set(saved.weather);
   weather.toast = toast; // avisos de tormenta, nieve, hielo y charcos
   online.weather = weather; online.engine = engine; // las avionetas de los demás se oyen
+  const chat = new Chat({ online, ranking, input, toast, sound: k => engine.blip(k) }); // (1.94) chat entre los conectados
   const shops = new Shops({ scene, world, data, center, colliders, spawnVehicle, wallet: missions, toast, sound, sites, owned: (saved?.owned || []).map(v => v.kind) });
   const jobs = new Jobs({ scene, world, data, center, drops: deliveryPoints(data), ui, toast, sound, wallet: missions, personScale: world.personScale });
   // gasolineras en los pueblos de alrededor para poder repostar en ruta
@@ -678,6 +680,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else if (fps < 30 && renderer.shadowMap.enabled && prScale <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
     }
     const look = input.consumeLook();
+    if (input.wasPressed('KeyY', 'pad:chat')) chat.toggle(); // (1.94) chat: Y, el botón 💬 o la pausa
+    chat.update(dt); // con la ventana abierta se queda con los botones del mando (frases rápidas)
     if (input.wasPressed('KeyC', 'pad:up') || photo.wantToggle) { photo.wantToggle = false; photo.toggle(player, camState, driving || flying ? 'Bájate del vehículo para sacar la cámara' : null); }
     if (photo.active) { photo.handle(input, dt); look.dx /= photo.zoom; look.dy /= photo.zoom; }
     else if (caza.mode === 'hunt' && caza._z) { const k = caza.mag * 0.7; look.dx /= k; look.dy /= k; } // (1.75) con el visor a 4x u 8x la mira se mueve más despacio
@@ -1191,7 +1195,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     <button data-p="go">▶ Seguir</button><div class="lastp" hidden></div><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
-    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="help">Controles</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
+    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="chat">💬 Chat con los conectados</button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="help">Controles</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}<span class="padhint"><br>🎮 Stick: mover · RT/LT: acercar/alejar · A: marcar destino</span></small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
@@ -1213,7 +1217,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   };
   online.onLast = () => { if (paused) drawLast(); };
   const setPause = (p) => {
-    paused = p; pauseEl.classList.toggle('on', p); radio.setPaused(p, document.hidden);
+    paused = p; pauseEl.classList.toggle('on', p); if (p) chat.close(); radio.setPaused(p, document.hidden);
     if (p) { drawLast(); online.wantLast = true; online.t = 0; const pn = pauseEl.querySelector('.pname'); if (pn) pn.textContent = ranking.s.name || '—'; }
     if (p && mapState) bigmap.open(mapState);
     if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); lastTs = 0; }
@@ -1251,6 +1255,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (a === 'fps') fpsToggle?.();
     else if (a === 'view') { setView(!fp); setPause(false); }
     else if (a === 'full') { if (document.fullscreenElement) { window.__noAutoFull = true; document.exitFullscreen?.(); } else { window.__noAutoFull = false; window.__goFull?.(); } }
+    else if (a === 'chat') { setPause(false); chat.open(); }
     else if (a === 'rank') ranking.show();
     else if (a === 'player') ranking.player();
     else if (a === 'bug') report.show();
@@ -1351,7 +1356,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (flying.update(dt, null, null) === 'crash') { flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; }
       else player.pos.copy(flying.pos);
     } else if (driving && driving.speed) driving.update(dt, null);
-    online.update(dt, meState());
+    online.update(dt, meState()); chat.update(dt);
     mundo.update(dt, flying?.vid ? { vid: flying.vid, obj: flying } : driving?.shared ? { vid: driving.shared, obj: driving } : null);
     // el mapa de pausa se va actualizando: los demás jugadores (y tú, si sigues rodando o volando) en tiempo real
     if ((mapT += dt) > 0.25 && bigmap.s) {
@@ -1381,7 +1386,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input };
+  window.__game = { chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

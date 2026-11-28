@@ -41,6 +41,7 @@ export class Online {
       if (r.m === 'pie') animateCharacter(r.mesh, r.v / this.ps, dt, false);
       else if (r.m === 'heli') { const u = r.mesh.userData; u.rotor.visible = false; u.tail.visible = false; u.disc.material.opacity = 0.18; u.tdisc.material.opacity = 0.25; } // en el aire o en tierra, con el rotor girando
       r.label.position.set(r.pos.x, r.pos.y + (r.m === 'pie' ? 2.1 : r.m === 'avion' || r.m === 'heli' ? 5 : 2.6), r.pos.z);
+      if (r.say) { r.say.position.copy(r.label.position).y += 0.75; if (now > r.sayUntil) this.#unsay(r); }
       if (now - r.seenAt > 25) this.#drop(r.id);
     }
     this.#planes();
@@ -131,8 +132,19 @@ export class Online {
     r.last = { x: p.x, y: p.y, z: p.z, t };
     r.qGoal.set(...p.q).normalize(); r.v = p.v; r.seenAt = now; r.name = p.name;
   }
+  // (1.94) bocadillo con lo que ha escrito en el chat, encima de su nombre durante unos segundos
+  bubble(id, text) {
+    const r = this.remotes.get(id); if (!r) return;
+    this.#unsay(r);
+    const t = String(text).length > 46 ? String(text).slice(0, 45) + '…' : String(text);
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex('💬 ' + t, 'rgba(255,255,255,0.92)', '#111111', 768, 72), depthTest: false, transparent: true, fog: false }));
+    m.scale.set(5.2, 0.5, 1); m.renderOrder = 6; m.position.copy(r.label.position).y += 0.75;
+    this.scene.add(m); r.say = m; r.sayUntil = performance.now() / 1000 + 4 + Math.min(6, t.length / 8);
+  }
+  #unsay(r) { if (!r.say) return; this.scene.remove(r.say); r.say.material.map?.dispose(); r.say.material.dispose(); r.say = null; }
   #drop(id, swap = false) {
     const r = this.remotes.get(id); if (!r) return;
+    this.#unsay(r);
     this.scene.remove(r.mesh); this.scene.remove(r.label); r.label.material.map?.dispose(); r.label.material.dispose();
     this.remotes.delete(id);
     if (!swap) this.seen.delete(id);

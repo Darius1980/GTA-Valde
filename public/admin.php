@@ -6,6 +6,7 @@
 // Antes de cada cambio se guarda una copia (ranking_data.bak-admin.php) para poder deshacerlo.
 define('VALDE_ADMIN', 1);
 require __DIR__ . '/ranking.php'; // funciones y archivos del ranking (read_all, write_all, merge, norm...)
+require __DIR__ . '/chat.php'; // (1.94) funciones del chat (chat_load, chat_save, chat_prune)
 
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
@@ -157,6 +158,24 @@ if ($post) {
     ftruncate($hd, 0); rewind($hd); fwrite($hd, GUARD . json_encode($d, JSON_UNESCAPED_UNICODE)); fflush($hd); flock($hd, LOCK_UN); fclose($hd);
     flash($n . ' reporte(s) borrado(s).'); go('rep=1');
   }
+  if ($a === 'delchat' || $a === 'mute' || $a === 'unmute') { // (1.94) chat: borrar mensajes, silenciar o quitar el silencio a un jugador
+    $hd = @fopen(CHAT_FILE, 'c+'); if (!$hd || !flock($hd, LOCK_EX)) { flash('No se ha podido abrir el chat.'); go('chat=1'); }
+    $d = chat_load($hd); chat_prune($d, time());
+    if ($a === 'delchat') {
+      $ids = array_flip(array_map('intval', (array)($_POST['mids'] ?? [])));
+      $pid = $clean_id($_POST['pid'] ?? ''); // «borrar todos los de este jugador»
+      $n0 = count($d['m']);
+      $d['m'] = array_values(array_filter($d['m'], fn($m) => !isset($ids[(int)$m['i']]) && ($pid === '' || ($m['p'] ?? '') !== $pid)));
+      $n = $n0 - count($d['m']); if ($n) $d['dv']++;
+      flash($n ? $n . ' mensaje(s) borrado(s): desaparecen también del chat de los que están jugando.' : 'No has marcado ningún mensaje.');
+    } else {
+      $pid = $clean_id($_POST['pid'] ?? ''); $nm = mb_substr((string)($_POST['n'] ?? ''), 0, 20);
+      if ($pid === '') { flock($hd, LOCK_UN); fclose($hd); go('chat=1'); }
+      if ($a === 'unmute') { unset($d['mute'][$pid]); flash("«{$nm}» ya puede escribir en el chat."); }
+      else { $hrs = max(1, min(24 * 30, (int)($_POST['hrs'] ?? 1))); $d['mute'][$pid] = ['u' => time() + $hrs * 3600, 'n' => $nm]; flash("«{$nm}» silenciado " . ($hrs >= 48 ? round($hrs / 24) . ' días' : $hrs . ' h') . ': no podrá escribir en el chat.'); }
+    }
+    chat_save($hd, $d); flock($hd, LOCK_UN); fclose($hd); go('chat=1');
+  }
   $lk = lock_rank(); $all = read_all();
   if ($a === 'delete') {
     $ids = array_values(array_filter(array_map($clean_id, (array)($_POST['ids'] ?? [])), fn($i) => isset($all[$i])));
@@ -210,7 +229,7 @@ $ago = function ($t) { if (!$t) return '—'; $s = time() - $t; if ($s < 3600) r
 $top = function ($title) use ($csrf, $flash) {
   page_top('GTA Valde · ' . $title);
   echo '<div class="top"><div><h1>GTA VALDE</h1><div class="mut">Panel de administración</div></div><div class="row">'
-    . '<a href="admin.php">Jugadores</a><a href="admin.php?rep=1">Reportes de fallos</a>'
+    . '<a href="admin.php">Jugadores</a><a href="admin.php?rep=1">Reportes de fallos</a><a href="admin.php?chat=1">💬 Chat</a>'
     . '<form method="post">' . hidden($csrf) . '<input type="hidden" name="a" value="undo"><button title="Vuelve a como estaba antes del último cambio">↶ Deshacer último cambio</button></form>'
     . '<form method="post">' . hidden($csrf) . '<input type="hidden" name="a" value="logout"><button>Salir</button></form></div></div>';
   if ($flash) echo '<div class="flash">' . h($flash) . '</div>';
@@ -278,6 +297,32 @@ if (isset($_GET['rep'])) {
   echo '</div><button class="bad">Borrar los marcados</button></form>';
   echo '<script>var B=document.querySelectorAll(".f button");B.forEach(function(b){b.onclick=function(){B.forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".rp").forEach(function(r){r.hidden=!!b.dataset.t&&r.dataset.t!==b.dataset.t;if(r.hidden)r.querySelector("input").checked=false})}});'
     . 'document.getElementById("all").onchange=function(){var c=this.checked;document.querySelectorAll(".rp").forEach(function(r){if(!r.hidden)r.querySelector("input").checked=c})};</script>';
+  page_end();
+}
+
+// (1.94) chat del juego: ver los mensajes, borrar los que sobren y silenciar a quien moleste
+if (isset($_GET['chat'])) {
+  $top('Chat');
+  $d = ['m' => [], 'mute' => []];
+  if (file_exists(CHAT_FILE) && ($hd = @fopen(CHAT_FILE, 'r'))) { flock($hd, LOCK_SH); $d = chat_load($hd); flock($hd, LOCK_UN); fclose($hd); chat_prune($d, time()); }
+  $list = array_reverse($d['m']);
+  echo '<style>.cm{display:grid;grid-template-columns:28px 130px 1fr auto;gap:10px;align-items:start;padding:7px 0;border-bottom:1px solid var(--line)}.cm:last-child{border:0}.cm .x{white-space:pre-wrap;word-break:break-word}.cm small{color:var(--mut)}.cm form{display:flex;gap:4px;flex-wrap:wrap}.cm form button{padding:4px 8px;font-size:12px}@media(max-width:640px){.cm{grid-template-columns:28px 1fr}.cm>*:nth-child(n+3){grid-column:2}}</style>';
+  echo '<p class="mut">Mensajes que se han escrito en el chat del juego en las últimas 24 horas (se guardan los 80 últimos), el más nuevo arriba. Al borrar uno desaparece también de la pantalla de los que están jugando. Silenciar impide escribir a ese jugador durante el tiempo elegido (puede seguir leyendo). Las palabras feas ya se tapan solas con asteriscos.</p>';
+  if ($d['mute']) {
+    echo '<div class="card"><b>🔇 Silenciados</b>';
+    foreach ($d['mute'] as $pid => $u) echo '<form method="post" class="row" style="padding:4px 0">' . hidden($csrf) . '<input type="hidden" name="a" value="unmute"><input type="hidden" name="pid" value="' . h($pid) . '"><input type="hidden" name="n" value="' . h($u['n'] ?? '') . '">' . h(($u['n'] ?? '') ?: $pid) . ' <span class="mut">hasta el ' . h(date('d/m H:i', (int)$u['u'])) . '</span><button>Quitar silencio</button></form>';
+    echo '</div>';
+  }
+  if (!$list) { echo '<p>No hay mensajes.</p>'; page_end(); }
+  $mute = function ($m) use ($csrf) {
+    $f = fn($hrs, $t) => '<form method="post">' . hidden($csrf) . '<input type="hidden" name="a" value="mute"><input type="hidden" name="pid" value="' . h($m['p']) . '"><input type="hidden" name="n" value="' . h($m['n']) . '"><input type="hidden" name="hrs" value="' . $hrs . '"><button title="No podrá escribir en el chat durante ' . $t . '">🔇 ' . $t . '</button></form>';
+    return '<div class="row" style="gap:4px">' . $f(1, '1 h') . $f(24, '24 h') . $f(24 * 7, '7 días')
+      . '<form method="post" onsubmit="return confirm(\'¿Borrar todos los mensajes de ' . h(addslashes($m['n'])) . '?\')">' . hidden($csrf) . '<input type="hidden" name="a" value="delchat"><input type="hidden" name="pid" value="' . h($m['p']) . '"><button class="bad" title="Borra todos sus mensajes">🗑 Todos los suyos</button></form></div>';
+  };
+  echo '<form method="post" id="dc" onsubmit="var n=this.querySelectorAll(\'input[name=&quot;mids[]&quot;]:checked\').length;return n>0&&confirm(\'¿Borrar \'+n+\' mensaje(s)?\')">' . hidden($csrf) . '<input type="hidden" name="a" value="delchat"></form>'
+    . '<p class="row"><button class="bad" form="dc">Borrar los marcados</button></p><div class="card">';
+  foreach ($list as $m) echo '<div class="cm"><div><input type="checkbox" form="dc" name="mids[]" value="' . (int)$m['i'] . '"></div><div><b>' . h($m['n']) . '</b><br><small>' . h(date('d/m H:i', (int)$m['t'])) . (isset($d['mute'][$m['p']]) ? ' · 🔇' : '') . '</small></div><div class="x">' . h($m['x']) . '</div>' . $mute($m) . '</div>';
+  echo '</div><button class="bad" form="dc">Borrar los marcados</button>';
   page_end();
 }
 

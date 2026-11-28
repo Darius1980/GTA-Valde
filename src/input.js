@@ -62,6 +62,10 @@ export class Input {
     // pulsaciones: A acción (subir/bajar, aceptar), B saltar, X marcha, Y radio, Start pausa, Select rechazar, cruceta ◀ ▶ emisora
     const map = { [k.action]: 'btn:action', [k.jump]: 'btn:jump', [k.gear]: 'btn:gear', [k.radio]: 'btn:radio', [k.pause]: 'KeyP', [k.no]: 'KeyN', [k.view]: 'btn:view', 14: 'pad:left', 15: 'pad:right', 12: 'pad:up', 13: 'pad:down' };
     for (let i = 0; i < g.buttons.length; i++) { const on = B(i); if (on && !this.padPrev[i] && map[i]) this.pressed.add(map[i]); this.padPrev[i] = on; }
+    // (1.94) mantener Select (el botón de rechazar) medio segundo abre el chat
+    const now = performance.now();
+    if (B(k.no)) { this.noAt ||= now; if (!this.noFired && now - this.noAt > 550) { this.noFired = true; this.pressed.add('pad:chat'); } }
+    else { this.noAt = 0; this.noFired = false; }
   }
 
   #setupTouch(dom) {
