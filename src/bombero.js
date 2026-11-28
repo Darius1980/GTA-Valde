@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { MARK_LAYER, beam } from './missions.js';
 
-const CAP = 2500, FILL_S = 6, DROP_S = 1.4, MAX_SPOTS = 46, LOSE = 44, SPREAD_S = 11;
+const CAP = 2500, FILL_S = 6, DROP_S = 2.2, MAX_SPOTS = 46, LOSE = 44, SPREAD_S = 11;
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 function radial(stops, size = 64) {
@@ -37,6 +37,10 @@ export class Bombero {
     this.drops.frustumCulled = false; this.drops.visible = false; scene.add(this.drops);
     this.fireMark = beam(0xff5a2a, true); this.fireMark.scale.set(3, 4, 3); scene.add(this.fireMark);
     this.waterMark = beam(0x3aa0e2, true); this.waterMark.scale.set(3, 3, 3); scene.add(this.waterMark);
+    // (1.87) dónde caería el agua si la sueltas ahora: un aro en el suelo (verde si cae sobre las llamas)
+    this.aim = new THREE.Mesh(new THREE.RingGeometry(9, 11.5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, depthTest: false, fog: false }));
+    this.aim.layers.set(MARK_LAYER); this.aim.visible = false; this.aim.renderOrder = 5; scene.add(this.aim);
+    this.falls = []; this.aimOk = false; this.canDrop = false;
   }
   get active() { return this.state !== 'idle'; }
   get burning() { return this.spots.filter(s => s.i > 0.05).length; }
@@ -96,10 +100,10 @@ export class Bombero {
     this.g.visible = true;
     this.fireMark.position.set(n.x, this.terrain.height(n.x, n.z), n.z); this.fireMark.visible = true;
     if (this.water) { this.waterMark.position.set(this.water.x, w.p.y, this.water.z); this.waterMark.visible = true; }
-    this.toast('🔥 Incendio', `Fuego ${n.monte ? 'en el monte' : 'en un campo'} de ${this.name} (${(n.d / 1000).toFixed(1)} km). Carga agua rozando con la avioneta un embalse (baliza azul, ${(n.w / 1000).toFixed(1)} km del fuego): baja suave hasta pasar a menos de 3 m del agua, con las alas rectas, y sigue recto unos segundos. Luego pasa bajo sobre las llamas y suelta sola el agua. Pagan ${this.prize} €`);
+    this.toast('🔥 Incendio', `Fuego ${n.monte ? 'en el monte' : 'en un campo'} de ${this.name} (${(n.d / 1000).toFixed(1)} km). Carga agua rozando con la avioneta un embalse (baliza azul, ${(n.w / 1000).toFixed(1)} km del fuego): baja suave hasta pasar a menos de 3 m del agua, con las alas rectas, y sigue recto unos segundos. Luego pasa bajo sobre las llamas y suelta el agua con E (o el botón 💧) cuando el aro del suelo se ponga verde. Pagan ${this.prize} €`);
   }
-  #clear() { for (const f of this.flames) f.visible = false; for (const s of this.smoke) { s.visible = false; s.userData.life = 0; } this.spots = []; this.burnt.count = 0; this.fireMark.visible = this.waterMark.visible = false; this.light.intensity = 0; }
-  #end(keep) { this.state = 'idle'; this.cool = 8; this.next = null; this.fireMark.visible = this.waterMark.visible = false;
+  #clear() { this.aim.visible = false; this.falls = []; this.dropT = 0; for (const f of this.flames) f.visible = false; for (const s of this.smoke) { s.visible = false; s.userData.life = 0; } this.spots = []; this.burnt.count = 0; this.fireMark.visible = this.waterMark.visible = false; this.light.intensity = 0; }
+  #end(keep) { this.aim.visible = false; this.dropT = 0; this.canDrop = false; this.state = 'idle'; this.cool = 8; this.next = null; this.fireMark.visible = this.waterMark.visible = false;
     if (keep) { this.fade = 120; for (const s of this.spots) s.i = Math.min(s.i, 0); } else { this.#clear(); this.g.visible = false; } }
   fail(why) { this.toast('🔥 Incendio perdido', why); this.sound?.('fail'); this.#end(false); }
   #emit(x, y, z, vx, vy, vz, life) {
@@ -113,14 +117,31 @@ export class Bombero {
     const fx = Math.sin(pl.heading), fz = Math.cos(pl.heading), rx = fz, rz = -fx;
     for (let k = 0; k < Math.ceil(dt * 120); k++) { const side = (Math.random() * 2 - 1) * 3; this.#emit(pl.pos.x - fx * 2 + rx * side, pl.pos.y - 1, pl.pos.z - fz * 2 + rz * side, fx * pl.speed * 0.3 + rx * side * 2, 2 + Math.random() * 5, fz * pl.speed * 0.3 + rz * side * 2, 1 + Math.random() * 0.6); }
   }
-  // soltar: el agua cae por delante (sigue la velocidad de la avioneta) y apaga los focos donde cae; más baja, más concentrada
+  // (1.87) punto donde cae el agua: la misma cuenta que las gotas (salen a 3/4 de la velocidad, el aire las frena y caen
+  // con la gravedad). Antes el efecto se aplicaba mucho más lejos de donde se veía caer el agua
+  #impact(pl) {
+    const agl = Math.max(2, pl.pos.y - this.terrain.height(pl.pos.x, pl.pos.z)), sp = Math.max(0, pl.speed || 0), fx = Math.sin(pl.heading), fz = Math.cos(pl.heading);
+    const t = (-3 + Math.sqrt(9 + 19.6 * agl)) / 9.8, d = sp * 0.75 * (1 - Math.exp(-0.8 * t)) / 0.8;
+    return { x: pl.pos.x + fx * d, z: pl.pos.z + fz * d, t, agl };
+  }
+  // soltar (con E, el botón 💧 o A del mando): la compuerta se abre unos 2 s o hasta vaciar; más bajo, más concentrada
+  release() {
+    if (this.state !== 'go' || this.tank <= 0 || !this.canDrop) return false;
+    if (this.dropT > 0) { this.dropT = 0; this.toast('💧 Compuerta cerrada', `Quedan ${Math.round(this.tank)} litros`); return true; }
+    this.dropT = DROP_S; this.sound?.('ok'); return true;
+  }
   #drop(pl, dt) {
-    const agl = Math.max(2, pl.pos.y - this.terrain.height(pl.pos.x, pl.pos.z)), fx = Math.sin(pl.heading), fz = Math.cos(pl.heading), sp = pl.speed || 30;
-    const tf = Math.sqrt(2 * agl / 9.8) * 1.1, ix = pl.pos.x + fx * sp * tf * 0.7, iz = pl.pos.z + fz * sp * tf * 0.7;
+    const I = this.#impact(pl), fx = Math.sin(pl.heading), fz = Math.cos(pl.heading), sp = pl.speed || 30;
     const out = Math.min(this.tank, CAP / DROP_S * dt); this.tank -= out;
-    const R = 14 + agl * 0.3, conc = THREE.MathUtils.clamp(1.7 - agl / 55, 0.35, 1.5), pw = out / CAP * 2.2 * conc;
-    for (const s of this.spots) { const d = Math.hypot(s.x - ix, s.z - iz); if (d < R && s.i > 0) { s.i -= pw * (1 - d / R * 0.5); if (s.i <= 0.05) { s.i = -1; s.steam = 3; } } }
-    for (let k = 0; k < Math.ceil(dt * 260); k++) { const side = (Math.random() * 2 - 1) * 2.5; this.#emit(pl.pos.x + fz * side, pl.pos.y - 0.8, pl.pos.z - fx * side, fx * sp * 0.75 + (Math.random() - 0.5) * 3, -2 - Math.random() * 2, fz * sp * 0.75 + (Math.random() - 0.5) * 3, tf + 0.5); }
+    const R = 16 + I.agl * 0.3, conc = THREE.MathUtils.clamp(1.9 - I.agl / 50, 0.45, 1.6);
+    this.falls.push({ x: I.x, z: I.z, R, pw: out / CAP * 5 * conc, t: I.t }); // apaga cuando llega al suelo
+    for (let k = 0; k < Math.ceil(dt * 260); k++) { const side = (Math.random() * 2 - 1) * 2.5; this.#emit(pl.pos.x + fz * side, pl.pos.y - 0.8, pl.pos.z - fx * side, fx * sp * 0.75 + (Math.random() - 0.5) * 3, -2 - Math.random() * 2, fz * sp * 0.75 + (Math.random() - 0.5) * 3, I.t + 0.3); }
+  }
+  #land(dt) {
+    for (let k = this.falls.length - 1; k >= 0; k--) {
+      const f = this.falls[k]; if ((f.t -= dt) > 0) continue; this.falls.splice(k, 1);
+      for (const s of this.spots) { const d = Math.hypot(s.x - f.x, s.z - f.z); if (d < f.R && s.i > 0) { s.i -= f.pw * (1 - d / f.R * 0.5); if (s.i <= 0.05) { s.i = -1; s.steam = 3; } } }
+    }
   }
   update(dt, flying, busy) {
     this.offer = null; if (this.cool > 0) this.cool -= dt;
@@ -156,15 +177,22 @@ export class Bombero {
     if (!n) return this.#finish();
     if (n >= LOSE) return this.fail('El fuego se ha descontrolado y han tenido que venir los hidroaviones de Brigadas');
     if (this.time <= 0) return this.fail('Se acabó el tiempo: el fuego ha llegado demasiado lejos');
-    if (pl.onWater && !pl.onGround) this.#scoop(pl, dt);
-    else if (!pl.onGround && this.tank > 0) {
-      const agl = pl.pos.y - this.terrain.height(pl.pos.x, pl.pos.z);
+    this.#land(dt);
+    this.canDrop = !pl.onGround && !pl.onWater && this.tank > 0; this.aimOk = false;
+    if (pl.onWater && !pl.onGround) { this.dropT = 0; this.#scoop(pl, dt); }
+    if (this.canDrop) {
+      const I = this.#impact(pl), near = Math.hypot(pl.pos.x - this.c.x, pl.pos.z - this.c.z) < 700;
+      this.aimOk = I.agl < 90 && this.spots.some(s => s.i > 0 && (s.x - I.x) ** 2 + (s.z - I.z) ** 2 < 225);
+      this.aim.visible = near && I.agl < 150; if (this.aim.visible) { this.aim.position.set(I.x, this.terrain.height(I.x, I.z) + 0.6, I.z); this.aim.material.color.setHex(this.aimOk ? 0x47d16c : 0xffffff); }
       if (this.dropT > 0) { this.dropT -= dt; this.#drop(pl, dt); if (this.tank <= 0) { this.dropT = 0; this.toast('💧 Depósito vacío', `Quedan ${this.burning} focos. Vuelve al embalse a cargar más agua`); } }
-      else if (agl < 90) {
-        const tf = Math.sqrt(2 * Math.max(2, agl) / 9.8) * 1.1, fx = Math.sin(pl.heading), fz = Math.cos(pl.heading), ix = pl.pos.x + fx * pl.speed * tf * 0.7, iz = pl.pos.z + fz * pl.speed * tf * 0.7;
-        if (this.spots.some(s => s.i > 0 && (s.x - ix) ** 2 + (s.z - iz) ** 2 < 400)) { this.dropT = DROP_S; this.sound?.('ok'); }
-      } else if (Math.hypot(pl.pos.x - this.c.x, pl.pos.z - this.c.z) < 250 && (this.hintT -= dt) <= 0) { this.hintT = 7; this.toast('🔥 Muy alto', `Baja a menos de 90 m para soltar el agua (vas a ${Math.round(agl)} m). Cuanto más bajo, más apaga`); }
-    }
+      else if (near && I.agl >= 90 && (this.hintT -= dt) <= 0) { this.hintT = 7; this.toast('🔥 Muy alto', `Baja a menos de 90 m para soltar el agua (vas a ${Math.round(I.agl)} m). Cuanto más bajo, más apaga`); }
+    } else { this.aim.visible = false; this.dropT = 0; }
+  }
+  // consejo en pantalla mientras llevas agua cerca del fuego
+  hint(touch) {
+    if (this.state !== 'go' || !this.canDrop || !this.aim.visible) return '';
+    const k = touch ? '💧' : 'E';
+    return this.dropT > 0 ? `💧 Soltando agua… (${k} para cerrar)` : this.aimOk ? `💧 ¡AHORA! Pulsa ${k} para soltar el agua` : `💧 Pulsa ${k} cuando el aro del suelo se ponga verde sobre las llamas`;
   }
   #fire(dt) {
     const T = performance.now() / 1000, W = this.wind?.() || { dir: 0, speed: 3 }, wx = Math.sin(W.dir) * Math.min(12, W.speed), wz = Math.cos(W.dir) * Math.min(12, W.speed);

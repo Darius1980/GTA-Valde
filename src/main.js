@@ -696,7 +696,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (curOffer && (offerUI.reject || input.wasPressed('KeyN', 'Escape'))) offerUI.declined = true;
     else if (pressE) {
       if (flying) {
-        if (flying.canExit) { flying.engine = false; player.exitCar(flying); parkCraft(flying); flying = null; camState.yaw = player.heading + Math.PI; }
+        if (!flying.heli && bombero.release()) { /* (1.87) en vuelo con agua: E / 💧 / A abre la compuerta */ }
+        else if (flying.canExit) { flying.engine = false; player.exitCar(flying); parkCraft(flying); flying = null; camState.yaw = player.heading + Math.PI; }
         else toast(flying.heli ? '🚁 En el aire' : '✈ En marcha', flying.heli ? 'Aterriza para bajarte' : 'Para la avioneta en tierra para bajarte');
       }
       else if (!driving && nearPlane()) {
@@ -1047,7 +1048,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     hud.speed.textContent = flying ? `${Math.round(Math.abs(flying.speed) * 3.6)} km/h` : driving ? `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` : '';
     const near = !driving && cars.some(c => !c.police && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5);
     hud.hint.textContent = police.bustT > 0.3 ? '🚓 ¡Te están deteniendo! Escapa'
-      : interiors.hint || caza.hint || shopHint || jobs.hint
+      : (flying && !flying.heli ? bombero.hint(input.touch) : '') || interiors.hint || caza.hint || shopHint || jobs.hint
       || (driving && driving.fuel <= 0 ? 'Sin gasolina: bájate y busca otro vehículo' : '')
       || (race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏁 ${race.nearName}` : '')
       || (flying && !flying.heli && flying.canExit && !flying.atJob && !fly.active && !fumiga.active && !bombero.active && flying.f?.job && Math.hypot(flying.pos.x - flying.f.job.x, flying.pos.z - flying.f.job.z) < 250 ? '✈️ Encargos (aros, fumigar, incendios): rueda hasta el círculo amarillo «ENCARGOS» junto al hangar' : '')
@@ -1057,7 +1058,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       || (!driving && nearBoat() ? (input.touch ? 'Pulsa 🚪 para subir a la lancha' : 'E para subir a la lancha') : '')
       || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
-    const act = flying ? (flying.onGround && flying.canExit ? '🚪' : '') : driving ? '🚪' : caza.acting ? '✋'
+    const act = flying ? (flying.onGround && flying.canExit ? '🚪' : !flying.heli && bombero.canDrop ? '💧' : '') : driving ? '🚪' : caza.acting ? '✋'
       : interiors.hint ? (interiors.inside?.kind === 'bar' ? '🍺' : '🛒') : shopHint?.startsWith('Comprar') ? '🛒' : shopHint?.startsWith('🏠 Comprar') || shopHint?.startsWith('🏠 Sacar') ? '🏠' : near || nearPlane() || (!driving && nearBoat()) ? '🚪' : '';
     if (actBtn && actBtn.dataset.ic !== act) { actBtn.dataset.ic = act; actBtn.textContent = act; actBtn.classList.toggle('off', !act); }
     document.body.classList.toggle('driving', !!driving || !!flying);

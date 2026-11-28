@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.87', fecha: '28/11/2026', cambios: [
+    '🚒 Avioneta de bomberos: el agua ya no se suelta sola (se abría demasiado pronto y casi no llegaba al fuego). Ahora la sueltas tú con E, el botón 💧 o A del mando, y si vuelves a pulsar cierras la compuerta',
+    '🎯 Con agua en el depósito, cerca del fuego verás un aro en el suelo donde caería el agua: cuando se pone verde sobre las llamas, ¡suelta! El agua apaga justo donde se ve caer',
+  ] },
   { v: '1.86', fecha: '28/11/2026', cambios: [
     '💰 Vende coches en el Concesionario Valde: para el coche que llevas en la plaza amarilla «COMPRAMOS TU COCHE» y te hacen una oferta. Pagan según el modelo y los daños (un deportivo vale más que un tractor, y abollado vale menos)',
     '🔑 Por uno comprado en el concesionario te dan algo más de la mitad de lo que vale nuevo, y te pagan parte de la potencia que le pusiste en el taller de Otero. Uno que era robado y cambiaste en el taller no tiene factura: pagan menos',
