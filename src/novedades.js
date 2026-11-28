@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.91', fecha: '28/11/2026', cambios: [
+    '⚡ El juego va más fluido: los árboles, berrocales y campos sembrados solo se dibujan si están delante de la cámara y a una distancia razonable (antes se pintaban todos siempre, unos 4,5 millones de triángulos en cada imagen; ahora entre 1 y 2 millones)',
+    '🗺️ Los pueblos, carreteras y encinas de la comarca se cargan más cerca y por partes, sin el tirón de antes al entrar en una zona nueva, y lo que dejas atrás se libera antes: menos memoria y menos cierres en el móvil',
+    '🚗 Los coches, avionetas, helicópteros, lanchas y aeródromos que quedan muy lejos no se dibujan (a esa distancia no se distinguían)',
+  ] },
   { v: '1.90', fecha: '28/11/2026', cambios: [
     '🌉 La avioneta y el helicóptero pueden pasar por debajo de los puentes y viaductos (por los ojos entre las pilas): antes chocaban porque el juego tomaba el tablero de arriba como si fuera el suelo. Ahora solo hay golpe si rozas una pila o el tablero',
   ] },

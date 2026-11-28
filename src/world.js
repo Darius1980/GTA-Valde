@@ -1023,22 +1023,22 @@ export function crownGeometry(detail, lobes) {
   g.computeVertexNormals(); return g;
 }
 export class Trees {
+  // (1.91, rendimiento) los árboles lejanos van por zonas de 400 m, cada una con su esfera de recorte: solo se dibujan
+  // las que caen delante de la cámara y a menos de ~70 % de la niebla (antes los 33.000 se dibujaban siempre, unos
+  // 2,8 millones de triángulos en cada fotograma). Los troncos, solo cerca; más lejos, una copa más sencilla.
   constructor(data, terrain, tex, colliders) {
     this.list = data.trees; this.terrain = terrain;
     const leafMat = new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x9aa884, roughness: 0.95, flatShading: true });
     const barkMat = new THREE.MeshStandardMaterial({ map: tex.bark, roughness: 1 });
     const trunkGeo = new THREE.CylinderGeometry(0.12, 0.2, 2, 6); trunkGeo.translate(0, 1, 0);
-    const N = this.list.length, NEAR = 600;
-    this.lowCrown = new THREE.InstancedMesh(crownGeometry(0, 3), leafMat, N);
-    this.lowTrunk = new THREE.InstancedMesh(trunkGeo, barkMat, N);
+    const NEAR = 600, CELL = 400;
+    this.crownGeo = crownGeometry(0, 3); this.farGeo = crownGeometry(0, 1); this.farGeo.scale(1.25, 1.2, 1.25);
     this.hiCrown = new THREE.InstancedMesh(crownGeometry(1, 4), leafMat, NEAR);
     this.hiTrunk = new THREE.InstancedMesh(trunkGeo, barkMat, NEAR);
     this.hiCrown.castShadow = this.hiTrunk.castShadow = true; this.hiCrown.receiveShadow = true;
-    // Los árboles cercanos cambian de instancias al moverse: la esfera de recorte calculada al principio
-    // (con 0 instancias) los dejaba fuera de cámara y desaparecían. Sin recorte por frustum siempre se dibujan.
-    for (const im of [this.lowCrown, this.lowTrunk, this.hiCrown, this.hiTrunk]) im.frustumCulled = false;
-    this.mats = []; this.colors = [];
+    this.mats = []; this.colors = []; this.slot = [];
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    const byCell = new Map();
     this.list.forEach(([x, z, sc], i) => {
       const y = terrain.height(x, z); q.setFromAxisAngle(up, (x * 13.37 + z * 7.1) % 6.28);
       s.set(sc, sc, sc); p.set(x, y - 0.1, z); const mt = new THREE.Matrix4().compose(p, q, s);
@@ -1046,18 +1046,35 @@ export class Trees {
       this.mats.push([mt, mc]);
       col.setHSL(0.2 + (((x * 3.1 + z) % 1) + 1) % 1 * 0.07, 0.22, 0.4 + (((x + z * 2.3) % 1) + 1) % 1 * 0.14);
       this.colors.push(col.clone());
-      this.lowTrunk.setMatrixAt(i, mt); this.lowCrown.setMatrixAt(i, mc); this.lowCrown.setColorAt(i, col);
+      const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let a = byCell.get(k); if (!a) byCell.set(k, a = []); a.push(i);
       const r = 0.3 * sc; colliders.addSegment(x - r, z, x + r, z, 'tree'); colliders.addSegment(x, z - r, x, z + r, 'tree');
     });
-    this.zero = new THREE.Matrix4().makeScale(0, 0, 0); this.near = []; this.last = null;
-    this.group = new THREE.Group(); this.group.add(this.lowTrunk, this.lowCrown, this.hiTrunk, this.hiCrown);
+    this.group = new THREE.Group(); this.cells = [];
+    for (const [k, ids] of byCell) {
+      const [ci, cj] = k.split(',').map(Number), crown = new THREE.InstancedMesh(this.crownGeo, leafMat, ids.length), trunk = new THREE.InstancedMesh(trunkGeo, barkMat, ids.length);
+      ids.forEach((i, n) => { trunk.setMatrixAt(n, this.mats[i][0]); crown.setMatrixAt(n, this.mats[i][1]); crown.setColorAt(n, this.colors[i]); this.slot[i] = [crown, trunk, n]; });
+      crown.computeBoundingSphere(); trunk.computeBoundingSphere(); crown.boundingSphere.radius += 8; trunk.boundingSphere.radius += 8;
+      this.group.add(crown, trunk); this.cells.push({ x: (ci + 0.5) * CELL, z: (cj + 0.5) * CELL, crown, trunk });
+    }
+    this.zero = new THREE.Matrix4().makeScale(0, 0, 0); this.near = []; this.last = null; this.lastVis = null;
+    this.group.add(this.hiTrunk, this.hiCrown);
     this.hiCrown.count = this.hiTrunk.count = 0;
   }
-  // Los árboles cercanos usan el modelo detallado y proyectan sombra
-  update(pos) {
+  // zonas visibles según la distancia (cada 15 m) y los cercanos con el modelo detallado y sombra
+  update(pos, far = 2800) {
+    if (!this.lastVis || Math.hypot(pos.x - this.lastVis.x, pos.z - this.lastVis.z) > 15 || Math.abs(far - this.lastVis.far) > 60) {
+      this.lastVis = { x: pos.x, z: pos.z, far };
+      const R = Math.max(500, far * 0.7) + 200, T = 450 + 200, F = 900 + 200; // +200: medio lado de la zona
+      for (const c of this.cells) {
+        const d = Math.hypot(c.x - pos.x, c.z - pos.z);
+        c.crown.visible = d < R; c.trunk.visible = d < T;
+        const g = d < F ? this.crownGeo : this.farGeo; if (c.crown.geometry !== g) c.crown.geometry = g;
+      }
+    }
     if (this.last && Math.hypot(pos.x - this.last.x, pos.z - this.last.z) < 15) return;
     this.last = { x: pos.x, z: pos.z };
-    for (const i of this.near) { this.lowTrunk.setMatrixAt(i, this.mats[i][0]); this.lowCrown.setMatrixAt(i, this.mats[i][1]); }
+    const touched = new Set();
+    for (const i of this.near) { const [cr, tr, n] = this.slot[i]; tr.setMatrixAt(n, this.mats[i][0]); cr.setMatrixAt(n, this.mats[i][1]); touched.add(cr); touched.add(tr); }
     this.near = [];
     const R2 = 140 * 140;
     for (let i = 0; i < this.list.length && this.near.length < 600; i++) {
@@ -1066,10 +1083,11 @@ export class Trees {
     }
     this.near.forEach((i, k) => {
       this.hiTrunk.setMatrixAt(k, this.mats[i][0]); this.hiCrown.setMatrixAt(k, this.mats[i][1]); this.hiCrown.setColorAt(k, this.colors[i]);
-      this.lowTrunk.setMatrixAt(i, this.zero); this.lowCrown.setMatrixAt(i, this.zero);
+      const [cr, tr, n] = this.slot[i]; tr.setMatrixAt(n, this.zero); cr.setMatrixAt(n, this.zero); touched.add(cr); touched.add(tr);
     });
     this.hiCrown.count = this.hiTrunk.count = this.near.length;
-    for (const im of [this.lowTrunk, this.lowCrown, this.hiTrunk, this.hiCrown]) im.instanceMatrix.needsUpdate = true;
+    for (const im of touched) im.instanceMatrix.needsUpdate = true;
+    for (const im of [this.hiTrunk, this.hiCrown]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); if (im.boundingSphere) im.boundingSphere.radius += 6; }
     if (this.hiCrown.instanceColor) this.hiCrown.instanceColor.needsUpdate = true;
   }
 }
@@ -1563,19 +1581,41 @@ export function buildRocks(plano, terrain, tex, colliders) {
     }
   }
   // un bolo: icosaedro deformado, aplastado y con caras planas, como el granito erosionado
-  const geo = new THREE.IcosahedronGeometry(1, 2), pa = geo.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const n = 0.82 + 0.18 * Math.sin(v.x * 3.1 + v.z * 2.3) * Math.cos(v.y * 2.7 - v.x); v.multiplyScalar(n); pa.setXYZ(i, v.x, v.y * 0.72, v.z); }
-  geo.computeVertexNormals();
+  // (1.91, rendimiento) por zonas de 200 m: de cerca el bolo detallado y con sombra, más lejos más sencillo, y a más
+  // de ~800 m (o más allá de la niebla) no se dibuja; antes iban los 3.400 bolos detallados y con sombra siempre
+  const rockGeo = (det) => {
+    const geo = new THREE.IcosahedronGeometry(1, det), pa = geo.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const n = 0.82 + 0.18 * Math.sin(v.x * 3.1 + v.z * 2.3) * Math.cos(v.y * 2.7 - v.x); v.multiplyScalar(n); pa.setXYZ(i, v.x, v.y * 0.72, v.z); }
+    geo.computeVertexNormals(); return geo;
+  };
+  const geos = [rockGeo(2), rockGeo(1), rockGeo(0)];
   const mat = new THREE.MeshStandardMaterial({ map: tex.granite || tex.stone, color: 0xffffff, roughness: 1, flatShading: true });
-  const im = new THREE.InstancedMesh(geo, mat, list.length); im.castShadow = im.receiveShadow = true;
+  const CELL = 200, byCell = new Map();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
-  list.forEach(([x, z, r], i) => {
+  list.forEach(([x, z, r]) => {
     e.set((rnd() - 0.5) * 0.5, rnd() * 6.28, (rnd() - 0.5) * 0.5); q.setFromEuler(e);
     sc.set(r * (0.9 + rnd() * 0.4), r * (0.7 + rnd() * 0.4), r * (0.9 + rnd() * 0.4));
-    p.set(x, terrain.height(x, z) - r * 0.25, z); m.compose(p, q, sc); im.setMatrixAt(i, m);
-    const k = 0.62 + rnd() * 0.22; col.setRGB(k, k, k * (0.97 + rnd() * 0.04)); im.setColorAt(i, col); // gris, cada bolo un poco distinto
+    p.set(x, terrain.height(x, z) - r * 0.25, z); m.compose(p, q, sc);
+    const k = 0.62 + rnd() * 0.22; col.setRGB(k, k, k * (0.97 + rnd() * 0.04)); // gris, cada bolo un poco distinto
+    const key = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let a = byCell.get(key); if (!a) byCell.set(key, a = []); a.push([m.clone(), col.clone()]);
     const cr = r * 0.85, top = r * 0.85 < 1.6 ? terrain.height(x, z) + r * 0.85 : undefined; // las rocas bajas se saltan
     colliders.addSegment(x - cr, z, x + cr, z, 'wall', undefined, top); colliders.addSegment(x, z - cr, x, z + cr, 'wall', undefined, top);
   });
-  group.add(im); return group;
+  const cells = [];
+  for (const [key, a] of byCell) {
+    const [ci, cj] = key.split(',').map(Number), im = new THREE.InstancedMesh(geos[0], mat, a.length); im.receiveShadow = true;
+    a.forEach(([mm, cc], i) => { im.setMatrixAt(i, mm); im.setColorAt(i, cc); });
+    im.computeBoundingSphere(); im.boundingSphere.radius += 4; group.add(im); cells.push({ x: (ci + 0.5) * CELL, z: (cj + 0.5) * CELL, im });
+  }
+  let last = null;
+  group.userData.update = (pos, far = 2800) => {
+    if (last && Math.hypot(pos.x - last.x, pos.z - last.z) < 10 && Math.abs(far - last.far) < 60) return;
+    last = { x: pos.x, z: pos.z, far }; const R = Math.min(800, far * 0.45) + 140;
+    for (const c of cells) {
+      const d = Math.hypot(c.x - pos.x, c.z - pos.z); c.im.visible = d < R;
+      const g = geos[d < 260 ? 0 : d < 520 ? 1 : 2]; if (c.im.geometry !== g) c.im.geometry = g;
+      c.im.castShadow = d < 240;
+    }
+  };
+  return group;
 }

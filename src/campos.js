@@ -137,12 +137,13 @@ export class Campos {
     const g = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     for (const kind in byKind) {
       const a = byKind[kind], n = a.length / 8; if (!n) continue;
-      const im = new THREE.InstancedMesh(this.geo, this.mats[kind], n); im.frustumCulled = false; im.receiveShadow = true;
+      const im = new THREE.InstancedMesh(this.geo, this.mats[kind], n); im.receiveShadow = true;
       for (let k = 0; k < n; k++) {
         const o = k * 8, x = a[o], z = a[o + 1], w = a[o + 7];
         q.setFromAxisAngle(up, a[o + 3]); s.set(w * (kind === 'mata' ? 1.1 : 1), a[o + 2], w * (kind === 'mata' ? 1.1 : 1)); p.set(x, this.terrain.height(x, z) - 0.03, z);
         im.setMatrixAt(k, m4.compose(p, q, s)); im.setColorAt(k, col.setRGB(a[o + 4], a[o + 5], a[o + 6]));
       }
+      im.computeBoundingSphere(); im.boundingSphere.radius += 1.5; // (1.91) con su esfera: los trozos que no se ven no se dibujan
       g.add(im);
     }
     return { g, fields, lod };

@@ -228,16 +228,36 @@ export class Outer {
       if (surf) { this.surfaces.push(m); if (this.U) weatherize(m, this.U); }
     });
   }
-  build(T) {
+  // (1.91, rendimiento) una tesela se construye por partes, una en cada fotograma (calles; casas; ríos y encinas), en vez
+  // de todo de golpe (0,2-0,3 s de tirón en cada tesela nueva); build(T) la hace entera de una vez (al cargar partida)
+  build(T) { while (!this.buildStep(T)); }
+  buildStep(T) {
+    if (!T.obj) {
+      T.obj = new THREE.Group(); T.cols = []; T.treeCells = []; T.steps = [];
+      const g = T.obj;
+      for (let i = 0; i < T.roads.length; i += 25) { const part = T.roads.slice(i, i + 25); T.steps.push(() => g.add(buildRoads({ roads: part, style: 'rural', step: 6, lift: 0.14, groundMat: this.terrainMat }, this.terrain, this.tex, null))); }
+      for (let i = 0; i < T.b.length; i += 250) { const part = T.b.slice(i, i + 250); T.steps.push(() => g.add(buildBuildings({ buildings: part, style: 'rural' }, this.terrain, this.tex, this.colliders))); }
+      if (T.rivers) T.steps.push(() => g.add(this.riverMesh(T.rivers)));
+      if (T.trees.length) T.steps.push(() => this.buildTrees(T));
+      if (!T.steps.length) T.steps.push(() => {});
+    }
+    const g = T.obj;
     this.colliders.record(true);
-    const g = new THREE.Group();
-    if (T.roads.length) g.add(buildRoads({ roads: T.roads, style: 'rural', step: 6, lift: 0.14, groundMat: this.terrainMat }, this.terrain, this.tex, null));
-    if (T.rivers) g.add(this.riverMesh(T.rivers));
-    if (T.b.length) g.add(buildBuildings({ buildings: T.b, style: 'rural' }, this.terrain, this.tex, this.colliders));
-    if (T.trees.length) {
-      const N = T.trees.length, crowns = new THREE.InstancedMesh(this.crown, this.leafMat, N), trunks = new THREE.InstancedMesh(this.trunk, this.barkMat, N);
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-      T.trees.forEach(([x, z, sc], i) => {
+    T.steps.shift()();
+    T.cols.push(...this.colliders.record(false));
+    if (T.steps.length) return false;
+    this.share(g);
+    T.built = true; this.group.add(g); this.treeVis(T, this.lastPos || { x: T.cx, z: T.cz }, this.lastFar || 2800);
+    return true;
+  }
+  // encinas por zonas de 500 m, cada una con su esfera: las que no se ven, o quedan lejos, no se dibujan
+  buildTrees(T) {
+    const g = T.obj, SUB = 500, by = new Map();
+    for (const tr of T.trees) { const k = Math.floor(tr[0] / SUB) + ',' + Math.floor(tr[1] / SUB); let a = by.get(k); if (!a) by.set(k, a = []); a.push(tr); }
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    for (const [k, list] of by) {
+      const N = list.length, crowns = new THREE.InstancedMesh(this.crown, this.leafMat, N), trunks = new THREE.InstancedMesh(this.trunk, this.barkMat, N);
+      list.forEach(([x, z, sc], i) => {
         const y = this.terrain.height(x, z); q.setFromAxisAngle(up, (x * 13.37 + z * 7.1) % 6.28);
         s.set(sc * 1.2, sc, sc * 1.2); p.set(x, y - 0.1, z); m.compose(p, q, s); trunks.setMatrixAt(i, m);
         s.set(sc * 2.9, sc * 1.7, sc * 2.9); p.set(x, y + sc * 2.3, z); m.compose(p, q, s); crowns.setMatrixAt(i, m);
@@ -245,42 +265,54 @@ export class Outer {
         const r = 0.35 * sc; this.colliders.addSegment(x - r, z, x + r, z, 'tree'); this.colliders.addSegment(x, z - r, x, z + r, 'tree');
       });
       crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
-      crowns.castShadow = true; g.add(trunks, crowns);
+      g.add(trunks, crowns); const [ci, cj] = k.split(',').map(Number);
+      T.treeCells.push({ x: (ci + 0.5) * SUB, z: (cj + 0.5) * SUB, crowns, trunks });
     }
-    this.share(g);
-    T.cols = this.colliders.record(false);
-    T.obj = g; T.built = true; this.group.add(g);
+  }
+  treeVis(T, pos, far) {
+    const R = Math.max(500, far * 0.7) + 250;
+    for (const c of T.treeCells || []) {
+      const d = Math.hypot(c.x - pos.x, c.z - pos.z);
+      c.crowns.visible = d < R; c.trunks.visible = d < 650; c.crowns.castShadow = d < 450;
+    }
   }
   // tesela que ha quedado muy atrás: se libera su memoria (geometrías en la GPU y colisiones); se reconstruye si vuelves
   free(T) {
     this.group.remove(T.obj);
-    T.obj.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    T.obj.traverse(o => { if (o.geometry && o.geometry !== this.crown && o.geometry !== this.trunk) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     this.colliders.removeRecorded(T.cols);
-    T.obj = null; T.built = false; T.cols = null;
+    T.obj = null; T.built = false; T.cols = null; T.treeCells = null; T.steps = null;
   }
   // visibilidad por distancia (la niebla tapa lo de más allá) y construcción progresiva
   update(pos, far) {
     this.waterU.uT.value = performance.now() / 1000 % 3600; this.waterU.uSky.value.copy(this.scene.fog.color);
-    const R = far + 150;
+    const R = far + 150; this.lastPos = { x: pos.x, z: pos.z }; this.lastFar = far;
     for (const c of this.chunks) {
       const b = c.box, dx = Math.max(b.min.x - pos.x, 0, pos.x - b.max.x), dz = Math.max(b.min.z - pos.z, 0, pos.z - b.max.z);
       c.obj.visible = dx * dx + dz * dz < R * R;
     }
-    if ((this._t = (this._t || 0) + 1) % 10) { if (this.queue.length) this.build(this.queue.shift()); return; }
-    this.scan(pos, R); this.detail(pos); this.midUpdate(pos);
-    if (this.queue.length) this.build(this.queue.shift());
+    const q = this.queue;
+    if ((this._t = (this._t || 0) + 1) % 10) { if (q.length && (this._t & 1) === 0 && this.buildStep(q[0])) q.shift(); return; }
+    this.scan(pos, Math.min(R, far * 0.6 + 150)); this.detail(pos); this.midUpdate(pos); // (1.91) calles, casas y encinas: hasta ~60 % de la niebla (el relieve con la foto, hasta el final)
   }
   scan(pos, R) {
     const want = [];
     for (const T of this.tiles.values()) {
       const dx = Math.max(Math.abs(pos.x - T.cx) - TILE / 2, 0), dz = Math.max(Math.abs(pos.z - T.cz) - TILE / 2, 0), d = Math.hypot(dx, dz);
-      if (T.built) { T.obj.visible = d < R; if (d > R + 1500) this.free(T); }
-      else if (d < R + 300 && !this.queue.includes(T)) want.push([d, T]);
+      // (1.91) se construye a menos de 100 m del límite de la vista (antes 300) y se libera a 700 m (antes 1,5 km):
+      // menos teselas cargadas a la vez, y lo que queda atrás deja sitio a lo que viene
+      if (T.built) { T.obj.visible = d < R; if (d > R + 700) this.free(T); else if (T.obj.visible) this.treeVis(T, pos, this.lastFar); }
+      else if (d < R + 100 && !this.queue.includes(T)) want.push([d, T]);
     }
+    // lo que ya no hace falta sale de la cola (una tesela a medias se termina para no dejar trozos sueltos)
+    this.queue = this.queue.filter(T => T.obj || this.#near(T, pos, R + 100));
     want.sort((a, b) => a[0] - b[0]); for (const [, T] of want) this.queue.push(T);
+    this.queue.sort((a, b) => (b.obj ? 1 : 0) - (a.obj ? 1 : 0) || this.#dist(a, pos) - this.#dist(b, pos));
   }
+  #dist(T, pos) { return Math.hypot(Math.max(Math.abs(pos.x - T.cx) - TILE / 2, 0), Math.max(Math.abs(pos.z - T.cz) - TILE / 2, 0)); }
+  #near(T, pos, R) { return this.#dist(T, pos) < R; }
   // construir ya lo que rodea al jugador (al cargar una partida lejos del pueblo)
-  prime(pos, far) { this.update(pos, far); this.scan(pos, far + 150); while (this.queue.length) this.build(this.queue.shift()); }
+  prime(pos, far) { this.update(pos, far); this.scan(pos, Math.min(far + 150, far * 0.6 + 150)); while (this.queue.length) this.build(this.queue.shift()); }
   placeName(x, z) {
     let best = null, bd = 1400;
     for (const p of this.places) { const d = Math.hypot(p.c[0] - x, p.c[1] - z); if (d < bd && p.kind !== 'locality' && p.kind !== 'isolated_dwelling') { bd = d; best = p; } }

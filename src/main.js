@@ -133,7 +133,7 @@ async function load(map) {
   if (data.style !== 'urban') levelRoads(terrain, [data.roads, odata?.roads || []]); // calzadas sin peralte
   const ground = buildTerrain(meta, terrain, oFull, oCenter, tex, data.style === 'urban' ? null : villageMask(data, center), data.style === 'urban' ? null : groundPaint(plano?.suelo), lc); scene.add(ground);
   const colliders = new Colliders();
-  for (const f of airfields) { scene.add(buildAirfield(f, terrain, colliders)); scene.add(buildHelipad(f, terrain)); } // (1.62) con la H del helicóptero
+  for (const f of airfields) { const a = buildAirfield(f, terrain, colliders), h = buildHelipad(f, terrain); scene.add(a); scene.add(h); f.objs = [a, h]; } // (1.62) con la H del helicóptero
   scene.add(buildBridges(data.roads, terrain, tex, colliders)); // antes que las calles: su altura pasa por el tablero
   const buildings = buildBuildings(data, terrain, tex, colliders); scene.add(buildings);
   scene.add(buildPlaza(data, terrain, colliders));
@@ -145,11 +145,11 @@ async function load(map) {
   if (plano) data.walls = planoWalls(plano); // las tapias y ruinas reales sustituyen a las automáticas
   else if (data.style !== 'urban' && !data.walls.length) data.walls = yardWalls(data, colliders, [sites.gas, sites.shop, sites.taller?.b].filter(Boolean));
   scene.add(buildWalls(data, terrain, tex, colliders));
-  if (plano) scene.add(buildRocks(plano, terrain, tex, colliders)); // berrocales dibujados en el plano
+  const rocks = plano ? buildRocks(plano, terrain, tex, colliders) : null; if (rocks) scene.add(rocks); // berrocales dibujados en el plano
   const molinos = new Molinos(plano?.molinos, terrain, colliders); scene.add(molinos.group); // molinos eólicos del plano
   const clearR = [[sites.gas, 13], [sites.shop, 15]].filter(([s]) => s);
   data.trees = data.trees.filter(([x, z]) => !clearR.some(([s, r]) => Math.hypot(x - s.x, z - s.z) < r) && !(airfield && onAirfield(airfield, x, z, 14)));
-  const trees = new Trees(data, terrain, tex, colliders); scene.add(trees.group);
+  const trees = new Trees(data, terrain, tex, colliders); scene.add(trees.group); trees.rocks = rocks;
   // casas de los otros pueblos quitadas o retocadas en el plano (van con id 'o' y su centro)
   if (odata && plano) {
     const cen = (p) => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]), near = (c, q) => Math.hypot(c[0] - q.c[0], c[1] - q.c[1]) < 1.5;
@@ -658,7 +658,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   document.getElementById('help').classList.add('show');
   setTimeout(() => document.getElementById('help').classList.remove('show'), 9000);
 
-  const clock = new THREE.Clock();
+  const clock = new THREE.Clock(); const farHidden = [];
+  const farStatic = airfields.flatMap(f => (f.objs || []).map(m => ({ mesh: m, c: new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()), D: isMobile ? 1400 : 2000 })));
   const tmp = new THREE.Vector3(); let frameNo = 0;
   function step() {
     const rawDt = rafDt, dt = Math.min(0.05, rawDt); // tiempo entre fotogramas según la pantalla (más regular que el reloj)
@@ -891,7 +892,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     const fc = window.__game?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.look); }
     sky.position.copy(camera.position); // el cielo va con la cámara (el mapa mide 20 km)
 
-    trees.update(target);
+    trees.update(target, dayNight.far); trees.rocks?.userData.update?.(target, dayNight.far); // (1.91) solo las zonas cercanas
     if (outer) {
       outer.update(target, dayNight.far);
       // borde del mundo: 10 km desde el pueblo
@@ -1066,7 +1067,17 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     input.driving = !!driving;
     input.endFrame();
     if (photo.view) renderer.toneMappingExposure *= photo.expMul;
+    // (1.91, rendimiento) los vehículos lejanos (cada uno son decenas de piezas) no se dibujan en este fotograma;
+    // solo se ocultan mientras se pinta, así no cambia nada de lo que el juego mira con mesh.visible
+    const zk = photo.active ? Math.max(1, photo.zoom || 1) : 1, cp = camera.position, hid = farHidden; hid.length = 0;
+    const cull = (o, D) => { const m = o.mesh; if (m && m.visible && o !== driving && o !== flying && m.position.distanceToSquared(cp) > D * D * zk * zk) { m.visible = false; hid.push(m); } };
+    for (const c of cars) cull(c, isMobile ? 320 : 480);
+    for (const b of boats) cull(b, isMobile ? 450 : 650);
+    for (const pl of planes) cull(pl, isMobile ? 700 : 1000);
+    for (const h of helis) cull(h, isMobile ? 700 : 1000);
+    for (const o of farStatic) { const m = o.mesh; if (m.visible && o.c.distanceToSquared(cp) > o.D * o.D * zk * zk) { m.visible = false; hid.push(m); } } // pistas, mangas y helipuertos lejanos
     renderer.render(scene, camera);
+    for (const m of hid) m.visible = true;
     if (photo.pending) photo.capture();
   }
   // un fallo en un fotograma no puede parar el juego: se apunta y se sigue con el siguiente
@@ -1355,7 +1366,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input };
+  window.__game = { trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 
