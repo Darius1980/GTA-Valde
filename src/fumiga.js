@@ -1,11 +1,11 @@
 // Fumigación con la avioneta (pedido de Darío, 1.47): con la avioneta parada en una pista, un agricultor te encarga
-// fumigar su campo. Vuelas hasta él y lo sobrevuelas bajo (menos de 30 m): la avioneta suelta el producto sola y el
+// fumigar su campo. Vuelas hasta él y lo sobrevuelas bajo (menos de 45 m): la avioneta suelta el producto sola y el
 // campo se va marcando por donde pasas. Cobras cuando lo tienes cubierto casi entero, más si es rápido.
 import * as THREE from 'three';
 import { MARK_LAYER, beam } from './missions.js';
 import { CULTIVOS } from './campos.js';
 
-const CELL = 6, SWATH = 13, LOW = 30, DONE = 0.85;
+const CELL = 6, SWATH = 18, LOW = 45, DONE = 0.7; // (1.88) más ancho, más alto y basta con el 70 %: antes costaba demasiado
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -49,7 +49,7 @@ export class Fumiga {
     for (let x = f.x0 + CELL / 2; x < f.x1; x += CELL) for (let z = f.z0 + CELL / 2; z < f.z1; z += CELL) if (inPoly(x, z, f.p)) cells.push([x, z, 0]);
     if (cells.length < 8) return;
     const d = Math.hypot(f.c[0] - plane.pos.x, f.c[1] - plane.pos.z);
-    this.f = f; f.name = f.name || this.villageName(f.c[0], f.c[1]); this.cells = cells; this.done = 0; this.prize = this.#prize(f, d);
+    this.f = f; f.name = f.name || this.villageName(f.c[0], f.c[1]); this.cells = cells; this.done = 0; this.last = null; this.prize = this.#prize(f, d);
     this.dron = dron; if (dron) this.prize = Math.round((f.a / 10000 * 90 + 40) / 5) * 5;
     this.limit = this.time = dron ? Math.round(600 + d / 8 + f.a / 10000 * 120) : Math.round(150 + d / 30 + cells.length * CELL * CELL / 10000 * 40); this.state = 'go';
     // marcas: una pared amarilla por la linde y una baliza alta en medio
@@ -65,7 +65,7 @@ export class Fumiga {
     this.wet = new THREE.InstancedMesh(new THREE.PlaneGeometry(CELL * 1.05, CELL * 1.05).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xd9f2c8, transparent: true, opacity: 0.32, depthWrite: false, fog: false }), cells.length);
     this.wet.count = 0; this.wet.frustumCulled = false; this.wet.layers.set(MARK_LAYER); g.add(this.wet);
     this.marks = g; this.scene.add(g);
-    this.toast('🌾 Fumigación', dron ? `${f.name}: ${CULTIVOS[f.crop].name.toLowerCase()}, ${(f.a / 10000).toFixed(1)} ha. Ve hasta la baliza amarilla, saca el dron (B o 🛸) y pásalo sobre el campo a menos de 12 m: fumiga solo. Pagan ${this.prize} €`
+    this.toast('🌾 Fumigación', dron ? `${f.name}: ${CULTIVOS[f.crop].name.toLowerCase()}, ${(f.a / 10000).toFixed(1)} ha. Ve hasta la baliza amarilla, saca el dron (B o 🛸) y pásalo sobre el campo a menos de 18 m: fumiga solo. Pagan ${this.prize} €`
       : `${f.name}: ${CULTIVOS[f.crop].name.toLowerCase()}, ${(f.a / 10000).toFixed(1)} ha. Vuela hasta la baliza amarilla y pasa por encima del campo a menos de ${LOW} m: la avioneta fumiga sola. Pagan ${this.prize} €`);
   }
   #end() { if (this.marks) { this.scene.remove(this.marks); this.marks.traverse(o => o.geometry?.dispose?.()); } this.marks = null; this.state = 'idle'; this.cool = 6; this.next = null; }
@@ -105,18 +105,21 @@ export class Fumiga {
     if (this.dron) flying = drone?.active ? drone : null;
     if (this.done / this.cells.length >= DONE) return this.#finish();
     if (!flying) return;
-    const p = flying.pos, f = this.f, agl = p.y - this.ground(p.x, p.z), LO = this.dron ? 12 : LOW, SW = this.dron ? 6 : SWATH;
+    const p = flying.pos, f = this.f, agl = p.y - this.ground(p.x, p.z), LO = this.dron ? 18 : LOW, SW = this.dron ? 9 : SWATH;
     const near = p.x > f.x0 - 30 && p.x < f.x1 + 30 && p.z > f.z0 - 30 && p.z < f.z1 + 30;
     this.hintT -= dt;
     if (near && !flying.onGround) {
       if (agl < LO && agl > (this.dron ? 0.8 : 1.2)) {
         this.#spray(flying, dt);
-        const R2 = SW * SW; let got = 0;
-        for (const c of this.cells) if (!c[2]) { const dx = c[0] - p.x, dz = c[1] - p.z; if (dx * dx + dz * dz < R2) { c[2] = 1; got++;
+        // (1.88) se marca toda la franja entre la posición anterior y la actual, para que con pocos fotogramas por segundo no queden huecos
+        const R2 = SW * SW; let got = 0; const q = this.last && Math.hypot(this.last[0] - p.x, this.last[1] - p.z) < 120 ? this.last : [p.x, p.z];
+        const sx = p.x - q[0], sz = p.z - q[1], L2 = sx * sx + sz * sz || 1e-9;
+        for (const c of this.cells) if (!c[2]) { const t = Math.max(0, Math.min(1, ((c[0] - q[0]) * sx + (c[1] - q[1]) * sz) / L2)), dx = c[0] - q[0] - sx * t, dz = c[1] - q[1] - sz * t; if (dx * dx + dz * dz < R2) { c[2] = 1; got++;
           const m = new THREE.Matrix4().makeTranslation(c[0], this.ground(c[0], c[1]) + 0.5 + Math.random() * 0.1, c[1]); this.wet.setMatrixAt(this.wet.count++, m); } }
         if (got) { this.done += got; this.wet.instanceMatrix.needsUpdate = true; }
-      } else if (agl >= LO && this.hintT <= 0) { this.hintT = 6; this.toast('🌾 Muy alto', `Baja a menos de ${LO} m sobre el campo para fumigar (vas a ${Math.round(agl)} m)`); }
-    }
+        this.last = [p.x, p.z];
+      } else { this.last = null; if (agl >= LO && this.hintT <= 0) { this.hintT = 6; this.toast('🌾 Muy alto', `Baja a menos de ${LO} m sobre el campo para fumigar (vas a ${Math.round(agl)} m)`); } }
+    } else this.last = null;
     if (this.done / this.cells.length >= DONE) this.#finish();
   }
   #finish() {

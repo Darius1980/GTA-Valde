@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.88', fecha: '28/11/2026', cambios: [
+    '✈️ Fumigar es más fácil: ahora cuenta todo el trozo por el que pasas aunque el juego vaya a tirones (antes quedaban huecos sin fumigar), la avioneta fumiga una franja más ancha y hasta 45 m de altura, y basta con cubrir el 70 % del campo',
+    '🛸 Con el dron agrícola también: franja más ancha y hasta 18 m de altura',
+  ] },
   { v: '1.87', fecha: '28/11/2026', cambios: [
     '🚒 Avioneta de bomberos: el agua ya no se suelta sola (se abría demasiado pronto y casi no llegaba al fuego). Ahora la sueltas tú con E, el botón 💧 o A del mando, y si vuelves a pulsar cierras la compuerta',
     '🎯 Con agua en el depósito, cerca del fuego verás un aro en el suelo donde caería el agua: cuando se pone verde sobre las llamas, ¡suelta! El agua apaga justo donde se ve caer',
