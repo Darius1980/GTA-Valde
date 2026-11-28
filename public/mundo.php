@@ -94,7 +94,8 @@ function clean_car($c, $num) {
   if (is_array($c['d'] ?? null)) $d = ['t' => mb_substr(preg_replace('/[^a-z]/', '', (string)($c['d']['t'] ?? '')), 0, 12), 'c' => max(0, min(0xffffff, (int)($c['d']['c'] ?? 0))), 'n' => mb_substr(preg_replace('/[^0-9A-Za-z]/', '', (string)($c['d']['n'] ?? '')), 0, 3)];
   return ['k' => $k, 'x' => $num($c['x'] ?? 0, 20000), 'y' => $num($c['y'] ?? 0, 5000), 'z' => $num($c['z'] ?? 0, 20000), 'h' => $num($c['h'] ?? 0, 10),
     'c' => max(0, min(0xffffff, (int)($c['c'] ?? 0))), 'f' => round(max(0, min(1, (float)($c['f'] ?? 1))), 3), 'hp' => (int)max(0, min(100, (float)($c['hp'] ?? 100))),
-    'tu' => (int)max(0, min(3, (int)($c['tu'] ?? 0))), 'pp' => empty($c['pp']) ? 0 : 1, 'd' => $d];
+    'tu' => (int)max(0, min(3, (int)($c['tu'] ?? 0))), 'pp' => empty($c['pp']) ? 0 : 1, 'd' => $d,
+    'r' => isset($c['r']) ? mb_substr(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$c['r']), 0, 60) : null]; // (1.92) la emisora que lleva puesta ('' = apagada)
 }
 $vidOk = fn($v) => preg_match('/^[a-z0-9]{3,24}$/', (string)$v) === 1;
 

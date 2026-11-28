@@ -47,7 +47,7 @@ body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-heig
   close() { this.el.classList.remove('on'); }
   async play(i) {
     await this.load(); const s = this.list[i]; if (!s) return;
-    this.cur = i; this.on = true; this.tries = 0; this.url = 0;
+    this.cur = i; this.on = true; this.tries = 0; this.url = 0; this.wantN = null;
     try { localStorage.setItem('valde.radio', i); } catch (_) {}
     this.tune(); this.toast('📻 ' + s.n, 'Sintonizando…'); this.mark();
   }
@@ -67,7 +67,7 @@ body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-heig
   }
   // emisora siguiente o anterior (cruceta del mando)
   async step(d) { await this.load(); const n = this.list.length; if (!n) return; this.play(((this.on ? this.cur : d > 0 ? -1 : 0) + d + n) % n); }
-  stop() { this.on = false; this.audio.pause(); this.audio.removeAttribute('src'); this.audio.load(); this.mark(); try { localStorage.setItem('valde.radio', -1); } catch (_) {} }
+  stop() { this.wantN = null; this.on = false; this.audio.pause(); this.audio.removeAttribute('src'); this.audio.load(); this.mark(); try { localStorage.setItem('valde.radio', -1); } catch (_) {} }
   // suena dentro del coche; al bajarse se sigue oyendo flojito desde fuera (como con la puerta cerrada) hasta
   // alejarse unos 30 m. Al volver a subir sigue la misma emisora (en directo, no donde se quedó)
   setDriving(on) {
@@ -77,7 +77,18 @@ body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-heig
       if (this.on && this.audio.src && !this.paused && this.#canVol()) { this.outCar = true; this.audio.volume = 0.2; return; }
       this.#mute();
     } else if (this.outCar && this.audio.src) { this.outCar = false; this.audio.volume = 0.7; this.mark(); }
-    else if (this.cur >= 0) { this.outCar = false; this.audio.volume = 0.7; this.load().then(() => { if (this.driving && this.list[this.cur]) { this.on = true; this.tries = 0; this.url = 0; this.tune(); this.mark(); } }); }
+    else if (this.cur >= 0 || this.wantN) { this.outCar = false; this.audio.volume = 0.7; this.load().then(() => {
+      if (this.wantN) { const i = this.list.findIndex(s => s.n === this.wantN); this.wantN = null; if (i >= 0) { this.cur = i; this.toast('📻 ' + this.list[i].n, 'La emisora que tenía puesta este vehículo'); } }
+      if (this.driving && this.list[this.cur]) { this.on = true; this.tries = 0; this.url = 0; this.tune(); this.mark(); } }); }
+  }
+  // (1.92, Darío) cada vehículo se queda con su emisora: lo que suena ahora ('' = apagada) y, al subirse a uno que ya
+  // tenía una puesta (aunque la dejara otro jugador), se sintoniza esa. undefined = vehículo sin tocar: sigue la tuya
+  get current() { return this.wantN ?? (this.on && this.list?.[this.cur] ? this.list[this.cur].n : ''); }
+  useCar(r) {
+    if (r == null || r === this.current) return;
+    if (this.outCar) this.#mute();
+    if (r === '') { this.wantN = null; this.on = false; this.cur = -1; this.audio.pause(); this.audio.removeAttribute('src'); this.mark(); return; }
+    this.wantN = r;
   }
   // a pie: distancia hasta el coche donde se quedó puesta la radio
   outside(dist) {
