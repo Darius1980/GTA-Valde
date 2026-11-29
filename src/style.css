@@ -377,14 +377,22 @@ body.touch #chatfeed div { font-size: 13px; }
 #chatbox .cl b { color: #7ee08a; } #chatbox .cl .me b { color: #f5c542; }
 #chatbox .cl small { opacity: .6; font-size: 11px; }
 #chatbox .c0 { opacity: .7; margin: 6px 0; }
-#chatbox .ch, #chatbox .cq, #chatbox .cf, #chatbox .ce, #chatbox .ck { flex: 0 0 auto; }
+#chatbox .ch, #chatbox .cf, #chatbox .ce, #chatbox .ck { flex: 0 0 auto; }
 body.chatopen #online { display: none; }
-#chatbox .cq { display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; scrollbar-width: thin; }
-#chatbox .cq button { flex: 0 0 auto; padding: 5px 9px; font-size: 13px; border-radius: 14px; }
-#chatbox .cq button.on { background: #f5c542; color: #1a1306; }
 #chatbox .cf { display: flex; gap: 6px; }
-#chatbox .cf input { flex: 1; min-width: 0; font: 600 16px system-ui; padding: 9px 11px; border-radius: 10px; border: 2px solid #f5c542aa; background: #ffffff14; color: #fff; outline: none; user-select: text; -webkit-user-select: text; }
-#chatbox .cf button { background: #47d16c; color: #08220f; }
+#chatbox .cf textarea { flex: 1; resize: none; height: 42px; line-height: 20px; overflow: hidden; min-width: 0; font: 600 16px system-ui; padding: 9px 11px; border-radius: 10px; border: 2px solid #f5c542aa; background: #ffffff14; color: #fff; outline: none; user-select: text; -webkit-user-select: text; }
+#chatbox .cf .go { background: #47d16c; color: #08220f; }
+#chatbox .cf .cqb { font-size: 18px; padding: 6px 10px; background: #f5c54233; }
 #chatbox .ce { margin: 0; color: #ff9b8b; font-size: 13px; } #chatbox .ce:empty { display: none; }
 #chatbox .ck { margin: 0; font-size: 11px; opacity: .6; }
 #chatbox .padhint { display: none; } body.pad #chatbox .padhint { display: inline; }
+#chatquick { position: fixed; inset: 0; z-index: 21; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); padding: 16px; }
+#chatquick .qk { width: min(360px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; background: #0a0e14f2; color: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 6px 24px #0008; }
+#chatquick .ch { display: flex; align-items: center; justify-content: space-between; }
+#chatquick .ch b { font: 900 22px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: 1px; }
+#chatquick button { border: 0; border-radius: 10px; padding: 10px 12px; font: 700 15px system-ui; background: #ffffff1a; color: #fff; cursor: pointer; text-align: left; }
+#chatquick button:hover, #chatquick button.on { background: #f5c542; color: #1a1306; }
+#chatquick .ch button { padding: 6px 10px; }
+#chatquick .ql { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overscroll-behavior: contain; }
+#chatquick .ck { margin: 0; font-size: 11px; opacity: .6; }
+#chatquick .padhint { display: none; } body.pad #chatquick .padhint { display: inline; }

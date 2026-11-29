@@ -2,7 +2,7 @@
 // Los mensajes van a chat.php (junto a presencia.php, en el servidor propio): solo escribe quien está conectado y
 // con su nombre de jugador. Abajo a la izquierda se ven los últimos mensajes (se borran solos a los pocos segundos)
 // y encima del jugador que lo escribe sale un bocadillo. Se abre con Y, con el botón 💬 o desde la pausa (con el mando
-// se abre manteniendo Select, se eligen frases rápidas con ◀ ▶ y se mandan con A; B cierra). En claude.ai no hay servidor y no aparece.
+// se abre manteniendo Select; A abre los mensajes rápidos, ▲ ▼ eligen, A manda y B cierra). En claude.ai no hay servidor y no aparece.
 const LEN = 140;
 const FRASES = ['👋 ¡Hola!', '🏁 ¿Echamos una carrera?', '📍 ¿Dónde estás?', '🚗 Voy para allá', '⏳ Espérame', '🙌 ¡Buena!', '😂 Jajaja', '👍 Vale', '🙏 Gracias', '👋 Me voy, ¡hasta luego!'];
 const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -32,16 +32,21 @@ export class Chat {
     if (now - (this.ft || 0) > 0.5) { this.ft = now; this.#drawFeed(); }
     if (this.isOpen) this.#pad();
   }
-  // mando con la ventana abierta: ◀ ▶ eligen frase, A la manda, B cierra (y no llegan al juego)
+  // mando con la ventana abierta: se abre la lista de mensajes rápidos; ▲ ▼ eligen, A manda, B cierra (y no llegan al juego)
   #pad() {
     const P = this.input.pressed; if (!P) return;
-    if (P.has('Escape')) { P.delete('Escape'); this.close(); return; } // Esc sin estar escribiendo en la casilla
-    const n = FRASES.length;
-    if (P.has('pad:right') || P.has('pad:down')) { this.pick = (this.pick + 1) % n; this.#drawPick(); }
-    if (P.has('pad:left') || P.has('pad:up')) { this.pick = (this.pick - 1 + n) % n; this.#drawPick(); }
-    if (P.has('btn:action') && this.pick >= 0) this.send(FRASES[this.pick]);
-    if (P.has('btn:jump')) this.close();
-    for (const c of ['pad:right', 'pad:left', 'pad:up', 'pad:down', 'btn:action', 'btn:jump', 'KeyN']) P.delete(c);
+    if (P.has('Escape')) { P.delete('Escape'); if (this.quick) this.#closeQuick(); else this.close(); return; } // Esc sin estar escribiendo
+    const n = FRASES.length, used = ['pad:right', 'pad:left', 'pad:up', 'pad:down', 'btn:action', 'btn:jump', 'KeyN'];
+    if (!this.quick) {
+      if (P.has('btn:action') || P.has('pad:down') || P.has('pad:up')) this.#openQuick();
+      else if (P.has('btn:jump')) this.close();
+    } else {
+      if (P.has('pad:down') || P.has('pad:right')) { this.pick = (this.pick + 1) % n; this.#drawPick(); }
+      if (P.has('pad:up') || P.has('pad:left')) { this.pick = (this.pick - 1 + n) % n; this.#drawPick(); }
+      if (P.has('btn:action') && this.pick >= 0) { this.send(FRASES[this.pick]); this.#closeQuick(); }
+      if (P.has('btn:jump')) this.#closeQuick();
+    }
+    for (const c of used) P.delete(c);
   }
 
   send(text) {
@@ -102,30 +107,49 @@ export class Chat {
     const box = this.box = document.createElement('div'); box.id = 'chatbox'; if (touch) box.className = 'touch';
     box.innerHTML = `<div class="ch"><b>💬 Chat</b><span class="cn"></span><button type="button" data-c="x" title="Cerrar">✕</button></div>
       <div class="cl"></div>
-      <div class="cq">${FRASES.map((f, i) => `<button type="button" data-q="${i}">${esc(f)}</button>`).join('')}</div>
-      <form class="cf"><input maxlength="${LEN}" placeholder="Escribe un mensaje…" enterkeyhint="send" autocomplete="off"><button type="submit">Enviar</button></form>
-      <p class="ce"></p><p class="ck">${touch ? 'Toca una frase o escribe' : 'Intro: enviar · Esc: cerrar'}<span class="padhint"> · 🎮 ◀ ▶ elegir frase · A enviar · B cerrar</span></p>`;
+      <div class="cf"><button type="button" class="cqb" data-c="q" title="Mensajes rápidos">⚡</button><textarea rows="1" maxlength="${LEN}" placeholder="Escribe un mensaje…" enterkeyhint="send" autocomplete="off" autocorrect="on" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" aria-label="Mensaje"></textarea><button type="button" class="go" data-c="s">Enviar</button></div>
+      <p class="ce"></p><p class="ck">${touch ? '⚡ mensajes rápidos' : 'Intro: enviar · Esc: cerrar · ⚡ mensajes rápidos'}<span class="padhint"> · 🎮 A: mensajes rápidos · B: cerrar</span></p>`;
     document.body.appendChild(box);
     for (const ev of ['keydown', 'keyup', 'keypress']) box.addEventListener(ev, e => {
       if (e.code === 'Escape' && ev === 'keydown') { e.preventDefault(); this.close(); }
       e.stopPropagation();
     });
     for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
-    const inp = box.querySelector('input');
-    box.querySelector('[data-c=x]').addEventListener('click', () => this.close());
-    for (const b of box.querySelectorAll('[data-q]')) b.addEventListener('click', () => { if (this.send(FRASES[+b.dataset.q]) && !touch) this.close(); });
-    box.querySelector('form').addEventListener('submit', (e) => {
-      e.preventDefault();
+    // casilla de texto (textarea y sin <form>: en una casilla normal Chrome ofrecía rellenar las tarjetas de crédito)
+    const inp = box.querySelector('textarea');
+    const go = () => {
       if (!inp.value.trim()) { if (!touch) this.close(); return; }
       if (this.send(inp.value)) { inp.value = ''; if (!touch) this.close(); }
-    });
+    };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); } });
+    inp.addEventListener('input', () => { if (/\n/.test(inp.value)) inp.value = inp.value.replace(/\n+/g, ' '); });
+    box.querySelector('[data-c=s]').addEventListener('click', go);
+    box.querySelector('[data-c=x]').addEventListener('click', () => this.close());
+    box.querySelector('[data-c=q]').addEventListener('click', () => this.#openQuick());
     if (!touch && !this.input.pad) setTimeout(() => inp.focus(), 30);
-    this.pick = this.input.pad ? 0 : -1;
-    this.#drawList(); this.#drawPick();
+    this.pick = 0;
+    this.#drawList();
   }
+  // (1.95) mensajes rápidos: un botón ⚡ abre una ventana con todas las frases; se toca una y se manda
+  #openQuick() {
+    if (!this.box || this.quick) return;
+    const touch = this.input.touch;
+    const q = this.quick = document.createElement('div'); q.id = 'chatquick';
+    q.innerHTML = `<div class="qk"><div class="ch"><b>⚡ Mensajes rápidos</b><button type="button" data-c="x" title="Cerrar">✕</button></div>
+      <div class="ql">${FRASES.map((f, i) => `<button type="button" data-q="${i}">${esc(f)}</button>`).join('')}</div>
+      <p class="ck">Toca uno para mandarlo<span class="padhint"> · 🎮 ▲ ▼ elegir · A mandar · B volver</span></p></div>`;
+    document.body.appendChild(q);
+    for (const ev of ['keydown', 'keyup', 'keypress']) q.addEventListener(ev, e => { if (e.code === 'Escape' && ev === 'keydown') { e.preventDefault(); this.#closeQuick(); } e.stopPropagation(); });
+    for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) q.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    q.addEventListener('click', e => { if (e.target === q) this.#closeQuick(); }); // tocar fuera cierra
+    q.querySelector('[data-c=x]').addEventListener('click', () => this.#closeQuick());
+    for (const b of q.querySelectorAll('[data-q]')) b.addEventListener('click', () => { const ok = this.send(FRASES[+b.dataset.q]); this.#closeQuick(); if (ok && !touch && !this.input.pad) this.close(); });
+    this.pick = Math.max(0, this.pick); this.#drawPick();
+  }
+  #closeQuick() { this.quick?.remove(); this.quick = null; }
   close() {
     if (!this.isOpen) return;
-    this.isOpen = false; document.body.classList.remove('chatopen'); this.box?.querySelector('input')?.blur(); this.box?.remove(); this.box = null;
+    this.#closeQuick(); this.isOpen = false; document.body.classList.remove('chatopen'); this.box?.querySelector('textarea')?.blur(); this.box?.remove(); this.box = null;
     this.input.keys?.clear?.();
   }
   #drawList() {
@@ -138,6 +162,6 @@ export class Chat {
     const n = this.online.count, cn = this.box.querySelector('.cn');
     cn.textContent = n ? `${n + 1} conectados` : 'no hay nadie más ahora (lo verán al entrar)';
   }
-  #drawPick() { for (const b of this.box?.querySelectorAll('[data-q]') || []) b.classList.toggle('on', +b.dataset.q === this.pick); this.box?.querySelector(`[data-q="${this.pick}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }
+  #drawPick() { if (!this.input.pad) return; for (const b of this.quick?.querySelectorAll('[data-q]') || []) b.classList.toggle('on', +b.dataset.q === this.pick); this.quick?.querySelector(`[data-q="${this.pick}"]`)?.scrollIntoView?.({ block: 'nearest' }); }
   #note(t) { const e = this.box?.querySelector('.ce'); if (e) e.textContent = t; else if (t) this.toast?.('💬 Chat', t); }
 }

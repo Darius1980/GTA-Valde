@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.95', fecha: '29/11/2026', cambios: [
+    '💬 Chat: al pinchar en la casilla para escribir ya no salen las tarjetas de crédito guardadas en el navegador',
+    '⚡ Los mensajes rápidos ahora van en un solo botón ⚡ al lado de la casilla: abre una ventana con todas las frases y tocas la que quieras. Con el mando, A abre la lista, ▲ ▼ eligen y A manda',
+  ] },
   { v: '1.94', fecha: '28/11/2026', cambios: [
     '💬 Chat entre los jugadores conectados: pulsa Y, el botón 💬 de arriba o «Chat con los conectados» en la pausa, escribe y dale a Intro. Los demás lo ven abajo a la izquierda y en un bocadillo encima de tu muñeco',
     '⚡ Frases rápidas para no tener que escribir («¿Echamos una carrera?», «¿Dónde estás?», «Voy para allá»…): en el móvil se tocan y con el mando mantén Select, elige con ◀ ▶ y manda con A (B cierra)',
