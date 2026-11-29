@@ -179,16 +179,28 @@ export class Interiors {
     this.rooms.push({ name, icon, door, spawn, box, kind, out, inn, In });
   }
   // devuelve { enter | exit } cuando el jugador cruza una puerta a pie
-  update(dt, player, driving, input) {
+  // (1.96) ¿está el punto dentro de alguno de los cuartos (que están fuera del mapa)?
+  inRoom(x, z, b = null) { for (const q of b ? [b] : this.boxes) if (x > q[0] - 3 && x < q[2] + 3 && z > q[1] - 3 && z < q[3] + 3) return q; return null; }
+  // (1.96) sacar al jugador a la calle pase lo que pase: por la puerta del local en el que está, o el último por el que entró
+  rescue() { const r = this.inside || this.last; this.inside = null; this.cool = 1.5; this.moving = 1.2; return r ? { exit: r } : { lost: true }; }
+  update(dt, player, driving, input, flying = null) {
     if (this.cool > 0) this.cool -= dt;
+    if (this.moving > 0) this.moving -= dt;
     this.hint = '';
     if (this.barman) animateCharacter(this.barman, 0, dt);
     if (this.keeper) animateCharacter(this.keeper, 0, dt);
-    if (driving || this.cool > 0) return null;
     const p = player.pos;
+    // (1.96) comprobar que el estado cuadra con dónde está de verdad el jugador (Darío, 29/11: al sobrevolar la panadería
+    // en helicóptero el juego creyó que había entrado; luego no salían encargos y acabó metido en el cuarto sin poder salir)
+    if (!this.moving) {
+      if (this.inside && (driving || flying || !this.inRoom(p.x, p.z, this.inside.box))) { this.inside = null; this.cool = 1; } // dentro solo de nombre: se olvida
+      else if (!this.inside && !driving && !flying && this.inRoom(p.x, p.z)) return this.rescue(); // en un cuarto sin haber entrado: a la calle
+    }
+    if (driving || flying || this.cool > 0) return null;
     for (const r of this.rooms) {
-      if (!this.inside && Math.abs(p.x - r.door[0]) < 2 && Math.abs(p.z - r.door[1]) < 2 && Math.hypot(p.x - r.door[0], p.z - r.door[1]) < 1.3) { this.inside = r; this.cool = 1.5; if (r.In) { const t = r.In.name.material.map; r.In.name.material.map = textTex(r.name.toUpperCase(), r.In.bg, r.In.fg, 1024, 110); t.dispose(); } return { enter: r }; }
-      if (this.inside === r && Math.hypot(p.x - r.spawn[0], p.z - (r.spawn[1] + 0.6)) < 1.0) { this.inside = null; this.cool = 1.5; return { exit: r }; }
+      if (!this.inside && Math.abs(p.x - r.door[0]) < 2 && Math.abs(p.z - r.door[1]) < 2 && Math.hypot(p.x - r.door[0], p.z - r.door[1]) < 1.3
+        && Math.abs(p.y - this.world.terrain.height(r.door[0], r.door[1])) < 1.5) { this.inside = this.last = r; this.cool = 1.5; this.moving = 1.2; if (r.In) { const t = r.In.name.material.map; r.In.name.material.map = textTex(r.name.toUpperCase(), r.In.bg, r.In.fg, 1024, 110); t.dispose(); } return { enter: r }; }
+      if (this.inside === r && Math.hypot(p.x - r.spawn[0], p.z - (r.spawn[1] + 0.6)) < 1.0) { this.inside = null; this.cool = 1.5; this.moving = 1.2; return { exit: r }; }
     }
     const In = this.inside?.In; if (In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = this.inside.kind === 'bar' ? (this.inside.tipo === 'restaurante' ? 'Pide algo o vende tu caza y pesca (E / 🚪)' : 'Pide algo en la barra (E / 🚪)') : this.inside.tipo === 'foto' ? 'Equipo de foto y venta de fotos (E / 🚪)' : this.inside.tipo === 'armeria' ? 'Escopetas, cañas y licencias (E / 🚪)' : ['carniceria', 'tienda'].includes(this.inside.tipo) ? 'Vende tu caza o pesca, o compra algo (E / 🚪)' : 'Compra algo en el mostrador (E / 🚪)';
     if (this.inside?.own && In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = '💼 Tu negocio: reforma y caja (E / 🚪)';

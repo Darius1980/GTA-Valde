@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.96', fecha: '29/11/2026', cambios: [
+    '🚁 Al sobrevolar una tienda o un bar en helicóptero o avioneta ya no te «mete» dentro: solo se entra andando por la puerta',
+    '📦 Arreglado: después de ese fallo dejaban de salir los encargos amarillos y podías acabar encerrado dentro de un local',
+    '🆘 Nuevo botón en la pausa «Estoy atascado: sácame a la calle»: si te quedas encerrado en un local o metido en un edificio, te saca fuera',
+  ] },
   { v: '1.95', fecha: '29/11/2026', cambios: [
     '💬 Chat: al pinchar en la casilla para escribir ya no salen las tarjetas de crédito guardadas en el navegador',
     '⚡ Los mensajes rápidos ahora van en un solo botón ⚡ al lado de la casilla: abre una ventana con todas las frases y tocas la que quieras. Con el mando, A abre la lista, ▲ ▼ eligen y A manda',
