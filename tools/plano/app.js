@@ -11,6 +11,8 @@ const hist = []; // pasos para deshacer: { undo(): void|Promise, alive?(): bool 
 const redoSt = []; // lo deshecho, para rehacer (Ctrl+Y)
 const push = (undo, alive, redo) => { hist.push({ undo, alive, redo }); if (hist.length > 200) hist.shift(); redoSt.length = 0; };
 const newId = () => Array.from({ length: 20 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.random() * 36 | 0]).join('');
+const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const polyEdit = () => !!sel?.cat || ['building', 'rocks', 'grove', 'clear', 'nivel'].includes(sel?.item?.kind);
 const editPts = () => sel?.item && sel.item.kind !== 'suelo' && (!$('edit').hidden || !$('shapeBar').hidden);
 const $ = id => document.getElementById(id), status = t => { $('status').textContent = t; };
 const drawing = () => ['wall', 'ruin', 'bld', 'tree', 'untree', 'rock', 'nivel', 'puente'].includes(mode), area = () => ['bld', 'tree', 'untree', 'rock', 'nivel'].includes(mode);
@@ -73,6 +75,13 @@ function draw() {
     const c = it.p.reduce((a, q) => [a[0] + q[0] / it.p.length, a[1] + q[1] / it.p.length], [0, 0]), [a, b] = toS(c[0], c[1]);
     g.font = '700 12px system-ui'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.6)'; const t = (it.dh > 0 ? '+' : '') + (it.dh ? it.dh + ' m' : 'llano'); g.strokeText(t, a, b + 4); g.fillStyle = '#fff'; g.fillText(t, a, b + 4); g.textAlign = 'start';
   }
+  // (2.6, Darío) carreteras, calles y caminos del juego, para ajustar las casas a ellas
+  const vx0r = view.cx - W() / 2 / view.s - 30, vx1r = view.cx + W() / 2 / view.s + 30, vz0r = view.cz - H() / 2 / view.s - 30, vz1r = view.cz + H() / 2 / view.s + 30;
+  if (showRoads && DATA.rd) { const RS = { 1: ['#ffd54f', 0.6], 2: ['#ffffff', 0.42], 3: ['#c8a46a', 0.7], 4: ['#e0e0e0', 0.55] };
+    for (const [k, w, ...xy] of DATA.rd) { const [col, al] = RS[k] || RS[2]; let ok = false; for (let i = 0; i < xy.length && !ok; i += 2) ok = xy[i] > vx0r && xy[i] < vx1r && xy[i + 1] > vz0r && xy[i + 1] < vz1r; if (!ok) continue;
+      g.beginPath(); for (let i = 0; i < xy.length; i += 2) { const [a, b] = toS(xy[i], xy[i + 1]); i ? g.lineTo(a, b) : g.moveTo(a, b); }
+      g.globalAlpha = al; g.setLineDash(k === 3 ? [6, 4] : k === 4 ? [2, 4] : []); g.lineWidth = Math.max(k === 1 ? 2.5 : 1.5, w * view.s) + 2; g.strokeStyle = 'rgba(0,0,0,0.45)'; g.stroke();
+      g.lineWidth = Math.max(k === 1 ? 2 : 1, w * view.s); g.strokeStyle = col; g.stroke(); g.globalAlpha = 1; g.setLineDash([]); } }
   // casas del Catastro (las que se quitan, en rojo y tachadas)
   const vx0 = view.cx - W() / 2 / view.s - 30, vx1 = view.cx + W() / 2 / view.s + 30, vz0 = view.cz - H() / 2 / view.s - 30, vz1 = view.cz + H() / 2 / view.s + 30, tiny = view.s < 0.12;
   for (const b of DATA.b) {
@@ -143,6 +152,8 @@ function draw() {
     g.beginPath(); g.moveTo(a, b); g.lineTo(a - 7, b - 13); g.arc(a, b - 17, 8, 2.62, 0.52); g.closePath(); g.fillStyle = hi ? '#4fc3f7' : C('--shop'); g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
     if (view.s > 0.25 || hi) { const t = it.raw.name || 'Negocio'; g.font = '700 12px system-ui'; const w = g.measureText(t).width; g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(a + 10, b - 28, w + 8, 17); g.fillStyle = '#fff'; g.fillText(t, a + 14, b - 15); }
   }
+  if (editPts() && polyEdit()) { const P = sel.item.p, c = P.reduce((a, q) => [a[0] + q[0] / P.length, a[1] + q[1] / P.length], [0, 0]), [a, b] = toS(c[0], c[1]); // ✥ arrastrar entero
+    g.beginPath(); g.arc(a, b, 13, 0, 7); g.fillStyle = 'rgba(79,195,247,0.85)'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.font = '700 16px system-ui'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('✥', a, b + 6); g.textAlign = 'left'; }
   if (editPts()) for (const q of sel.item.p) { const [a, b] = toS(q[0], q[1]); g.beginPath(); g.arc(a, b, 6, 0, 7); g.fillStyle = '#4fc3f7'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); }
   if (cur.length) {
     const cc = mode === 'wall' && $('wmat').value === 'bloque' ? C('--block') : mode === 'wall' && $('wmat').value === 'irregular' ? C('--wallirr') : mode === 'ruin' ? C('--ruin') : mode === 'bld' ? C('--bld') : mode === 'tree' ? C('--tree') : mode === 'untree' ? C('--gone') : mode === 'rock' ? C('--rock') : mode === 'nivel' ? C('--level') : mode === 'puente' ? '#29b6f6' : C('--wall');
@@ -231,6 +242,7 @@ async function saveStroke(st) {
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerleave', () => { hover = null; if (mode === 'paint') draw(); });
 $('showGame').onchange = e => { showGame = e.target.checked; draw(); };
+let showRoads = true; $('showRoads').onchange = e => { showRoads = e.target.checked; draw(); };
 $('showSuelo').onchange = e => { showSuelo = e.target.checked; draw(); };
 $('bSave').onclick = async () => {
   if (!col || cur.length < (area() ? 3 : 2)) return;
@@ -321,7 +333,7 @@ $('eSave').onclick = async () => {
   try { await col.doc(it.id).set(doc); push(() => col.doc(it.id).set(prev), null, () => col.doc(it.id).set(doc)); status('Cambios guardados'); } catch (e) { status('No se ha podido guardar (' + (e.message || e.code) + ')'); }
 };
 // forma de una casa del Catastro: se guarda aparte (colección 'forma') y se puede volver a la original
-$('shapeCancel').onclick = () => { sel = null; $('shapeBar').hidden = true; draw(); };
+$('shapeCancel').onclick = () => { sel = null; $('shapeBar').hidden = true; $('saveAsk').hidden = true; pendingTap = null; draw(); };
 $('shapeSave').onclick = async () => {
   const s = sel; if (!s?.cat || !colShape) return; const k = docId(keyOf(s.cat)), prev = shaped.get(k)?.raw || null;
   const v = { id: s.cat.id, cx: s.cat.c[0], cz: s.cat.c[1], xy: s.item.p.flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), at: Date.now() };
@@ -346,6 +358,8 @@ cv.addEventListener('pointerdown', e => {
     // ¿se ha cogido un punto? (del trazo que se dibuja o de lo que se edita)
     const arrs = [cur, editPts() ? sel.item.p : null].filter(Boolean);
     for (const arr of arrs) arr.forEach((q, i) => { const [a, b] = toS(q[0], q[1]); if (!drag.pt && Math.hypot(a - e.offsetX, b - e.offsetY) < 16) drag.pt = { arr, i, orig: q.slice() }; });
+    // (2.6, Darío) dentro del edificio que editas (no en una esquina): se arrastra entero
+    if (!drag.pt && editPts() && polyEdit() && inside(toW(e.offsetX, e.offsetY), sel.item.p)) drag.whole = { arr: sel.item.p, orig: sel.item.p.map(q => q.slice()), w0: toW(e.offsetX, e.offsetY) };
   }
   else if (ptrs.size === 2) { stroke = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: view.s, w: toW((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) }; drag = null; draw(); }
 });
@@ -358,19 +372,28 @@ cv.addEventListener('pointermove', e => {
     view.s = Math.min(12, Math.max(0.025, pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d));
     const w1 = toW(...mid); view.cx += pinch.w[0] - w1[0]; view.cz += pinch.w[1] - w1[1]; draw(); return;
   }
-  if (drag) { const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.hypot(dx, dy) > 7) drag.moved = true; if (drag.moved) { if (drag.pt) { drag.pt.arr[drag.pt.i] = toW(e.offsetX, e.offsetY); } else if (mode === 'photo' && !drag.pan) { off = [drag.ox + dx / view.s, drag.oz + dy / view.s]; showOff(); } else { view.cx = drag.cx - dx / view.s; view.cz = drag.cz - dy / view.s; } draw(); } }
+  if (drag) { const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.hypot(dx, dy) > 7) drag.moved = true; if (drag.moved) { if (drag.whole) { const w = toW(e.offsetX, e.offsetY), dx = w[0] - drag.whole.w0[0], dz = w[1] - drag.whole.w0[1]; drag.whole.orig.forEach((q, i) => { drag.whole.arr[i] = [q[0] + dx, q[1] + dz]; }); } else if (drag.pt) { drag.pt.arr[drag.pt.i] = toW(e.offsetX, e.offsetY); } else if (mode === 'photo' && !drag.pan) { off = [drag.ox + dx / view.s, drag.oz + dy / view.s]; showOff(); } else { view.cx = drag.cx - dx / view.s; view.cz = drag.cz - dy / view.s; } draw(); } }
 });
-cv.addEventListener('pointerup', e => { const d = drag; ptrs.delete(e.pointerId); if (stroke && !ptrs.size) { const st = stroke; saveStroke(st); return; } if (ptrs.size < 2) pinch = null; if (d?.pt && d.moved) { const { arr, i, orig } = d.pt, now = arr[i].slice(); push(() => { arr[i] = orig; }, () => arr === cur || (sel?.item && arr === sel.item.p), () => { arr[i] = now; }); draw(); }
-  else if (d && !d.moved && !d.pan && ptrs.size === 0 && !d.pt) tap(e.offsetX, e.offsetY); drag = null; });
+cv.addEventListener('pointerup', e => { const d = drag; ptrs.delete(e.pointerId); if (stroke && !ptrs.size) { const st = stroke; saveStroke(st); return; } if (ptrs.size < 2) pinch = null; if (d?.whole && d.moved) { const { arr, orig } = d.whole, now = arr.map(q => q.slice()); push(() => { orig.forEach((q, i) => { arr[i] = q.slice(); }); }, () => sel?.item && arr === sel.item.p, () => { now.forEach((q, i) => { arr[i] = q.slice(); }); }); draw(); }
+  else if (d?.pt && d.moved) { const { arr, i, orig } = d.pt, now = arr[i].slice(); push(() => { arr[i] = orig; }, () => arr === cur || (sel?.item && arr === sel.item.p), () => { arr[i] = now; }); draw(); }
+  else if (d && !d.moved && !d.pan && ptrs.size === 0 && !d.pt && !d.whole) tap(e.offsetX, e.offsetY); drag = null; });
 cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); drag = null; pinch = null; stroke = null; draw(); });
 cv.addEventListener('wheel', e => {
   e.preventDefault(); const w0 = toW(e.offsetX, e.offsetY);
   view.s = Math.min(12, Math.max(0.025, view.s * Math.exp(-e.deltaY * 0.0015)));
   const w1 = toW(e.offsetX, e.offsetY); view.cx += w0[0] - w1[0]; view.cz += w0[1] - w1[1]; draw();
 }, { passive: false });
+// (2.6, Darío) al tocar otra cosa con cambios sin guardar: «¿Guardar el cambio?»
+let pendingTap = null;
+const dirty = () => { const s = sel; if (!s?.item || !s.orig || ($('shapeBar').hidden && $('edit').hidden)) return false; return s.fieldsDirty || JSON.stringify(s.item.p) !== JSON.stringify(s.orig); };
+for (const el of document.querySelectorAll('#edit select, #edit input')) el.addEventListener('input', () => { if (sel) sel.fieldsDirty = true; });
+$('askYes').onclick = async () => { const t = pendingTap; pendingTap = null; $('saveAsk').hidden = true; if (!$('shapeBar').hidden) await $('shapeSave').onclick(); else await $('eSave').onclick(); if (t) tap(...t); };
+$('askNo').onclick = () => { const t = pendingTap; pendingTap = null; $('saveAsk').hidden = true; if (!$('shapeBar').hidden) $('shapeCancel').onclick(); else $('eCancel').onclick(); if (t) tap(...t); };
 function tap(px, py) {
   const [x, z] = toW(px, py);
   if (mode === 'photo') return;
+  if (mode === 'shape' && sel?.cat && inside([x, z], sel.item.p)) return; // dentro de la que ajustas: nada (se arrastra entera)
+  if (dirty()) { pendingTap = [px, py]; $('saveAsk').hidden = false; status('Tienes un cambio sin guardar'); return; }
   if (mode === 'unwall') { // tapia automática más cercana
     let best = null, bd = 14 / view.s;
     for (const w of DATA.w) for (let i = 0; i < w.p.length - 1; i++) {
@@ -466,7 +489,19 @@ function showCoord(px, py) {
   $('coord').hidden = false;
   $('coord').textContent = `${Math.abs(la).toFixed(5)}° ${la >= 0 ? 'N' : 'S'}, ${Math.abs(lo).toFixed(5)}° ${lo >= 0 ? 'E' : 'O'} · UTM 30N ${Math.round(E)} E ${Math.round(N)} N · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(2).replace('.', ',') + ' km'} del centro`;
 }
-cv.addEventListener('pointermove', e => showCoord(e.offsetX, e.offsetY));
+cv.addEventListener('pointermove', e => { showCoord(e.offsetX, e.offsetY); if (e.pointerType === 'mouse' && !ptrs.size) hoverInfo(e.offsetX, e.offsetY); });
+// (2.6, Darío) al pasar por encima de algo: qué es y cómo se cambia (para quien ayude con el plano)
+function hoverInfo(px, py) {
+  const [x, z] = toW(px, py), tip = $('tip'); let t = '';
+  const near = (p, r) => Math.hypot(x - p[0], z - p[1]) < r / view.s;
+  const it = items.find(i => (i.kind === 'negocio' || i.kind === 'molino') && near(i.p[0], 16)) || items.find(i => ['building', 'rocks', 'grove', 'clear', 'nivel'].includes(i.kind) && inside([x, z], i.p));
+  if (it) t = `<b>${KINDS[it.kind]}${it.raw?.name ? ': ' + esc(it.raw.name) : ''}</b> (dibujado en el plano)<br>Para cambiarlo o borrarlo: ✏️ Editar lo mío y tócalo. Dentro de un edificio, arrastra ✥ para moverlo entero`;
+  else { const b = DATA.b.find(b => b.c[0] > x - 60 && b.c[0] < x + 60 && b.c[1] > z - 60 && b.c[1] < z + 60 && inside([x, z], shaped.get(docId(keyOf(b)))?.p || b.p));
+    if (b) t = `<b>Casa del Catastro</b> · ${b.f} planta${b.f > 1 ? 's' : ''}${gone.has(docId(keyOf(b))) ? ' · quitada' : shaped.has(docId(keyOf(b))) ? ' · forma cambiada' : ''}<br>Si no encaja con la foto: «Ajustar casa» y arrastra sus esquinas, o pincha dentro y muévela entera. Si ya no existe: «Quitar casa»`;
+    else if (showRoads && DATA.rd) { for (const [k, w, ...xy] of DATA.rd) { for (let i = 0; i + 3 < xy.length; i += 2) { const ax = xy[i], az = xy[i + 1], dx = xy[i + 2] - ax, dz = xy[i + 3] - az, L = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); if (Math.hypot(x - ax - dx * u, z - az - dz * u) < Math.max(w / 2, 6 / view.s)) { t = `<b>${['', 'Carretera', 'Calle', 'Camino', 'Senda'][k]} del juego</b> · ${w} m de ancho<br>Las casas deben quedar fuera de ella; si una la pisa, ajústala`; break; } } if (t) break; } } }
+  tip.hidden = !t; if (t) { tip.innerHTML = t; tip.style.left = Math.min(px + 14, cv.clientWidth - 280) + 'px'; tip.style.top = (py + 16) + 'px'; }
+}
+cv.addEventListener('pointerleave', () => { $('tip').hidden = true; });
 cv.addEventListener('pointerdown', e => showCoord(e.offsetX, e.offsetY));
 addEventListener('resize', resize); resize();
 // botón Generar el juego: deja un comentario para Claude, que lee el plano y vuelve a publicar el juego
