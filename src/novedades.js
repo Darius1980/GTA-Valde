@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.4', fecha: '02/12/2026', cambios: [
+    '💰 Vende tu negocio: en el panel del local, el banco te da al momento el 60 % de lo que te ha costado (traspaso, reforma y equipo), o ponlo en venta al precio que quieras',
+    '🏷️ Los negocios en venta de otros jugadores llevan el cartel «SE VENDE» con su precio. Al comprarlo te lo quedas con su reforma, sus muebles y su equipo, y el dinero le llega al dueño',
+  ] },
   { v: '2.3', fecha: '02/12/2026', cambios: [
     '🧰 Negocios con equipamiento: en el panel de tu local compras el equipo poco a poco (cafetera, grifo de cerveza, cocina, horno, vitrina de escopetas, elevador, cabina de pintura, banco de potencia…). Cada pieza abre servicios para los demás jugadores y sube lo que da el negocio al día',
     '🔁 Cambia de negocio cuando quieras (licencia de 400 €): bar, restaurante, tienda, panadería, carnicería, farmacia y ahora también pescadería, armería, ferretería y taller de coches. El equipo que ya compraste se guarda por si vuelves',

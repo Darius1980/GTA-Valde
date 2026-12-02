@@ -118,12 +118,17 @@ export class Locales {
     for (const it of this.list) {
       const r = this.remote[it.id], mine = this.own(it);
       if (mine && !r) { if (!it.claimed) { it.claimed = true; this.onClaim?.(it); } }
+      else if (mine && r.o !== me && this.state.sale?.[it.id]) { // (2.3) lo has vendido a otro jugador: el dinero llega al cobrar
+        const nm = this.biz(it).name; this.state.own = this.state.own.filter(i => i !== it.id); delete this.state.biz[it.id]; delete this.state.sale[it.id]; this.save();
+        if (it.front) { this.scene.remove(it.front); it.front = null; } if (it.room) it.room.own = null;
+        this.toast(`💰 Has vendido ${nm}`, `Lo ha comprado ${r.n || 'otro jugador'}`); this.sound?.('ok');
+      }
       else if (mine && r.o !== me) { // lo tenía otro de antes: se devuelve el dinero
         this.state.own = this.state.own.filter(i => i !== it.id); delete this.state.biz[it.id]; this.wallet.money += it.price; this.save();
         if (it.front) { this.scene.remove(it.front); it.front = null; } if (it.room) it.room.own = null;
         this.toast(`🏪 ${it.name}`, `Ya era de ${r.n || 'otro jugador'}: te devolvemos ${it.price} €`);
-      } else if (!mine && r && r.o === me) { if (it.buyAsked) this.#take(it); else { this.state.own.push(it.id); this.save(); this.#open(it); } }
-      const look = this.own(it) ? 'mia' : this.ownerOf(it) || '';
+      } else if (!mine && r && r.o === me && !it.dropped) { if (it.buyAsked) this.#take(it); else { this.state.own.push(it.id); this.save(); this.#open(it); } }
+      const look = this.own(it) ? 'mia' : (this.ownerOf(it) || '') + (r?.s ? ':' + r.s : '');
       if (it.look !== look) { it.look = look; if (!this.own(it)) this.#saleSign(it); }
       if (this.own(it) && r && r.o === me && !r.l && !it.lookSent) { it.lookSent = true; this.pushLook(it); } // el servidor aún no tiene cómo es por dentro
       const other = !this.own(it) && this.remoteLook(it);
@@ -432,7 +437,9 @@ export class Locales {
     const who = this.ownerOf(it), T = this.world.terrain, [x, z, h] = it.door, c = document.createElement('canvas'); c.width = 256; c.height = 150; const g = c.getContext('2d');
     g.fillStyle = '#1f5f8b'; g.fillRect(0, 0, 256, 150); g.fillStyle = '#fff'; g.fillRect(6, 6, 244, 138); g.fillStyle = '#1f5f8b'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const fit = (t, y, px) => { let s = px; g.font = `800 ${s}px system-ui, sans-serif`; while (g.measureText(t).width > 228 && s > 12) { s -= 2; g.font = `800 ${s}px system-ui, sans-serif`; } g.fillText(t, 128, y); };
-    if (who) { fit(it.src === 'local' ? 'LOCAL VENDIDO' : 'TRASPASADO', 40, 36); g.fillStyle = '#222'; fit('de ' + who, 96, 28); }
+    const sale = who && +this.remote?.[it.id]?.s;
+    if (sale) { fit('SE VENDE', 40, 38); g.fillStyle = '#222'; fit((this.remoteLook(it)?.name || it.name) + ' · de ' + who, 82, 22); fit(`${sale} €`, 118, 30); }
+    else if (who) { fit(it.src === 'local' ? 'LOCAL VENDIDO' : 'TRASPASADO', 40, 36); g.fillStyle = '#222'; fit('de ' + who, 96, 28); }
     else { fit(it.src === 'local' ? 'SE VENDE LOCAL' : 'SE TRASPASA', 40, 38); g.fillStyle = '#222'; fit(it.src === 'local' ? 'Para abrir tu negocio' : BIZ[it.tipo][1] + ' en marcha', 82, 22); fit(`${it.price} €`, 118, 30); }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Group(), board = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.64), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: -2 })); board.position.y = 1.25; s.add(board);
@@ -523,11 +530,13 @@ export class Locales {
     if (driving) return;
     const P = player.pos, inside = this.interiors.inside;
     for (const it of this.list) {
-      if (this.own(it) || this.ownerOf(it)) continue;
+      if (this.own(it)) continue;
+      const sale = this.ownerOf(it) && +this.remote[it.id]?.s; if (this.ownerOf(it) && !sale) continue;
       const near = inside ? inside === it.room && Math.hypot(P.x - this.interiors.inside.In.counter[0], P.z - this.interiors.inside.In.counter[1]) < 1.8
         : Math.hypot(P.x - it.door[0], P.z - it.door[1]) < 3.2 || (it.sign && Math.hypot(P.x - it.sign.position.x, P.z - it.sign.position.z) < 2.2);
       if (!near) continue;
       const m = this.wallet.money;
+      if (sale) { const nm = this.remoteLook(it)?.name || it.name; this.offers.push({ id: 'venta:' + it.id, text: m >= sale ? `💰 ${this.ownerOf(it)} vende ${nm} por ${sale} € (con su reforma y su equipo). ¿Lo compras?` : `💰 ${nm} se vende por ${sale} € y tienes ${m} €`, go: () => this.#buySale(it, sale) }); continue; }
       this.offers.push({ id: 'local:' + it.id, text: m >= it.price ? `🏪 ${it.src === 'local' ? `Local en venta (${it.place})` : `Se traspasa ${it.name}`} por ${it.price} €. ¿Lo compras?` : `🏪 ${it.src === 'local' ? 'Local en venta' : 'Se traspasa ' + it.name}: ${it.price} € y tienes ${m} €`,
         go: () => this.buy(it) });
     }
@@ -548,6 +557,34 @@ export class Locales {
     const r = this.interiors.inside, it = r?.own; if (!it || !this.pieces) return;
     const P = player.pos, near = ['tocadiscos', 'maquina'].some(k => { const G = this.pieces[k]?.G; return G && Math.hypot(P.x - G.position.x, P.z - G.position.z) < 1.7; });
     if (near) this.offers.push({ id: 'musica:' + it.id, text: `🎵 ${this.biz(it).mu ? 'Suena ' + this.biz(it).mu.n + '. ¿Cambias la música?' : '¿Eliges la música del local?'}`, go: () => this.musicBox(it) });
+  }
+  // (2.3, Darío) vender tu negocio: el banco paga el 60 % de lo que te ha costado (traspaso, reforma y equipo);
+  // o lo pones en venta al precio que quieras y lo compra otro jugador con todo lo que tiene
+  spent(it) {
+    const b = this.biz(it); let t = it.price;
+    for (const p of PARTS) { const g = b.got?.[p.id] || 1, o = p.opts(b.tipo, it.src === 'local'); for (let i = 1; i < o.length; i++) if (g & (1 << i)) t += o[i][1]; }
+    for (const [tp, eq] of Object.entries(b.eq || {})) for (const k of Object.keys(eq || {})) t += (EQUIP[tp] || []).find(e => e[0] === k)?.[3] || 0;
+    return t;
+  }
+  bankValue(it) { return Math.round(this.spent(it) * 0.6 / 50) * 50; }
+  #sellBank(it) {
+    const v = this.bankValue(it), nm = this.biz(it).name; it.dropped = true; setTimeout(() => { it.dropped = false; }, 30000);
+    this.state.own = this.state.own.filter(i => i !== it.id); delete this.state.biz[it.id]; if (this.state.sale) delete this.state.sale[it.id];
+    this.wallet.money += v; this.onDrop?.(it); this.save();
+    if (it.front) { this.scene.remove(it.front); it.front = null; } if (it.room) it.room.own = null; it.look = null; this.#saleSign(it);
+    this.toast(`🏦 Has vendido ${nm} al banco`, `+${v} €`); this.sound?.('ok');
+  }
+  #buySale(it, price) {
+    if (this.wallet.money < price || it.buying || !this.onBuySale) return; it.buying = true;
+    const look = JSON.parse(JSON.stringify(this.remoteLook(it) || {}));
+    this.onBuySale(it, price).then(r => {
+      it.buying = false;
+      if (!r?.ok || !r.paid) { this.toast('💰 No se ha podido comprar', r?.taken ? 'Ya no está en venta' : 'Prueba otra vez en un momento'); this.sound?.('fail'); return; }
+      this.wallet.money -= price; const b = { tipo: look.tipo || it.tipo, name: look.name || it.name, lv: look.lv || {}, got: {}, col: look.col || {}, pos: look.pos || {}, eq: look.eq || {}, mu: look.mu || null };
+      for (const p of PARTS) b.got[p.id] = 1 | (1 << (b.lv[p.id] || 0));
+      this.state.biz[it.id] = b; if (!this.own(it)) this.state.own.push(it.id); this.save(); this.#closeOther(it); this.#open(it); this.sound?.('ok');
+      this.toast(`💰 ${b.name} es tuyo`, `-${price} € · con su reforma y su equipo`);
+    });
   }
   // qué abre cada pieza del equipo (para el panel)
   #eqWhat(tipo, id) {
@@ -658,6 +695,10 @@ export class Locales {
           html += `<h4>🎵 Música</h4><button data-mu>🎵 ${b.mu ? 'Suena: ' + esc(b.mu.n) + ' · cambiar' : 'Elegir la música del local'}</button><h4>📐 Colocar a tu gusto</h4><button data-top class="pri">📐 Colocar los muebles desde arriba</button><p class="n">O elige una pieza y llévala andando hasta donde la quieras.</p><div class="lo">${Object.entries(this.pieces).map(([k, p]) => `<button data-mv="${k}"><b>${esc(p.label)}</b><small>${b.pos?.[k] ? 'Movida' : 'En su sitio'} · Mover</small></button>`).join('')}</div>`;
           if (b.pos && Object.keys(b.pos).length) html += '<button data-reset>↺ Volver a colocarlo todo como al principio</button>';
         }
+        { const v = this.bankValue(it), on = this.state.sale?.[it.id];
+          html += `<h4>💰 Vender el negocio</h4><p class="n">Te ha costado ${this.spent(it)} € en total. El banco te da el 60 %, o pon tú el precio y que lo compre otro jugador con todo lo que tiene.</p>
+            <button data-bank>🏦 Vendérselo al banco por ${v} €</button>
+            ${on ? `<p>En venta por <b>${on} €</b>.</p><button data-unsell>Quitarlo de la venta</button>` : `<div class="ii"><i>🏷️</i><div><b>Tu precio</b><small><input data-price type="number" min="100" max="1000000" step="50" value="${Math.round(this.spent(it) * 1.1 / 50) * 50}"></small></div><button data-sell>Poner en venta</button></div>`}`; }
         html += `<h4>🎨 Colores</h4>${COLORS.map(([k, n, list]) => `<div class="sw"><span>${n}</span>${list.map(c => `<button data-c="${k}" data-v="${c}" style="background:${c}" class="${(b.col?.[k] || '') === c ? 'on' : ''}" title="${c}"></button>`).join('')}<button data-c="${k}" data-v="" class="${b.col?.[k] ? '' : 'on'}">✕</button></div>`).join('')}`;
         if (this.extra?.(r)) html += `<button data-extra class="pri">${esc(this.extra(r).label)}</button>`;
       }
@@ -677,6 +718,15 @@ export class Locales {
         b.lv[p.id] = i; this.save(); this.#furnish(it); this.sound?.('ok'); if (!has) this.toast('🛠️ Reforma', `${n}: -${c} € · ahora da ${this.daily(it)} € al día`); draw();
       });
       box.querySelector('[data-top]')?.addEventListener('click', () => { box.remove(); this.startTop(it); });
+      box.querySelector('[data-bank]')?.addEventListener('click', (e) => {
+        const t = e.currentTarget; if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = `¿Seguro? Pulsa otra vez para vender por ${this.bankValue(it)} €`; return; }
+        box.remove(); this.#sellBank(it);
+      });
+      box.querySelector('[data-sell]')?.addEventListener('click', () => {
+        const pr = Math.round(+box.querySelector('[data-price]').value || 0); if (!(pr >= 100 && pr <= 1000000)) { this.toast('🏷️ Precio', 'Entre 100 € y 1.000.000 €'); return; }
+        this.state.sale ||= {}; this.state.sale[it.id] = pr; this.onSale?.(it, pr); this.save(); this.sound?.('ok'); this.toast(`🏷️ ${this.biz(it).name} en venta`, `Por ${pr} €: los demás lo verán en la puerta`); draw();
+      });
+      box.querySelector('[data-unsell]')?.addEventListener('click', () => { delete this.state.sale[it.id]; this.onSale?.(it, 0); this.save(); draw(); });
       for (const e of box.querySelectorAll('[data-eq]')) e.addEventListener('click', () => {
         const b = this.biz(it), E = (EQUIP[b.tipo] || []).find(q => q[0] === e.dataset.eq); if (!E || this.wallet.money < E[3]) return;
         this.wallet.money -= E[3]; b.eq ||= {}; b.eq[b.tipo] ||= {}; b.eq[b.tipo][E[0]] = 1; this.save(); this.sound?.('ok');
