@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { MARK_LAYER, beam } from './missions.js';
 
-const CAP = 2500, FILL_S = 6, DROP_S = 2.2, MAX_SPOTS = 46, LOSE = 44, SPREAD_S = 11;
+const FPS = 4, CAP = 2500, FILL_S = 6, DROP_S = 2.2, MAX_SPOTS = 46, LOSE = 44, SPREAD_S = 11;
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 function radial(stops, size = 64) {
@@ -16,15 +16,15 @@ function radial(stops, size = 64) {
 }
 
 export class Bombero {
-  constructor({ scene, terrain, outer, villages, villageName, toast, sound, pay, wind }) {
-    Object.assign(this, { scene, terrain, outer, villages, villageName, toast, sound, pay, wind });
+  constructor({ scene, terrain, outer, villages, villageName, toast, sound, pay, wind, wx }) {
+    Object.assign(this, { scene, terrain, outer, villages, villageName, toast, sound, pay, wind, wx });
     this.state = 'idle'; this.offer = null; this.cool = 0; this.next = null; this.tank = 0; this.dropT = 0; this.hintT = 0; this.spots = [];
     try { this.count = +localStorage.getItem('valde.incendios') || 0; } catch (_) { this.count = 0; }
     this.fireTex = radial([[0, '#fffbe0'], [0.25, '#ffd24a'], [0.55, '#ff6a10'], [1, 'rgba(120,20,0,0)']]);
     this.smokeTex = radial([[0, 'rgba(255,255,255,0.9)'], [0.45, 'rgba(255,255,255,0.45)'], [1, 'rgba(255,255,255,0)']]);
     const g = this.g = new THREE.Group(); g.visible = false; scene.add(g);
     // llamas: 3 por foco; humo: columnas que suben y se van con el viento
-    this.flames = []; for (let i = 0; i < MAX_SPOTS * 3; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; s.userData.t = Math.random(); g.add(s); this.flames.push(s); }
+    this.flames = []; for (let i = 0; i < MAX_SPOTS * FPS; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); /* sin niebla: de noche la niebla azulada las teñía de azul a lo lejos */ s.visible = false; s.userData.t = Math.random(); g.add(s); this.flames.push(s); }
     this.smoke = []; for (let i = 0; i < 60; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.smokeTex, transparent: true, depthWrite: false, color: 0x5a5550 })); s.visible = false; s.userData = { life: 0 }; g.add(s); this.smoke.push(s); }
     // suelo quemado: manchas negras donde ha ardido
     this.burnt = new THREE.InstancedMesh(new THREE.CircleGeometry(9, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x15110e, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), MAX_SPOTS);
@@ -41,7 +41,18 @@ export class Bombero {
     this.aim = new THREE.Mesh(new THREE.RingGeometry(9, 11.5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, depthTest: false, fog: false }));
     this.aim.layers.set(MARK_LAYER); this.aim.visible = false; this.aim.renderOrder = 5; scene.add(this.aim);
     this.falls = []; this.aimOk = false; this.canDrop = false;
+    // (1.97) pavesas: chispas que suben con el calor y se las lleva el viento
+    const E = this.eN = 400; this.ePos = new Float32Array(E * 3).fill(-1e5); this.eVel = new Float32Array(E * 3); this.eLife = new Float32Array(E); this.ei = 0;
+    const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(this.ePos, 3));
+    this.embers = new THREE.Points(eg, new THREE.PointsMaterial({ color: 0xffa040, size: 0.9, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    this.embers.frustumCulled = false; g.add(this.embers);
   }
+  // (1.97) el tiempo manda: con calor y seco el fuego corre y se aviva; con lluvia o nieve va más despacio y se apaga antes
+  get fierce() {
+    const w = this.wx?.() || {}, wet = Math.max(w.rain || 0, (w.snow || 0) * 1.2), hot = THREE.MathUtils.clamp(((w.temp ?? 15) - 15) / 20, -0.4, 0.6);
+    return THREE.MathUtils.clamp(1 + hot - wet * 0.65, 0.4, 1.6);
+  }
+  #weatherNote() { const f = this.fierce; return f > 1.25 ? ' Hace calor y está todo seco: el fuego va a correr mucho, date prisa.' : f < 0.75 ? ' Con la lluvia el fuego avanza más despacio.' : ''; }
   get active() { return this.state !== 'idle'; }
   get burning() { return this.spots.filter(s => s.i > 0.05).length; }
   // en el minimapa: el agua más cercana si el depósito está vacío, si no el fuego
@@ -100,9 +111,9 @@ export class Bombero {
     this.g.visible = true;
     this.fireMark.position.set(n.x, this.terrain.height(n.x, n.z), n.z); this.fireMark.visible = true;
     if (this.water) { this.waterMark.position.set(this.water.x, w.p.y, this.water.z); this.waterMark.visible = true; }
-    this.toast('🔥 Incendio', `Fuego ${n.monte ? 'en el monte' : 'en un campo'} de ${this.name} (${(n.d / 1000).toFixed(1)} km). Carga agua rozando con la avioneta un embalse (baliza azul, ${(n.w / 1000).toFixed(1)} km del fuego): baja suave hasta pasar a menos de 3 m del agua, con las alas rectas, y sigue recto unos segundos. Luego pasa bajo sobre las llamas y suelta el agua con E (o el botón 💧) cuando el aro del suelo se ponga verde. Pagan ${this.prize} €`);
+    this.toast('🔥 Incendio', `Fuego ${n.monte ? 'en el monte' : 'en un campo'} de ${this.name} (${(n.d / 1000).toFixed(1)} km). Carga agua rozando con la avioneta un embalse (baliza azul, ${(n.w / 1000).toFixed(1)} km del fuego): baja suave hasta pasar a menos de 3 m del agua, con las alas rectas, y sigue recto unos segundos. Luego pasa bajo sobre las llamas y suelta el agua con E (o el botón 💧) cuando el aro del suelo se ponga verde. Pagan ${this.prize} €.${this.#weatherNote()}`);
   }
-  #clear() { this.aim.visible = false; this.falls = []; this.dropT = 0; for (const f of this.flames) f.visible = false; for (const s of this.smoke) { s.visible = false; s.userData.life = 0; } this.spots = []; this.burnt.count = 0; this.fireMark.visible = this.waterMark.visible = false; this.light.intensity = 0; }
+  #clear() { this.eLife?.fill(0); this.ePos?.fill(-1e5); this.aim.visible = false; this.falls = []; this.dropT = 0; for (const f of this.flames) f.visible = false; for (const s of this.smoke) { s.visible = false; s.userData.life = 0; } this.spots = []; this.burnt.count = 0; this.fireMark.visible = this.waterMark.visible = false; this.light.intensity = 0; }
   #end(keep) { this.aim.visible = false; this.dropT = 0; this.canDrop = false; this.state = 'idle'; this.cool = 8; this.next = null; this.fireMark.visible = this.waterMark.visible = false;
     if (keep) { this.fade = 120; for (const s of this.spots) s.i = Math.min(s.i, 0); } else { this.#clear(); this.g.visible = false; } }
   fail(why) { this.toast('🔥 Incendio perdido', why); this.sound?.('fail'); this.#end(false); }
@@ -140,7 +151,7 @@ export class Bombero {
   #land(dt) {
     for (let k = this.falls.length - 1; k >= 0; k--) {
       const f = this.falls[k]; if ((f.t -= dt) > 0) continue; this.falls.splice(k, 1);
-      for (const s of this.spots) { const d = Math.hypot(s.x - f.x, s.z - f.z); if (d < f.R && s.i > 0) { s.i -= f.pw * (1 - d / f.R * 0.5); if (s.i <= 0.05) { s.i = -1; s.steam = 3; } } }
+      for (const s of this.spots) { const d = Math.hypot(s.x - f.x, s.z - f.z); if (d < f.R && s.i > 0) { s.i -= f.pw * (1 - d / f.R * 0.5) * (1.25 - this.fierce * 0.25); if (s.i <= 0.05) { s.i = -1; s.steam = 3; } } }
     }
   }
   update(dt, flying, busy) {
@@ -160,17 +171,17 @@ export class Bombero {
     if (!pl) return this.fail('Te has bajado de la avioneta: los bomberos de tierra se encargan');
     this.time -= dt;
     // el fuego crece: los focos se avivan y saltan a su alrededor, más hacia donde sopla el viento
-    this.spreadT -= dt * (0.7 + Math.min(1.5, (this.wind?.()?.speed || 3) / 8));
-    for (const s of this.spots) if (s.i > 0) s.i = Math.min(1, s.i + dt * 0.03);
+    const F = this.fierce; this.spreadT -= dt * (0.7 + Math.min(1.5, (this.wind?.()?.speed || 3) / 8)) * F;
+    for (const s of this.spots) if (s.i > 0) s.i = Math.min(1, s.i + dt * 0.03 * F - (F < 0.8 ? dt * 0.004 * (0.8 - F) * 10 : 0));
     if (this.spreadT <= 0) {
       this.spreadT = SPREAD_S * (0.7 + Math.random() * 0.6);
       const live = this.spots.filter(s => s.i > 0.5), W = this.wind?.() || { dir: 0, speed: 3 };
-      for (let k = 0; k < Math.min(2, live.length); k++) {
+      for (let k = 0; k < Math.min(F > 1.25 ? 3 : 2, live.length); k++) {
         const s = live[Math.floor(Math.random() * live.length)], a = Math.random() < 0.6 ? W.dir + (Math.random() - 0.5) * 1.6 : Math.random() * 6.283, r = 12 + Math.random() * 8;
         this.#addSpot(s.x + Math.sin(a) * r, s.z + Math.cos(a) * r);
       }
       // un foco apagado al lado de otro que arde fuerte puede volver a prender
-      for (const s of this.spots) if (s.i < 0 && !s.steam && Math.random() < 0.08 && this.spots.some(o => o.i > 0.7 && (o.x - s.x) ** 2 + (o.z - s.z) ** 2 < 500)) s.i = 0.2;
+      for (const s of this.spots) if (s.i < 0 && !s.steam && Math.random() < 0.08 * F && this.spots.some(o => o.i > 0.7 && (o.x - s.x) ** 2 + (o.z - s.z) ** 2 < 500)) s.i = 0.2;
     }
     this.#fire(dt);
     const n = this.burning;
@@ -199,19 +210,22 @@ export class Bombero {
     let fi = 0, sx = 0, sz = 0, sn = 0;
     for (const s of this.spots) {
       if (s.i > 0) { sx += s.x; sz += s.z; sn++; }
-      for (let k = 0; k < 3; k++) {
+      const FZ = this.fierce;
+      for (let k = 0; k < FPS; k++) {
         const f = this.flames[fi++]; if (!f) break;
         if (s.i <= 0) { f.visible = false; continue; }
-        const u = f.userData; u.t += dt * (1.1 + Math.random() * 0.6); if (u.t >= 1) { u.t %= 1; u.ox = (Math.random() - 0.5) * 9; u.oz = (Math.random() - 0.5) * 9; }
-        const h = (2 + 7 * s.i) * u.t; f.visible = true;
-        f.position.set(s.x + (u.ox || 0) + wx * u.t * 0.15, s.y + 0.5 + h, s.z + (u.oz || 0) + wz * u.t * 0.15);
-        f.scale.setScalar((3 + 6 * s.i) * (1 - u.t * 0.55)); f.material.opacity = (1 - u.t) * (0.55 + 0.45 * s.i);
-        f.material.color.setRGB(1, 0.78 - u.t * 0.4, 0.42 - u.t * 0.38);
+        const u = f.userData; u.t += dt * (1.1 + Math.random() * 0.8); if (u.t >= 1) { u.t %= 1; u.ox = (Math.random() - 0.5) * 10; u.oz = (Math.random() - 0.5) * 10; u.big = Math.random() < 0.25; }
+        // lenguas altas que se tuercen con el viento: amarillo abajo, naranja y rojo oscuro arriba
+        const tall = (u.big ? 1.6 : 1) * (0.8 + 0.25 * FZ), h = (2.5 + 11 * s.i) * u.t * tall; f.visible = true;
+        f.position.set(s.x + (u.ox || 0) + wx * u.t * u.t * 0.35, s.y + 0.6 + h, s.z + (u.oz || 0) + wz * u.t * u.t * 0.35);
+        f.scale.set((3.5 + 6 * s.i) * (1 - u.t * 0.5), (5 + 9 * s.i) * (1 - u.t * 0.35) * tall, 1); f.material.opacity = (1 - u.t) * (0.6 + 0.4 * s.i);
+        f.material.color.setRGB(1, Math.max(0.12, 0.8 - u.t * 0.75), Math.max(0, 0.38 - u.t * 0.5));
+        if (u.big && Math.random() < dt * 6 * s.i) this.#ember(f.position.x, f.position.y, f.position.z, wx, wz);
       }
       if (s.steam > 0) s.steam -= dt;
     }
     for (; fi < this.flames.length; fi++) this.flames[fi].visible = false;
-    this.light.intensity = sn ? 2500 * Math.min(1, sn / 10) * (0.8 + 0.2 * Math.sin(T * 13) * Math.sin(T * 7.3)) : 0;
+    this.light.intensity = sn ? 4000 * Math.min(1, sn / 10) * (0.8 + 0.2 * Math.sin(T * 13) * Math.sin(T * 7.3)) : 0;
     if (sn) this.light.position.set(sx / sn, this.terrain.height(sx / sn, sz / sn) + 12, sz / sn);
     // humo: sale de los focos que arden (negro-gris) y de los recién apagados (vapor blanco)
     const src = this.spots.filter(s => s.i > 0 || s.steam > 0);
@@ -237,6 +251,19 @@ export class Bombero {
       if (this.wLife[i] <= 0) this.wPos[o + 1] = -1e5;
     }
     this.drops.visible = alive; if (alive) this.drops.geometry.attributes.position.needsUpdate = true;
+    let ea = false;
+    for (let i = 0; i < this.eN; i++) if (this.eLife[i] > 0) {
+      ea = true; this.eLife[i] -= dt; const o = i * 3;
+      this.eVel[o + 1] = Math.max(-1, this.eVel[o + 1] - dt * 1.2);
+      this.ePos[o] += this.eVel[o] * dt + Math.sin(this.eLife[i] * 9 + i) * dt * 1.5; this.ePos[o + 1] += this.eVel[o + 1] * dt; this.ePos[o + 2] += this.eVel[o + 2] * dt;
+      if (this.eLife[i] <= 0) this.ePos[o + 1] = -1e5;
+    }
+    this.embers.visible = ea; if (ea) this.embers.geometry.attributes.position.needsUpdate = true;
+  }
+  #ember(x, y, z, wx, wz) {
+    const i = this.ei = (this.ei + 1) % this.eN, o = i * 3;
+    this.ePos[o] = x; this.ePos[o + 1] = y; this.ePos[o + 2] = z;
+    this.eVel[o] = wx * 0.6 + (Math.random() - 0.5) * 3; this.eVel[o + 1] = 4 + Math.random() * 6; this.eVel[o + 2] = wz * 0.6 + (Math.random() - 0.5) * 3; this.eLife[i] = 2 + Math.random() * 2.5;
   }
   #finish() {
     const bonus = Math.round(this.time / this.limit * this.prize * 0.5 / 10) * 10, total = this.prize + bonus;

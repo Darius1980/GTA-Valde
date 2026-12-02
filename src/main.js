@@ -322,6 +322,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (c.home || c.aiRespawn || c.aiKind) { c.owned = false; c.alarmDone = false; c.tune = 0; c.deco = null; c.color = palette[Math.random() * palette.length | 0]; c.repair(); c.fuel = 1; if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else aiSpawn(c); }
     else { scene.remove(c.mesh); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); }
   };
+  let toDeposit = null; // (depósito municipal de coches abandonados: se rellena más abajo)
   casas.onPark = (c, p) => {
     if (c !== driving || Math.abs(c.speed) > 1.5 || !c.owned) return;
     if (!casas.store(c, p)) return;
@@ -410,6 +411,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     });
   };
   const parkCraft = (o) => {
+    o.leftAt = performance.now(); // (1.98) para devolverla sola a su hangar si se queda más de 1 hora tirada
     if (!mundo.on) return; const home = o.heli ? o.f.heliPark : o.f.park;
     if (home && Math.hypot(o.pos.x - home.x, o.pos.z - home.z) < 20) { o.sharedMoved = false; mundo.push({ op: 'gone', vid: o.vid }); } // en su sitio del aeródromo
     else { o.sharedMoved = true; mundo.now({ op: 'park', car: craftData(o) }); }
@@ -540,7 +542,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const villageName = (x, z) => { let b = villages[0], bd = Infinity; for (const v of villages) { const d = Math.hypot(v.c[0] - x, v.c[1] - z); if (d < bd) { bd = d; b = v; } } return b.name; };
   const campos = new Campos({ list: camposList, terrain, scene, isMobile, villages, blocked: (x, z) => (x > (data.half || 1000) + 560 && x < (data.half || 1000) + 820 && Math.abs(z) < 40) || airfields.some(f => aeroZone(f, x, z)) }); // (1.80) ni dentro de los interiores, que están más allá del borde // (1.77) sin siembra en los aeródromos
   const fumiga = new Fumiga({ scene, campos, ground: (x, z) => terrain.height(x, z), toast, sound, pay: (v) => { missions.money += v; }, villageName });
-  const bombero = new Bombero({ scene, terrain, outer, villages, villageName, toast, sound, pay: (v) => { missions.money += v; }, wind: () => weather.wind });
+  const bombero = new Bombero({ scene, terrain, outer, villages, villageName, toast, sound, pay: (v) => { missions.money += v; }, wind: () => weather.wind, wx: () => ({ rain: weather.cur.rain, snow: weather.cur.snow, temp: weather.temp }) });
   const houses = []; for (const b of data.buildings) houses.push(b.p[0]); for (const g of outer?.data.groups || []) for (const b of g.b || []) houses.push(b.p[0]);
   const granja = new Granja({ scene, world, campos, roads: [...data.roads, ...(outer?.data.roads || [])], houses, villages, villageName, saved: saved?.granja, toast, sound, wallet: missions, center, spawnVehicle, fumiga, plano });
   const showDroneB = () => { if (granja.state.aperos.dron) document.getElementById('droneb')?.style.removeProperty('display'); }; showDroneB();
@@ -788,6 +790,15 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     molinos.update(dt, dayNight.n, camera);
     for (const b of boats) if (b !== driving && (b.speed || b.pos.distanceToSquared(player.pos) < 9e4)) b.update(dt, null);
     if ((frameNo & 63) === 0) for (const b of boats) if (b !== driving && !b.docked && performance.now() - (b.leftAt || 0) > 180e3 && b.pos.distanceTo(player.pos) > 200) b.dock(); // dejada por ahí: a los 3 minutos, de vuelta al embarcadero
+    if ((frameNo & 63) === 9 && shops.yard) { const now = performance.now(); // (1.98) en el concesionario no se aparca: un coche dejado allí 5 min desaparece
+      for (const c of [...cars]) if (c !== driving && !c.forSale && !c.police && !c.racer && !c.auto && shops.inYard(c.pos.x, c.pos.z)) {
+        if (!c.yardAt) c.yardAt = now; else if (now - c.yardAt > 300e3 && c.pos.distanceTo(player.pos) > 15) { c.yardAt = 0; if (c.owned) toDeposit?.(c, 'concesionario'); else releaseCar(c); }
+      } else c.yardAt = 0;
+    }
+    if ((frameNo & 127) === 5) for (const o of [...planes, ...helis]) if (o !== flying && o.leftAt && performance.now() - o.leftAt > 3600e3 && o.pos.distanceTo(player.pos) > 250) {
+      const home = o.heli ? o.f.heliPark : o.f.park; o.leftAt = 0; // (1.98) abandonada más de 1 hora: vuelve sola a su hangar
+      if (home && Math.hypot(o.pos.x - home.x, o.pos.z - home.z) > 20) { o.reset(); o.update(0, null); if (mundo.on && o.sharedMoved) { o.sharedMoved = false; mundo.push({ op: 'gone', vid: o.vid }); } }
+    }
     for (const pl of planes) if (pl !== flying && (pl.engine || pl.pos.distanceToSquared(player.pos) < 2.25e6)) pl.update(0, null); // la hélice y la postura cuando está aparcada
     for (const h of helis) if (h !== flying && (h.rpm > 0 || h.pos.distanceToSquared(player.pos) < 2.25e6)) h.update(dt, null); // el rotor se para poco a poco
     llamada.update(dt, { player, driving, obstacles: world.obstacles });
@@ -1048,7 +1059,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const gOn = !!g && !photo.active && !interiors.inside;
       if (guide.hidden === gOn) guide.hidden = !gOn;
       if (gOn) {
-        const [ax, az] = guideAim(g[1], g[0], target.x, target.z);
+        const [ax, az] = guideAim(flying ? null : g[1], g[0], target.x, target.z);
         // flecha en lo alto de la pantalla, girada según hacia dónde mira la cámara
         camera.getWorldDirection(_gDir); const fl = Math.hypot(_gDir.x, _gDir.z) || 1, fx = _gDir.x / fl, fz = _gDir.z / fl, dx = ax - target.x, dz = az - target.z;
         const ang = Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz), col = '#' + g[2].toString(16).padStart(6, '0');
@@ -1059,7 +1070,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (waypoint && (wayPillar.userData.at !== waypoint.at)) { wayPillar.userData.at = waypoint.at; wayPillar.position.set(waypoint.at[0], terrain.height(waypoint.at[0], waypoint.at[1]), waypoint.at[1]); }
     }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
-    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...casas.flags, ...locales.flags, ...taller.flags, ...retos.flags, ...granja.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta y helicóptero']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name]), ...llamada.flags], target: race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at, route: race.route || jobs.route || waypoint?.route || llamada.route, targetColor: race.target ? '#3aa0e2' : bombero.active && !fly.target && !fumiga.target ? bombero.targetColor : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
+    const airLine = () => { const t = race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at; return t ? [t] : null; };
+    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...casas.flags, ...locales.flags, ...taller.flags, ...retos.flags, ...granja.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta y helicóptero']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name]), ...llamada.flags], target: race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at, route: flying ? airLine() : race.route || jobs.route || waypoint?.route || llamada.route /* (1.98) volando, línea recta al destino */, targetColor: race.target ? '#3aa0e2' : bombero.active && !fly.target && !fumiga.target ? bombero.targetColor : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
     if (!photo.view) camera.fov += ((caza.fov ?? (fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving) { const g = driving.spec?.ev ? '⚡' : String(driving.gear); if (gearBtn.dataset.g !== g) { gearBtn.dataset.g = g; gearBtn.textContent = g; } }
     if (evBtn) { const off = !(!driving && !flying && llamada.has()); if (evBtn.classList.contains('off') !== off) evBtn.classList.toggle('off', off); }
@@ -1121,12 +1133,13 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     const flash = blastLight; flash.position.copy(p); // siempre la misma luz: añadir una nueva recompila todos los shaders (el parón)
     const parts = [];
     for (let i = 0; i < 26; i++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff, fog: false }));
       sp.position.copy(p); sp.userData.v = new THREE.Vector3((Math.random() - 0.5) * 9, 2 + Math.random() * 8, (Math.random() - 0.5) * 9); sp.userData.t = -Math.random() * 0.15; scene.add(sp); parts.push(sp);
     }
     blasts.push({ flash, parts, t: 0, frames: 0, dist: null });
     // el coche queda negro y sin cristales brillantes
-    c.mesh.traverse(o => { if (o.material && !o.isSprite && !o.isLight) { const m = Array.isArray(o.material) ? o.material : [o.material]; for (const q of m) { if (q.color) q.color.multiplyScalar(0.12); if (q.emissive) q.emissive.set(0); q.roughness = 1; q.metalness = 0; if (q.clearcoat > 0) { q.clearcoat = 0.001; q.clearcoatRoughness = 1; } /* a 0 cambiaría el shader y se recompilaría (parón) */ } } });
+    const own = new Map(); // copia propia: los materiales se comparten (p. ej. la piel del piloto de la moto es la misma que la de todos los personajes; oscurecerla ponía a todos la tez negra)
+    c.mesh.traverse(o => { if (o.material && !o.isSprite && !o.isLight) { const cp = q => { let k = own.get(q); if (!k) own.set(q, k = q.clone()); return k; }; o.material = Array.isArray(o.material) ? o.material.map(cp) : cp(o.material); const m = Array.isArray(o.material) ? o.material : [o.material]; for (const q of m) { if (q.color) q.color.multiplyScalar(0.12); if (q.emissive) q.emissive.set(0); q.roughness = 1; q.metalness = 0; if (q.clearcoat > 0) { q.clearcoat = 0.001; q.clearcoatRoughness = 1; } /* a 0 cambiaría el shader y se recompilaría (parón) */ } } });
     c.mesh.position.y += 0.05; c.mesh.rotation.z += (Math.random() - 0.5) * 0.15;
     // onda expansiva: daña y empuja los coches de alrededor; tira al jugador si está cerca
     for (const o of cars) if (o !== c) { const d = o.pos.distanceTo(c.pos); if (d < 9) { o.health = Math.max(0, o.health - (9 - d) * 14); o.speed += (Math.random() - 0.5) * 4; } }
@@ -1148,12 +1161,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   }
   // luz del fogonazo y material del fuego, creados desde el principio para que la primera explosión no congele el juego
   const blastLight = new THREE.PointLight(0xff8a30, 0, 60, 1.6); blastLight.position.set(0, -500, 0); scene.add(blastLight);
-  { const warm = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); warm.position.set(0, 0, -1); warm.scale.setScalar(0.001); warm.frustumCulled = false; camera.add(warm); if (!camera.parent) scene.add(camera); }
+  { const warm = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false })); warm.position.set(0, 0, -1); warm.scale.setScalar(0.001); warm.frustumCulled = false; camera.add(warm); if (!camera.parent) scene.add(camera); }
   // llamas que salen del capó y crecen hasta la explosión
   const burning = new Set(); // coches con llamas: si el coche desaparece (policía que se va, rival de carrera) se apagan con él
   function setFire(c, k, dt = 0) {
     if (!k) { if (c.flames) { for (const f of c.flames) { scene.remove(f); f.material.dispose(); } c.flames = null; } burning.delete(c); return; }
-    if (!c.flames) { burning.add(c); c.flames = []; for (let i = 0; i < 10; i++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.userData.t = i / 10; scene.add(f); c.flames.push(f); } }
+    if (!c.flames) { burning.add(c); c.flames = []; for (let i = 0; i < 10; i++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); f.userData.t = i / 10; scene.add(f); c.flames.push(f); } }
     c.mesh.updateMatrixWorld(); const hood = new THREE.Vector3(0, 1.05, 1.3).applyMatrix4(c.mesh.matrixWorld);
     for (const f of c.flames) {
       const u = f.userData; u.t += dt * (1.6 + Math.random()); if (u.t >= 1) { u.t %= 1; u.ox = (Math.random() - 0.5) * 0.9 * c.s; u.oz = (Math.random() - 0.5) * 1.2 * c.s; }
@@ -1395,7 +1408,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input };
+  window.__game = { chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input, explode };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

@@ -2,6 +2,20 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.98', fecha: '02/12/2026', cambios: [
+    '📦 Al entregar un pedido, el tiempo ya no se queda en pantalla: sale «Entregado con X s de sobra» y se quita a los 10 segundos',
+    '🛸 El dron que dejas parado vuelve solo contigo a los 2 minutos (antes 10)',
+    '✈️ Las avionetas y helicópteros que se quedan tirados por ahí más de 1 hora vuelven solos a su hangar',
+    '🚗 El concesionario tiene siempre los mismos coches expuestos: cuando te llevas uno, traen otro igual a su hueco',
+    '🚫 En el concesionario no se aparca: un coche que no es tuyo dejado allí desaparece a los 5 minutos',
+    '🧭 Volando en avioneta o helicóptero, la ruta del GPS es una línea recta al destino, no por carretera',
+  ] },
+  { v: '1.97', fecha: '02/12/2026', cambios: [
+    '🧑 Arreglado el fallo de la piel negra: cuando explotaba una moto, su piloto «contagiaba» el color quemado a todos los personajes (también a ti). Ya no pasa',
+    '🔥 Las llamas ya no se ven azules de noche ni a lo lejos: siempre rojas y naranjas',
+    '🔥 Incendios más fieros: lenguas de fuego más altas que se tuercen con el viento, pavesas que saltan y más resplandor. El tiempo cuenta: con calor y seco el fuego corre mucho más; con lluvia o nieve avanza despacio y el agua apaga más',
+    '🚁 El sonido del rotor del helicóptero ya no petardea: ahora es un «chop-chop» suave y continuo',
+  ] },
   { v: '1.96', fecha: '29/11/2026', cambios: [
     '🚁 Al sobrevolar una tienda o un bar en helicóptero o avioneta ya no te «mete» dentro: solo se entra andando por la puerta',
     '📦 Arreglado: después de ese fallo dejaban de salir los encargos amarillos y podías acabar encerrado dentro de un local',

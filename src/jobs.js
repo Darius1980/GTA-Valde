@@ -71,7 +71,7 @@ export class Jobs {
     this.fare.position.set(p[0] + 1.6, this.world.terrain.height(p[0], p[1]), p[1]); this.fare.rotation.y = Math.random() * 6;
   }
   begin(d, pos) {
-    this.job = d; this.state = 'go'; this.earned = 0; this.hits = 0; this.km = 0; this._lp = null; this.time0 = 0;
+    this.doneT = 0; this.job = d; this.state = 'go'; this.earned = 0; this.hits = 0; this.km = 0; this._lp = null; this.time0 = 0;
     if (d.id === 'leche') {
       this.left = 1; this.toast('🥛 La leche de la granja', 'Lleva las cántaras a la cooperativa de la plaza sin darte golpes');
       this.setDrop(this.dairy, pos, 3.5);
@@ -137,6 +137,7 @@ export class Jobs {
     for (const m of [...this.defs.map(d => d.marker), this.dropM]) if (m.visible) { m.userData.col.material.opacity = 0.22 + 0.1 * Math.sin(t * 3); }
     if (this.cool > 0) this.cool -= dt;
     const busy = this.busy?.(); this.hint = ''; this.offer = null;
+    if (this.doneT > 0 && (this.doneT -= dt) <= 0 && this.state === 'idle') this.ui.mission.innerHTML = ''; // (1.98) el resultado del pedido se quita a los 10 s
     if (this.state === 'idle') {
       const taxi = this.defs.find(d => d.id === 'taxi');
       if (!taxi.at) { this.taxiT -= dt; if (this.taxiT <= 0) this.newFare(pos); }
@@ -176,9 +177,10 @@ export class Jobs {
       if (this.left > 0) { this.toast(`+${pay} €`, `Quedan ${this.left} cartas`); this.nextLetter(pos); }
       else {
         if (d.id === 'taxi') { const [x, z] = this.dropM.userData.at; this.fare.position.set(x + 1.5, this.world.terrain.height(x, z), z); this.fare.visible = true; this.fareWalk = 5; }
-        this.toast(d.id === 'taxi' ? (this.destName ? `🚕 ¡Ya estamos en ${this.destName}!` : '🚕 Carrera completada') : d.id === 'neg' ? (this.destName ? `📦 Pedido entregado en ${this.destName}` : '📦 Pedido entregado') : '¡Trabajo hecho!', `Has ganado ${this.earned} €`); this.finish();
+        this.toast(d.id === 'taxi' ? (this.destName ? `🚕 ¡Ya estamos en ${this.destName}!` : '🚕 Carrera completada') : d.id === 'neg' ? (this.destName ? `📦 Pedido entregado en ${this.destName}` : '📦 Pedido entregado') : '¡Trabajo hecho!', `Has ganado ${this.earned} €`); const sob = Math.max(0, Math.ceil(this.time)); this.finish(); this.doneT = 10; this.ui.mission.innerHTML = `✅ ${d.icon} Entregado con <b>${sob} s</b> de sobra · +${this.earned} €`; return; // (1.98) antes seguía y volvía a pintar el tiempo del pedido
       }
     } else if (this.time <= 0) this.fail(d.id === 'leche' ? 'La leche se ha calentado' : d.id === 'taxi' ? 'El pasajero ha llegado tarde y no te paga' : d.id === 'neg' ? 'El pedido ha llegado tarde' : 'Se acabó el tiempo del reparto');
+    if (this.state === 'idle') return;
     if (this.route) { // la ruta del minimapa se va recortando según avanzas
       const rt = this.route; let cut = 0;
       for (let i = 0; i < Math.min(rt.length, 30); i++) if (Math.hypot(rt[i][0] - pos.x, rt[i][1] - pos.z) < 30) cut = i;

@@ -4,7 +4,7 @@
 // llega a 5 km, vuela 2 horas, va más rápido y sube más.
 import * as THREE from 'three';
 
-const IDLE = 600; // segundos en espera antes de volver solo
+const IDLE = 120; // segundos en espera antes de volver solo (1.98: 2 min, antes 10)
 const SPECS = { base: { range: 300, bat: 240, speed: 11, vspeed: 4, ceil: 120, warn: 30, charge: 2 }, xl: { range: 5000, bat: 7200, speed: 22, vspeed: 8, ceil: 400, warn: 300, charge: 24 } };
 
 export class Drone {
@@ -66,11 +66,11 @@ export class Drone {
   park() { this.active = false; this.parked = true; this.idleT = 0; this.homing = false; this.vel.set(0, 0, 0);
     this.toast('🛸 Dron en espera', 'Se queda en el aire. B o 🛸 para volver a manejarlo; si no lo atiendes en 10 minutos vuelve solo contigo'); }
   resume(player) { this.active = true; this.parked = this.homing = false; this.home = player.pos.clone(); this.toast('🛸 Dron', 'Vuelves a manejar el dron'); }
-  // mientras está en espera: gasta batería y, a los 10 minutos o con poca batería, vuelve solo hasta el jugador
+  // mientras está en espera: gasta batería y, a los 2 minutos o con poca batería, vuelve solo hasta el jugador
   idle(dt, to) {
     if (!this.parked) { this.update(dt); return; }
     this.bat -= dt; this.idleT += dt;
-    if (!this.homing && (this.idleT > IDLE || this.bat < Math.min(this.spec.warn, 60))) { this.homing = true; this.toast('🛸 Dron', this.bat < 60 ? 'Batería baja: vuelve contigo' : 'Llevaba 10 minutos esperando: vuelve contigo'); }
+    if (!this.homing && (this.idleT > IDLE || this.bat < Math.min(this.spec.warn, 60))) { this.homing = true; this.toast('🛸 Dron', this.bat < 60 ? 'Batería baja: vuelve contigo' : 'Llevaba 2 minutos esperando: vuelve contigo'); }
     if (this.homing) {
       const dx = to.x - this.pos.x, dz = to.z - this.pos.z, d = Math.hypot(dx, dz), v = Math.min(this.spec.speed * 1.5, d / Math.max(dt, 1e-3));
       if (d < 2) { this.land('Ha vuelto contigo'); return; }

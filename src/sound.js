@@ -431,13 +431,16 @@ export class HeliSound {
     const ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true;
     const bp = this.bp = ctx.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 420; bp.Q.value = 1.2;
     // golpe de pala: la ganancia del ruido la mueve una onda en diente de sierra (subida brusca, caída lenta)
-    const am = ctx.createGain(); am.gain.value = 0.15;
-    const lfo = this.lfo = ctx.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 0;
-    const lg = this.lg = ctx.createGain(); lg.gain.value = 0.9; lfo.connect(lg); lg.connect(am.gain);
+    // (1.97) antes era un diente de sierra: el salto brusco de cada ciclo y la ganancia que pasaba por debajo de 0 hacían
+    // que petardease. Ahora es un pulso suave (pocos armónicos) y la ganancia nunca cambia de signo
+    const am = ctx.createGain(); am.gain.value = 0.55;
+    const H = 7, re = new Float32Array(H + 1), im = new Float32Array(H + 1); for (let n = 1; n <= H; n++) re[n] = Math.exp(-n * n / 10);
+    const lfo = this.lfo = ctx.createOscillator(); lfo.setPeriodicWave(ctx.createPeriodicWave(re, im)); lfo.frequency.value = 0;
+    const lg = this.lg = ctx.createGain(); lg.gain.value = 0.4; lfo.connect(lg); lg.connect(am.gain);
     ns.connect(bp); bp.connect(am); am.connect(out);
     // golpe grave
     const thump = this.thump = ctx.createOscillator(); thump.type = 'sine'; thump.frequency.value = 55;
-    const tg = ctx.createGain(); tg.gain.value = 0; const tlg = ctx.createGain(); tlg.gain.value = 0.35; lfo.connect(tlg); tlg.connect(tg.gain);
+    const tg = ctx.createGain(); tg.gain.value = 0.17; const tlg = ctx.createGain(); tlg.gain.value = 0.16; lfo.connect(tlg); tlg.connect(tg.gain);
     thump.connect(tg); tg.connect(out);
     // turbina
     const tur = this.tur = ctx.createOscillator(); tur.type = 'triangle'; tur.frequency.value = 600;
@@ -451,7 +454,7 @@ export class HeliSound {
     const t = this.ctx.currentTime;
     this.lfo.frequency.setTargetAtTime(rpm * 13.5, t, 0.2); // 2 palas a ~400 rpm
     this.bp.frequency.setTargetAtTime(260 + load * 380 + speed * 3, t, 0.2);
-    this.lg.gain.setTargetAtTime(0.6 + load * 0.5, t, 0.2);
+    this.lg.gain.setTargetAtTime(0.3 + load * 0.15, t, 0.2);
     this.tur.frequency.setTargetAtTime(300 + rpm * 1100 + load * 120, t, 0.3);
     this.tug.gain.setTargetAtTime(on || rpm > 0.05 ? 0.012 + rpm * 0.02 : 0, t, 0.4);
     this.out.gain.setTargetAtTime(rpm > 0.02 ? 0.12 + rpm * 0.2 : 0, t, 0.5);

@@ -68,6 +68,7 @@ export function findShopSites(data, center, colliders) {
 
 export class Shops {
   constructor({ scene, world, data, center, colliders, spawnVehicle, wallet, toast, sound, owned, sites }) {
+    this.spawnVehicle = spawnVehicle;
     Object.assign(this, { scene, world, wallet, toast, sound, spawnVehicle });
     const T = world.terrain;
     this.places = [];
@@ -87,15 +88,12 @@ export class Shops {
       pg.computeVertexNormals();
       const ground = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ color: 0x5c5f63, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 })); ground.receiveShadow = true; g.add(ground);
       scene.add(g);
+      // (1.98, Darío) siempre los mismos coches expuestos: aunque ya tengas uno, el concesionario tiene otro igual a la venta
+      this.yard = { x: b.x, z: b.z, h: b.h }; this.slots = [];
       FOR_SALE.forEach((v, i) => {
-        if (owned.includes(v.kind)) return;
         const lx = i < 6 ? -5 + (i % 3) * 5 : 0, lz = i < 3 ? 2.5 : i < 6 ? -3.5 : -7.6; // dos filas de tres y el eléctrico delante del cartel
         const x = b.x + Math.cos(b.h) * lx + Math.sin(b.h) * lz, z = b.z - Math.sin(b.h) * lx + Math.cos(b.h) * lz;
-        const car = spawnVehicle(v.kind, v.color, x, z, b.h + Math.PI / 2); car.forSale = v;
-        const board = sign(`${SPEC[v.kind].name} · ${v.price} €`, '#ffffff', '#13324d', 2.4, 0.5);
-        board.position.set(x - Math.sin(b.h + Math.PI / 2) * 2.6, T.height(x, z) + 1.1, z - Math.cos(b.h + Math.PI / 2) * 2.6); board.rotation.y = b.h + Math.PI / 2;
-        scene.add(board); car.board = board;
-        this.forSale.push(car);
+        this.slots.push({ v, x, z, h: b.h + Math.PI / 2 }); this.#show(this.slots[this.slots.length - 1]);
       });
       this.places.push({ kind: 'shop', name: 'Concesionario', x: b.x, z: b.z, marker: null });
       // plaza de compra-venta: se para el coche aquí y el concesionario te hace una oferta
@@ -125,6 +123,18 @@ export class Shops {
     this.places.push({ kind: 'gas', name, x: mx, z: mz, marker: this.#marker(0xff8c1a, mx, mz) });
     this.gasAt = this.gasAt || [mx, mz];
   }
+  // pone a la venta el coche de un hueco de la exposición, con su cartel de precio
+  #show(sl) {
+    const { v, x, z, h } = sl, T = this.world.terrain, car = this.spawnVehicle(v.kind, v.color, x, z, h); car.forSale = v; car.slot = sl;
+    const board = sign(`${SPEC[v.kind].name} · ${v.price} €`, '#ffffff', '#13324d', 2.4, 0.5);
+    board.position.set(x - Math.sin(h) * 2.6, T.height(x, z) + 1.1, z - Math.cos(h) * 2.6); board.rotation.y = h;
+    this.scene.add(board); car.board = board; sl.car = car; this.forSale.push(car);
+  }
+  // (1.98) dentro del recinto del concesionario (exposición y plaza de venta)
+  inYard(x, z) {
+    const y = this.yard; if (!y) return false; const dx = x - y.x, dz = z - y.z, lx = Math.cos(y.h) * dx - Math.sin(y.h) * dz, lz = Math.sin(y.h) * dx + Math.cos(y.h) * dz;
+    return Math.abs(lx) < 10 && lz > -11 && lz < 12;
+  }
   #marker(color, x, z) {
     const m = beam(color); m.scale.set(0.9, 0.35, 0.9); m.position.set(x, this.world.terrain.height(x, z), z); m.visible = true; this.scene.add(m); return m;
   }
@@ -135,7 +145,7 @@ export class Shops {
     for (const c of near) {
       const v = c.forSale;
       if (this.wallet.money < v.price) { this.toast('No te llega', `${SPEC[v.kind].name}: ${v.price} € · tienes ${this.wallet.money} €`); this.sound?.('fail'); return true; }
-      this.wallet.money -= v.price; c.forSale = null; c.owned = true; c.papeles = true; this.scene.remove(c.board);
+      this.wallet.money -= v.price; c.forSale = null; c.slot.sold = c; c.slot = null; c.owned = true; c.papeles = true; this.scene.remove(c.board);
       this.toast(`🎉 ¡${SPEC[v.kind].name} comprado!`, `-${v.price} € · es tuyo para siempre: si tienes garaje, acaba allí cuando lo dejes; si no, en la calle donde lo aparques`); this.sound?.('ok');
       this.onBuy?.(c);
       return true;
@@ -148,6 +158,8 @@ export class Shops {
     const pos = driving ? driving.pos : player.pos;
     let hb = Infinity; for (const c of this.forSale) { const d = c.pos.distanceTo(player.pos); if (c.forSale && !driving && d < 3.2 * c.s + 1.5 && d < hb) { hb = d; hint = `Comprar ${SPEC[c.forSale.kind].name.toLowerCase()} por ${c.forSale.price} € (E / 🚪)`; } }
     if (this.cool > 0) this.cool -= dt;
+    // (1.98) cuando te llevas el coche comprado, traen otro igual a su hueco
+    for (const sl of this.slots || []) if (sl.sold && Math.hypot(sl.sold.pos.x - sl.x, sl.sold.pos.z - sl.z) > 12 && Math.hypot(player.pos.x - sl.x, player.pos.z - sl.z) > 6) { sl.sold = null; this.#show(sl); }
     if (this.sellBeam) this.sellBeam.userData.col.material.opacity = 0.22 + 0.1 * Math.sin(t * 3);
     if (this.sellSpot) {
       const d = Math.hypot(pos.x - this.sellSpot[0], pos.z - this.sellSpot[1]);
