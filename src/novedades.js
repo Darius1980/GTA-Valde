@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.2', fecha: '02/12/2026', cambios: [
+    '📐 Coloca los muebles de tu negocio desde arriba: en el panel del local, «Colocar los muebles desde arriba». Ves el local en planta y arrastras cada mueble con el ratón o el dedo (con el mando: stick para moverlo, cruceta para cambiar de mueble y A para girarlo)',
+    '🎵 Elige la música de tu bar: junto al tocadiscos o la máquina de discos (o desde el panel del local) escoges un estilo y una emisora, y la oye todo el que entre',
+    '🚗 Rodadas más reales: en el barro (fuera del asfalto, con el suelo mojado) quedan marrones; en seco, solo una marca suave; en la nieve, nieve pisada, ya sin el color azul',
+  ] },
   { v: '2.1.1', fecha: '02/12/2026', cambios: [
     '🌳 Árboles: los de cerca salen ya con todas sus hojas. En los sotos espesos algunos árboles de al lado aparecían con la copa sencilla y se rellenaban al pasar',
   ] },

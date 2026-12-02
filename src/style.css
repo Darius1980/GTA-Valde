@@ -403,3 +403,17 @@ body.chatopen #online { display: none; }
 #wpinfo { position: fixed; z-index: 3; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 156px); width: 150px; text-align: center; font: 700 13px system-ui; color: #fff; background: #000a; border: 2px solid #f5c542; border-radius: 10px; padding: 2px 0; pointer-events: none; text-shadow: 0 1px 2px #000; }
 body.touch #wpinfo { width: 110px; top: calc(max(10px, env(safe-area-inset-top)) + 114px); font-size: 12px; }
 body.photo #wpinfo, body.drone #wpinfo { display: none !important; }
+/* (2.2) colocar los muebles del local desde arriba */
+#topbar { position: fixed; z-index: 8; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: #0a0e14e6; color: #fff; padding: 8px 10px; border-radius: 14px; font: 600 14px system-ui; box-shadow: 0 6px 20px #0008; }
+#topbar span { min-width: 110px; text-align: center; color: #f5c542; }
+#topbar button { border: 0; border-radius: 10px; padding: 9px 12px; font: 700 14px system-ui; background: #ffffff22; color: #fff; cursor: pointer; }
+#topbar button[data-t=ok] { background: #47d16c; color: #102010; }
+body.topedit #stick, body.topedit #btns, body.topedit #pedals, body.topedit #hint, body.topedit #offer, body.topedit #minimap, body.topedit #wpinfo, body.topedit #placebar { display: none !important; }
+
+/* (2.2) música del local */
+#rankbox .mug { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+#rankbox .mug button { border: 0; border-radius: 12px; padding: 5px 10px; font: 600 12px system-ui; cursor: pointer; background: #ffffff1c; color: #fff; }
+#rankbox .mug button.on { background: #f5c542; color: #111; }
+#rankbox .mul { max-height: 34vh; overflow-y: auto; touch-action: pan-y; }
+#rankbox .mul .st { display: block; width: 100%; text-align: left; border: 0; background: none; color: #fff; font: 14px system-ui; padding: 7px 8px; cursor: pointer; border-radius: 8px; }
+#rankbox .mul .st:hover { background: #ffffff14; }

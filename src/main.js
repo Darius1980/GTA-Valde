@@ -306,7 +306,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   }
   let rankMoney = missions.money; // lo que se gana (no lo que se gasta) suma al ranking de dinero
   const weather = new Weather({ scene, isMobile });
-  const rodadas = new Rodadas({ scene, terrain, cover: () => weather.U.snow.value }); // (2.0) rodadas en la nieve for (const m of surfaces) weatherize(m, weather.U); outer?.setWeather(weather.U);
+  const rodadas = new Rodadas({ scene, terrain, cover: () => weather.U.snow.value, wet: () => weather.U.wet.value, road: (x, z) => { const r = terrain.rl && terrain.roadAt(x, z); return !!r && r.d < r.hw + 0.6 || !!region?.villageAt(x, z, 90); } }); /* (2.2) (la plaza y el centro de los pueblos, empedrados: sin barro) barro marrón, marca suave en seco, nieve pisada */ // (2.0) rodadas en la nieve for (const m of surfaces) weatherize(m, weather.U); outer?.setWeather(weather.U);
   weather.outer = outer; weather.ground = (x, z) => terrain.height(x, z); weather.thunder = (d, inside) => ambient.thunder?.(d, inside);
   if (saved?.weather) weather.set(saved.weather);
   weather.toast = toast; // avisos de tormenta, nieve, hielo y charcos
@@ -592,7 +592,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // (1.80) bares, tiendas y locales que se compran y se reforman por dentro
   const locales = new Locales({ scene, world, data, interiors, casas, saved: saved?.locales, toast, sound, wallet: missions, playerName: () => ranking.s.name,
     extra: (r) => ['carniceria', 'restaurante', 'tienda'].includes(r.own?.room?.tipo || r.tipo) ? { label: '🦌 Vender caza y pesca', go: () => caza.shop(r, null) } : null });
-  locales.onChange = () => save();
+  locales.onChange = () => save(); locales.camera = camera; locales.canvas = renderer.domElement; locales.input = input; /* (2.2) vista cenital */
   locales.buyRemote = casas.buyRemote; locales.onClaim = (it) => { mundo.push({ op: 'buy', pid: it.id }); locales.pushLook(it); }; locales.onLook = (it, l) => mundo.push({ op: 'look', pid: it.id, l }); /* (2.1) la reforma, para que la vean todos */ // (1.82) también se venden una sola vez
   const offerEl = document.getElementById('offer'), offerUI = { no: new Set(), id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
   for (const [sel, k] of [['.yes', 'accept'], ['.no', 'reject']]) { const b = offerEl.querySelector(sel); const f = (e) => { e.preventDefault(); e.stopPropagation(); offerUI[k] = true; }; b.addEventListener('click', f); b.addEventListener('touchstart', f, { passive: false }); }
@@ -749,7 +749,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // tareas: al llegar a un círculo se ofrece y hay que aceptarla (E / Intro / botón Sí) o rechazarla (N / Esc / No)
     const tripLock = trip.update(dt);
     photo.droneMode = drone.active;
-    const pressE = !tripLock && input.wasPressed('KeyE', 'KeyF', 'Enter') || (!tripLock && !caza.lock && input.wasPressed('btn:action')); // (1.75) con un pez picado, A sirve para clavarlo
+    const pressE = !locales.top && (!tripLock && input.wasPressed('KeyE', 'KeyF', 'Enter') || (!tripLock && !caza.lock && input.wasPressed('btn:action'))); /* (2.2) en la vista cenital E termina */ // (1.75) con un pez picado, A sirve para clavarlo
     if (locales.placing && pressE) locales.drop(); // (1.81) dejar la pieza que estás colocando en tu negocio
     else if (curOffer && (offerUI.accept || pressE && !offerUI.declined)) { const o = curOffer; offerUI.declined = true; o.go(); }
     else if (curOffer && (offerUI.reject || input.wasPressed('KeyN', 'Escape'))) offerUI.declined = true;
@@ -831,7 +831,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const up = Math.max(-1, Math.min(1, photo.active ? trig : (k.has('Space') || k.has('PageUp') || b.jump || b.dup ? 1 : 0) - (k.has('ShiftLeft') || k.has('ShiftRight') || k.has('PageDown') || b.run || b.ddown ? 1 : 0) + trig));
       drone.update(dt, photo.active ? { x: ax.x * 2, y: ax.y * 2 } : ax, up, camState.yaw);
     }
-    else { player.update(dt, caza.lock ? photo.still : photo.active ? photo.walk(input) : input, camState.yaw); if (photo.active) photo.pose(player, camState); }
+    else { player.update(dt, caza.lock || locales.top ? photo.still : photo.active ? photo.walk(input) : input, camState.yaw); if (photo.active) photo.pose(player, camState); }
     if (!drone.active) drone.idle(dt, player.pos);
     molinos.update(dt, dayNight.n, camera);
     for (const b of boats) if (b !== driving && (b.speed || b.pos.distanceToSquared(player.pos) < 9e4)) b.update(dt, null);
@@ -1173,6 +1173,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (caza.nv) renderer.toneMappingExposure *= 1.2 + 3 * dayNight.n; /* (2.0) mira nocturna */
     if (!photo.view) { const f = caza.nv ? 'grayscale(1) sepia(1) hue-rotate(55deg) saturate(2.6) contrast(1.35)' : ''; if (renderer.domElement.style.filter !== f) renderer.domElement.style.filter = f; }
     if (caza.mode === 'hunt') { camera.updateMatrixWorld(); caza.drawMarks(camera, wildlife.targets()); }
+    if (locales.top) locales.topCamera(camera); /* (2.2) colocar los muebles desde arriba */
     // (1.91, rendimiento) los vehículos lejanos (cada uno son decenas de piezas) no se dibujan en este fotograma;
     // solo se ocultan mientras se pinta, así no cambia nada de lo que el juego mira con mesh.visible
     const zk = photo.active ? Math.max(1, photo.zoom || 1) : 1, cp = camera.position, hid = farHidden; hid.length = 0;
@@ -1481,7 +1482,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

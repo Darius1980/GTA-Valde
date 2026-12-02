@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { makeCharacter, animateCharacter, textTex } from './models.js';
 import { signTex } from './negocios.js';
+import { GENRES, stationsByTag } from './radio.js';
 
 const KEY = 'valde.locales';
 export const BIZ = { // icono, nombre, ganancia base al día, precio del traspaso
@@ -122,10 +123,10 @@ export class Locales {
   // la que guarda el servidor (mundo.php, op 'look'); se arregla para que no falte nada aunque venga de una versión vieja
   remoteLook(it) {
     const r = this.remote?.[it.id]; if (!r || r.o === this.me || !r.l || typeof r.l !== 'object') return null;
-    if (r._fixed !== r.l) { const l = r.l; l.tipo = BIZ[l.tipo] ? l.tipo : it.tipo; l.name = String(l.name || it.name).slice(0, 22); for (const k of ['lv', 'got', 'col', 'pos', 'eq']) if (!l[k] || typeof l[k] !== 'object') l[k] = {}; r._fixed = l; }
+    if (r._fixed !== r.l) { const l = r.l; l.tipo = BIZ[l.tipo] ? l.tipo : it.tipo; l.name = String(l.name || it.name).slice(0, 22); for (const k of ['lv', 'got', 'col', 'pos', 'eq']) if (!l[k] || typeof l[k] !== 'object') l[k] = {}; if (!(l.mu && typeof l.mu === 'object' && /^https:\/\/[^\s"'<>]{4,300}$/.test(l.mu.u || ''))) l.mu = null; else l.mu = { n: String(l.mu.n || 'Radio').slice(0, 40), u: l.mu.u }; r._fixed = l; }
     return r.l;
   }
-  lookOf(it) { const b = this.biz(it); return { tipo: b.tipo, name: b.name, lv: b.lv || {}, col: b.col || {}, pos: b.pos || {}, eq: b.tipo && b.eq?.[b.tipo] ? { [b.tipo]: b.eq[b.tipo] } : {} }; }
+  lookOf(it) { const b = this.biz(it); return { tipo: b.tipo, name: b.name, lv: b.lv || {}, col: b.col || {}, pos: b.pos || {}, eq: b.tipo && b.eq?.[b.tipo] ? { [b.tipo]: b.eq[b.tipo] } : {}, mu: b.mu || null }; }
   pushLook(it) { if (this.own(it) && this.onLook) { clearTimeout(it.lookT); it.lookT = setTimeout(() => this.onLook(it, this.lookOf(it)), 1500); } }
   biz(it) { if (!this.own(it)) { const l = this.remoteLook(it); if (l) return l; } return this.state.biz[it.id] || (this.state.biz[it.id] = { tipo: it.tipo, name: it.name, lv: {}, got: {} }); }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); if (this.cur && this.own(this.cur)) this.pushLook(this.cur); }
@@ -309,6 +310,73 @@ export class Locales {
       g.add(m); this.people.push(m);
     }
   }
+  // --- (2.2, Darío) colocar desde arriba: vista cenital del local; tocas o pinchas un mueble y lo arrastras, ⟲ lo gira.
+  // Con mando: el stick lo mueve, ◀ ▶ de la cruceta cambian de mueble y A lo gira. Teclado: flechas/WASD, Tab, Q o R
+  startTop(it) {
+    if (!this.pieces || !Object.keys(this.pieces).length || !this.camera) return;
+    document.getElementById('rankbox')?.remove(); document.exitPointerLock?.();
+    const keys = Object.keys(this.pieces), cv = this.canvas || document.querySelector('canvas');
+    this.top = { it, keys, sel: keys[0], drag: false, cv };
+    document.body.classList.add('topedit');
+    const bar = document.createElement('div'); bar.id = 'topbar';
+    bar.innerHTML = '<span></span><button data-t="prev">◀</button><button data-t="next">▶</button><button data-t="rot">⟲ Girar</button><button data-t="ok">✔ Listo</button>';
+    document.body.appendChild(bar); this.top.bar = bar;
+    for (const ev of ['touchstart', 'mousedown', 'pointerdown']) bar.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    bar.addEventListener('click', e => { const t = e.target.closest('[data-t]')?.dataset.t; if (t === 'ok') this.endTop(); else if (t === 'rot') this.#topRot(); else if (t) this.#topCycle(t === 'next' ? 1 : -1); });
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+    const toNdc = (e) => { const r = cv.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, this.camera); };
+    const down = (e) => {
+      if (!this.top) return; toNdc(e); e.preventDefault?.(); e.stopPropagation?.();
+      const groups = this.top.keys.map(k => this.pieces[k]?.G).filter(Boolean), h = ray.intersectObjects(groups, true)[0];
+      if (h) { let o = h.object; while (o && !groups.includes(o)) o = o.parent; const k = this.top.keys.find(q => this.pieces[q]?.G === o); if (k) { this.top.sel = k; this.top.drag = true; if (ray.ray.intersectPlane(plane, hit)) { const G = this.pieces[k].G; this.top.off = [G.position.x - hit.x, G.position.z - hit.z]; } } }
+    };
+    const move = (e) => { if (!this.top?.drag) return; toNdc(e); if (!ray.ray.intersectPlane(plane, hit)) return; const G = this.pieces[this.top.sel]?.G; if (!G) return; this.#topSet(hit.x + this.top.off[0], hit.z + this.top.off[1]); e.preventDefault?.(); e.stopPropagation?.(); };
+    const up = () => { if (this.top?.drag) { this.top.drag = false; this.#topCommit(); } };
+    this.top.ls = [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up]];
+    for (const [n, f] of this.top.ls) cv.addEventListener(n, f, { capture: true, passive: false });
+    this.#topMark(); this.toast('📐 Colocar desde arriba', this.input?.pad ? 'Stick: mover · ◀ ▶: otro mueble · A: girar · Select: terminar' : 'Pincha o toca un mueble y arrástralo · ⟲ para girarlo · ✔ Listo');
+  }
+  endTop() {
+    const t = this.top; if (!t) return; this.top = null;
+    if (t.near != null && this.camera) { this.camera.near = t.near; this.camera.updateProjectionMatrix(); }
+    for (const [n, f] of t.ls) t.cv.removeEventListener(n, f, { capture: true });
+    t.bar.remove(); document.body.classList.remove('topedit'); if (this.selBox) { this.selBox.parent?.remove(this.selBox); this.selBox = null; }
+    this.save(); this.#furnish(t.it); this.sound?.('ok');
+  }
+  #topSet(x, z) {
+    const k = this.top.sel, P = this.pieces[k]; if (!P) return; const { ox, oz, W, D } = this, sn = (v) => Math.round(v * 4) / 4;
+    const dx = sn(Math.max(-W / 2 + 0.3, Math.min(W / 2 - 0.3, x - ox))), dz = sn(Math.max(-D / 2 + 0.3, Math.min(D / 2 - 0.3, z - oz)));
+    P.G.position.set(ox + dx, 0, oz + dz); this.#topMark(); this.top.dirty = [dx, dz];
+  }
+  #topCommit() {
+    const t = this.top, P = this.pieces[t.sel]; if (!P) return; const b = this.biz(t.it); b.pos ||= {};
+    b.pos[t.sel] = [+(P.G.position.x - this.ox).toFixed(2), +(P.G.position.z - this.oz).toFixed(2), +P.G.rotation.y.toFixed(3)];
+    const sel = t.sel; this.save(); this.#furnish(t.it); if (this.top) { this.top.keys = Object.keys(this.pieces); this.top.sel = this.pieces[sel] ? sel : this.top.keys[0]; this.#topMark(); }
+  }
+  #topRot() { const P = this.pieces[this.top?.sel]; if (!P) return; P.G.rotation.y += Math.PI / 4; this.#topCommit(); this.sound?.('ok'); }
+  #topCycle(d) { const t = this.top, i = t.keys.indexOf(t.sel); t.sel = t.keys[(i + d + t.keys.length) % t.keys.length]; this.#topMark(); }
+  #topMark() {
+    const P = this.pieces[this.top?.sel]; if (!P) return;
+    if (!this.selBox) { this.selBox = new THREE.BoxHelper(P.G, 0xf5c542); this.selBox.material.depthTest = false; this.selBox.renderOrder = 9; this.scene.add(this.selBox); }
+    this.selBox.setFromObject(P.G); const sp = this.top.bar.querySelector('span'); if (sp) sp.textContent = P.label;
+  }
+  // cámara de la vista cenital (la pone main.js en vez de la normal)
+  topCamera(camera) {
+    const { ox, oz, W, D } = this, asp = innerWidth / innerHeight, f = Math.tan(camera.fov * Math.PI / 360), h = Math.max(D / 2 / f, W / 2 / (f * asp)) + 4;
+    camera.position.set(ox, h, oz + 0.001); camera.up.set(0, 0, -1); camera.lookAt(ox, 0, oz); camera.up.set(0, 1, 0);
+    // lo que queda por encima del techo (el monte de fuera, las lámparas) no se ve: el plano cercano corta justo bajo el techo
+    if (this.top && this.top.near == null) this.top.near = camera.near; const nr = Math.max(0.3, h - this.H + 0.15); if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); }
+  }
+  #topInput(dt, input) {
+    const t = this.top; if (!t || t.drag) return;
+    if (input.wasPressed('Escape', 'KeyN', 'Enter', 'KeyE')) { this.endTop(); return; }
+    if (input.wasPressed('Tab', 'pad:right')) this.#topCycle(1); if (input.wasPressed('pad:left')) this.#topCycle(-1);
+    if (input.wasPressed('KeyQ', 'btn:action', 'btn:jump')) this.#topRot();
+    const k = input.keys, p = input.pad, mx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + (p?.lx || 0) + (input.move?.x || 0), mz = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (p?.ly || 0) - (input.move?.y || 0);
+    const P = this.pieces[t.sel];
+    if (P && Math.hypot(mx, mz) > 0.2) { t.acc = t.acc || [P.G.position.x, P.G.position.z]; t.acc[0] += mx * 2.5 * dt; t.acc[1] += mz * 2.5 * dt; this.#topSet(t.acc[0], t.acc[1]); t.moving = true; }
+    else if (t.moving) { t.moving = false; t.acc = null; this.#topCommit(); }
+  }
   // --- colocar las piezas a tu gusto: la pieza va delante de ti mientras andas; E (o ✔) la deja, Q (o ⟲) la gira
   startPlace(it, key) {
     if (!this.pieces?.[key]) return;
@@ -424,7 +492,8 @@ export class Locales {
   update(dt, driving, player, dayNight, input) {
     if (this.vinyl?.parent) this.vinyl.rotation.y += dt * 3.5; // el disco gira
     this.offers = [];
-    this.#placeUpdate(player, input);
+    this.#music(); if (!this.top && !this.placing) this.#musicOffer(player);
+    this.#placeUpdate(player, input); if (this.top) { if (!this.interiors.inside?.own) this.endTop(); else this.#topInput(dt, input); }
     if (this.staff) animateCharacter(this.staff, 0, dt);
     // la caja: cada día del juego que pasa, lo que han hecho tus negocios (como mucho 3 días seguidos sin jugar)
     if (dayNight) {
@@ -453,6 +522,45 @@ export class Locales {
   get flags() { return this.list.map(it => !this.own(it) && this.ownerOf(it) ? [it.door[0], it.door[1], 'vendida', `🔒 ${it.name} · de ${this.ownerOf(it)}`] : this.own(it) ? [it.door[0], it.door[1], 'minegocio', `💼 Tu negocio: ${this.biz(it).name}${this.daily(it) ? ` · ${this.daily(it)} €/día` : ' · sin abrir'}`] : [it.door[0], it.door[1], 'traspaso', `🏪 ${it.src === 'local' ? 'Local en venta' : 'Se traspasa ' + it.name} · ${it.price} €`]); }
 
   // --- el panel de tu negocio: elegir qué abres, nombre, reforma por partes y lo que da
+  // --- (2.2, Darío) la música del local: el dueño elige en el tocadiscos o la máquina de discos una emisora por
+  // género (radio-browser.info) y suena dentro para todos los que entran
+  #music() {
+    const r = this.interiors.inside, it = r && (r.own || r.other), mu = it ? this.biz(it).mu : null, u = mu?.u || null;
+    if (u === this.muU) return; this.muU = u;
+    if (!this.muA) { this.muA = new Audio(); this.muA.preload = 'none'; this.muA.volume = 0.45; document.addEventListener('visibilitychange', () => { if (document.hidden) this.muA.pause(); else if (this.muU) this.muA.play().catch(() => {}); }); }
+    if (!u) { this.muA.pause(); this.muA.removeAttribute('src'); this.muA.load(); return; }
+    this.muA.src = u; this.muA.play().catch(() => {}); this.toast?.('🎵 ' + mu.n, 'La música de ' + this.biz(it).name);
+  }
+  #musicOffer(player) {
+    const r = this.interiors.inside, it = r?.own; if (!it || !this.pieces) return;
+    const P = player.pos, near = ['tocadiscos', 'maquina'].some(k => { const G = this.pieces[k]?.G; return G && Math.hypot(P.x - G.position.x, P.z - G.position.z) < 1.7; });
+    if (near) this.offers.push({ id: 'musica:' + it.id, text: `🎵 ${this.biz(it).mu ? 'Suena ' + this.biz(it).mu.n + '. ¿Cambias la música?' : '¿Eliges la música del local?'}`, go: () => this.musicBox(it) });
+  }
+  musicBox(it) {
+    document.getElementById('rankbox')?.remove(); document.exitPointerLock?.();
+    const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox localbox';
+    const b = this.biz(it);
+    box.innerHTML = `<div class="rk"><div class="rkh"><b>🎵 Música de ${esc(b.name)}</b><button data-r="x">✕</button></div>
+      <p>${b.mu ? `Ahora suena <b>${esc(b.mu.n)}</b>.` : 'Ahora no suena nada.'} Elige un estilo y una emisora: la oirá todo el que entre.</p>
+      <div class="mug">${GENRES.map(([t, n]) => `<button data-g="${t}">${n}</button>`).join('')}</div><div class="mul"></div>
+      <button data-off>🔇 Sin música</button></div>`;
+    for (const ev of ['touchstart', 'mousedown', 'pointerdown']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    const L = box.querySelector('.mul');
+    const pick = (n, u) => { b.mu = u ? { n, u } : null; this.save(); this.sound?.('ok'); box.remove(); if (!u) this.toast?.('🔇 ' + b.name, 'Sin música'); };
+    box.addEventListener('click', async (e) => {
+      const t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.r === 'x') box.remove();
+      else if (t.dataset.off != null) pick('', null);
+      else if (t.dataset.u) pick(t.dataset.n, t.dataset.u);
+      else if (t.dataset.g) {
+        for (const o of box.querySelectorAll('[data-g]')) o.classList.toggle('on', o === t);
+        const tag = t.dataset.g; this.muQ = tag; L.innerHTML = '<p>Buscando emisoras…</p>';
+        const { got, list } = await stationsByTag(tag); if (this.muQ !== tag) return;
+        L.innerHTML = list.length ? list.map(s => { const n = s.name.trim().replace(/\s+/g, ' ').slice(0, 40); return `<button class="st" data-n="${esc(n)}" data-u="${esc(s.url_resolved)}">${esc(n)}${s.countrycode ? ' · ' + esc(s.countrycode) : ''}</button>`; }).join('') : `<p>${got ? 'No hay emisoras de ese estilo ahora mismo' : 'Sin conexión con radio-browser.info'}</p>`;
+      }
+    });
+    document.body.appendChild(box);
+  }
   show(r) {
     const it = r.own; if (!it) return;
     document.getElementById('rankbox')?.remove();
@@ -472,7 +580,7 @@ export class Locales {
             return `<button data-p="${p.id}" data-i="${i}" class="${i === cur ? 'on' : ''}" ${i === cur || (!has && m < c) ? 'disabled' : ''}><b>${esc(n)}</b><small>${i === cur ? '✔ Puesto' : has ? 'Ya lo tienes' : c + ' €'}</small></button>`; }).join('')}</div>`;
         }
         if (this.pieces && Object.keys(this.pieces).length) {
-          html += `<h4>📐 Colocar a tu gusto</h4><p class="n">Elige una pieza y llévala andando hasta donde la quieras.</p><div class="lo">${Object.entries(this.pieces).map(([k, p]) => `<button data-mv="${k}"><b>${esc(p.label)}</b><small>${b.pos?.[k] ? 'Movida' : 'En su sitio'} · Mover</small></button>`).join('')}</div>`;
+          html += `<h4>🎵 Música</h4><button data-mu>🎵 ${b.mu ? 'Suena: ' + esc(b.mu.n) + ' · cambiar' : 'Elegir la música del local'}</button><h4>📐 Colocar a tu gusto</h4><button data-top class="pri">📐 Colocar los muebles desde arriba</button><p class="n">O elige una pieza y llévala andando hasta donde la quieras.</p><div class="lo">${Object.entries(this.pieces).map(([k, p]) => `<button data-mv="${k}"><b>${esc(p.label)}</b><small>${b.pos?.[k] ? 'Movida' : 'En su sitio'} · Mover</small></button>`).join('')}</div>`;
           if (b.pos && Object.keys(b.pos).length) html += '<button data-reset>↺ Volver a colocarlo todo como al principio</button>';
         }
         html += `<h4>🎨 Colores</h4>${COLORS.map(([k, n, list]) => `<div class="sw"><span>${n}</span>${list.map(c => `<button data-c="${k}" data-v="${c}" style="background:${c}" class="${(b.col?.[k] || '') === c ? 'on' : ''}" title="${c}"></button>`).join('')}<button data-c="${k}" data-v="" class="${b.col?.[k] ? '' : 'on'}">✕</button></div>`).join('')}`;
@@ -493,6 +601,8 @@ export class Locales {
         if (!has) { if (this.wallet.money < c) return; this.wallet.money -= c; b.got[p.id] = got | (1 << i); }
         b.lv[p.id] = i; this.save(); this.#furnish(it); this.sound?.('ok'); if (!has) this.toast('🛠️ Reforma', `${n}: -${c} € · ahora da ${this.daily(it)} € al día`); draw();
       });
+      box.querySelector('[data-top]')?.addEventListener('click', () => { box.remove(); this.startTop(it); });
+      box.querySelector('[data-mu]')?.addEventListener('click', () => { box.remove(); this.musicBox(it); });
       for (const e of box.querySelectorAll('[data-mv]')) e.addEventListener('click', () => { box.remove(); this.startPlace(it, e.dataset.mv); });
       box.querySelector('[data-reset]')?.addEventListener('click', () => { this.biz(it).pos = {}; this.save(); this.#furnish(it); this.sound?.('ok'); draw(); });
       for (const e of box.querySelectorAll('[data-c]')) e.addEventListener('click', () => { const b = this.biz(it); b.col ||= {}; if (e.dataset.v) b.col[e.dataset.c] = e.dataset.v; else delete b.col[e.dataset.c]; this.save(); this.#furnish(it); draw(); });

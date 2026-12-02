@@ -2,8 +2,22 @@
 // R en el ordenador, el botón 📻 de arriba o Y en el mando abren el dial; suena solo mientras vas en coche.
 const GROUPS = [['gen', 'Generalistas'], ['mus', 'Musicales'], ['cyl', 'Castilla y León']];
 // (2.0, Darío) emisoras de todo el mundo por género, de radio-browser.info (API libre), elegidas por sus etiquetas
-const GENRES = [['rock', 'Rock'], ['pop', 'Pop'], ['80s', 'Años 80'], ['90s', 'Años 90'], ['jazz', 'Jazz'], ['blues', 'Blues'], ['classical', 'Clásica'], ['electronic', 'Electrónica'], ['dance', 'Dance'], ['flamenco', 'Flamenco'], ['latin', 'Latina'], ['reggaeton', 'Reguetón'], ['hiphop', 'Hip hop'], ['metal', 'Metal'], ['country', 'Country'], ['folk', 'Folk'], ['chillout', 'Chill'], ['soul', 'Soul'], ['reggae', 'Reggae'], ['oldies', 'Clásicos']];
+export const GENRES = [['rock', 'Rock'], ['pop', 'Pop'], ['80s', 'Años 80'], ['90s', 'Años 90'], ['jazz', 'Jazz'], ['blues', 'Blues'], ['classical', 'Clásica'], ['electronic', 'Electrónica'], ['dance', 'Dance'], ['flamenco', 'Flamenco'], ['latin', 'Latina'], ['reggaeton', 'Reguetón'], ['hiphop', 'Hip hop'], ['metal', 'Metal'], ['country', 'Country'], ['folk', 'Folk'], ['chillout', 'Chill'], ['soul', 'Soul'], ['reggae', 'Reggae'], ['oldies', 'Clásicos']];
 const RB_HOSTS = ['de1.api.radio-browser.info', 'nl1.api.radio-browser.info', 'at1.api.radio-browser.info', 'fi1.api.radio-browser.info'];
+
+// (2.2) también la usa la música de los bares: { got (null = sin conexión), list: [{ name, url_resolved, countrycode }] }
+export async function stationsByTag(tag) {
+  let got = null;
+  for (const host of RB_HOSTS) {
+    try {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 7000);
+      const r = await fetch(`https://${host}/json/stations/search?tag=${encodeURIComponent(tag)}&tagExact=true&hidebroken=true&order=clickcount&reverse=true&limit=80`, { signal: ctl.signal }).finally(() => clearTimeout(to));
+      if (r.ok) { got = await r.json(); break; }
+    } catch (_) {}
+  }
+  const seen = new Set(), list = (got || []).filter(e => /^https:/.test(e.url_resolved || '') && /mp3|aac/i.test(e.codec || 'mp3') && !seen.has(e.name.trim().toLowerCase()) && seen.add(e.name.trim().toLowerCase())).slice(0, 30);
+  return { got, list };
+}
 
 export class Radio {
   constructor(base, toast) {
@@ -52,16 +66,8 @@ body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-heig
   // emisoras de un género (las más escuchadas que emiten por https, para que el navegador las deje sonar)
   async genre(tag, name) {
     const W = this.web; W.innerHTML = '<p>Buscando emisoras de ' + name + '…</p>'; this.gq = tag;
-    let got = null;
-    for (const host of RB_HOSTS) {
-      try {
-        const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 7000);
-        const r = await fetch(`https://${host}/json/stations/search?tag=${encodeURIComponent(tag)}&tagExact=true&hidebroken=true&order=clickcount&reverse=true&limit=80`, { signal: ctl.signal }).finally(() => clearTimeout(to));
-        if (r.ok) { got = await r.json(); break; }
-      } catch (_) {}
-    }
+    const { got, list } = await stationsByTag(tag);
     if (this.gq !== tag) return;
-    const seen = new Set(), list = (got || []).filter(e => /^https:/.test(e.url_resolved || '') && /mp3|aac/i.test(e.codec || 'mp3') && !seen.has(e.name.trim().toLowerCase()) && seen.add(e.name.trim().toLowerCase())).slice(0, 30);
     W.innerHTML = list.length ? '' : `<p>${got ? 'No hay emisoras de ' + name + ' ahora mismo' : 'Sin conexión con radio-browser.info'}</p>`;
     for (const e of list) {
       const n = e.name.trim().replace(/\s+/g, ' ').slice(0, 40); let i = this.list.findIndex(s => s.n === n);
