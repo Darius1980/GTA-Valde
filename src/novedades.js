@@ -2,6 +2,13 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.0.1', fecha: '02/12/2026', cambios: [
+    '🌳 Árboles de seis tipos y repartidos con sentido: encinas, robles, pinares, castaños, y chopos y fresnos en las orillas de ríos y embalses',
+    '🌙 La luna ya no deja un borde alrededor cuando no está llena: solo se ve la parte iluminada. Además, más cráteres y mares más naturales',
+    '✈️ Las avionetas tienen marcha atrás: parada, mantén el freno y va hacia atrás despacio',
+    '✈️ Una avioneta de otro aeródromo ya despega desde cualquier pista (antes frenaba como si fuera campo y no pasaba de 60 km/h). Se repara parándola junto a cualquier hangar',
+    '🔒 Si una avioneta o un helicóptero lo lleva otro jugador, ahora lo dice al acercarte',
+  ] },
   { v: '2.0', fecha: '02/12/2026', cambios: [
     '☄️ Bólidos más espectaculares y más a menudo: resplandor azul verdoso y una estela que se queda 2 o 3 segundos en el cielo y se va diluyendo poco a poco',
     '🌙 Luna nueva, mucho más real: sus mares y cráteres en su sitio (Tycho con sus rayos), sombreada como una esfera según la fase y con la luz cenicienta en la parte oscura',

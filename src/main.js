@@ -6,7 +6,7 @@ import { Heli, buildHelipad } from './heli.js';
 import { Plane, flattenAirfield, flattenAirfieldOuter, buildAirfield, onAirfield, aeroZone } from './plane.js';
 import { PhotoMode } from './photo.js';
 import { applyRail, fitRailBridges, Rail, TrainSound } from './rail.js';
-import { applyPuentes, levelRoads, Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
+import { applyPuentes, levelRoads, Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, treeWet, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
 import { Animals } from './animals.js';
 import { Player } from './player.js';
 import { Car } from './car.js';
@@ -155,7 +155,7 @@ async function load(map) {
   const molinos = new Molinos(plano?.molinos, terrain, colliders); scene.add(molinos.group); // molinos eólicos del plano
   const clearR = [[sites.gas, 13], [sites.shop, 15], [sites.dep, 13]].filter(([s]) => s);
   data.trees = data.trees.filter(([x, z]) => !clearR.some(([s, r]) => Math.hypot(x - s.x, z - s.z) < r) && !(airfield && onAirfield(airfield, x, z, 14)));
-  const trees = new Trees(data, terrain, tex, colliders); scene.add(trees.group); trees.rocks = rocks;
+  const trees = new Trees(data, terrain, tex, colliders, treeWet(odata?.water)); scene.add(trees.group); trees.rocks = rocks;
   // casas de los otros pueblos quitadas o retocadas en el plano (van con id 'o' y su centro)
   if (odata && plano) {
     const cen = (p) => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]), near = (c, q) => Math.hypot(c[0] - q.c[0], c[1] - q.c[1]) < 1.5;
@@ -1143,6 +1143,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       || (flying?.heli ? (flying.onGround ? (!flying.ready ? `Arrancando el rotor… ${Math.round(flying.rpm * 100)} %` : input.touch ? 'Mantén ▲ para despegar · 🚪 para bajar' : input.pad ? 'Gatillo derecho para despegar' : 'Shift para despegar · E para bajar') : '') : '')
       || (flying && !flying.heli ? (flying.onGround ? (flying.canExit ? (input.touch ? 'Pulsa 🚪 para bajar · ▲ da gas para despegar' : input.pad ? 'Gatillo derecho: gas para despegar' : 'E para bajar · Shift da gas para despegar') : 'Rodando…') : '') : '')
       || (!driving && !flying && nearPlane() ? (input.touch ? `Pulsa 🚪 para subir ${craftName(nearPlane())}` : `E para subir ${craftName(nearPlane())}`) : '')
+      || (!driving && !flying ? (() => { const o = [...planes, ...helis].find(k => k.busyBy && k.pos.distanceTo(player.pos) < 9); return o ? `🔒 ${o.heli ? 'Este helicóptero' : 'Esta avioneta'} lo lleva ahora ${o.busyBy}` : ''; })() : '') /* (2.0.1) */
       || (!driving && nearBoat() ? (input.touch ? 'Pulsa 🚪 para subir a la lancha' : 'E para subir a la lancha') : '')
       || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)

@@ -272,21 +272,24 @@ export class Plane {
   update(dt, input, toast) {
     const T = this.world.terrain, c = this.#controls(input);
     this.hitCool = Math.max(0, (this.hitCool || 0) - dt); const pw = (0.55 + 0.45 * Math.max(0, this.health) / 100) * (1 - 0.18 * (this.cargo || 0)); // muy dañada (o cargada de agua, 1.73) tira menos
-    if (this.onGround && this.health < 100 && Math.abs(this.speed) < 1 && Math.hypot(this.pos.x - this.f.park.x, this.pos.z - this.f.park.z) < 40) { this.health = Math.min(100, this.health + dt * 12); if (this.health >= 100) toast?.('🔧 Avioneta reparada', 'Los mecánicos del aeródromo la han dejado como nueva'); }
+    if (this.onGround && this.health < 100 && Math.abs(this.speed) < 1 && (this.fields || [this.f]).some(f => f.park && Math.hypot(this.pos.x - f.park.x, this.pos.z - f.park.z) < 40)) { this.health = Math.min(100, this.health + dt * 12); if (this.health >= 100) toast?.('🔧 Avioneta reparada', 'Los mecánicos del aeródromo la han dejado como nueva'); }
     const VR = 24, STALL = 17, MAXV = 84; // hasta unos 300 km/h
     // palanca de gas: sube y baja mientras se mantiene; si se suelta se queda donde está
     this.throttle = THREE.MathUtils.clamp(this.throttle + (c.up * 0.55 - c.down * 0.8) * dt, 0, 1);
     if (this.onGround) {
       const brake = c.down > 0.1 && this.throttle < 0.02;
-      this.speed += (this.throttle * 7.5 * pw - 0.004 * this.speed * this.speed - (brake ? 9 : 0.6) * Math.sign(this.speed)) * dt;
-      if (Math.abs(this.speed) < 0.15 && this.throttle < 0.05) this.speed = 0;
-      this.speed = Math.max(-1, this.speed);
+      this.speed += (this.throttle * 7.5 * pw - 0.004 * this.speed * this.speed - (brake ? (this.speed > 0 ? 9 : 0) : 0.6) * Math.sign(this.speed)) * dt;
+      if (Math.abs(this.speed) < 0.15 && this.throttle < 0.05 && !brake) this.speed = 0;
+      // (2.0.1, Darío) marcha atrás: parada y con el freno pisado, va despacio hacia atrás
+      if (brake && this.speed <= 0.3) this.speed = Math.max(-2.5, this.speed - 1.6 * dt);
+      else if (!brake && this.speed < 0) this.speed = Math.min(0, this.speed + 3 * dt);
+      this.speed = Math.max(-2.5, this.speed);
       const turn = c.x * (this.speed < 12 ? 0.7 : 0.25) * Math.min(1, Math.abs(this.speed) / 2 + 0.3);
       this.heading -= turn * dt;
       this.pitch += ((this.speed > VR * 0.85 && c.pitch > 0.2 ? 0.16 * c.pitch : 0) - this.pitch) * Math.min(1, dt * 3);
       this.roll *= 0.8;
       // fuera del asfalto el campo frena y traquetea
-      if (!onAirfield(this.f, this.pos.x, this.pos.z, 2) && this.speed > 6) this.speed -= 4 * dt;
+      if (!(this.fields || [this.f]).some(f => onAirfield(f, this.pos.x, this.pos.z, 2)) && this.speed > 6) this.speed -= 4 * dt; /* (2.0.1) cualquier aeródromo, no solo el suyo: desde otro no despegaba */
       if (this.speed > VR && c.pitch > 0.2) { this.onGround = false; this.vy = 3; this.airT = 0; toast?.('✈ ¡Despegando!', this.#help(input)); }
       else if (this.speed > VR && !this.rotWarn) { this.rotWarn = true; toast?.('✈ Ya tienes velocidad', input?.touch ? 'Tira del joystick hacia atrás para despegar' : 'Tira hacia atrás (S o el stick hacia ti) para despegar'); }
       if (this.speed < VR - 4) this.rotWarn = false;
@@ -340,7 +343,7 @@ export class Plane {
           toast?.('💥 Aterrizaje duro', `Tren y chapa tocados: daños ${Math.round(100 - this.health)} %. Repárala parándola junto al hangar`); this.onHit?.(dmg);
         }
         this.onGround = true; this.pos.y = gy + GEAR; this.vy = 0; this.roll = 0; this.pitch = 0;
-        toast?.('🛬 Aterrizaje', (onAirfield(this.f, this.pos.x, this.pos.z) ? '¡Bien hecho! ' : 'En pleno campo… ') + (input?.touch ? 'Quita gas con ▼ y mantenlo para frenar' : 'Quita gas y mantén para frenar (Espacio o gatillo izquierdo)'));
+        toast?.('🛬 Aterrizaje', ((this.fields || [this.f]).some(f => onAirfield(f, this.pos.x, this.pos.z)) ? '¡Bien hecho! ' : 'En pleno campo… ') + (input?.touch ? 'Quita gas con ▼ y mantenlo para frenar' : 'Quita gas y mantén para frenar (Espacio o gatillo izquierdo)'));
       }
     }
     this.#pose(dt);

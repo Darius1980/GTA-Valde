@@ -1010,18 +1010,69 @@ export function buildWalls(data, terrain, tex, colliders) {
   return out;
 }
 
-// ---------- árboles (encinas y robles) instanciados con dos niveles de detalle ----------
+// ---------- árboles instanciados con dos niveles de detalle ----------
+// (2.0.1, Darío: «todos los árboles son iguales») varias especies, repartidas con sentido: encinares en lo seco,
+// robledales y pinares por manchas, chopos y fresnos en las orillas de ríos y embalses, algún castaño suelto.
+// Tres formas de copa (redonda, a lóbulos y de pino); el resto lo hacen las proporciones y el color de cada especie
 const _dark = new THREE.Color();
-export function crownGeometry(detail, lobes) {
+export const TREE_SP = { // fam: 0 redonda, 1 a lóbulos, 2 pino · t: tronco [grosor, alto] · c: copa [ancho, alto] · y: centro de la copa
+  encina: { fam: 0, t: [1, 1], c: [2.3, 1.55, 2.3], y: 2.45, h: [0.2, 0.25], s: [0.2, 0.28], l: [0.34, 0.42] },
+  castano: { fam: 0, t: [1.45, 1.2], c: [3.0, 2.3, 3.0], y: 3.4, h: [0.21, 0.25], s: [0.38, 0.46], l: [0.4, 0.48] },
+  chopo: { fam: 0, t: [0.75, 1.4], c: [1.05, 3.9, 1.05], y: 5.0, h: [0.17, 0.2], s: [0.42, 0.52], l: [0.44, 0.52] },
+  roble: { fam: 1, t: [1.1, 1.3], c: [2.6, 2.2, 2.6], y: 3.3, h: [0.19, 0.24], s: [0.3, 0.38], l: [0.38, 0.46] },
+  fresno: { fam: 1, t: [0.8, 1.45], c: [1.9, 2.2, 1.9], y: 3.5, h: [0.17, 0.21], s: [0.34, 0.42], l: [0.44, 0.52] },
+  pino: { fam: 2, t: [0.9, 2.5], c: [1.55, 2.5, 1.55], y: 5.6, h: [0.33, 0.38], s: [0.26, 0.34], l: [0.27, 0.33] },
+};
+const _hh = (a, b) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function _vn(x, z, S) { const gx = x / S, gz = z / S, i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz), a = _hh(i, j), b = _hh(i + 1, j), c = _hh(i, j + 1), d = _hh(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+// ¿orilla de río o de embalse? rejilla de 40 m marcada a lo largo de los ríos y del contorno de las láminas de agua
+export function treeWet(water) {
+  if (!water) return null; const C = 40, set = new Set(), mark = (x, z) => { const i = Math.floor(x / C), j = Math.floor(z / C); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) set.add((i + a) * 100003 + j + b); };
+  const line = (P, closed) => { for (let k = 0; k < P.length - (closed ? 0 : 1); k++) { const p = P[k], q = P[(k + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 20)); for (let t = 0; t <= n; t++) mark(p[0] + (q[0] - p[0]) * t / n, p[1] + (q[1] - p[1]) * t / n); } };
+  for (const r of water.rivers || []) line(r.p, false); for (const w of water.polys || []) line(w.p, true);
+  return (x, z) => set.has(Math.floor(x / C) * 100003 + Math.floor(z / C));
+}
+export function treeSpecies(x, z, wet) {
+  const r = _hh(Math.round(x * 10), Math.round(z * 10));
+  if (wet?.(x, z)) return r < 0.55 ? 'chopo' : r < 0.85 ? 'fresno' : 'roble';
+  const n = _vn(x + 5000, z - 3000, 420), m = _vn(x - 800, z + 1200, 260);
+  if (n > 0.7) return r < 0.88 ? 'pino' : 'encina'; // pinar
+  if (n < 0.3) return r < 0.74 ? 'roble' : r < 0.9 ? 'encina' : 'fresno'; // robledal
+  if (m > 0.8) return r < 0.55 ? 'castano' : 'roble'; // sotos de castaños
+  return r < 0.72 ? 'encina' : r < 0.87 ? 'roble' : r < 0.95 ? 'pino' : 'castano';
+}
+// matrices del tronco y de la copa, y color, de un árbol de esa especie
+export function treeParts(x, y, z, sc, sp, outerK = 1) {
+  const S = TREE_SP[sp], q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (x * 13.37 + z * 7.1) % 6.28);
+  const mt = new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.1, z), q, new THREE.Vector3(sc * S.t[0], sc * S.t[1], sc * S.t[0]));
+  const mc = new THREE.Matrix4().compose(new THREE.Vector3(x, y + sc * S.y, z), q, new THREE.Vector3(sc * S.c[0] * outerK, sc * S.c[1], sc * S.c[2] * outerK));
+  const f1 = (((x * 3.1 + z) % 1) + 1) % 1, f2 = (((x + z * 2.3) % 1) + 1) % 1, f3 = (((x * 1.7 - z * 0.9) % 1) + 1) % 1;
+  const col = new THREE.Color().setHSL(S.h[0] + (S.h[1] - S.h[0]) * f1, S.s[0] + (S.s[1] - S.s[0]) * f3, S.l[0] + (S.l[1] - S.l[0]) * f2);
+  return [mt, mc, col, S.fam];
+}
+export function crownGeometry(detail, lobes, spread = 0.5, size = 0.78) {
   const g = mergeGeometries(Array.from({ length: lobes }, (_, k) => {
     const g = new THREE.IcosahedronGeometry(1, detail); const p = g.attributes.position;
     let s = k * 97 + 3; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < p.count; i++) { const f = 0.82 + r() * 0.3; p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.8, p.getZ(i) * f); }
-    const a = k * 2.1; g.scale(0.78, 0.78, 0.78);
-    if (k) g.translate(Math.cos(a) * 0.5, 0.12 * k - 0.15, Math.sin(a) * 0.5);
+    const a = k * 2.1; g.scale(size, size, size);
+    if (k) g.translate(Math.cos(a) * spread, 0.12 * k * (spread / 0.5) * (lobes > 4 ? 0.5 : 1) - 0.15, Math.sin(a) * spread);
     return g.index ? g.toNonIndexed() : g;
   }));
   g.computeVertexNormals(); return g;
+}
+// copa de pino: pisos de conos, cada vez más estrechos
+function pineCrown(seg, tiers) {
+  const parts = []; for (let k = 0; k < tiers; k++) { const t = k / Math.max(1, tiers - 1), r = 1 - t * 0.6, h = 0.9 - t * 0.2, c = new THREE.ConeGeometry(r, h, seg); c.translate(0, -0.75 + t * 1.35, 0); c.rotateY(k * 0.7); parts.push(c.index ? c.toNonIndexed() : c); }
+  const g = mergeGeometries(parts); g.computeVertexNormals(); return g;
+}
+// geometrías de cada forma de copa: [cerca, media, lejos]
+export function crownFamilies() {
+  const far0 = crownGeometry(0, 1); far0.scale(1.25, 1.2, 1.25);
+  const far1 = crownGeometry(0, 2, 0.6, 0.8); far1.scale(1.1, 1.15, 1.1);
+  const near0 = crownGeometry(1, 4); near0.scale(0.72, 0.72, 0.72);
+  const near1 = crownGeometry(1, 6, 0.72, 0.6); near1.scale(0.72, 0.72, 0.72);
+  return [[near0, crownGeometry(0, 3), far0], [near1, crownGeometry(0, 5, 0.72, 0.6), far1], [pineCrown(9, 4), pineCrown(7, 3), pineCrown(6, 2)]];
 }
 // (2.0, Darío: árboles más realistas) los cercanos llevan tronco que se abre en ramas y la copa cubierta de
 // «tarjetas» de hojas (hojitas sueltas con transparencia), como la hierba de los prados, alrededor de un núcleo oscuro
@@ -1038,20 +1089,22 @@ function leafTexture() {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-function leafCards(n = 64) {
+function leafCards(n = 64, cone = false) {
   const pos = [], nor = [], uv = [], idx = []; let sd = 11; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
   const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < n; i++) {
     // repartidas por la superficie de la copa (esfera algo achatada), un poco hacia dentro y hacia fuera
     const th = r() * 6.283, ph = Math.acos(1 - 2 * Math.pow(r(), 0.8)), rad = 0.7 + r() * 0.35;
     const cx = Math.sin(ph) * Math.cos(th) * rad, cy = Math.cos(ph) * rad * 0.82 - 0.05, cz = Math.sin(ph) * Math.sin(th) * rad;
-    const nrm = new THREE.Vector3(cx, cy * 1.2, cz).normalize();
+    let cx_, cz_;
+    if (cone) { const k = Math.max(0.12, 1 - (cy + 0.8) / 1.9); const rr = Math.hypot(cx, cz) || 1; cx_ = cx / rr * k * 0.95; cz_ = cz / rr * k * 0.95; } else { cx_ = cx; cz_ = cz; }
+    const nrm = new THREE.Vector3(cx_, cy * (cone ? 0.6 : 1.2), cz_).normalize();
     a.copy(up).cross(nrm); if (a.lengthSq() < 1e-4) a.set(1, 0, 0); a.normalize(); b.copy(nrm).cross(a).normalize();
     const rot = r() * 6.283, ca = Math.cos(rot), sa = Math.sin(rot), sz = 0.32 + r() * 0.18;
     const A = a.clone().multiplyScalar(ca).addScaledVector(b, sa).multiplyScalar(sz), B = b.clone().multiplyScalar(ca).addScaledVector(a, -sa).multiplyScalar(sz);
     const tilt = nrm.clone().multiplyScalar(0.15 * (r() - 0.5)); const base = pos.length / 3;
     for (const [s1, s2, u, w] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) {
-      v.set(cx, cy, cz).addScaledVector(A, s1).addScaledVector(B, s2).add(tilt.clone().multiplyScalar(s1));
+      v.set(cx_, cy, cz_).addScaledVector(A, s1).addScaledVector(B, s2).add(tilt.clone().multiplyScalar(s1));
       pos.push(v.x, v.y, v.z); nor.push(nrm.x, nrm.y, nrm.z); uv.push(u, w);
     }
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -1070,46 +1123,47 @@ function branchyTrunk() {
 }
 export class Trees {
   // (1.91, rendimiento) los árboles lejanos van por zonas de 400 m, cada una con su esfera de recorte: solo se dibujan
-  // las que caen delante de la cámara y a menos de ~70 % de la niebla (antes los 33.000 se dibujaban siempre, unos
-  // 2,8 millones de triángulos en cada fotograma). Los troncos, solo cerca; más lejos, una copa más sencilla.
-  constructor(data, terrain, tex, colliders) {
+  // las que caen delante de la cámara y a menos de ~70 % de la niebla. Los troncos, solo cerca; más lejos, copas más sencillas.
+  // (2.0.1) cada zona lleva una malla de copas por forma (redonda, a lóbulos, pino)
+  constructor(data, terrain, tex, colliders, wet = null) {
     this.list = data.trees; this.terrain = terrain;
     const leafMat = new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x9aa884, roughness: 0.95, flatShading: true });
     const barkMat = new THREE.MeshStandardMaterial({ map: tex.bark, roughness: 1 });
     const trunkGeo = new THREE.CylinderGeometry(0.12, 0.2, 2, 6); trunkGeo.translate(0, 1, 0);
     const NEAR = 600, CELL = 400;
-    this.crownGeo = crownGeometry(0, 3); this.farGeo = crownGeometry(0, 1); this.farGeo.scale(1.25, 1.2, 1.25);
-    this.hiCrown = new THREE.InstancedMesh(crownGeometry(1, 4), leafMat, NEAR);
-    this.hiTrunk = new THREE.InstancedMesh(branchyTrunk(), barkMat, NEAR);
-    this.hiCrown.castShadow = this.hiTrunk.castShadow = true; this.hiCrown.receiveShadow = true;
-    // (2.0) hojas sueltas alrededor de la copa de los cercanos; el núcleo queda más pequeño y oscuro (la sombra de dentro)
-    this.hiCrown.geometry.scale(0.86, 0.86, 0.86);
+    this.fams = crownFamilies(); const NF = this.fams.length;
+    this.hiTrunk = new THREE.InstancedMesh(branchyTrunk(), barkMat, NEAR); this.hiTrunk.castShadow = true;
     const lt = leafTexture(), leafCard = new THREE.MeshStandardMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0xc4d0a8 });
-    this.hiLeaves = new THREE.InstancedMesh(leafCards(64), leafCard, NEAR); this.hiLeaves.castShadow = true; this.hiLeaves.receiveShadow = true;
-    this.hiLeaves.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: 0.45 });
-    this.mats = []; this.colors = []; this.slot = [];
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: 0.45 });
+    this.hiCrown = []; this.hiLeaves = [];
+    for (let f = 0; f < NF; f++) {
+      const c = new THREE.InstancedMesh(this.fams[f][0], leafMat, NEAR); c.castShadow = true; this.hiCrown.push(c); /* (2.0.1) el núcleo no recibe sombra: dentro de las hojas salía negro */
+      const l = new THREE.InstancedMesh(leafCards(f === 2 ? 90 : 64, f === 2), leafCard, NEAR); l.castShadow = l.receiveShadow = true; l.customDepthMaterial = depth; this.hiLeaves.push(l);
+    }
+    this.mats = []; this.colors = []; this.fam = []; this.slot = []; this.kinds = {};
     const byCell = new Map();
     this.list.forEach(([x, z, sc], i) => {
-      const y = terrain.height(x, z); q.setFromAxisAngle(up, (x * 13.37 + z * 7.1) % 6.28);
-      s.set(sc, sc, sc); p.set(x, y - 0.1, z); const mt = new THREE.Matrix4().compose(p, q, s);
-      s.set(sc * 2.2, sc * 1.8, sc * 2.2); p.set(x, y + sc * 2.6, z); const mc = new THREE.Matrix4().compose(p, q, s);
-      this.mats.push([mt, mc]);
-      col.setHSL(0.2 + (((x * 3.1 + z) % 1) + 1) % 1 * 0.07, 0.22, 0.4 + (((x + z * 2.3) % 1) + 1) % 1 * 0.14);
-      this.colors.push(col.clone());
+      const sp = treeSpecies(x, z, wet), [mt, mc, col, f] = treeParts(x, terrain.height(x, z), z, sc, sp);
+      this.mats.push([mt, mc]); this.colors.push(col); this.fam.push(f); this.kinds[sp] = (this.kinds[sp] || 0) + 1;
       const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let a = byCell.get(k); if (!a) byCell.set(k, a = []); a.push(i);
       const r = 0.3 * sc; colliders.addSegment(x - r, z, x + r, z, 'tree'); colliders.addSegment(x, z - r, x, z + r, 'tree');
     });
     this.group = new THREE.Group(); this.cells = [];
     for (const [k, ids] of byCell) {
-      const [ci, cj] = k.split(',').map(Number), crown = new THREE.InstancedMesh(this.crownGeo, leafMat, ids.length), trunk = new THREE.InstancedMesh(trunkGeo, barkMat, ids.length);
-      ids.forEach((i, n) => { trunk.setMatrixAt(n, this.mats[i][0]); crown.setMatrixAt(n, this.mats[i][1]); crown.setColorAt(n, this.colors[i]); this.slot[i] = [crown, trunk, n]; });
-      crown.computeBoundingSphere(); trunk.computeBoundingSphere(); crown.boundingSphere.radius += 8; trunk.boundingSphere.radius += 8;
-      this.group.add(crown, trunk); this.cells.push({ x: (ci + 0.5) * CELL, z: (cj + 0.5) * CELL, crown, trunk });
+      const [ci, cj] = k.split(',').map(Number), trunk = new THREE.InstancedMesh(trunkGeo, barkMat, ids.length), crowns = [];
+      for (let f = 0; f < NF; f++) {
+        const mine = ids.filter(i => this.fam[i] === f); if (!mine.length) continue;
+        const crown = new THREE.InstancedMesh(this.fams[f][1], leafMat, mine.length);
+        mine.forEach((i, n) => { crown.setMatrixAt(n, this.mats[i][1]); crown.setColorAt(n, this.colors[i]); this.slot[i] = [crown, null, n]; });
+        crown.computeBoundingSphere(); crown.boundingSphere.radius += 10; crowns.push({ mesh: crown, f }); this.group.add(crown);
+      }
+      ids.forEach((i, n) => { trunk.setMatrixAt(n, this.mats[i][0]); this.slot[i][1] = trunk; this.slot[i][3] = n; });
+      trunk.computeBoundingSphere(); trunk.boundingSphere.radius += 8;
+      this.group.add(trunk); this.cells.push({ x: (ci + 0.5) * CELL, z: (cj + 0.5) * CELL, crowns, trunk });
     }
     this.zero = new THREE.Matrix4().makeScale(0, 0, 0); this.near = []; this.last = null; this.lastVis = null;
-    this.group.add(this.hiTrunk, this.hiCrown, this.hiLeaves);
-    this.hiCrown.count = this.hiTrunk.count = this.hiLeaves.count = 0;
+    this.group.add(this.hiTrunk, ...this.hiCrown, ...this.hiLeaves);
+    this.hiTrunk.count = 0; for (const m of [...this.hiCrown, ...this.hiLeaves]) m.count = 0;
   }
   // zonas visibles según la distancia (cada 15 m) y los cercanos con el modelo detallado y sombra
   update(pos, far = 2800) {
@@ -1117,30 +1171,33 @@ export class Trees {
       this.lastVis = { x: pos.x, z: pos.z, far };
       const R = Math.max(500, far * 0.7) + 200, T = 450 + 200, F = 900 + 200; // +200: medio lado de la zona
       for (const c of this.cells) {
-        const d = Math.hypot(c.x - pos.x, c.z - pos.z);
-        c.crown.visible = d < R; c.trunk.visible = d < T;
-        const g = d < F ? this.crownGeo : this.farGeo; if (c.crown.geometry !== g) c.crown.geometry = g;
+        const d = Math.hypot(c.x - pos.x, c.z - pos.z); c.trunk.visible = d < T;
+        for (const o of c.crowns) { o.mesh.visible = d < R; const g = this.fams[o.f][d < F ? 1 : 2]; if (o.mesh.geometry !== g) o.mesh.geometry = g; }
       }
     }
     if (this.last && Math.hypot(pos.x - this.last.x, pos.z - this.last.z) < 15) return;
     this.last = { x: pos.x, z: pos.z };
     const touched = new Set();
-    for (const i of this.near) { const [cr, tr, n] = this.slot[i]; tr.setMatrixAt(n, this.mats[i][0]); cr.setMatrixAt(n, this.mats[i][1]); touched.add(cr); touched.add(tr); }
+    for (const i of this.near) { const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.mats[i][0]); cr.setMatrixAt(n, this.mats[i][1]); touched.add(cr); touched.add(tr); }
     this.near = [];
     const R2 = 140 * 140;
     for (let i = 0; i < this.list.length && this.near.length < 600; i++) {
       const [x, z] = this.list[i]; const dx = x - pos.x, dz = z - pos.z;
       if (dx * dx + dz * dz < R2) this.near.push(i);
     }
+    const cnt = this.hiCrown.map(() => 0);
     this.near.forEach((i, k) => {
-      this.hiTrunk.setMatrixAt(k, this.mats[i][0]); this.hiCrown.setMatrixAt(k, this.mats[i][1]); this.hiCrown.setColorAt(k, _dark.copy(this.colors[i]).multiplyScalar(0.72)); this.hiLeaves.setMatrixAt(k, this.mats[i][1]); this.hiLeaves.setColorAt(k, this.colors[i]);
-      const [cr, tr, n] = this.slot[i]; tr.setMatrixAt(n, this.zero); cr.setMatrixAt(n, this.zero); touched.add(cr); touched.add(tr);
+      const f = this.fam[i], j = cnt[f]++;
+      this.hiTrunk.setMatrixAt(k, this.mats[i][0]); this.hiCrown[f].setMatrixAt(j, this.mats[i][1]); this.hiCrown[f].setColorAt(j, _dark.copy(this.colors[i]).multiplyScalar(0.85));
+      this.hiLeaves[f].setMatrixAt(j, this.mats[i][1]); this.hiLeaves[f].setColorAt(j, this.colors[i]);
+      const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.zero); cr.setMatrixAt(n, this.zero); touched.add(cr); touched.add(tr);
     });
-    this.hiCrown.count = this.hiTrunk.count = this.hiLeaves.count = this.near.length;
+    this.hiTrunk.count = this.near.length; this.hiCrown.forEach((m, f) => { m.count = this.hiLeaves[f].count = cnt[f]; });
     for (const im of touched) im.instanceMatrix.needsUpdate = true;
-    if (this.hiLeaves.instanceColor) this.hiLeaves.instanceColor.needsUpdate = true;
-    for (const im of [this.hiTrunk, this.hiCrown, this.hiLeaves]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); if (im.boundingSphere) im.boundingSphere.radius += 6; }
-    if (this.hiCrown.instanceColor) this.hiCrown.instanceColor.needsUpdate = true;
+    for (const im of [this.hiTrunk, ...this.hiCrown, ...this.hiLeaves]) {
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere(); if (im.boundingSphere) im.boundingSphere.radius += 6;
+    }
   }
 }
 

@@ -1,7 +1,7 @@
 // Entorno lejano (radio de 10 km): relieve con ortofoto, carreteras y caminos, pueblos de alrededor y encinas.
 // Todo va por teselas que se construyen al acercarse y se ocultan más allá de la niebla.
 import * as THREE from 'three';
-import { buildBuildings, buildRoads, terrainMaterial, crownGeometry, smoothRoads, buildBridges } from './world.js';
+import { buildBuildings, buildRoads, terrainMaterial, crownFamilies, treeWet, treeSpecies, treeParts, smoothRoads, buildBridges } from './world.js';
 import { weatherize } from './weather.js';
 import { waterMaterial, stillFlow } from './water.js';
 
@@ -112,7 +112,7 @@ export class Outer {
     for (const g of data.groups) for (const b of g.b) { const c = b.p[0]; tile(c[0], c[1]).b.push(b); }
     for (const tr of data.trees) tile(tr[0], tr[1]).trees.push(tr);
     // encina: copa ancha y achaparrada, tronco corto
-    this.crown = crownGeometry(0, 3); this.trunk = new THREE.CylinderGeometry(0.16, 0.26, 1.6, 5); this.trunk.translate(0, 0.8, 0);
+    this.fams = crownFamilies(); this.wet = treeWet(data.water); this.trunk = new THREE.CylinderGeometry(0.13, 0.21, 2, 5); this.trunk.translate(0, 1, 0);
     this.leafMat = new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x9aa884, roughness: 0.95, flatShading: true });
     this.barkMat = new THREE.MeshStandardMaterial({ map: tex.bark, roughness: 1 });
     this.queue = [];
@@ -254,32 +254,31 @@ export class Outer {
   buildTrees(T) {
     const g = T.obj, SUB = 500, by = new Map();
     for (const tr of T.trees) { const k = Math.floor(tr[0] / SUB) + ',' + Math.floor(tr[1] / SUB); let a = by.get(k); if (!a) by.set(k, a = []); a.push(tr); }
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     for (const [k, list] of by) {
-      const N = list.length, crowns = new THREE.InstancedMesh(this.crown, this.leafMat, N), trunks = new THREE.InstancedMesh(this.trunk, this.barkMat, N);
-      list.forEach(([x, z, sc], i) => {
-        const y = this.terrain.height(x, z); q.setFromAxisAngle(up, (x * 13.37 + z * 7.1) % 6.28);
-        s.set(sc * 1.2, sc, sc * 1.2); p.set(x, y - 0.1, z); m.compose(p, q, s); trunks.setMatrixAt(i, m);
-        s.set(sc * 2.9, sc * 1.7, sc * 2.9); p.set(x, y + sc * 2.3, z); m.compose(p, q, s); crowns.setMatrixAt(i, m);
-        col.setHSL(0.2 + (((x * 3.1 + z) % 1) + 1) % 1 * 0.06, 0.22, 0.4 + (((x + z * 2.3) % 1) + 1) % 1 * 0.12); crowns.setColorAt(i, col);
-        const r = 0.35 * sc; this.colliders.addSegment(x - r, z, x + r, z, 'tree'); this.colliders.addSegment(x, z - r, x, z + r, 'tree');
-      });
-      crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
-      g.add(trunks, crowns); const [ci, cj] = k.split(',').map(Number);
+      const parts = list.map(([x, z, sc]) => treeParts(x, this.terrain.height(x, z), z, sc, treeSpecies(x, z, this.wet), 1.15));
+      const trunks = new THREE.InstancedMesh(this.trunk, this.barkMat, list.length), crowns = [];
+      parts.forEach((P, i) => trunks.setMatrixAt(i, P[0]));
+      for (let f = 0; f < this.fams.length; f++) {
+        const mine = parts.filter(P => P[3] === f); if (!mine.length) continue;
+        const cm = new THREE.InstancedMesh(this.fams[f][1], this.leafMat, mine.length); mine.forEach((P, i) => { cm.setMatrixAt(i, P[1]); cm.setColorAt(i, P[2]); });
+        cm.computeBoundingSphere(); cm.boundingSphere.radius += 10; crowns.push({ mesh: cm, f }); g.add(cm);
+      }
+      list.forEach(([x, z, sc]) => { const r = 0.35 * sc; this.colliders.addSegment(x - r, z, x + r, z, 'tree'); this.colliders.addSegment(x, z - r, x, z + r, 'tree'); });
+      trunks.computeBoundingSphere(); g.add(trunks); const [ci, cj] = k.split(',').map(Number);
       T.treeCells.push({ x: (ci + 0.5) * SUB, z: (cj + 0.5) * SUB, crowns, trunks });
     }
   }
   treeVis(T, pos, far) {
     const R = Math.max(500, far * 0.7) + 250;
     for (const c of T.treeCells || []) {
-      const d = Math.hypot(c.x - pos.x, c.z - pos.z);
-      c.crowns.visible = d < R; c.trunks.visible = d < 650; c.crowns.castShadow = d < 450;
+      const d = Math.hypot(c.x - pos.x, c.z - pos.z); c.trunks.visible = d < 650;
+      for (const o of c.crowns) { o.mesh.visible = d < R; o.mesh.castShadow = d < 450; const gg = this.fams[o.f][d < 1100 ? 1 : 2]; if (o.mesh.geometry !== gg) o.mesh.geometry = gg; }
     }
   }
   // tesela que ha quedado muy atrás: se libera su memoria (geometrías en la GPU y colisiones); se reconstruye si vuelves
   free(T) {
     this.group.remove(T.obj);
-    T.obj.traverse(o => { if (o.geometry && o.geometry !== this.crown && o.geometry !== this.trunk) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    T.obj.traverse(o => { if (o.geometry && o.geometry !== this.trunk && !this.fams.some(F => F.includes(o.geometry))) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     this.colliders.removeRecorded(T.cols);
     T.obj = null; T.built = false; T.cols = null; T.treeCells = null; T.steps = null;
   }
