@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.1.1', fecha: '02/12/2026', cambios: [
+    '🌳 Árboles: los de cerca salen ya con todas sus hojas. En los sotos espesos algunos árboles de al lado aparecían con la copa sencilla y se rellenaban al pasar',
+  ] },
   { v: '2.1', fecha: '02/12/2026', cambios: [
     '🏪 Las reformas de un negocio ya las ven todos: si otro jugador cambia su bar (suelo, paredes, barra, muebles, colores y dónde pone cada cosa), al entrar lo verás como lo ha dejado él. Tu bar se comparte en cuanto entras con esta versión',
     '✏️ El dueño puede ponerle a su negocio el nombre que quiera, también a los traspasos: sale en el letrero, en el mapa y dentro del local, para todos',

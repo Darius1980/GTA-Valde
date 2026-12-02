@@ -1130,7 +1130,7 @@ export class Trees {
     const leafMat = new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x9aa884, roughness: 0.95, flatShading: true });
     const barkMat = new THREE.MeshStandardMaterial({ map: tex.bark, roughness: 1 });
     const trunkGeo = new THREE.CylinderGeometry(0.12, 0.2, 2, 6); trunkGeo.translate(0, 1, 0);
-    const NEAR = 600, CELL = 400;
+    const NEAR = this.NEAR = 1000, CELL = 400;
     this.fams = crownFamilies(); const NF = this.fams.length;
     this.hiTrunk = new THREE.InstancedMesh(branchyTrunk(), barkMat, NEAR); this.hiTrunk.castShadow = true;
     const lt = leafTexture(), leafCard = new THREE.MeshStandardMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0xc4d0a8 });
@@ -1180,11 +1180,15 @@ export class Trees {
     const touched = new Set();
     for (const i of this.near) { const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.mats[i][0]); cr.setMatrixAt(n, this.mats[i][1]); touched.add(cr); touched.add(tr); }
     this.near = [];
-    const R2 = 140 * 140;
-    for (let i = 0; i < this.list.length && this.near.length < 600; i++) {
-      const [x, z] = this.list[i]; const dx = x - pos.x, dz = z - pos.z;
-      if (dx * dx + dz * dz < R2) this.near.push(i);
+    // (2.0.2) los más cercanos primero: antes se cogían los 600 primeros de la lista y en los sotos espesos
+    // algunos árboles de al lado se quedaban con la copa sencilla hasta que te alejabas
+    const R2 = 170 * 170, cand = [];
+    for (let i = 0; i < this.list.length; i++) {
+      const [x, z] = this.list[i]; const dx = x - pos.x, dz = z - pos.z, d2 = dx * dx + dz * dz;
+      if (d2 < R2) cand.push([d2, i]);
     }
+    if (cand.length > this.NEAR) { cand.sort((a, b) => a[0] - b[0]); cand.length = this.NEAR; }
+    for (const c of cand) this.near.push(c[1]);
     const cnt = this.hiCrown.map(() => 0);
     this.near.forEach((i, k) => {
       const f = this.fam[i], j = cnt[f]++;
