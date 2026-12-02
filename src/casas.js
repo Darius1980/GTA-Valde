@@ -17,7 +17,7 @@ const cen = (p) => { let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
-// puerta: punto de la fachada más cercano a la calle (y 1,3 m hacia fuera); la plaza del garaje, en la calle delante
+// puerta: punto de la fachada más cercano a la calle (y 0,8 m hacia fuera); la plaza del garaje, en la calle delante
 function doorOf(p, roads) {
   const [cx, cz] = cen(p); let best = null, bd = 9 + Math.sqrt(area(p)), seg = null;
   for (const r of roads) if (ROADS_OK(r)) for (let i = 0; i < r.p.length - 1; i++) {
@@ -35,7 +35,10 @@ function doorOf(p, roads) {
   const [x, z, nx, nz] = q, L = Math.hypot(seg[0], seg[1]) || 1, ux = seg[0] / L, uz = seg[1] / L;
   // la plaza: en la calle, en el carril del lado de la casa
   const side = (x - best[0]) * -uz + (z - best[1]) * ux > 0 ? 1 : -1, off = Math.max(0.8, seg[2] / 4);
-  return { door: [x + nx * 1.3, z + nz * 1.3, Math.atan2(nx, nz)], spot: [best[0] - uz * off * side, best[1] + ux * off * side, Math.atan2(ux, uz)] };
+  // (2.10, Darío: «más cerca de la fachada, no tan afuera») la plaza, pegada a la fachada (a 2 m, lo justo para el coche)
+  // si el carril queda más lejos; la puerta, a 0,8 m
+  const sx = best[0] - uz * off * side, sz = best[1] + ux * off * side, near = Math.hypot(sx - x, sz - z) > 2.2;
+  return { door: [x + nx * 0.8, z + nz * 0.8, Math.atan2(nx, nz)], spot: near ? [x + nx * 2, z + nz * 2, Math.atan2(nz, -nx)] : [sx, sz, Math.atan2(ux, uz)] };
 }
 
 export class Casas {

@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.9.1', fecha: '02/12/2026', cambios: [
+    '🚗 La plaza verde de los garajes y el punto de la puerta de las casas quedan ahora pegados a la fachada, no en medio de la calle',
+  ] },
   { v: '2.9', fecha: '02/12/2026', cambios: [
     '🏘️ ¿Quieres ayudar a mejorar tu pueblo? Desde el menú de pausa (o en el aviso que sale al rato de jugar) deja tu correo y te contamos cómo colaborar en el plano del juego',
     '🗺️ Plano con colaboradores: cada persona que ayuda tiene su zona del plano y puede colocar calles, casas, comercios, tapias y árboles dentro de ella',
