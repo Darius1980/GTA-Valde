@@ -1373,7 +1373,7 @@ export function applyPuentes(puentes, sets, terrain) {
     const alto = pt.alto === 'suelo' ? 'suelo' : isFinite(+pt.alto) && pt.alto !== 'auto' ? +pt.alto : 'auto';
     let hit = false;
     for (const roads of sets) for (const r of roads) {
-      if (!r.bridge && !r.wasBridge) continue;
+      if (!r.bridge && !r.wasBridge && !pt.presa) continue; /* presa: el camino que va por la coronación pasa a ser el tablero */
       if (r.p.filter(([x, z]) => near(x, z) < 12).length < r.p.length * 0.6) continue;
       hit = true;
       if (alto === 'suelo') { r.bridge = false; r.wasBridge = true; } else { r.bridge = true; r.alto = alto; }

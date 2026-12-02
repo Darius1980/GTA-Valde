@@ -26,6 +26,24 @@ function npc(opts, scale, sitting = false) {
   return m;
 }
 
+// (2.9.4) entradas pegadas a la fachada (antes 1,3 m fuera; Darío: «casi dentro», que no estorben en la calle)
+const DOOR_OFF = 0.6;
+// punto de la fachada por donde sale hacia la calle (de xy a f) el edificio que hay en xy (o el más cercano a menos de 12 m)
+function facadeDoor(blds, x, z, fx, fz) {
+  const dx = fx - x, dz = fz - z, D = Math.hypot(dx, dz); if (D < 0.5) return null;
+  const ux = dx / D, uz = dz / D; let best = null, bt = -Infinity;
+  for (const b of blds) {
+    const P = b.p; if (!P || Math.abs(P[0][0] - x) > 90 || Math.abs(P[0][1] - z) > 90) continue;
+    for (let i = 0; i < P.length; i++) {
+      const [ax, az] = P[i], [bx, bz] = P[(i + 1) % P.length], ex = bx - ax, ez = bz - az, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue;
+      const t = ((ax - x) * ez - (az - z) * ex) / den, u = ((ax - x) * dz - (az - z) * dx) / den; // t: a lo largo de xy→f; u: en la pared
+      if (t < -12 / D || t > 1 || u < 0 || u > 1) continue;
+      if (t > bt) { bt = t; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if (nx * ux + nz * uz < 0) { nx = -nx; nz = -nz; } best = [x + dx * t + nx * DOOR_OFF, z + dz * t + nz * DOOR_OFF, Math.atan2(nx, nz)]; }
+    }
+  }
+  return best;
+}
+
 export class Interiors {
   constructor({ scene, world, data, center, tex, bellTower, plano }) {
     Object.assign(this, { scene, world });
@@ -47,7 +65,7 @@ export class Interiors {
         if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((x - cx) * nx + (z - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [x, z, nx, nz]; }
       }
       if (!q) return null;
-      const [x, z, nx, nz] = q; return [x + nx * 1.3, z + nz * 1.3, Math.atan2(nx, nz)];
+      const [x, z, nx, nz] = q, r = [x + nx * DOOR_OFF, z + nz * DOOR_OFF, Math.atan2(nx, nz)]; r.old = [x + nx * 1.3, z + nz * 1.3]; return r;
     };
     // (1.44) entrada marcada por Darío en el plano: el punto de la fachada más cercano al toque, mirando hacia fuera
     const ent = new Map((plano?.entradas || []).filter(e => Array.isArray(e.xy)).map(e => [e.ref, e.xy]));
@@ -58,7 +76,7 @@ export class Interiors {
       for (let i = 0; i < b.p.length; i++) {
         const [ax, az] = b.p[i], [bx, bz] = b.p[(i + 1) % b.p.length], ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1;
         const t = Math.max(0.05, Math.min(0.95, ((x - ax) * ex + (z - az) * ez) / L2)), px = ax + ex * t, pz = az + ez * t, d = Math.hypot(x - px, z - pz);
-        if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((px - cx) * nx + (pz - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [px + nx * 1.3, pz + nz * 1.3, Math.atan2(nx, nz)]; }
+        if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((px - cx) * nx + (pz - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [px + nx * DOOR_OFF, pz + nz * DOOR_OFF, Math.atan2(nx, nz)]; q.old = [px + nx * 1.3, pz + nz * 1.3]; }
       }
       return q;
     };
@@ -163,20 +181,22 @@ export class Interiors {
   }
   // negocios del plano en los otros pueblos: bares y restaurantes usan el interior del bar, el resto el de la tienda.
   // La puerta queda delante del letrero, del lado de la calle, para poder entrar andando.
-  addNegocios(list) {
+  // (2.9.4, reporte de Darío) la entrada va pegada a la fachada: donde la línea del negocio a la calle sale del edificio
+  addNegocios(list, blds = []) {
     for (const n of list || []) {
       const bar = n.tipo === 'bar' || n.tipo === 'restaurante', In = bar ? this.barIn : this.shopIn;
       if (!In || n.tipo === 'taller' || n.tipo === 'granja') continue;
       const [x, z] = n.xy, [fx, fz] = n.at, dx = fx - x, dz = fz - z, d = Math.hypot(dx, dz);
-      const k = d > 3.4 ? (d - 3.4) / d : 0, door = [x + dx * k, z + dz * k, d > 0.5 ? Math.atan2(dx, dz) : 0];
-      this.#addRoom(n.name, n.icon, door, In.spawn, In.box, bar ? 'bar' : 'tienda', In); this.rooms.at(-1).tipo = n.tipo;
+      const k = d > 3.4 ? (d - 3.4) / d : 0, door0 = [x + dx * k, z + dz * k, d > 0.5 ? Math.atan2(dx, dz) : 0];
+      const door = facadeDoor(blds, x, z, fx, fz) || door0;
+      this.#addRoom(n.name, n.icon, door, In.spawn, In.box, bar ? 'bar' : 'tienda', In); const r = this.rooms.at(-1); r.tipo = n.tipo; r.door0 = door0;
     }
   }
   addRoom(...a) { this.#addRoom(...a); } // (1.80) los locales que compras
   #addRoom(name, icon, door, spawn, box, kind, In) {
     const out = beam(0xffffff); out.scale.set(0.55, 0.08, 0.55); out.position.set(door[0], this.world.terrain.height(door[0], door[1]), door[1]); out.visible = true; this.scene.add(out);
     const inn = beam(0xffffff); inn.scale.set(0.55, 0.08, 0.55); inn.position.set(spawn[0], 0, spawn[1] + 0.6); inn.visible = true; this.scene.add(inn);
-    this.rooms.push({ name, icon, door, spawn, box, kind, out, inn, In });
+    this.rooms.push({ name, icon, door, spawn, box, kind, out, inn, In, door0: door.old });
   }
   // devuelve { enter | exit } cuando el jugador cruza una puerta a pie
   // (1.96) ¿está el punto dentro de alguno de los cuartos (que están fuera del mapa)?

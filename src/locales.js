@@ -98,7 +98,7 @@ export class Locales {
     this.list = [];
     for (const r of interiors.rooms) {
       const tipo = r.kind === 'bar' && !r.tipo ? 'bar' : r.tipo; if (!BIZ[tipo]) continue;
-      const it = { id: 'n' + hash(r.name + Math.round(r.door[0]) + ',' + Math.round(r.door[1])), src: 'neg', name: r.name, tipo, door: r.door, price: BIZ[tipo][3], room: r };
+      const d0 = r.door0 || r.door, it = { id: 'n' + hash(r.name + Math.round(d0[0]) + ',' + Math.round(d0[1])), /* (2.9.4) id con la puerta de antes: no perder los negocios comprados */ src: 'neg', name: r.name, tipo, door: r.door, price: BIZ[tipo][3], room: r };
       this.list.push(it);
     }
     // 2) locales vacíos: los que Casas elige (o Darío marca en el plano) como «local». Se quitan de Casas, salvo si ya
@@ -480,7 +480,7 @@ export class Locales {
   // letrero del local ya abierto (con su nombre), sobre la puerta
   #frontSign(it) {
     const b = this.biz(it); if (it.front) { this.scene.remove(it.front); it.front.traverse(m => m.material?.map?.dispose()); it.front = null; } if (!b.tipo) return;
-    const T = this.world.terrain, [x, z, h] = it.door, wx = x - Math.sin(h) * 1.22, wz = z - Math.cos(h) * 1.22;
+    const T = this.world.terrain, [x, z, h] = it.door, wx = x - Math.sin(h) * 0.55, wz = z - Math.cos(h) * 0.55; /* (2.9.4) la puerta ya va pegada a la fachada */
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.75), new THREE.MeshStandardMaterial({ map: signTex(b.name, b.tipo), roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0.08, polygonOffset: true, polygonOffsetFactor: -2 }));
     m.material.emissiveMap = m.material.map; m.position.set(wx, Math.max(T.height(wx, wz), T.height(x, z)) + 2.9, wz); m.rotation.y = h; this.scene.add(m); it.front = m;
   }

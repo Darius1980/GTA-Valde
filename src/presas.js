@@ -6,9 +6,11 @@ import * as THREE from 'three';
 
 // (2.10, reporte de Darío) la coronación es la carretera que bordea el embalse por el este, no el camino de abajo
 export const PRESAS = [{ name: 'Presa de Agavanzal', a: [5976, -918], b: [5817, -1375], gates: 3 },
-  // (2.9.3, reporte de Darío) la de la central al oeste de Rionegro: salía como un muro; coronación de norte a sur hasta el camino de la central
-  { name: 'Presa de la central', a: [-4813, -3170], b: [-4868, -3458], gates: 2 }];
-export const presaPuentes = () => PRESAS.map(p => ({ xy: [...p.a, ...p.b], alto: 'auto', presa: true }));
+  // (2.9.3/2.9.4, reportes de Darío) la del embalse cerca de Valparaíso: la coronación es el camino entero de 550 m
+  // (OSM, de servicio) que bajaba con el relieve y se metía bajo el agua; ahora va a nivel, por encima del cuerpo de la presa
+  { name: 'Presa de la central', a: [-4868, -3462], b: [-4759, -2946], gates: 2, ph: 0.5,
+    xy: [-4757, -2938, -4869, -3471, -4868, -3502] }];
+export const presaPuentes = () => PRESAS.map(p => ({ xy: p.xy || [...p.a, ...p.b], alto: 'auto', presa: true }));
 
 export function buildPresas(scene, terrain, outer) {
   const out = new THREE.Group();
@@ -49,7 +51,7 @@ export function buildPresas(scene, terrain, outer) {
       for (const s of [-1, 1]) { const wall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2, Math.hypot(h, h * 0.78)), concrete); wall.position.copy(ch.position).add(new THREE.Vector3(ux * s * gw / 2, 1, uz * s * gw / 2)); wall.quaternion.copy(ch.quaternion); out.add(wall); }
     }
     // central hidroeléctrica al pie, a un lado del río, con el tejado azul y torres de tomas sobre la coronación
-    { const t = L * 0.3, x = ax + ux * t + nx * dn * (crest - G(ax + ux * t, az + uz * t) + 14), z = az + uz * t + nz * dn * (crest - G(ax + ux * t, az + uz * t) + 14), y = G(x, z);
+    { const t = L * (P.ph ?? 0.3), x = ax + ux * t + nx * dn * (crest - G(ax + ux * t, az + uz * t) + 14), z = az + uz * t + nz * dn * (crest - G(ax + ux * t, az + uz * t) + 14), y = G(x, z);
       const ph = new THREE.Mesh(new THREE.BoxGeometry(24, 10, 13), new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.8 })); ph.position.set(x, y + 5, z); ph.rotation.y = Math.atan2(ux, uz); ph.castShadow = ph.receiveShadow = true; out.add(ph);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.5, 13.4), new THREE.MeshStandardMaterial({ color: 0x2f86c8, roughness: 0.5 })); roof.position.set(x, y + 10.2, z); roof.rotation.y = ph.rotation.y; out.add(roof);
       for (const s of [-1, 1]) { const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 5, 10), concrete); const tt = L * 0.6 + s * 4; tw.position.set(ax + ux * tt + nx * up * 2, crest + 3.5, az + uz * tt + nz * up * 2); out.add(tw); } }

@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.9.4', fecha: '02/12/2026', cambios: [
+    '🌊 La presa cerca de Valparaíso, entera: la coronación es todo el camino de lado a lado (550 m), a nivel y sin salida cortada; los coches ya no se meten en el agua',
+    '🚪 Las entradas de bares, tiendas, iglesia y negocios van pegadas a la fachada, junto a la puerta, y ya no estorban en la calle',
+  ] },
   { v: '2.9.3', fecha: '02/12/2026', cambios: [
     '🌊 La presa del embalse cerca de Valparaíso ya no es un muro con tejado: ahora es una presa de hormigón con compuertas y se puede cruzar por la coronación',
   ] },

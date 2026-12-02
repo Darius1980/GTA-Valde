@@ -595,7 +595,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   granja.onChange = () => save(); granja.onBuy = () => { save(); showDroneB(); };
   missions.line = () => bombero.line() || fumiga.line() || granja.line() || fly.line() || album.line();
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
-  const interiors = new Interiors({ scene, world, data, center, tex, bellTower, plano }); interiors.addNegocios(negocios.list);
+  const interiors = new Interiors({ scene, world, data, center, tex, bellTower, plano }); interiors.addNegocios(negocios.list, [...data.buildings, ...(outer?.data?.groups || []).flatMap(g => g.b)]);
   // (1.80) bares, tiendas y locales que se compran y se reforman por dentro
   const locales = new Locales({ scene, world, data, interiors, casas, saved: saved?.locales, toast, sound, wallet: missions, playerName: () => ranking.s.name,
     extra: (r) => ['carniceria', 'restaurante', 'tienda'].includes(r.own?.room?.tipo || r.tipo) ? { label: '🦌 Vender caza y pesca', go: () => caza.shop(r, null) } : null });
