@@ -75,7 +75,8 @@ export class Taller {
     this.offer = { id: 'taller', text: '🔧 Taller: reparar, potencia y pintura', go: () => this.show(driving) };
     return '';
   }
-  show(car) {
+  // (2.1) también lo usan los talleres de los jugadores: o = { title, k (precio de reparar), allow {fix,tune,paint,deco}, pay(eur, qué) }
+  show(car, o = {}) {
     document.getElementById('rankbox')?.remove();
     const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox';
     let dc = this.decoColor ?? DECO_COLORS[0][1];
@@ -83,30 +84,31 @@ export class Taller {
     // tunearlo lo hace tuyo (main.js lo saca del tráfico o de su aparcamiento y te dice dónde lo encontrarás)
     const mine = () => { if (!car.owned) { this.onOwn?.(car); } };
     const draw = () => {
-      const m = this.wallet.money, dmg = Math.round(100 - car.health), fix = car.burnt ? 0 : Math.max(0, Math.round(dmg * 3.5)), tune = car.tune || 0;
-      box.innerHTML = `<div class="rk"><div class="rkh"><b>🔧 Taller Otero</b><button data-r="x">✕</button></div>
+      const m = this.wallet.money, dmg = Math.round(100 - car.health), fix = car.burnt ? 0 : Math.max(0, Math.round(dmg * 3.5 * (o.k || 1))), tune = car.tune || 0;
+      box.innerHTML = `<div class="rk"><div class="rkh"><b>${esc(o.title || '🔧 Taller Otero')}</b><button data-r="x">✕</button></div>
         <p>Tienes <b>${m} €</b>.${car.otherOwner ? ` <small>Este coche es de ${esc(car.otherOwner)}: aquí solo se puede reparar.</small>` : ''}${car.owned || !tunable ? '' : ' <small>Si le pones potencia, pintura o marcas, el coche pasa a ser tuyo.</small>'}</p>
-        <h4>Reparar</h4>${dmg > 0 ? `<div class="it"><div class="ii"><i>🛠️</i><div><b>Chapa y motor</b><small>Daños ${dmg} %</small></div><button data-fix ${m < fix ? 'disabled' : ''}>Reparar · ${fix} €</button></div></div>` : '<p>No tiene ningún daño.</p>'}
-        ${tunable ? `<h4>Potencia</h4><div class="it">${TUNE.slice(1).map((t, i) => { const lv = i + 1, has = tune >= lv, next = tune === lv - 1;
-          return `<div class="ii ${has ? 'got' : ''}"><i>⚙️</i><div><b>${t.name}</b><small>${t.desc}</small></div>${has ? '<span>✔ Puesta</span>' : `<button data-tune="${lv}" ${!next || m < t.price ? 'disabled' : ''}>${next ? `Poner · ${t.price} €` : 'Antes la anterior'}</button>`}</div>`; }).join('')}</div>
+        ${o.allow && !o.allow.fix ? '' : `<h4>Reparar</h4>${dmg > 0 ? `<div class="it"><div class="ii"><i>🛠️</i><div><b>Chapa y motor</b><small>Daños ${dmg} %</small></div><button data-fix ${m < fix ? 'disabled' : ''}>Reparar · ${fix} €</button></div></div>` : '<p>No tiene ningún daño.</p>'}
+        `}
+        ${tunable ? `${!o.allow || o.allow.tune ? `<h4>Potencia</h4><div class="it">${TUNE.slice(1).map((t, i) => { const lv = i + 1, has = tune >= lv, next = tune === lv - 1;
+          return `<div class="ii ${has ? 'got' : ''}"><i>⚙️</i><div><b>${t.name}</b><small>${t.desc}</small></div>${has ? '<span>✔ Puesta</span>' : `<button data-tune="${lv}" ${!next || m < t.price ? 'disabled' : ''}>${next ? `Poner · ${t.price} €` : 'Antes la anterior'}</button>`}</div>`; }).join('')}</div>` : ''}${!o.allow || o.allow.paint ? `
         <h4>Pintura · ${PAINT} €</h4><div class="rl">${COLORS.map(([n, c]) => `<button data-paint="${c}" title="${esc(n)}" ${m < PAINT || car.color === c ? 'disabled' : ''} style="width:34px;height:34px;border-radius:50%;background:${hex(c)};border:2px solid ${car.color === c ? '#f5c542' : '#0006'}"></button>`).join('')}</div>
         <h4>Marcas · ${DECO} €</h4><p><small>Elige el color de la marca y luego la marca.</small></p>
         <div class="rl">${DECO_COLORS.map(([n, c]) => `<button data-dc="${c}" title="${esc(n)}" style="width:28px;height:28px;border-radius:6px;background:${hex(c)};border:2px solid ${dc === c ? '#f5c542' : '#0006'}"></button>`).join('')}</div>
         <div class="rl" style="flex-wrap:wrap;gap:6px;margin-top:6px">${DECOS.map(d => { const has = car.deco?.t === d.t && car.deco.c === dc;
           return `<button data-deco="${d.t}" ${has || m < DECO ? 'disabled' : ''} style="padding:6px 9px;border-radius:8px;${car.deco?.t === d.t ? 'outline:2px solid #f5c542' : ''}">${d.icon} ${esc(d.name)}</button>`; }).join('')}
-          ${car.deco ? '<button data-deco="" style="padding:6px 9px;border-radius:8px">✖ Quitar marca</button>' : ''}</div>` : '<p><small>Este coche no se puede tunear.</small></p>'}
+          ${car.deco ? '<button data-deco="" style="padding:6px 9px;border-radius:8px">✖ Quitar marca</button>' : ''}</div>` : ''}` : '<p><small>Este coche no se puede tunear.</small></p>'}
       </div>`;
       box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
       box.querySelector('[data-fix]')?.addEventListener('click', () => {
-        if (this.wallet.money < fix) return; this.wallet.money -= fix; car.repair(); car.fuel = Math.max(car.fuel, 0.25);
+        if (this.wallet.money < fix) return; this.wallet.money -= fix; o.pay?.(fix, 'una reparación'); car.repair(); car.fuel = Math.max(car.fuel, 0.25);
         this.sound?.('ok'); this.toast('🛠️ Reparado', `Como nuevo: -${fix} €`); this.onChange?.(); draw();
       });
       for (const b of box.querySelectorAll('[data-tune]')) b.addEventListener('click', () => {
         const lv = +b.dataset.tune, t = TUNE[lv]; if (this.wallet.money < t.price || (car.tune || 0) !== lv - 1) return;
-        mine(); this.wallet.money -= t.price; car.tune = lv; this.sound?.('ok'); this.toast(`⚙️ ${t.name}`, `${t.desc} · -${t.price} €`); this.onChange?.(); draw();
+        mine(); this.wallet.money -= t.price; o.pay?.(t.price, t.name); car.tune = lv; this.sound?.('ok'); this.toast(`⚙️ ${t.name}`, `${t.desc} · -${t.price} €`); this.onChange?.(); draw();
       });
       for (const b of box.querySelectorAll('[data-paint]')) b.addEventListener('click', () => {
-        const c = +b.dataset.paint; if (this.wallet.money < PAINT) return; mine(); this.wallet.money -= PAINT;
+        const c = +b.dataset.paint; if (this.wallet.money < PAINT) return; mine(); this.wallet.money -= PAINT; o.pay?.(PAINT, 'una pintura');
         const h = car.health; car.color = c; car.repair(); if (h < 100) { car.lastHit = 0; car.damage(100 - h, 0, 1.8); } // pintura nueva; los daños siguen
         this.sound?.('ok'); this.toast('🎨 Pintado', `-${PAINT} €`); this.onChange?.(); draw();
       });
@@ -114,7 +116,7 @@ export class Taller {
       for (const b of box.querySelectorAll('[data-deco]')) b.addEventListener('click', () => {
         const t = b.dataset.deco;
         if (!t) { car.setDeco(null); this.sound?.('ok'); this.toast('🧽 Marca quitada', 'El coche vuelve a ir liso'); this.onChange?.(); draw(); return; }
-        if (this.wallet.money < DECO) return; mine(); this.wallet.money -= DECO;
+        if (this.wallet.money < DECO) return; mine(); this.wallet.money -= DECO; o.pay?.(DECO, 'unas marcas');
         const d = DECOS.find(o => o.t === t), n = t === 'numero' ? (car.deco?.t === 'numero' && car.deco.n) || 1 + (Math.random() * 99 | 0) : undefined;
         car.setDeco({ t, c: dc, n }); this.sound?.('ok'); this.toast(`${d.icon} ${d.name}`, `${n ? `Tu dorsal es el ${n} · ` : ''}-${DECO} €`); this.onChange?.(); draw();
       });

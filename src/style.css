@@ -321,6 +321,7 @@ body.drone #btns .btn.dr { display: flex; }
 #caza.zoom .scope::after { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: #000c; }
 #caza.zoom .cross { display: none; }
 #caza.zoom .mag { display: block; position: absolute; left: 50%; top: calc(50% + min(38vw, 38vh) - 34px); transform: translateX(-50%); font: 700 15px system-ui; color: #fff; background: #0008; padding: 2px 8px; border-radius: 8px; }
+#caza.zoom .mk { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 #caza .ammo { position: absolute; right: 16px; top: 50%; font: 700 15px system-ui; color: #fff; text-shadow: 0 1px 3px #000; }
 body.touch #caza .ammo { top: 34%; }
 #caza .reel.on { display: block; position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); width: min(340px, 82vw); background: #0a0e14d0; border-radius: 12px; padding: 8px 12px; color: #fff; font: 600 13px system-ui; }
@@ -397,3 +398,8 @@ body.chatopen #online { display: none; }
 #chatquick .ql { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overscroll-behavior: contain; }
 #chatquick .ck { margin: 0; font-size: 11px; opacity: .6; }
 #chatquick .padhint { display: none; } body.pad #chatquick .padhint { display: inline; }
+
+/* (2.1) distancia y tiempo al destino, bajo el minimapa */
+#wpinfo { position: fixed; z-index: 3; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 156px); width: 150px; text-align: center; font: 700 13px system-ui; color: #fff; background: #000a; border: 2px solid #f5c542; border-radius: 10px; padding: 2px 0; pointer-events: none; text-shadow: 0 1px 2px #000; }
+body.touch #wpinfo { width: 110px; top: calc(max(10px, env(safe-area-inset-top)) + 114px); font-size: 12px; }
+body.photo #wpinfo, body.drone #wpinfo { display: none !important; }

@@ -11,7 +11,23 @@ const KEY = 'valde.locales';
 export const BIZ = { // icono, nombre, ganancia base al día, precio del traspaso
   bar: ['🍺', 'Bar', 260, 8000], restaurante: ['🍽️', 'Restaurante', 330, 12000], tienda: ['🛒', 'Tienda', 230, 7000],
   panaderia: ['🥖', 'Panadería', 210, 6000], carniceria: ['🥩', 'Carnicería', 230, 6500], farmacia: ['💊', 'Farmacia', 300, 10000],
+  pescaderia: ['🐟', 'Pescadería', 220, 6500], armeria: ['🎯', 'Armería', 270, 9000], ferreteria: ['🔧', 'Ferretería', 220, 6500], taller: ['🛠️', 'Taller de coches', 320, 11000],
 };
+// (2.1, Darío) equipamiento de cada negocio: se compra poco a poco y cada pieza abre servicios para los demás jugadores
+// (y sube lo que el negocio hace al día). Lo comprado se queda aunque cambies de negocio, por si vuelves a él
+export const EQUIP = {
+  bar: [['cafetera', '☕', 'Cafetera industrial', 600], ['grifo', '🍺', 'Grifo de cerveza', 450], ['cocina', '🍳', 'Cocina y plancha', 1800]],
+  restaurante: [['cocina', '🍳', 'Cocina profesional', 2200], ['horno', '🔥', 'Horno de leña', 1500], ['cafetera', '☕', 'Cafetera', 600]],
+  tienda: [['nevera', '🧊', 'Neveras de bebidas', 900], ['bocadillos', '🥪', 'Mostrador de bocadillos', 700], ['caja', '🧾', 'Caja registradora moderna', 300]],
+  panaderia: [['horno', '🔥', 'Horno de pan', 1600], ['cafetera', '☕', 'Cafetera', 600], ['amasadora', '🥣', 'Amasadora', 700]],
+  carniceria: [['camara', '🧊', 'Cámara frigorífica', 1500], ['sierra', '🪚', 'Sierra de hueso', 600]],
+  pescaderia: [['hielo', '🧊', 'Mostrador de hielo', 900], ['camara', '🧊', 'Cámara frigorífica', 1500]],
+  farmacia: [['botiquin', '💊', 'Botiquín y mostrador', 800], ['nevera', '🧊', 'Nevera de vacunas', 700]],
+  armeria: [['licencias', '📜', 'Mostrador de licencias', 400], ['cartuchos', '🧨', 'Estante de cartuchos', 500], ['vitrina', '🗄️', 'Vitrina de escopetas y miras', 2500]],
+  ferreteria: [['garrafas', '⛽', 'Estante de garrafas', 400], ['panel', '🔧', 'Panel de herramientas', 700], ['llaves', '🗝️', 'Máquina de llaves', 400]],
+  taller: [['herramientas', '🔧', 'Herramientas (llaves inglesas, gato)', 800], ['elevador', '🏗️', 'Elevador', 2500], ['pintura', '🎨', 'Cabina de pintura', 3000], ['tuning', '⚙️', 'Banco de potencia', 4000]],
+};
+const CAMBIO = 400; // cambiar de actividad: licencia del ayuntamiento
 const isBar = (t) => t === 'bar' || t === 'restaurante';
 // partes que se reforman; cada una con 4 acabados [nombre, precio]. El 0 es lo que había (o nada, en un local vacío)
 const PARTS = [
@@ -97,10 +113,22 @@ export class Locales {
       } else if (!mine && r && r.o === me) { if (it.buyAsked) this.#take(it); else { this.state.own.push(it.id); this.save(); this.#open(it); } }
       const look = this.own(it) ? 'mia' : this.ownerOf(it) || '';
       if (it.look !== look) { it.look = look; if (!this.own(it)) this.#saleSign(it); }
+      if (this.own(it) && r && r.o === me && !r.l && !it.lookSent) { it.lookSent = true; this.pushLook(it); } // el servidor aún no tiene cómo es por dentro
+      const other = !this.own(it) && this.remoteLook(it);
+      if (other) this.#openOther(it); else if (it.room?.other === it) this.#closeOther(it);
     }
   }
-  biz(it) { return this.state.biz[it.id] || (this.state.biz[it.id] = { tipo: it.tipo, name: it.name, lv: {}, got: {} }); }
-  save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); }
+  // (2.1, Darío: «entro en un bar que reformó otro y lo veo como estaba») el negocio de otro jugador se ve con su reforma,
+  // la que guarda el servidor (mundo.php, op 'look'); se arregla para que no falte nada aunque venga de una versión vieja
+  remoteLook(it) {
+    const r = this.remote?.[it.id]; if (!r || r.o === this.me || !r.l || typeof r.l !== 'object') return null;
+    if (r._fixed !== r.l) { const l = r.l; l.tipo = BIZ[l.tipo] ? l.tipo : it.tipo; l.name = String(l.name || it.name).slice(0, 22); for (const k of ['lv', 'got', 'col', 'pos', 'eq']) if (!l[k] || typeof l[k] !== 'object') l[k] = {}; r._fixed = l; }
+    return r.l;
+  }
+  lookOf(it) { const b = this.biz(it); return { tipo: b.tipo, name: b.name, lv: b.lv || {}, col: b.col || {}, pos: b.pos || {}, eq: b.tipo && b.eq?.[b.tipo] ? { [b.tipo]: b.eq[b.tipo] } : {} }; }
+  pushLook(it) { if (this.own(it) && this.onLook) { clearTimeout(it.lookT); it.lookT = setTimeout(() => this.onLook(it, this.lookOf(it)), 1500); } }
+  biz(it) { if (!this.own(it)) { const l = this.remoteLook(it); if (l) return l; } return this.state.biz[it.id] || (this.state.biz[it.id] = { tipo: it.tipo, name: it.name, lv: {}, got: {} }); }
+  save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); if (this.cur && this.own(this.cur)) this.pushLook(this.cur); }
   quality(it) { const b = this.biz(it); return PARTS.reduce((a, p) => a + (b.lv[p.id] || 0), 0) / MAXQ; }
   isOpen(it) { const b = this.biz(it); return !!b.tipo && (it.src !== 'local' || ((b.lv.barra || 0) > 0 && (b.lv.mueble || 0) > 0)); }
   daily(it) { const b = this.biz(it); return this.isOpen(it) ? Math.round(BIZ[b.tipo][2] * (0.4 + 1.6 * this.quality(it)) / 5) * 5 : 0; }
@@ -336,10 +364,25 @@ export class Locales {
     }
     s.rotation.y = h; this.scene.add(s); it.sign = s;
   }
+  // negocio de otro jugador: su puerta lleva a la sala montada con su reforma (y su letrero, si era un local vacío)
+  #openOther(it) {
+    const b = this.biz(it), In = this.In; if (it.sign && it.src === 'local') { this.scene.remove(it.sign); it.sign = null; }
+    if (it.src === 'neg') { const r = it.room; if (!r.orig) r.orig = { spawn: r.spawn, box: r.box, In: r.In, kind: r.kind }; r.spawn = In.spawn; r.box = In.box; r.In = In; r.other = it; r.kind = isBar(b.tipo) ? 'bar' : 'tienda'; r.tipo = b.tipo; r.orig.name ??= r.name; r.name = b.name; if (b.name !== it.name && it.frontName !== b.name) { it.frontName = b.name; this.#frontSign(it); } }
+    else {
+      if (!it.room) { this.interiors.addRoom(b.name, BIZ[b.tipo]?.[0] || '🏪', it.door, In.spawn, In.box, 'tienda', In); it.room = this.interiors.rooms.at(-1); }
+      const r = it.room; r.other = it; r.tipo = b.tipo; r.name = b.name; r.icon = BIZ[b.tipo]?.[0] || '🏪'; r.kind = isBar(b.tipo) ? 'bar' : 'tienda';
+      if (it.frontName !== b.name) { it.frontName = b.name; this.#frontSign(it); }
+    }
+    if (this.interiors.inside === it.room && this.cur === it && it.lookSeen !== JSON.stringify(b)) { it.lookSeen = JSON.stringify(b); this.#furnish(it); } // estás dentro y lo ha cambiado
+  }
+  #closeOther(it) {
+    const r = it.room; if (!r) return; r.other = null;
+    if (r.orig) { Object.assign(r, r.orig); r.orig = null; } if (it.src === 'neg' && it.front) { this.scene.remove(it.front); it.front = null; it.frontName = null; }
+  }
   #open(it) {
     if (it.sign) { this.scene.remove(it.sign); it.sign = null; }
     const b = this.biz(it), In = this.In;
-    if (it.src === 'neg') { const r = it.room; r.spawn = In.spawn; r.box = In.box; r.In = In; r.own = it; r.kind = isBar(b.tipo) ? 'bar' : 'tienda'; }
+    if (it.src === 'neg') { const r = it.room; if (!r.orig) r.orig = { spawn: r.spawn, box: r.box, In: r.In, kind: r.kind }; r.other = null; r.spawn = In.spawn; r.box = In.box; r.In = In; r.own = it; r.kind = isBar(b.tipo) ? 'bar' : 'tienda'; r.orig.name ??= r.name; r.name = b.name; if (b.name !== it.name) this.#frontSign(it); }
     else {
       if (!it.room) { this.interiors.addRoom(b.name, b.tipo ? BIZ[b.tipo][0] : '🏪', it.door, In.spawn, In.box, 'tienda', In); it.room = this.interiors.rooms.at(-1); }
       const r = it.room; r.own = it; r.tipo = b.tipo; r.name = b.name; r.icon = b.tipo ? BIZ[b.tipo][0] : '🏪'; r.kind = isBar(b.tipo) ? 'bar' : 'tienda';
@@ -354,7 +397,7 @@ export class Locales {
     m.material.emissiveMap = m.material.map; m.position.set(wx, Math.max(T.height(wx, wz), T.height(x, z)) + 2.9, wz); m.rotation.y = h; this.scene.add(m); it.front = m;
   }
   #roomName(v) { const t = this.In.name.material.map; this.In.name.material.map = textTex(v.toUpperCase(), this.In.bg, this.In.fg, 1024, 110); t.dispose(); }
-  enter(r) { const it = r.own; if (!it) return; if (this.placing) { this.placing = null; document.getElementById('placebar')?.remove(); } this.cur = it; this.#furnish(it); }
+  enter(r) { const it = r.own || r.other; if (!it) return; if (this.placing) { this.placing = null; document.getElementById('placebar')?.remove(); } this.cur = it; this.#furnish(it); }
   buy(it) {
     if (this.own(it) || it.buying) return;
     const who = this.ownerOf(it); if (who) { this.toast(`🔒 ${it.name}`, `Ya es de ${who}`); this.sound?.('fail'); return; }
@@ -393,6 +436,8 @@ export class Locales {
         this.save();
       }
     }
+    // (2.1, Darío) al salir del local se cierra el panel de la reforma
+    { const bx = document.querySelector('#rankbox.localbox'); if (bx && !this.interiors.inside?.own) bx.remove(); if (this.placing && !this.interiors.inside?.own) this.cancel(); }
     if (driving) return;
     const P = player.pos, inside = this.interiors.inside;
     for (const it of this.list) {
@@ -416,11 +461,11 @@ export class Locales {
       const b = this.biz(it), m = this.wallet.money, empty = it.src === 'local';
       let html = `<div class="rk"><div class="rkh"><b>${b.tipo ? BIZ[b.tipo][0] : '🏪'} ${esc(b.name)}</b><button data-r="x">✕</button></div><p>Tienes <b>${m} €</b>.</p>`;
       if (!b.tipo) {
-        html += `<h4>¿Qué negocio abres?</h4><div class="it">${Object.entries(BIZ).map(([k, v]) => `<div class="ii"><i>${v[0]}</i><div><b>${v[1]}</b><small>Hasta ${Math.round(v[2] * 2 / 5) * 5} € al día bien reformado</small></div><button data-tipo="${k}">Elegir</button></div>`).join('')}</div>`;
+        html += `<h4>¿Qué negocio abres?</h4><div class="it">${Object.entries(BIZ).filter(([k]) => !['pescaderia', 'armeria', 'ferreteria', 'taller'].includes(k) /* (2.2) con su equipamiento */).map(([k, v]) => `<div class="ii"><i>${v[0]}</i><div><b>${v[1]}</b><small>Hasta ${Math.round(v[2] * 2 / 5) * 5} € al día bien reformado</small></div><button data-tipo="${k}">Elegir</button></div>`).join('')}</div>`;
       } else {
         const d = this.daily(it), q = Math.round(this.quality(it) * 100);
         html += `<p>${this.isOpen(it) ? `Abierto · reforma al <b>${q} %</b> · <b>${d} €</b> cada día del juego · ${this.clients(it)} cliente${this.clients(it) > 1 ? 's' : ''}` : `<b>Cerrado</b>: ponle ${isBar(b.tipo) ? 'barra' : 'mostrador'} y ${isBar(b.tipo) ? 'mesas' : 'estanterías'} para abrir`}</p>`;
-        if (empty) html += `<div class="ii"><i>✏️</i><div><b>Nombre</b><small><input data-name maxlength="22" value="${esc(b.name)}"></small></div><button data-rename>Cambiar</button></div>`;
+        html += `<div class="ii"><i>✏️</i><div><b>Nombre</b><small><input data-name maxlength="22" value="${esc(b.name)}"></small></div><button data-rename>Cambiar</button></div>`;
         for (const p of PARTS) {
           const opts = p.opts(b.tipo, empty), cur = b.lv[p.id] || 0, got = b.got[p.id] || 1;
           html += `<h4>${p.icon} ${typeof p.name === 'function' ? p.name(b.tipo) : p.name}</h4><div class="lo">${opts.map(([n, c], i) => { const has = i === 0 || got & (1 << i);

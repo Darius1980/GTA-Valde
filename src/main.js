@@ -593,9 +593,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const locales = new Locales({ scene, world, data, interiors, casas, saved: saved?.locales, toast, sound, wallet: missions, playerName: () => ranking.s.name,
     extra: (r) => ['carniceria', 'restaurante', 'tienda'].includes(r.own?.room?.tipo || r.tipo) ? { label: '🦌 Vender caza y pesca', go: () => caza.shop(r, null) } : null });
   locales.onChange = () => save();
-  locales.buyRemote = casas.buyRemote; locales.onClaim = (it) => mundo.push({ op: 'buy', pid: it.id }); // (1.82) también se venden una sola vez
+  locales.buyRemote = casas.buyRemote; locales.onClaim = (it) => { mundo.push({ op: 'buy', pid: it.id }); locales.pushLook(it); }; locales.onLook = (it, l) => mundo.push({ op: 'look', pid: it.id, l }); /* (2.1) la reforma, para que la vean todos */ // (1.82) también se venden una sola vez
   const offerEl = document.getElementById('offer'), offerUI = { no: new Set(), id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
   for (const [sel, k] of [['.yes', 'accept'], ['.no', 'reject']]) { const b = offerEl.querySelector(sel); const f = (e) => { e.preventDefault(); e.stopPropagation(); offerUI[k] = true; }; b.addEventListener('click', f); b.addEventListener('touchstart', f, { passive: false }); }
+  const wpInfo = document.createElement('div'); wpInfo.id = 'wpinfo'; wpInfo.style.display = 'none'; document.body.appendChild(wpInfo);
   const fade = document.getElementById('fade'), wxEl = document.getElementById('wx'), minimapEl = document.getElementById('minimap');
   wxEl.textContent = weather.label;
   wxEl.addEventListener('click', () => { const f = weather.forecast; toast(f.title, f.sub); });
@@ -742,7 +743,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (Math.abs(look.dx) + Math.abs(look.dy) < 0.5 && Math.abs((driving || flying).speed) > 3) { const k = Math.exp(-dt * 1.5); fpLook.yaw *= k; fpLook.pitch *= k; } // al moverse la mirada vuelve al frente
     }
 
-    caza.update(dt, { player, driving, flying, busy: photo.active || drone.active || !!interiors.inside || !!trip?.hidden, yaw: camState.yaw, night: dayNight.n, hour: dayNight.hour, rain: weather.cur.rain, fp, setView });
+    caza.update(dt, { player, driving, flying, busy: photo.active || drone.active || !!interiors.inside || !!trip?.hidden, yaw: camState.yaw, night: dayNight.n, hour: dayNight.hour, rain: weather.cur.rain, fp, setView }); caza.night = dayNight.n;
     if (caza.kick > 0.9) shake = Math.max(shake, 0.25);
     // subir/bajar del coche
     // tareas: al llegar a un círculo se ofrece y hay que aceptarla (E / Intro / botón Sí) o rechazarla (N / Esc / No)
@@ -1124,6 +1125,20 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (waypoint && (wayPillar.userData.at !== waypoint.at)) { wayPillar.userData.at = waypoint.at; wayPillar.position.set(waypoint.at[0], terrain.height(waypoint.at[0], waypoint.at[1]), waypoint.at[1]); }
     }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
+    // (2.1, Darío) bajo el minimapa: distancia y tiempo hasta el destino (por la ruta, o en línea recta volando)
+    if ((frameNo & 15) === 3) {
+      const t = mapState?.target, el = wpInfo;
+      if (!t || interiors.inside) { if (el.style.display !== 'none') el.style.display = 'none'; }
+      else {
+        let d = 0; const R = !flying && mapState.route && mapState.route.length > 1 ? mapState.route : null;
+        if (R) { let bi = 0, bd = Infinity; R.forEach((q, i) => { const k = Math.hypot(q[0] - target.x, q[1] - target.z); if (k < bd) { bd = k; bi = i; } }); d = bd; for (let i = bi; i < R.length - 1; i++) d += Math.hypot(R[i + 1][0] - R[i][0], R[i + 1][1] - R[i][1]); const e = R.at(-1); d += Math.hypot(t[0] - e[0], t[1] - e[1]); }
+        else d = Math.hypot(t[0] - target.x, t[1] - target.z);
+        const v0 = flying ? (flying.heli ? 30 : 45) : driving ? (driving.boat ? 10 : 15) : 1.8, sp = Math.max(v0, Math.abs((flying || driving)?.speed || 0)), sec = d / sp;
+        const dt_ = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`, tt = sec < 60 ? `${Math.max(1, Math.round(sec))} s` : sec < 3600 ? `${Math.round(sec / 60)} min` : `${Math.floor(sec / 3600)} h ${Math.round(sec % 3600 / 60)} min`;
+        const txt = `📍 ${dt_} · ${tt}`; if (el.textContent !== txt) el.textContent = txt; if (el.style.display !== 'block') el.style.display = 'block';
+        const c = mapState.targetColor || '#f5c542'; if (el.dataset.c !== c) { el.dataset.c = c; el.style.borderColor = c; }
+      }
+    }
     const airLine = () => { const t = race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at; return t ? [t] : null; };
     if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...deposito.flags, ...casas.flags, ...locales.flags, ...taller.flags, ...retos.flags, ...granja.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta y helicóptero']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name]), ...llamada.flags], target: race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at, route: flying ? airLine() : race.route || jobs.route || waypoint?.route || llamada.route /* (1.98) volando, línea recta al destino */, targetColor: race.target ? '#3aa0e2' : bombero.active && !fly.target && !fumiga.target ? bombero.targetColor : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
     if (!photo.view) camera.fov += ((caza.fov ?? (fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
@@ -1155,6 +1170,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     input.driving = !!driving;
     input.endFrame();
     if (photo.view) renderer.toneMappingExposure *= photo.expMul;
+    else if (caza.nv) renderer.toneMappingExposure *= 1.2 + 3 * dayNight.n; /* (2.0) mira nocturna */
+    if (!photo.view) { const f = caza.nv ? 'grayscale(1) sepia(1) hue-rotate(55deg) saturate(2.6) contrast(1.35)' : ''; if (renderer.domElement.style.filter !== f) renderer.domElement.style.filter = f; }
+    if (caza.mode === 'hunt') { camera.updateMatrixWorld(); caza.drawMarks(camera, wildlife.targets()); }
     // (1.91, rendimiento) los vehículos lejanos (cada uno son decenas de piezas) no se dibujan en este fotograma;
     // solo se ocultan mientras se pinta, así no cambia nada de lo que el juego mira con mesh.visible
     const zk = photo.active ? Math.max(1, photo.zoom || 1) : 1, cp = camera.position, hid = farHidden; hid.length = 0;
@@ -1274,7 +1292,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     const p = mapState; if (!p) return;
     if (waypoint && Math.hypot(waypoint.at[0] - x, waypoint.at[1] - z) * bigmap.k < 30) { waypoint = null; bigmap.way = null; bigmap.draw(); toast('📍 Destino quitado', ''); return; }
     const r = region?.route([p.px, p.pz], [x, z]);
-    waypoint = { at: [x, z], route: r && r.length > 1 ? [...r, [x, z]] : null }; bigmap.way = waypoint.at; p.route = race.route || jobs.route || waypoint.route; bigmap.draw();
+    waypoint = { at: [x, z], route: r && r.length > 1 ? [...r, [x, z]] : null }; bigmap.way = waypoint.at; p.route = flying ? [[x, z]] : race.route || jobs.route || waypoint.route; bigmap.draw(); /* (2.1) volando, línea recta también al marcarlo */
     toast('📍 Destino marcado', `${(Math.hypot(x - p.px, z - p.pz) / 1000).toFixed(1).replace('.', ',')} km en línea recta · toca el punto otra vez para quitarlo`);
   };
   // quién ha jugado: los conectados ahora y los 5 últimos que se fueron («Paquito · hace 5 horas»)

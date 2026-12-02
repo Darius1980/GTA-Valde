@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { textTex, fitText } from './models.js';
 import { beam } from './missions.js';
+import { SPEC } from './car.js';
 
 const KEY = 'valde.casas';
 const TIPO = { casa: ['Casa', 'la casa', 'a'], local: ['Local', 'el local', 'o'], garaje: ['Garaje', 'el garaje', 'o'] };
@@ -227,15 +228,31 @@ export class Casas {
         this.#bought(p); return true;
       }
       if (this.own(p) && this.carsIn(p).length && (Math.hypot(P.x - p.door[0], P.z - p.door[1]) < 2.6 || Math.hypot(P.x - p.spot[0], P.z - p.spot[1]) < 3)) {
-        const v = this.carsIn(p).shift(), [sx, sz, sh] = p.spot;
-        const busy = cars.some(o => Math.hypot(o.pos.x - sx, o.pos.z - sz) < 3.5), k = busy ? 6.5 : 0;
-        const c = spawnVehicle(v.kind, v.color, sx + Math.sin(sh) * k, sz + Math.cos(sh) * k, sh);
-        c.owned = true; c.papeles = v.pp !== 0; c.radio = v.radio ?? undefined; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); if (v.health < 100) { c.lastHit = 0; c.damage(100 - v.health, 0, 1.8); }
-        this.save(); this.sound?.('ok'); this.toast('🚗 Fuera del garaje', `${this.carsIn(p).length ? `Te quedan ${this.carsIn(p).length} dentro` : 'El garaje queda vacío'}`);
-        return true;
+        if (this.carsIn(p).length > 1) { this.#pick(p, spawnVehicle, cars); return true; } // (2.1, Darío) con varios, eliges cuál
+        this.#takeOut(p, 0, spawnVehicle, cars); return true;
       }
     }
     return false;
+  }
+  #takeOut(p, i, spawnVehicle, cars) {
+    const v = this.carsIn(p).splice(i, 1)[0]; if (!v) return null; const [sx, sz, sh] = p.spot;
+    const busy = cars.some(o => Math.hypot(o.pos.x - sx, o.pos.z - sz) < 3.5), k = busy ? 6.5 : 0;
+    const c = spawnVehicle(v.kind, v.color, sx + Math.sin(sh) * k, sz + Math.cos(sh) * k, sh);
+    c.owned = true; c.papeles = v.pp !== 0; c.radio = v.radio ?? undefined; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); if (v.health < 100) { c.lastHit = 0; c.damage(100 - v.health, 0, 1.8); }
+    this.save(); this.sound?.('ok'); this.toast('🚗 Fuera del garaje', `${this.carsIn(p).length ? `Te quedan ${this.carsIn(p).length} dentro` : 'El garaje queda vacío'}`);
+    this.onOut?.(c); return c;
+  }
+  // lista de los coches que hay dentro (modelo, color, gasolina y daños) para sacar el que quieras
+  #pick(p, spawnVehicle, cars) {
+    document.getElementById('rankbox')?.remove();
+    const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox';
+    const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0').slice(-6);
+    box.innerHTML = `<div class="rk"><div class="rkh"><b>🏠 ${p.name}: ¿cuál sacas?</b><button data-r="x">✕</button></div><div class="it">${this.carsIn(p).map((v, i) => `<div class="ii"><i style="display:inline-block;width:28px;height:28px;border-radius:50%;background:${hex(v.color)};border:2px solid #0006"></i><div><b>${SPEC[v.kind]?.name || v.kind}</b><small>⛽ ${Math.round((v.fuel ?? 1) * 100)} % · ${v.health < 100 ? `daños ${100 - Math.round(v.health)} %` : 'sin daños'}${v.tune ? ` · potencia ${v.tune}` : ''}</small></div><button data-i="${i}">Sacar</button></div>`).join('')}</div></div>`;
+    box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
+    for (const b of box.querySelectorAll('[data-i]')) b.addEventListener('click', () => { box.remove(); this.#takeOut(p, +b.dataset.i, spawnVehicle, cars); });
+    document.body.appendChild(box);
+    for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
+    for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
   }
   #bought(p) {
     p.buyAsked = false; if (this.own(p)) return;

@@ -54,11 +54,13 @@ export function enTemporada(kind, d = new Date()) {
 const SEASON_TXT = { venado: 'del 1 de septiembre al 28 de febrero (la berrea, en septiembre)', liebre: 'como el conejo, sin media veda', perdiz: 'del 12 de octubre al 31 de enero', conejo: 'del 12 de octubre al 31 de enero, y en la media veda (15 de agosto a 15 de septiembre)', zorro: 'como el conejo', jabali: 'todo el año', corzo: 'del 1 de abril al 1 de agosto y del 1 de septiembre al 12 de octubre', lobo: 'protegido: no se caza' };
 const TROUT = (d = new Date()) => { const x = md(d); return x >= 401 && x <= 1015; };
 
-const ITEMS = [
+export const ITEMS = [
   { id: 'lcaza', icon: '📜', name: 'Licencia de caza', desc: 'De Castilla y León. Sin ella no se puede salir a cazar', price: 60, has: s => s.lic.caza, buy: s => { s.lic.caza = true; } },
   { id: 'lpesca', icon: '📜', name: 'Licencia de pesca', desc: 'Para pescar en ríos y embalses', price: 15, has: s => s.lic.pesca, buy: s => { s.lic.pesca = true; } },
   { id: 'escopeta', icon: '🎯', name: 'Escopeta con visor', desc: 'Con perdigón para el conejo y el zorro (45 m) y con bala para el jabalí y el corzo (hasta 150 m). Tecla H o 🎯', price: 450, has: s => s.gear.escopeta, buy: s => { s.gear.escopeta = true; } },
   { id: 'cana', icon: '🎣', name: 'Caña de pescar', desc: 'Con carrete, sedal y cebo. En la orilla o parado en la lancha: tecla T o 🎣', price: 40, has: s => s.gear.cana, buy: s => { s.gear.cana = true; } },
+  { id: 'miranv', icon: '🌙', name: 'Mira de visión nocturna', desc: 'Para el aguardo del jabalí: de noche, al mirar por el visor, se ve en verde como de día', price: 900, has: s => s.gear.nv, buy: s => { s.gear.nv = true; } },
+  { id: 'miraloc', icon: '📡', name: 'Mira con telémetro y localizador', desc: 'Marca en el visor los animales que hay delante, con su distancia y si se pueden cazar (verde) o no (rojo)', price: 650, has: s => s.gear.loc, buy: s => { s.gear.loc = true; } },
   { id: 'cart', icon: '🧨', name: 'Caja de 25 cartuchos', desc: 'Cada disparo gasta uno', price: 12, has: () => false, buy: s => { s.ammo += 25; }, count: s => `Llevas ${s.ammo}` },
 ];
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -105,7 +107,7 @@ export class Caza {
     canvas.addEventListener('wheel', e => { if (this.mode !== 'hunt') return; e.preventDefault(); this.#magStep(e.deltaY < 0 ? 1 : -1, true); }, { passive: false });
     // visor y punto de mira
     const ui = this.ui = document.createElement('div'); ui.id = 'caza';
-    ui.innerHTML = `<div class="cross"></div><div class="scope"></div><div class="reel"><div class="rh"><b></b><span></span></div><div class="bar"><i></i><em></em></div><small></small></div><div class="ammo"></div><div class="mag"></div>`;
+    ui.innerHTML = `<div class="cross"></div><div class="scope"></div><div class="reel"><div class="rh"><b></b><span></span></div><div class="bar"><i></i><em></em></div><small></small></div><div class="ammo"></div><div class="mag"></div><canvas class="mk"></canvas>`;
     document.body.appendChild(ui);
     // botones en la barra de arriba (🎯 escopeta · 🎣 caña) y, en el móvil, uno grande para disparar o recoger sedal
     const row = document.querySelector('.toprow'), ref = document.getElementById('viewb');
@@ -196,6 +198,26 @@ export class Caza {
     if (this.fireB) { const ic = this.mode === 'hunt' ? '💥' : '🎣'; if (this.fireB.textContent !== ic) this.fireB.textContent = ic; }
     this.zoomB?.classList.toggle('off', this.mode !== 'hunt');
     this.click = false;
+  }
+  // (2.0, Darío) miras de la armería: visión nocturna (se enciende sola de noche con el visor) y localizador de objetivos
+  get nv() { return this.mode === 'hunt' && !!this._z && !!this.s.gear.nv && (this.night || 0) > 0.25; }
+  drawMarks(cam, targets) {
+    const cv = this.ui.querySelector('.mk'), on = this.mode === 'hunt' && this._z && this.s.gear.loc;
+    if (!on) { if (cv.width) { cv.width = 0; } return; }
+    const W = innerWidth, H = innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
+    const v = new THREE.Vector3(), cp = cam.position, tanH = Math.tan(cam.fov * Math.PI / 360), R = Math.min(W, H) * 0.38;
+    g.lineWidth = 2; g.font = '700 12px system-ui'; g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 3;
+    for (const t of targets) {
+      if (t.kind === 'buitre' || t.kind === 'aguila') continue;
+      v.copy(t.pos); v.y += t.size * 0.4; const d = v.distanceTo(cp); if (d > 400) continue;
+      v.project(cam); if (v.z > 1) continue;
+      const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; if (Math.hypot(x - W / 2, y - H / 2) > R) continue;
+      const s = Math.max(10, t.size / (2 * d * tanH) * H * 0.7), P = PRODUCTOS[t.kind], ok = !!P && enTemporada(t.kind) && d <= (RANGO[t.kind] || 60) && !(this.night > 0.6 && t.kind !== 'jabali');
+      g.strokeStyle = g.fillStyle = ok ? '#5dff7a' : '#ff5a4a'; const c = s * 0.35;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(x + sx * s, y + sy * (s - c)); g.lineTo(x + sx * s, y + sy * s); g.lineTo(x + sx * (s - c), y + sy * s); g.stroke(); }
+      g.fillText(`${P?.name || t.kind} · ${Math.round(d)} m`, x, y + s + 14);
+    }
   }
   get fov() { return this.mode === 'hunt' ? (this._z ? 2 * Math.atan(Math.tan(55 * Math.PI / 360) / this.mag) * 360 / Math.PI : 55) : null; }
   // (1.75) aumentos del visor: 2x, 4x u 8x. RB (mando), rueda del ratón o 🔍 (móvil)

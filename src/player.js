@@ -15,12 +15,13 @@ export class Player {
     let mx = fx * a.y + rx * a.x, mz = fz * a.y + rz * a.x;
     if (this.fling) { mx = mz = 0; } // por los aires: no se controla
     const mag = Math.min(1, Math.hypot(mx, mz));
-    const target = mag > 0.05 ? (this.crouch ? 0.85 : input.run ? 5.5 : 1.6) * mag : 0;
+    const target = mag > 0.12 ? (this.crouch ? 0.85 : input.run ? 5.5 : 1.6) * mag : 0;
     this.speed += (target - this.speed) * Math.min(1, dt * 8);
-    if (mag > 0.05) {
+    if (mag > 0.12) {
       const h = Math.atan2(mx, mz); let d = h - this.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
       this.heading += d * Math.min(1, dt * 12);
     }
+    const x0 = this.pos.x, z0 = this.pos.z;
     this.pos.x += Math.sin(this.heading) * this.speed * dt; this.pos.z += Math.cos(this.heading) * this.speed * dt;
     const F = this.fling;
     if (F) { // arrollado: vuela, da vueltas y rueda por el suelo hasta pararse
@@ -46,7 +47,12 @@ export class Player {
     this.mesh.position.copy(this.pos); this.mesh.rotation.y = this.heading;
     if (this.fling) { this.mesh.rotation.x = this.fling.rot; this.mesh.position.y += 0.4 * this.scale * Math.abs(Math.sin(this.fling.rot)); } // girando sobre sí mismo
     else if (this.mesh.rotation.x) this.mesh.rotation.x = 0;
-    animateCharacter(this.mesh, this.speed / this.scale, dt, !this.grounded);
+    // (2.1, Darío: «sigue moviendo los brazos como si corriera») se anima con lo que avanza de verdad: contra una pared
+    // o un coche no se mueve, y antes seguía con los brazos de correr
+    const real = dt > 0 ? Math.hypot(this.pos.x - x0, this.pos.z - z0) / dt : 0;
+    this.animV = (this.animV ?? 0) + (Math.min(Math.abs(this.speed), real) - (this.animV ?? 0)) * Math.min(1, dt * 10);
+    if (!this.fling && real < Math.abs(this.speed) * 0.3) this.speed *= Math.exp(-dt * 6);
+    animateCharacter(this.mesh, (this.animV < 0.08 ? 0 : this.animV) / this.scale, dt, !this.grounded);
     // agachado: rodillas dobladas, cadera baja y el cuerpo echado hacia delante
     this.cr += ((this.crouch && !this.fling ? 1 : 0) - this.cr) * Math.min(1, dt * 8);
     if (this.cr > 0.01) { const p = this.mesh.userData.parts, k = this.cr;

@@ -2,6 +2,17 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.1', fecha: '02/12/2026', cambios: [
+    '🏪 Las reformas de un negocio ya las ven todos: si otro jugador cambia su bar (suelo, paredes, barra, muebles, colores y dónde pone cada cosa), al entrar lo verás como lo ha dejado él. Tu bar se comparte en cuanto entras con esta versión',
+    '✏️ El dueño puede ponerle a su negocio el nombre que quiera, también a los traspasos: sale en el letrero, en el mapa y dentro del local, para todos',
+    '🚪 Al salir del local se cierra el panel de la reforma',
+    '🏠 Garaje con varios coches: te enseña cuáles tienes (modelo, color, gasolina y daños) y sacas el que quieras',
+    '📍 Bajo el minimapa, la distancia y el tiempo que te queda hasta el destino, a pie, en coche o volando',
+    '✈️ Volando, un destino que marcas en el mapa va en línea recta, no por la carretera',
+    '🚶 El personaje ya no mueve los brazos como si corriera cuando está quieto o empujando una pared',
+    '🌙 Armería: mira de visión nocturna (de noche, al mirar por el visor, se ve en verde) y mira con telémetro que marca los animales con su distancia, en verde si se pueden cazar',
+    '📻 Radio: emisoras de todo el mundo por género (rock, pop, jazz, flamenco, clásica, años 80...) de radio-browser.info',
+  ] },
   { v: '2.0.1', fecha: '02/12/2026', cambios: [
     '🌳 Árboles de seis tipos y repartidos con sentido: encinas, robles, pinares, castaños, y chopos y fresnos en las orillas de ríos y embalses',
     '🌙 La luna ya no deja un borde alrededor cuando no está llena: solo se ve la parte iluminada. Además, más cráteres y mares más naturales',

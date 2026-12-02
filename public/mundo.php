@@ -17,6 +17,12 @@
 //  {op:'gone', vid, wreck?}    ya no está en la calle (guardado, destrozado, avioneta de vuelta al hangar...);
 //                              con wreck, si era de otro jugador, se le avisa para que la grúa lo lleve a su garaje
 //  {op:'got', vids:[...]}      ya he recogido mis coches destrozados
+// (2.1) negocios de los jugadores:
+//  {op:'look', pid, l}         cómo es por dentro mi negocio (tipo, nombre, reforma, colores, muebles, equipo): lo ven todos
+//  {op:'sell', pid, price}     lo pongo en venta a ese precio (0 = ya no); {op:'buy', pid, price} de otro lo compra y
+//                              el dinero va al dueño. {op:'drop', pid} lo vendo al banco: vuelve a estar libre
+//  {op:'pay', pid, amt, what}  pago en el negocio de otro jugador (servicios): se le guarda para cuando entre
+//  {op:'cobrar'}               me llevo lo que me han pagado: res {amt, ev:[{w, by, a}]}. Cada respuesta trae cash
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
@@ -34,7 +40,7 @@ const MAX_VEH = 90, MAX_OWN = 12, MAX_OPS = 12;
 const KINDS = ['sedan', 'suv', 'van', 'pickup', 'sport', 'tractor', 'moto', 'avion', 'heli', 'bus', 'truck', 'quad', 'camion'];
 
 function out($code, $d) { http_response_code($code); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
-$in = json_decode(file_get_contents('php://input', false, null, 0, 20000), true);
+$in = json_decode(file_get_contents('php://input', false, null, 0, 40000), true);
 if (!is_array($in)) out(400, ['error' => 'datos no válidos']);
 $id = preg_replace('/[^a-z0-9]/', '', strtolower((string)($in['id'] ?? '')));
 $key = (string)($in['key'] ?? '');
@@ -48,8 +54,8 @@ rewind($h); $raw = stream_get_contents($h);
 if (strncmp($raw, GUARD, strlen(GUARD)) === 0) $raw = substr($raw, strlen(GUARD));
 $W = json_decode($raw, true);
 if (!is_array($W)) $W = [];
-$W += ['ver' => 1, 'p' => [], 'v' => [], 'w' => [], 'a' => []];
-foreach (['p', 'v', 'w', 'a'] as $f) if (!is_array($W[$f])) $W[$f] = [];
+$W += ['ver' => 1, 'p' => [], 'v' => [], 'w' => [], 'a' => [], 'm' => []];
+foreach (['p', 'v', 'w', 'a', 'm'] as $f) if (!is_array($W[$f])) $W[$f] = [];
 $dirty = false; $expired = false;
 function done($h) { flock($h, LOCK_UN); fclose($h); }
 
@@ -112,6 +118,12 @@ foreach (array_slice((array)($in['ops'] ?? []), 0, MAX_OPS) as $op) {
     $pid = (string)($op['pid'] ?? '');
     if (!preg_match('/^[A-Za-z0-9_-]{2,48}$/', $pid)) { $res[] = ['error' => 'pid']; continue; }
     $cur = $W['p'][$pid] ?? null;
+    if ($cur && $cur['o'] !== $id && !empty($cur['s']) && (int)($op['price'] ?? 0) === (int)$cur['s']) { // (2.1) a la venta: se compra al dueño
+      $seller = $cur['o']; $amt = (int)$cur['s'];
+      $mm = $W['m'][$seller] ?? ['a' => 0, 'e' => []]; $mm['a'] += $amt; $mm['e'][] = ['w' => 'la venta de tu negocio', 'by' => $name ?: 'Anónimo', 'a' => $amt]; $mm['e'] = array_slice($mm['e'], -12); $W['m'][$seller] = $mm;
+      $W['p'][$pid] = ['o' => $id, 'n' => $name ?: 'Anónimo', 't' => $now] + (isset($cur['l']) ? ['l' => $cur['l']] : []);
+      $changed = true; $res[] = ['ok' => 1, 'paid' => $amt]; continue;
+    }
     if ($cur && $cur['o'] !== $id) { $res[] = ['taken' => $cur['n'] ?: 'otro jugador']; continue; }
     if (!$cur) { $W['p'][$pid] = ['o' => $id, 'n' => $name ?: 'Anónimo', 't' => $now]; $changed = true; }
     elseif ($name !== '' && $cur['n'] !== $name) { $W['p'][$pid]['n'] = $name; $changed = true; }
@@ -151,6 +163,22 @@ foreach (array_slice((array)($in['ops'] ?? []), 0, MAX_OPS) as $op) {
       unset($W['v'][$vid]); $changed = true;
     }
     $res[] = ['ok' => 1];
+  } elseif ($o === 'look' || $o === 'sell' || $o === 'drop') {
+    $pid = (string)($op['pid'] ?? ''); $cur = $W['p'][$pid] ?? null;
+    if (!$cur || $cur['o'] !== $id) { $res[] = ['error' => 'no es tuyo']; continue; }
+    if ($o === 'look') { $l = $op['l'] ?? null; $j = json_encode($l, JSON_UNESCAPED_UNICODE); if (!is_array($l) || strlen($j) > 4000) { $res[] = ['error' => 'look']; continue; }
+      $l['name'] = mb_substr(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)($l['name'] ?? '')), 0, 22); $W['p'][$pid]['l'] = $l; }
+    elseif ($o === 'sell') { $pr = (int)($op['price'] ?? 0); if ($pr >= 100 && $pr <= 1000000) $W['p'][$pid]['s'] = $pr; else unset($W['p'][$pid]['s']); }
+    else unset($W['p'][$pid]);
+    $changed = true; $res[] = ['ok' => 1];
+  } elseif ($o === 'pay') {
+    $pid = (string)($op['pid'] ?? ''); $cur = $W['p'][$pid] ?? null; $amt = (int)max(0, min(5000, (int)($op['amt'] ?? 0)));
+    if (!$cur || $cur['o'] === $id || !$amt) { $res[] = ['ok' => 0]; continue; }
+    $mm = $W['m'][$cur['o']] ?? ['a' => 0, 'e' => []]; $mm['a'] += $amt;
+    $mm['e'][] = ['w' => mb_substr(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)($op['what'] ?? '')), 0, 60), 'by' => $name ?: 'Anónimo', 'a' => $amt]; $mm['e'] = array_slice($mm['e'], -12);
+    $W['m'][$cur['o']] = $mm; $dirty = true; $res[] = ['ok' => 1];
+  } elseif ($o === 'cobrar') {
+    $mm = $W['m'][$id] ?? null; unset($W['m'][$id]); $dirty = true; $res[] = ['amt' => (int)($mm['a'] ?? 0), 'ev' => $mm['e'] ?? []];
   } elseif ($o === 'got') {
     $vids = array_map('strval', (array)($op['vids'] ?? []));
     $W['w'] = array_values(array_filter($W['w'], fn($w) => !($w['o'] === $id && in_array($w['vid'], $vids, true))));
@@ -161,9 +189,9 @@ if ($changed) { $W['ver']++; $dirty = true; }
 if ($dirty) { ftruncate($h, 0); rewind($h); fwrite($h, GUARD . json_encode($W, JSON_UNESCAPED_UNICODE)); fflush($h); }
 done($h);
 
-$r = ['ver' => $W['ver'], 'res' => $res, 'wr' => array_values(array_filter($W['w'], fn($w) => $w['o'] === $id))];
+$r = ['ver' => $W['ver'], 'res' => $res, 'wr' => array_values(array_filter($W['w'], fn($w) => $w['o'] === $id)), 'cash' => (int)($W['m'][$id]['a'] ?? 0)];
 if ((int)($in['ver'] ?? 0) !== $W['ver']) {
-  $p = []; foreach ($W['p'] as $k => $e) $p[$k] = ['o' => $e['o'], 'n' => $e['n']];
+  $p = []; foreach ($W['p'] as $k => $e) $p[$k] = ['o' => $e['o'], 'n' => $e['n']] + (isset($e['l']) ? ['l' => $e['l']] : []) + (isset($e['s']) ? ['s' => $e['s']] : []);
   $v = []; foreach ($W['v'] as $k => $e) { unset($e['ut'], $e['t']); $v[$k] = $e; }
   $r['p'] = (object)$p; $r['v'] = (object)$v;
 }

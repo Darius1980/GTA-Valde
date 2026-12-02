@@ -1,6 +1,9 @@
 // Radio del coche: emisoras reales en directo (lista de TDTChannels, tools/build_radio.py).
 // R en el ordenador, el botón 📻 de arriba o Y en el mando abren el dial; suena solo mientras vas en coche.
 const GROUPS = [['gen', 'Generalistas'], ['mus', 'Musicales'], ['cyl', 'Castilla y León']];
+// (2.0, Darío) emisoras de todo el mundo por género, de radio-browser.info (API libre), elegidas por sus etiquetas
+const GENRES = [['rock', 'Rock'], ['pop', 'Pop'], ['80s', 'Años 80'], ['90s', 'Años 90'], ['jazz', 'Jazz'], ['blues', 'Blues'], ['classical', 'Clásica'], ['electronic', 'Electrónica'], ['dance', 'Dance'], ['flamenco', 'Flamenco'], ['latin', 'Latina'], ['reggaeton', 'Reguetón'], ['hiphop', 'Hip hop'], ['metal', 'Metal'], ['country', 'Country'], ['folk', 'Folk'], ['chillout', 'Chill'], ['soul', 'Soul'], ['reggae', 'Reggae'], ['oldies', 'Clásicos']];
+const RB_HOSTS = ['de1.api.radio-browser.info', 'nl1.api.radio-browser.info', 'at1.api.radio-browser.info', 'fi1.api.radio-browser.info'];
 
 export class Radio {
   constructor(base, toast) {
@@ -17,12 +20,13 @@ export class Radio {
 #radio h4{margin:8px 12px 2px;font:700 11px system-ui;letter-spacing:1px;text-transform:uppercase;color:#f5c542}
 #radio .st{display:block;width:100%;text-align:left;border:0;background:none;color:#fff;font:14px system-ui;padding:7px 12px;cursor:pointer}
 #radio .st:hover{background:#ffffff14}#radio .st.cur{background:#f5c54233;font-weight:700}#radio .st.cur::after{content:" ♪";color:#f5c542}
+#radio .gen{display:flex;flex-wrap:wrap;gap:5px;padding:4px 12px}#radio .gen button{border:0;border-radius:12px;padding:4px 9px;font:600 12px system-ui;cursor:pointer;background:#ffffff1c;color:#fff}#radio .gen button.on{background:#f5c542;color:#111}#radio .web .st{font-size:13px}#radio .web p{margin:4px 12px;opacity:.7;font-size:12px}
 #radio small{display:block;padding:6px 12px 10px;opacity:.6;font-size:11px}
 body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-height:60vh}
 #radiob{display:none;font:700 15px/1.2 system-ui;pointer-events:auto;cursor:pointer;background:#00000059;padding:3px 8px;border-radius:12px;margin-bottom:4px}body.driving #radiob{display:inline-block}#radiob.playing{background:#f5c54266}`;
     document.head.appendChild(st);
     this.el = document.createElement('div'); this.el.id = 'radio';
-    this.el.innerHTML = '<header><span>📻 Radio</span><button class="off">Apagar</button><button class="x">✕</button></header><div class="list">Cargando emisoras…</div><small>Emisoras en directo de tdtchannels.com · R para cerrar</small>';
+    this.el.innerHTML = '<header><span>📻 Radio</span><button class="off">Apagar</button><button class="x">✕</button></header><div class="list">Cargando emisoras…</div><small>Emisoras en directo de tdtchannels.com y radio-browser.info · R para cerrar</small>';
     document.body.appendChild(this.el);
     // botón 📻 arriba, junto al reloj (solo en coche)
     const rb = document.getElementById('radiob');
@@ -39,7 +43,32 @@ body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-heig
       const h = document.createElement('h4'); h.textContent = name; L.appendChild(h);
       this.list.forEach((s, i) => { if (s.g !== g) return; const b = document.createElement('button'); b.className = 'st'; b.textContent = s.n; b.dataset.i = i; b.onclick = () => { b.blur(); this.play(i); }; L.appendChild(b); });
     }
+    const h = document.createElement('h4'); h.textContent = '🌍 Del mundo, por género'; L.appendChild(h);
+    const gen = document.createElement('div'); gen.className = 'gen'; L.appendChild(gen);
+    this.web = document.createElement('div'); this.web.className = 'web'; L.appendChild(this.web);
+    for (const [tag, name] of GENRES) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { b.blur(); for (const o of gen.children) o.classList.toggle('on', o === b); this.genre(tag, name); }; gen.appendChild(b); }
     this.mark(); return this.list;
+  }
+  // emisoras de un género (las más escuchadas que emiten por https, para que el navegador las deje sonar)
+  async genre(tag, name) {
+    const W = this.web; W.innerHTML = '<p>Buscando emisoras de ' + name + '…</p>'; this.gq = tag;
+    let got = null;
+    for (const host of RB_HOSTS) {
+      try {
+        const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 7000);
+        const r = await fetch(`https://${host}/json/stations/search?tag=${encodeURIComponent(tag)}&tagExact=true&hidebroken=true&order=clickcount&reverse=true&limit=80`, { signal: ctl.signal }).finally(() => clearTimeout(to));
+        if (r.ok) { got = await r.json(); break; }
+      } catch (_) {}
+    }
+    if (this.gq !== tag) return;
+    const seen = new Set(), list = (got || []).filter(e => /^https:/.test(e.url_resolved || '') && /mp3|aac/i.test(e.codec || 'mp3') && !seen.has(e.name.trim().toLowerCase()) && seen.add(e.name.trim().toLowerCase())).slice(0, 30);
+    W.innerHTML = list.length ? '' : `<p>${got ? 'No hay emisoras de ' + name + ' ahora mismo' : 'Sin conexión con radio-browser.info'}</p>`;
+    for (const e of list) {
+      const n = e.name.trim().replace(/\s+/g, ' ').slice(0, 40); let i = this.list.findIndex(s => s.n === n);
+      if (i < 0) { i = this.list.length; this.list.push({ n, u: [e.url_resolved], g: 'web' }); }
+      const b = document.createElement('button'); b.className = 'st'; b.textContent = `${n}${e.countrycode ? ' · ' + e.countrycode : ''}`; b.dataset.i = i; b.onclick = () => { b.blur(); this.play(i); }; W.appendChild(b);
+    }
+    this.mark();
   }
   mark() { this.btn?.classList.toggle('playing', this.on); for (const b of this.el.querySelectorAll('.st')) b.classList.toggle('cur', +b.dataset.i === this.cur && this.on); }
   get open() { return this.el.classList.contains('on'); }
