@@ -474,7 +474,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
           o.busyBy = null; o.mesh.visible = true; o.radio = e.r ?? undefined;
           if (e.u === me) mundo.push({ op: 'park', car: craftData(o) }); // lo llevabas al cerrar el juego: queda libre
           if (Math.hypot(o.pos.x - e.x, o.pos.z - e.z) > 1 || Math.abs(o.heading - e.h) > 0.05) {
-            o.pos.set(e.x, e.y, e.z); o.heading = e.h; o.speed = 0; o.vy = 0; o.pitch = 0; o.roll = 0; o.onGround = true; o.engine = false; if (e.hp != null) o.health = e.hp; o.sharedMoved = true;
+            o.pos.set(e.x, e.y, e.z); o.heading = e.h; o.speed = 0; o.vy = 0; o.pitch = 0; o.roll = 0; o.onGround = true; o.engine = false; if (e.hp != null) o.health = e.hp; o.sharedMoved = true; o.leftAt = now; /* (2.9.5) también la que dejó otro: vuelve sola */
           }
           continue;
         }
@@ -855,7 +855,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         if (!c.yardAt) c.yardAt = now; else if (now - c.yardAt > 300e3 && c.pos.distanceTo(player.pos) > 15) { c.yardAt = 0; if (c.owned) toDeposit?.(c, 'concesionario'); else releaseCar(c); }
       } else c.yardAt = 0;
     }
-    if ((frameNo & 127) === 5) for (const o of [...planes, ...helis]) if (o !== flying && o.leftAt && performance.now() - o.leftAt > 3600e3 && o.pos.distanceTo(player.pos) > 250) {
+    if ((frameNo & 127) === 5) for (const o of [...planes, ...helis]) if (o !== flying && o.leftAt && performance.now() - o.leftAt > 1200e3 && o.pos.distanceTo(player.pos) > 150) {
       const home = o.heli ? o.f.heliPark : o.f.park; o.leftAt = 0; // (1.98) abandonada más de 1 hora: vuelve sola a su hangar
       if (home && Math.hypot(o.pos.x - home.x, o.pos.z - home.z) > 20) { o.reset(); o.update(0, null); if (mundo.on && o.sharedMoved) { o.sharedMoved = false; mundo.push({ op: 'gone', vid: o.vid }); } }
     }
@@ -1470,7 +1470,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // y los demás jugadores te siguen viendo moverte (no te quedas parado en el aire)
   const pausedStep = (dt) => {
     if (flying) {
-      if (flying.update(dt, null, null) === 'crash') { flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; }
+      if (flying.update(dt, null, null) === 'crash') { if (mundo.on) { flying.sharedMoved = false; mundo.push({ op: 'gone', vid: flying.vid }); } flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; }
       else player.pos.copy(flying.pos);
     } else if (driving && driving.speed) driving.update(dt, null);
     online.update(dt, meState()); chat.update(dt);

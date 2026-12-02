@@ -36,6 +36,7 @@ const RANK = __DIR__ . '/ranking_data.php';
 const GUARD = "<?php http_response_code(404); exit; ?>\n";
 const HOLD_TTL = 90;          // quien lleva un vehículo y deja de dar señales (cerró el juego) lo suelta a los 90 s
 const FREE_TTL = 6 * 3600;    // un coche que no es de nadie desaparece a las 6 horas de dejarlo
+const AIR_TTL = 20 * 60;      // (2.9.5) avioneta o helicóptero dejado fuera de su sitio: a los 20 min vuelve a su aeródromo (antes no volvía nunca)
 const MAX_VEH = 90, MAX_OWN = 12, MAX_OPS = 12;
 const KINDS = ['sedan', 'suv', 'van', 'pickup', 'sport', 'tractor', 'moto', 'avion', 'heli', 'bus', 'truck', 'quad', 'camion'];
 
@@ -109,7 +110,7 @@ $vidOk = fn($v) => preg_match('/^[a-z0-9]{3,24}$/', (string)$v) === 1;
 foreach ($W['v'] as $vid => &$e) if (!empty($e['u']) && $now - (int)($e['ut'] ?? 0) > HOLD_TTL) { $e['u'] = ''; $e['un'] = ''; $e['t'] = $now; $expired = true; }
 unset($e);
 // coches de nadie dejados hace mucho, fuera
-foreach ($W['v'] as $vid => $e) if (empty($e['o']) && empty($e['u']) && !in_array($e['k'], ['avion', 'heli'], true) && $now - (int)($e['t'] ?? 0) > FREE_TTL) { unset($W['v'][$vid]); $expired = true; }
+foreach ($W['v'] as $vid => $e) if (empty($e['o']) && empty($e['u']) && $now - (int)($e['t'] ?? 0) > (in_array($e['k'], ['avion', 'heli'], true) ? AIR_TTL : FREE_TTL)) { unset($W['v'][$vid]); $expired = true; }
 $changed = !empty($expired); $res = [];
 foreach (array_slice((array)($in['ops'] ?? []), 0, MAX_OPS) as $op) {
   if (!is_array($op)) { $res[] = ['error' => 'op']; continue; }
