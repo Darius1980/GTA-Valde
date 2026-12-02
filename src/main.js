@@ -63,6 +63,8 @@ import { Granja } from './granja.js';
 import { Caza, ARMERIA } from './caza.js';
 import { Mundo } from './mundo.js';
 import { Llamada } from './llamada.js';
+import { showCarta } from './compra.js';
+import { PadNav } from './padnav.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches;
 // portada de la pantalla de carga (public/portada.jpg)
@@ -183,6 +185,7 @@ async function load(map) {
 }
 
 const input = new Input(canvas);
+new PadNav(input); // (3.0) los menús con el mando
 
 // Pantalla completa (y horizontal en móvil) con el botón ⛶
 {
@@ -795,14 +798,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else if (interiors.inside?.own && interiors.hint) locales.show(interiors.inside);
       else if (interiors.inside?.In && interiors.hint) {
         const r = interiors.inside, bar = r.kind === 'bar', title = `${r.icon} ${r.name}`;
-        const smallBuy = () => {
-        const menu = bar ? [['un café con leche', 1], ['un vino de la tierra', 2], ['una caña', 2], ['un pincho de tortilla', 3]]
-          : ({ panaderia: [['una barra de pan', 1], ['unas magdalenas', 3], ['una rosca', 4]], carniceria: [['un chorizo', 4], ['unas chuletas', 8]], farmacia: [['unas tiritas', 2], ['caramelos para la tos', 2]] })[r.tipo] || [['una botella de agua', 1], ['unas galletas', 2], ['el periódico', 2]];
-        const [what, cost] = menu[Math.random() * menu.length | 0];
-        if (missions.money >= cost) { missions.money -= cost; needs.eat(cost * 6); if (/café/.test(what)) needs.rest(15); toast(title, `${bar ? 'Te tomas' : 'Compras'} ${what}: -${cost} €`); sound('ok'); } else toast(title, 'No te llega el dinero'); };
+        const smallBuy = () => showCarta(r, { wallet: missions, needs, toast, sound }); // (3.0) la carta: eliges qué tomar o comprar
         if (r.tipo === 'foto') fotoShop.show();
         else if (r.other && r.tipo === 'armeria') toast(title, 'Esta armería aún no tiene género a la venta'); /* (2.3) la de otro jugador vende según su equipo */
-        else if (['carniceria', 'restaurante', 'tienda', 'armeria'].includes(r.tipo)) caza.shop(r, r.tipo === 'armeria' ? null : smallBuy); // (1.64) vender la caza y la pesca
+        else if (['carniceria', 'restaurante', 'tienda', 'armeria'].includes(r.tipo) && (r.tipo === 'armeria' || caza.s.items.length)) caza.shop(r, r.tipo === 'armeria' ? null : smallBuy); // (1.64) vender la caza y la pesca
         else smallBuy();
       }
       else if (caza.tryPick()) { save(); }
@@ -1304,7 +1303,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
     <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="chat">💬 Chat con los conectados</button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="colab">🏘️ Ayuda a mejorar tu pueblo</button><button data-p="help">Controles</button><button data-p="stuck">🆘 Estoy atascado: sácame a la calle</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
-    <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}<span class="padhint"><br>🎮 Stick: mover · RT/LT: acercar/alejar · A: marcar destino</span></small></div>`;
+    <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}<span class="padhint"><br>🎮 Stick: mover el mapa · RT/LT: acercar/alejar · A: marcar destino<br>🎮 Cruceta: moverte por el menú · A: elegir · B: seguir jugando</span></small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
   bigmap.onPick = (x, z) => {

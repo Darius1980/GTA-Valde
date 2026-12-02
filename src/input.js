@@ -55,13 +55,19 @@ export class Input {
       this.pad = { lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt: 0, run: false, brake: false, lb: false, rb: false }; return;
     }
     const k = this.binds;
+    // (3.0) con un menú abierto, el mando es del menú (padnav.js): el juego no ve esas pulsaciones
+    const sw = this.nav?.step(g);
+    if (sw === 'all') {
+      for (let i = 0; i < g.buttons.length; i++) { const on = B(i); if (on && !this.padPrev[i] && i === k.pause) this.pressed.add('KeyP'); this.padPrev[i] = on; }
+      this.pad = { lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt: 0, run: false, brake: false, lb: false, rb: false }; document.body.classList.add('pad'); return;
+    }
     const p = this.pad = { lx: dz(g.axes[0] || 0), ly: -dz(g.axes[1] || 0), rx: dz(g.axes[2] || 0), ry: dz(g.axes[3] || 0), rt: V(k.gas), lt: V(k.rev), run: B(k.run), brake: B(k.jump), lb: B(4), rb: B(5) }; // lb / rb: botones superiores (zoom del dron en modo foto)
     document.body.classList.add('pad');
     // cámara con el stick derecho
     this.look.dx += p.rx * 16; this.look.dy += p.ry * 12;
     // pulsaciones: A acción (subir/bajar, aceptar), B saltar, X marcha, Y radio, Start pausa, Select rechazar, cruceta ◀ ▶ emisora
     const map = { [k.action]: 'btn:action', [k.jump]: 'btn:jump', [k.gear]: 'btn:gear', [k.radio]: 'btn:radio', [k.pause]: 'KeyP', [k.no]: 'KeyN', [k.view]: 'btn:view', 14: 'pad:left', 15: 'pad:right', 12: 'pad:up', 13: 'pad:down', 10: 'pad:ls' }; // (1.99) clic en el stick izquierdo: agacharse
-    for (let i = 0; i < g.buttons.length; i++) { const on = B(i); if (on && !this.padPrev[i] && map[i]) this.pressed.add(map[i]); this.padPrev[i] = on; }
+    for (let i = 0; i < g.buttons.length; i++) { const on = B(i); if (on && !this.padPrev[i] && map[i] && !sw?.has(i)) this.pressed.add(map[i]); this.padPrev[i] = on; }
     // (1.94) mantener Select (el botón de rechazar) medio segundo abre el chat
     const now = performance.now();
     if (B(k.no)) { this.noAt ||= now; if (!this.noFired && now - this.noAt > 550) { this.noFired = true; this.pressed.add('pad:chat'); } }
