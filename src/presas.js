@@ -4,7 +4,8 @@
 // Valparaíso queda a unos 20 km, fuera del mapa actual: irá cuando se amplíe el mundo.
 import * as THREE from 'three';
 
-export const PRESAS = [{ name: 'Presa de Agavanzal', a: [6023, -1105], b: [5904, -1196], gates: 3 }];
+// (2.10, reporte de Darío) la coronación es la carretera que bordea el embalse por el este, no el camino de abajo
+export const PRESAS = [{ name: 'Presa de Agavanzal', a: [5976, -918], b: [5817, -1375], gates: 3 }];
 export const presaPuentes = () => PRESAS.map(p => ({ xy: [...p.a, ...p.b], alto: 'auto', presa: true }));
 
 export function buildPresas(scene, terrain, outer) {

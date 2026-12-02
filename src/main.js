@@ -450,7 +450,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   llamada.onEnd = (c) => shareCar(c);
   casas.buyRemote = mundo.on ? (p) => mundo.now({ op: 'buy', pid: p.id }) : null;
   casas.onClaim = (p) => { if (!p.claimed) { p.claimed = true; mundo.push({ op: 'buy', pid: p.id }); } };
-  casas.onEvict = (list, p) => { list.forEach((v, i) => { const [sx, sz, sh] = p.spot, k = i * 6.5; const c = spawnVehicle(v.kind, v.color, sx + Math.sin(sh) * k, sz + Math.cos(sh) * k, sh); c.owned = true; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); shareCar(c); }); };
+  casas.onEvict = (list, p) => { list.forEach((v, i) => { const [sx, sz, sh] = p.out || p.spot, k = i * 6.5; const c = spawnVehicle(v.kind, v.color, sx + Math.sin(sh) * k, sz + Math.cos(sh) * k, sh); c.owned = true; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); shareCar(c); }); };
   mundo.onState = ({ first, fresh }) => {
     const me = mundo.me, V = mundo.v, now = performance.now();
     // (2.3) lo que otros jugadores han pagado en tus negocios: se cobra al conectarse

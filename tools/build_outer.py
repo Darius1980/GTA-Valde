@@ -104,6 +104,41 @@ for e in osm:
         x, z = loc(*to_utm.transform(e["lon"], e["lat"]))
         if abs(x) < HALF and abs(z) < HALF and math.hypot(x, z) > 600:
             places.append({"name": e["tags"]["name"], "kind": e["tags"]["place"], "c": [x, z]})
+# (2.10, reporte de Darío) rotondas donde un cruce de OSM queda hecho un lío: se cortan las vías en el círculo, lo de dentro
+# se quita y el anillo se pone en arcos que acaban justo donde llega cada vía (así el tráfico enlaza)
+for ro in CFG.get("rotondas", []):
+    (rcx, rcz), RR = ro["c"], ro["r"]; ins = lambda q: math.hypot(q[0] - rcx, q[1] - rcz) < RR
+    def cut(a, b):  # punto del círculo entre a (fuera) y b (dentro)
+        lo, hi = 0.0, 1.0
+        for _ in range(30):
+            m = (lo + hi) / 2; q = (a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m)
+            if ins(q): hi = m
+            else: lo = m
+        return [round(a[0] + (b[0] - a[0]) * lo, 1), round(a[1] + (b[1] - a[1]) * lo, 1)]
+    out, att = [], []
+    for r in roads:
+        P = r["p"]
+        if not any(ins(q) for q in P) and not any(ins(((P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2)) for i in range(len(P) - 1)):
+            out.append(r); continue
+        run = []
+        for i, q in enumerate(P):
+            if not ins(q):
+                if not run and i > 0 and ins(P[i - 1]): c = cut(q, P[i - 1]); run.append(c); att.append(c)
+                run.append(q)
+            elif run:
+                c = cut(P[i - 1], q); run.append(c); att.append(c)
+                if len(run) > 1: out.append({**r, "p": run})
+                run = []
+        if len(run) > 1: out.append({**r, "p": run})
+    roads[:] = out
+    ang = sorted({round(math.atan2(q[1] - rcz, q[0] - rcx), 4): q for q in att}.items())
+    w = ro.get("w", 7)
+    for k in range(len(ang)):
+        a0, q0 = ang[k]; a1, q1 = ang[(k + 1) % len(ang)]
+        if a1 <= a0: a1 += 2 * math.pi
+        nseg = max(2, int((a1 - a0) * RR / 6)); arc = [q0] + [[round(rcx + RR * math.cos(a0 + (a1 - a0) * t / nseg), 1), round(rcz + RR * math.sin(a0 + (a1 - a0) * t / nseg), 1)] for t in range(1, nseg)] + [q1]
+        roads.append({"k": "primary", "w": w, "s": "asphalt", "p": arc, "rotonda": True})
+    print("rotonda", ro["c"], "entradas", len(ang))
 print("vias:", len(roads), "km:", round(sum(sum(math.dist(r["p"][i], r["p"][i + 1]) for i in range(len(r["p"]) - 1)) for r in roads) / 1000), "pueblos:", [p["name"] for p in places])
 
 # ---------------- agua: embalses y lagunas (polígonos) y cauces (cintas) ----------------

@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.9.2', fecha: '02/12/2026', cambios: [
+    '🟢 Las marcas verdes de los garajes van pegadas a la fachada y ya no estorban en la calle; el coche que sacas sale a un lado',
+    '🌊 La presa de Agavanzal, en su sitio: cierra el embalse por el este y la carretera que lo bordea pasa por encima de la coronación',
+    '🔄 Rotonda en el cruce de la nacional junto a Santa Eulalia del Río Negro, que estaba hecho un lío de carriles',
+  ] },
   { v: '2.9.1', fecha: '02/12/2026', cambios: [
     '🚗 La plaza verde de los garajes y el punto de la puerta de las casas quedan ahora pegados a la fachada, no en medio de la calle',
   ] },

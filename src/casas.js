@@ -38,7 +38,10 @@ function doorOf(p, roads) {
   // (2.10, Darío: «más cerca de la fachada, no tan afuera») la plaza, pegada a la fachada (a 2 m, lo justo para el coche)
   // si el carril queda más lejos; la puerta, a 0,8 m
   const sx = best[0] - uz * off * side, sz = best[1] + ux * off * side, near = Math.hypot(sx - x, sz - z) > 2.2;
-  return { door: [x + nx * 0.8, z + nz * 0.8, Math.atan2(nx, nz)], spot: near ? [x + nx * 2, z + nz * 2, Math.atan2(nz, -nx)] : [sx, sz, Math.atan2(ux, uz)] };
+  // (2.10, Darío: «pegadas a la fachada, incluso dentro, para que no entorpezcan el paso») la marca verde va a 0,4 m de la
+  // pared; el coche que sale del garaje se deja donde quepa (out): a 2 m de la fachada, o en el carril si está más cerca
+  const out = near ? [x + nx * 2, z + nz * 2, Math.atan2(nz, -nx)] : [sx, sz, Math.atan2(ux, uz)];
+  return { door: [x + nx * 0.8, z + nz * 0.8, Math.atan2(nx, nz)], spot: [x + nx * 0.4, z + nz * 0.4, out[2]], out };
 }
 
 export class Casas {
@@ -179,7 +182,7 @@ export class Casas {
       const wx = x - Math.sin(h) * 1.24, wz = z - Math.cos(h) * 1.24, wy = Math.max(T.height(wx, wz), y);
       g.position.set(wx + Math.cos(h) * 1.1, wy, wz - Math.sin(h) * 1.1); g.rotation.y = h; this.scene.add(g); p.sign = g;
     } else {
-      const m = beam(0x47d16c); m.scale.set(1.3, 0.12, 1.3); m.position.set(p.spot[0], T.height(p.spot[0], p.spot[1]), p.spot[1]); m.visible = true; this.scene.add(m); p.beam = m;
+      const m = beam(0x47d16c); m.scale.set(1.1, 0.12, 1.1); m.position.set(p.spot[0], T.height(p.spot[0], p.spot[1]), p.spot[1]); m.visible = true; this.scene.add(m); p.beam = m;
     }
   }
   #soldTex(p, who) {
@@ -238,7 +241,7 @@ export class Casas {
     return false;
   }
   #takeOut(p, i, spawnVehicle, cars) {
-    const v = this.carsIn(p).splice(i, 1)[0]; if (!v) return null; const [sx, sz, sh] = p.spot;
+    const v = this.carsIn(p).splice(i, 1)[0]; if (!v) return null; const [sx, sz, sh] = p.out || p.spot;
     const busy = cars.some(o => Math.hypot(o.pos.x - sx, o.pos.z - sz) < 3.5), k = busy ? 6.5 : 0;
     const c = spawnVehicle(v.kind, v.color, sx + Math.sin(sh) * k, sz + Math.cos(sh) * k, sh);
     c.owned = true; c.papeles = v.pp !== 0; c.radio = v.radio ?? undefined; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); if (v.health < 100) { c.lastHit = 0; c.damage(100 - v.health, 0, 1.8); }
