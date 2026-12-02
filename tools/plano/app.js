@@ -2,7 +2,7 @@ const B = 300; // la foto cubre de -300 a 300 m en x y en z (norte arriba)
 const cv = document.getElementById('cv'), g = cv.getContext('2d'), map = document.getElementById('map');
 const img = new Image(); img.src = 'ortho_center.jpg'; img.onload = draw;
 // fotos de alrededor (más bastas) para poner molinos en los montes: 3,6 km y 20 km de lado
-const FAR = 10000, PLANO = 4000, MID = 1800, EDIT = 4000, imgMid = new Image(), imgFar = new Image(), imgPlano = new Image(); imgMid.src = 'ortho_mid.jpg'; imgFar.src = 'ortho_far.jpg'; imgPlano.src = 'ortho_plano.jpg'; imgMid.onload = imgFar.onload = imgPlano.onload = () => draw();
+const FAR = 22000, PLANO = 4000, MID = 1800, EDIT = 4000, imgMid = new Image(), imgFar = new Image(), imgPlano = new Image(); imgMid.src = 'ortho_mid.jpg'; imgFar.src = 'ortho_far.jpg'; imgPlano.src = 'ortho_plano.jpg'; imgMid.onload = imgFar.onload = imgPlano.onload = () => draw();
 const ROTOR = 86; // palas de 86 m, buje a 150 m
 let view = { cx: -10, cz: 10, s: 2 }; // centro (m) y píxeles por metro
 // mode: wall | ruin | bld (dibujar) · gone (quitar casa del Catastro) · del (borrar algo mío)
@@ -43,8 +43,8 @@ const tkey = (x, z) => 't' + Math.round(x * 10) + '_' + Math.round(z * 10);
 const MT = 2000, midTiles = new Map();
 function drawMidTiles() {
   const vx0 = view.cx - W() / 2 / view.s, vx1 = view.cx + W() / 2 / view.s, vz0 = view.cz - H() / 2 / view.s, vz1 = view.cz + H() / 2 / view.s;
-  for (let i = Math.max(0, Math.floor((vx0 + FAR) / MT)); i <= Math.min(9, Math.floor((vx1 + FAR) / MT)); i++)
-    for (let j = Math.max(0, Math.floor((vz0 + FAR) / MT)); j <= Math.min(9, Math.floor((vz1 + FAR) / MT)); j++) {
+  for (let i = Math.max(0, Math.floor((vx0 + FAR) / MT)); i <= Math.min(2 * FAR / MT - 1, Math.floor((vx1 + FAR) / MT)); i++)
+    for (let j = Math.max(0, Math.floor((vz0 + FAR) / MT)); j <= Math.min(2 * FAR / MT - 1, Math.floor((vz1 + FAR) / MT)); j++) {
       const x0 = -FAR + i * MT, z0 = -FAR + j * MT; if (x0 >= -PLANO && x0 + MT <= PLANO && z0 >= -PLANO && z0 + MT <= PLANO) continue; // ya la cubre la del plano
       const k = i + '_' + j; let im = midTiles.get(k); if (!im) { im = new Image(); im.onload = draw; im.src = 'ortho_m_' + k + '.jpg'; midTiles.set(k, im); }
       if (im.complete && im.naturalWidth) { const [a, b] = toS(x0, z0); g.drawImage(im, a, b, MT * view.s + 1, MT * view.s + 1); }
@@ -459,7 +459,7 @@ function tap(px, py) {
     if (hit) { sel = { item: hit }; $('confirm').hidden = true; openEdit(hit); status(hit.raw.ref ? (hit.raw.n || 'Puesta por el juego') + ': cambia el tipo o el precio, o «Ya no se vende», y pulsa Guardar' : 'Cambia el tipo o el precio y pulsa Guardar'); return; }
     const precio = Math.round(+$('ventaPrecio').value || 0);
     if (precio < 50 || precio > 100000) { status('Pon un precio entre 50 y 100.000 €'); $('ventaPrecio').focus(); return; }
-    if (Math.abs(x) > FAR || Math.abs(z) > FAR) { status('Fuera del mapa: tiene que estar a menos de 10 km del pueblo'); return; }
+    if (Math.abs(x) > FAR || Math.abs(z) > FAR) { status('Fuera del mapa: tiene que estar a menos de 22 km del pueblo'); return; }
     if (!col) { status('Sin conexión: no se ha guardado'); return; }
     const tipo = $('ventaTipo').value, doc = { kind: 'venta', xy: [Math.round(x * 10) / 10, Math.round(z * 10) / 10], tipo, precio, at: Date.now() }, id = newId(); status('Guardando…');
     col.doc(id).set(doc).then(() => { push(() => col.doc(id).delete(), null, () => col.doc(id).set(doc)); status(VT[tipo] + ' en venta por ' + precio + ' € guardado. Toca otra para seguir'); }, e => status('No se ha podido guardar (' + (e.message || e.code) + ')'));
@@ -468,14 +468,14 @@ function tap(px, py) {
   if (mode === 'negocio') { // un toque en la puerta, con su nombre
     const name = $('negName').value.trim();
     if (!name) { status('Escribe primero el nombre del negocio'); $('negName').focus(); return; }
-    if (Math.abs(x) > FAR || Math.abs(z) > FAR) { status('Fuera del mapa: el negocio tiene que estar a menos de 10 km del pueblo'); return; }
+    if (Math.abs(x) > FAR || Math.abs(z) > FAR) { status('Fuera del mapa: el negocio tiene que estar a menos de 22 km del pueblo'); return; }
     if (!col) { status('Sin conexión: el negocio no se ha guardado'); return; }
     const doc = { kind: 'negocio', xy: [Math.round(x * 10) / 10, Math.round(z * 10) / 10], name, tipo: $('negTipo').value, at: Date.now() }, id = newId(); status('Guardando ' + name + '…');
     col.doc(id).set(doc).then(() => { push(() => col.doc(id).delete(), null, () => col.doc(id).set(doc)); $('negName').value = ''; status(name + ' guardado. Escribe otro nombre para poner más'); }, e => status('No se ha podido guardar el negocio (' + (e.message || e.code) + ')'));
     return;
   }
   if (mode === 'molino') { // un toque y queda guardado
-    if (Math.abs(x) > FAR || Math.abs(z) > FAR) { status('Fuera del mapa: el molino tiene que estar a menos de 10 km del pueblo'); return; }
+    if (Math.abs(x) > FAR || Math.abs(z) > FAR) { status('Fuera del mapa: el molino tiene que estar a menos de 22 km del pueblo'); return; }
     if (!col) { status('Sin conexión: el molino no se ha guardado'); return; }
     const doc = { kind: 'molino', xy: [Math.round(x), Math.round(z)], at: Date.now() }, id = newId(); status('Guardando molino…');
     col.doc(id).set(doc).then(() => { push(() => col.doc(id).delete(), null, () => col.doc(id).set(doc)); status('Molino guardado. Toca otro sitio para poner más'); }, e => status('No se ha podido guardar el molino (' + (e.message || e.code) + ')'));
@@ -490,7 +490,7 @@ function tap(px, py) {
     if (best) { cur = best.p.map(q => q.slice()); push(() => { cur = []; }, null, () => { cur = best.p.map(q => q.slice()); }); draw(); status('Puente cogido: arrastra sus puntos si hace falta, elige la altura y pulsa Guardar'); return; }
   }
   const far = ['puente', 'tree', 'untree', 'rock'].includes(mode), lim = far ? FAR : EDIT; // (2.8) árboles y rocas en toda la comarca
-  if (Math.abs(x) > lim || Math.abs(z) > lim) { status(far ? 'Fuera del mapa: tiene que estar a menos de 10 km del pueblo' : 'Fuera del plano: se puede dibujar hasta 4 km del pueblo'); return; }
+  if (Math.abs(x) > lim || Math.abs(z) > lim) { status(far ? 'Fuera del mapa: tiene que estar a menos de 22 km del pueblo' : 'Fuera del plano: se puede dibujar hasta 4 km del pueblo'); return; }
   const arr = cur, pt = [x, z]; cur.push(pt); push(() => { arr.pop(); }, () => cur === arr && arr.length > 0, () => { arr.push(pt); }); draw();
 }
 // coordenadas bajo el ratón (o el dedo): latitud/longitud y UTM 30N (ETRS89), como los datos del IGN y el Catastro

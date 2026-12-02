@@ -48,25 +48,35 @@ export class Outer {
       }
     }
     const H = (i, j) => h[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
+    // (2.10) más allá de 11 km del pueblo (el mundo llega ya a 22 km) los trozos van con la mitad de puntos, y con un
+    // faldón que baja 25 m por su borde para tapar las rendijas con los trozos finos de al lado
     for (let cj = 0; cj < n - 1; cj += C) for (let ci = 0; ci < n - 1; ci += C) {
-      const W = Math.min(C, n - 1 - ci) + 1, D = Math.min(C, n - 1 - cj) + 1;
-      const pos = new Float32Array(W * D * 3), nor = new Float32Array(W * D * 3), idx = [];
+      const cw = Math.min(C, n - 1 - ci), cd = Math.min(C, n - 1 - cj);
+      const far = Math.max(Math.abs(o + (ci + cw / 2) * cell), Math.abs(o + (cj + cd / 2) * cell)) > 11000;
+      const s = far && cw % 2 === 0 && cd % 2 === 0 ? 2 : 1, W = cw / s + 1, D = cd / s + 1;
+      const skirt = s > 1 ? 2 * (W + D) - 4 : 0, NV = W * D + skirt;
+      const pos = new Float32Array(NV * 3), nor = new Float32Array(NV * 3), idx = [];
       for (let b = 0; b < D; b++) for (let a = 0; a < W; a++) {
-        const i = ci + a, j = cj + b, k = (b * W + a) * 3;
+        const i = ci + a * s, j = cj + b * s, k = (b * W + a) * 3;
         pos[k] = o + i * cell; pos[k + 1] = H(i, j); pos[k + 2] = o + j * cell;
-        const nx = H(i - 1, j) - H(i + 1, j), nz = H(i, j - 1) - H(i, j + 1), ny = 2 * cell, L = Math.hypot(nx, ny, nz);
+        const nx = H(i - s, j) - H(i + s, j), nz = H(i, j - s) - H(i, j + s), ny = 2 * s * cell, L = Math.hypot(nx, ny, nz);
         nor[k] = nx / L; nor[k + 1] = ny / L; nor[k + 2] = nz / L;
       }
       for (let b = 0; b < D - 1; b++) for (let a = 0; a < W - 1; a++) {
-        const xc = o + (ci + a + 0.5) * cell, zc = o + (cj + b + 0.5) * cell;
+        const xc = o + (ci + (a + 0.5) * s) * cell, zc = o + (cj + (b + 0.5) * s) * cell;
         if (Math.abs(xc) < E && Math.abs(zc) < E) continue; // ahí está el terreno detallado del pueblo
         const A = b * W + a, B = A + 1, Cc = A + W, Dd = Cc + 1;
         idx.push(A, Cc, B, B, Cc, Dd);
       }
+      if (skirt) { // el borde, en orden, y una cinta hacia abajo
+        const ring = []; for (let a = 0; a < W; a++) ring.push(a); for (let b = 1; b < D; b++) ring.push(b * W + W - 1); for (let a = W - 2; a >= 0; a--) ring.push((D - 1) * W + a); for (let b = D - 2; b > 0; b--) ring.push(b * W);
+        ring.forEach((v, q) => { const k = (W * D + q) * 3; pos[k] = pos[v * 3]; pos[k + 1] = pos[v * 3 + 1] - 25; pos[k + 2] = pos[v * 3 + 2]; nor[k] = nor[v * 3]; nor[k + 1] = nor[v * 3 + 1]; nor[k + 2] = nor[v * 3 + 2]; });
+        for (let q = 0; q < ring.length; q++) { const q2 = (q + 1) % ring.length, a0 = ring[q], a1 = ring[q2], b0 = W * D + q, b1 = W * D + q2; idx.push(a0, b0, a1, a1, b0, b1, a0, a1, b0, a1, b1, b0); }
+      }
       if (!idx.length) continue;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(W * D * 2), 2));
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(NV * 2), 2));
       g.setIndex(idx); g.computeBoundingSphere(); g.computeBoundingBox();
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.group.add(m);
       this.chunks.push({ obj: m, box: g.boundingBox });

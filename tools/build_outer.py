@@ -218,30 +218,48 @@ for b in blds:
 bgroups = [{"c": [k[0] * 1000 + 500, k[1] * 1000 + 500], "b": v} for k, v in groups.items()]
 
 # ---------------- encinas a partir de la ortofoto ----------------
-a = np.asarray(img).astype(np.float32); S = a.shape[0]; mpp = 2 * HALF / S
-R, G, B = a[..., 0], a[..., 1], a[..., 2]; lum = (R + G + B) / 3
-mask = (lum < 80) & (G >= R * 0.92) & (G > B * 1.0)
-def box(x, r):
-    c = np.cumsum(np.cumsum(np.pad(x, ((r + 1, r), (r + 1, r))), 0), 1)
-    return (c[2 * r + 1:, 2 * r + 1:] - c[:-2 * r - 1, 2 * r + 1:] - c[2 * r + 1:, :-2 * r - 1] + c[:-2 * r - 1, :-2 * r - 1]) / (2 * r + 1) ** 2
-dens = box(mask.astype(np.float32), 1)
-blk = Image.new("L", (S, S), 0); dr = ImageDraw.Draw(blk)
-px = lambda q: ((q[0] + HALF) / mpp, (q[1] + HALF) / mpp)
-for b in blds: dr.polygon([px(q) for q in b["p"]], fill=255)
-for wpoly in water["polys"]: dr.polygon([px(q) for q in wpoly["p"]], fill=255)
-for rv in water["rivers"]: dr.line([px(q) for q in rv["p"]], fill=255, width=max(1, int((rv["w"] + 2) / mpp)))
-for r in roads: dr.line([px(q) for q in r["p"]], fill=255, width=max(2, int((r["w"] + 4) / mpp)))
-blk = np.asarray(blk) > 0
-rng = np.random.default_rng(7)
-cand = np.argwhere((dens > 0.5) & ~blk); rng.shuffle(cand)
-trees, occ, SP, MAXT = [], set(), 8.0, CFG.get("outer_trees", 150000)
-for j, i in cand:
-    x = (i + 0.5) * mpp - HALF + rng.uniform(-2, 2); z = (j + 0.5) * mpp - HALF + rng.uniform(-2, 2)
-    if math.hypot(x, z) < INNER - 100 and abs(x) < INNER and abs(z) < INNER: continue
-    k = (int(x // SP), int(z // SP))
-    if k in occ: continue
-    occ.add(k); trees.append([round(x, 1), round(z, 1), round(float(np.clip(0.9 + dens[j, i] * 0.5 + rng.normal(0, 0.15), 0.7, 1.6)), 2)])
-    if len(trees) >= MAXT: break
+# (2.10) con el mundo de 22 km: dentro de 10 km se buscan en un mosaico de las teselas medias (~5 m/px, como antes) y
+# en el anillo de fuera, en la ortofoto general (~11 m/px), con su propio tope
+def find_trees(img, hf, keep, maxt, seed):
+    a = np.asarray(img).astype(np.float32); S = a.shape[0]; mpp = 2 * hf / S
+    R, G, B = a[..., 0], a[..., 1], a[..., 2]; lum = (R + G + B) / 3
+    mask = (lum < 80) & (G >= R * 0.92) & (G > B * 1.0)
+    def box(x, r):
+        c = np.cumsum(np.cumsum(np.pad(x, ((r + 1, r), (r + 1, r))), 0), 1)
+        return (c[2 * r + 1:, 2 * r + 1:] - c[:-2 * r - 1, 2 * r + 1:] - c[2 * r + 1:, :-2 * r - 1] + c[:-2 * r - 1, :-2 * r - 1]) / (2 * r + 1) ** 2
+    dens = box(mask.astype(np.float32), 1)
+    blk = Image.new("L", (S, S), 0); dr = ImageDraw.Draw(blk)
+    px = lambda q: ((q[0] + hf) / mpp, (q[1] + hf) / mpp)
+    for b in blds: dr.polygon([px(q) for q in b["p"]], fill=255)
+    for wpoly in water["polys"]: dr.polygon([px(q) for q in wpoly["p"]], fill=255)
+    for rv in water["rivers"]: dr.line([px(q) for q in rv["p"]], fill=255, width=max(1, int((rv["w"] + 2) / mpp)))
+    for r in roads: dr.line([px(q) for q in r["p"]], fill=255, width=max(2, int((r["w"] + 4) / mpp)))
+    blk = np.asarray(blk) > 0
+    rng = np.random.default_rng(seed)
+    cand = np.argwhere((dens > 0.5) & ~blk); rng.shuffle(cand)
+    out, occ, SP = [], set(), 8.0
+    for j, i in cand:
+        x = (i + 0.5) * mpp - hf + rng.uniform(-2, 2); z = (j + 0.5) * mpp - hf + rng.uniform(-2, 2)
+        if math.hypot(x, z) < INNER - 100 and abs(x) < INNER and abs(z) < INNER: continue
+        if not keep(x, z): continue
+        k = (int(x // SP), int(z // SP))
+        if k in occ: continue
+        occ.add(k); out.append([round(x, 1), round(z, 1), round(float(np.clip(0.9 + dens[j, i] * 0.5 + rng.normal(0, 0.15), 0.7, 1.6)), 2)])
+        if len(out) >= maxt: break
+    return out
+IN = 10000
+if HALF > IN:
+    k0 = int((HALF - IN) // 2000); NI = IN // 1000; TP = 4096 // NI; inner = Image.new("RGB", (TP * NI, TP * NI), (120, 110, 90))
+    for i in range(NI):
+        for j in range(NI):
+            f = os.path.join(DO, f"ortho_m_{i + k0}_{j + k0}.jpg")  # j hacia el norte en los datos
+            if os.path.exists(f):
+                try: inner.paste(Image.open(f).convert("RGB").resize((TP, TP)), (i * TP, (NI - 1 - j) * TP))
+                except Exception as e: print("mosaico", f, e)
+    trees = find_trees(inner, IN, lambda x, z: True, CFG.get("outer_trees", 150000), 7)
+    trees += find_trees(img, HALF, lambda x, z: max(abs(x), abs(z)) >= IN, CFG.get("outer_trees_ring", 90000), 8)
+else:
+    trees = find_trees(img, HALF, lambda x, z: True, CFG.get("outer_trees", 150000), 7)
 print("encinas:", len(trees))
 
 # ortofotos de detalle de cada pueblo: casco a 0,5 m/px (1 km) si está; si no, 1,6 km a 0,8 m/px
