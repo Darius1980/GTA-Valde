@@ -233,6 +233,8 @@ for p in glob.glob(os.path.join(DO, "cbp_*.gml")):
             pts = clean([loc(v[i], v[i + 1]) for i in range(0, len(v), 2)])
             if not pts: rej["forma"] += 1; continue
             if any(inside_inner(q) for q in pts): rej["pueblo"] += 1; continue
+            # (2.9.3, reporte) parcelas enormes como la de la presa del Tera (290 m, con las tuberías) salían como un muro con tejado
+            if max(math.dist(a, b) for a in pts for b in pts) > 200: rej["forma"] += 1; continue
             blds.append({"p": pts, "f": min(fl, 3), "use": "res" if use.startswith("1_") else "pub" if use.startswith("4_") else "agr"})
 cat = len(blds)
 cgrid = {}

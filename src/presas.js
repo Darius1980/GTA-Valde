@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 
 // (2.10, reporte de Darío) la coronación es la carretera que bordea el embalse por el este, no el camino de abajo
-export const PRESAS = [{ name: 'Presa de Agavanzal', a: [5976, -918], b: [5817, -1375], gates: 3 }];
+export const PRESAS = [{ name: 'Presa de Agavanzal', a: [5976, -918], b: [5817, -1375], gates: 3 },
+  // (2.9.3, reporte de Darío) la de la central al oeste de Rionegro: salía como un muro; coronación de norte a sur hasta el camino de la central
+  { name: 'Presa de la central', a: [-4813, -3170], b: [-4868, -3458], gates: 2 }];
 export const presaPuentes = () => PRESAS.map(p => ({ xy: [...p.a, ...p.b], alto: 'auto', presa: true }));
 
 export function buildPresas(scene, terrain, outer) {
