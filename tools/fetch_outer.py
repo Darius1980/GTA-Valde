@@ -27,10 +27,26 @@ def get(url, data=None, timeout=300):
         return r.read()
 
 
+_last = [time.time()]
+def checkpoint(force=False):
+    """(2.10) en GitHub Actions, sube lo descargado cada 15 minutos: si la descarga se corta, lo ya bajado no se pierde."""
+    if not os.environ.get("GITHUB_ACTIONS") or (not force and time.time() - _last[0] < 900): return
+    _last[0] = time.time()
+    import subprocess
+    sh = lambda *c: subprocess.run(list(c), cwd=ROOT, capture_output=True, text=True)
+    sh("git", "config", "user.name", "github-actions[bot]"); sh("git", "config", "user.email", "github-actions[bot]@users.noreply.github.com")
+    sh("git", "add", "data")
+    if sh("git", "commit", "-m", "data: map extract (parcial)").returncode: return
+    for _ in range(3):
+        sh("git", "pull", "--rebase", "-X", "theirs")
+        if not sh("git", "push").returncode: print("parcial subido", flush=True); return
+
+
 def save(name, blob):
     with open(os.path.join(OUT, name), "wb") as f:
         f.write(blob)
     print(f"{name}: {len(blob)} bytes", flush=True)
+    checkpoint()
 
 
 to_utm = Transformer.from_crs(4326, 25830, always_xy=True)
@@ -227,3 +243,4 @@ if CFG.get("catastro"):  # (2.10) por pueblo: se piden los trozos que falten
                         save(f"{prefix}_{key}.gml", get(base + urllib.parse.urlencode(params), timeout=180))
                     except Exception as e:
                         print("catastro fail", name, tname, e, flush=True)
+checkpoint(True)
