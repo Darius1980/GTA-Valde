@@ -1,4 +1,4 @@
-"""Descarga los datos del entorno lejano (radio de 10 km) de un mapa.
+"""Descarga los datos del entorno lejano (radio de 20 km desde la 2.10; antes 10 km) de un mapa.
 
 Uso: python tools/fetch_outer.py <mapa>      (usa "outer_half" de tools/maps.json)
 
@@ -39,6 +39,20 @@ cx, cy = to_utm.transform(CFG["lon"], CFG["lat"])
 x0, y0, x1, y1 = cx - HALF, cy - HALF, cx + HALF, cy + HALF
 lon0, lat0 = to_geo.transform(x0, y0)
 lon1, lat1 = to_geo.transform(x1, y1)
+# (2.10) si el cuadrado ha crecido (de 10 a 20 km de radio), lo que depende de él se vuelve a pedir; las teselas medias
+# de 2 km se renombran (el origen pasa de -10 km a -20 km) en lugar de descargarlas otra vez
+try: OLD = json.load(open(os.path.join(OUT, "meta.json"))).get("half", HALF)
+except Exception: OLD = HALF
+if OLD != HALF:
+    for f in ["osm.json", "water.json", "rail.json", "mdt.tif"] + [f"ortho_{i}_{j}.jpg" for i in range(2) for j in range(2)]:
+        if os.path.exists(os.path.join(OUT, f)): os.remove(os.path.join(OUT, f))
+    sh = int((HALF - OLD) // 2000); old = sorted(glob.glob(os.path.join(OUT, "ortho_m_*.jpg")))
+    tmp = []
+    for f in old:
+        i, j = map(int, os.path.basename(f)[8:-4].split("_")); t = os.path.join(OUT, f"_tmp_m_{i + sh}_{j + sh}.jpg"); os.rename(f, t); tmp.append(t)
+    for t in tmp: os.rename(t, t.replace("_tmp_m_", "ortho_m_"))
+    for f in glob.glob(os.path.join(OUT, "suelo_m_*")): os.remove(f)
+    print("cuadrado de", OLD, "a", HALF, "m: teselas medias desplazadas", sh, flush=True)
 save("meta.json", json.dumps({"utm": [cx, cy], "half": HALF, "bbox_geo": [lat0, lon0, lat1, lon1]}, indent=1).encode())
 
 # --- OpenStreetMap: vías, edificios y lugares
@@ -136,6 +150,7 @@ for vid, e_, n_ in vill:
 
 # --- Ortofoto media (~2 m/px) de todo el entorno: 10 x 10 teselas de 2 km a 1024 px, se cargan por zonas
 MT = 2000
+PXM = lambda bx, by: 1024 if max(abs(bx + MT / 2 - cx), abs(by + MT / 2 - cy)) < 10000 else 512  # (2.10) más allá de 10 km, 4 m/px
 for i in range(int(2 * HALF // MT)):
     for j in range(int(2 * HALF // MT)):
         f = f"ortho_m_{i}_{j}.jpg"
@@ -144,7 +159,7 @@ for i in range(int(2 * HALF // MT)):
         url = "https://www.ign.es/wms-inspire/pnoa-ma?" + urllib.parse.urlencode({
             "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap", "LAYERS": "OI.OrthoimageCoverage",
             "STYLES": "", "CRS": "EPSG:25830", "BBOX": f"{bx0},{by0},{bx0 + MT},{by0 + MT}",
-            "WIDTH": 1024, "HEIGHT": 1024, "FORMAT": "image/jpeg"})
+            "WIDTH": PXM(bx0, by0), "HEIGHT": PXM(bx0, by0), "FORMAT": "image/jpeg"})
         for k in range(3):
             try: save(f, get(url)); break
             except Exception as e: print("pnoa media fail", i, j, e, flush=True); time.sleep(10)
@@ -169,7 +184,7 @@ from PIL import Image as _Im
 import io as _io
 for vid, e_, n_ in vill:
     f = f"ortho_x_{vid}.jpg"; R = RX.get(str(vid))
-    if not R or have(f): continue
+    if not R or have(f) or math.hypot(e_ - cx, n_ - cy) > 10500: continue  # (2.10) la foto muy fina, solo hasta 10 km
     px = min(4096, int(2 * R / 0.25)) // 2 * 2; h = px // 2; full = _Im.new("RGB", (px, px)); ok = True
     for qi, (ox, oy) in enumerate([(0, 0), (1, 0), (0, 1), (1, 1)]):  # oy 0 = norte (arriba)
         bx0, by1 = e_ - R + ox * R, n_ + R - oy * R
@@ -184,7 +199,7 @@ for vid, e_, n_ in vill:
     if ok: b = _io.BytesIO(); full.save(b, "JPEG", quality=82); save(f, b.getvalue()); print("hd", vid, px, "px", flush=True)
 
 # --- Catastro en torno a cada pueblo
-if CFG.get("catastro") and not glob.glob(os.path.join(OUT, "cbp_*.gml")):
+if CFG.get("catastro"):  # (2.10) por pueblo: se piden los trozos que falten
     try:
         osm = json.load(open(os.path.join(OUT, "osm.json")))["elements"]
     except Exception:
@@ -205,6 +220,7 @@ if CFG.get("catastro") and not glob.glob(os.path.join(OUT, "cbp_*.gml")):
                 bx, by = pe - R + i * T, pn - R + j * T
                 key = f"{int(bx // 10)}_{int(by // 10)}"
                 for tname, prefix in [("BU.BUILDING", "cb"), ("BU.BUILDINGPART", "cbp")]:
+                    if have(f"{prefix}_{key}.gml"): continue
                     params = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": tname,
                               "srsName": "EPSG::25830", "bbox": f"{bx:.1f},{by:.1f},{bx + T:.1f},{by + T:.1f}"}
                     try:
