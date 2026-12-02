@@ -8,6 +8,8 @@ let view = { cx: -10, cz: 10, s: 2 }; // centro (m) y píxeles por metro
 // mode: wall | ruin | bld (dibujar) · gone (quitar casa del Catastro) · del (borrar algo mío)
 let styles = new Map(), colStyle = null; const STYLE_COL = { piedra: 'rgba(158,158,158,0.45)', adobe: 'rgba(200,149,90,0.5)', ladrillo: 'rgba(192,80,58,0.5)', bloque: 'rgba(176,184,192,0.5)' };
 let shaped = new Map(), colShape = null, wallGone = new Map(), noAuto = false, colWallGone = null, trees = [], treeGone = new Map(), colTree = null, colTreeGone = null, off = [0, 0], offSaved = [0, 0], fz = 1, frot = 0, mode = 'wall', cur = [], items = [], gone = new Map(), sel = null, showGame = true, db = null, col = null, colGone = null;
+// (2.9, Darío) colaboradores: role owner | editor (todo, como siempre) | colab (solo su zona) | visit (solo mirar) | free (sin identidad: como antes)
+let role = 'free', zona = null, myId = null, zonas = new Map(), sols = new Map(), avisos = new Map(), names = {}, ucap = null, zonaFor = null, pedida = false;
 const hist = []; // pasos para deshacer: { undo(): void|Promise, alive?(): bool }
 const redoSt = []; // lo deshecho, para rehacer (Ctrl+Y)
 const push = (undo, alive, redo) => { hist.push({ undo, alive, redo }); if (hist.length > 200) hist.shift(); redoSt.length = 0; };
@@ -16,7 +18,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 const polyEdit = () => !!sel?.cat || ['building', 'rocks', 'grove', 'clear', 'nivel'].includes(sel?.item?.kind);
 const editPts = () => sel?.item && sel.item.kind !== 'suelo' && (!$('edit').hidden || !$('shapeBar').hidden);
 const $ = id => document.getElementById(id), status = t => { $('status').textContent = t; };
-const drawing = () => ['wall', 'ruin', 'bld', 'tree', 'untree', 'rock', 'nivel', 'puente'].includes(mode), area = () => ['bld', 'tree', 'untree', 'rock', 'nivel'].includes(mode);
+const drawing = () => ['wall', 'ruin', 'bld', 'tree', 'untree', 'rock', 'nivel', 'puente', 'zona'].includes(mode), area = () => ['bld', 'tree', 'untree', 'rock', 'nivel', 'zona'].includes(mode);
 // pincel de suelo: cada trazo es un documento { kind: 'suelo', mat, r, xy }; la goma ('borrar') devuelve el suelo de la foto
 let paintMat = 'tierra', stroke = null, hover = null;
 const PAINT = { tierra: [176, 140, 98], hierba: [96, 150, 60], monte: [138, 122, 74], bosque: [47, 90, 42], grava: [205, 200, 188] };
@@ -25,8 +27,8 @@ const sueloC = new Image(), sueloF = new Image(); let showSuelo = false; sueloC.
 const TALUD = { suave: 12, medio: 6, fuerte: 3, muro: 1 }, TALUD_TXT = { suave: 'talud suave', medio: 'talud medio', fuerte: 'talud fuerte', muro: 'corte vertical' };
 const dhTxt = v => v > 0 ? 'Subir ' + v + ' m' : v < 0 ? 'Bajar ' + (-v) + ' m' : 'Aplanar';
 const layer = document.createElement('canvas'), lg = layer.getContext('2d');
-const TOOL = { wall: 'Tapia', ruin: 'Ruina', rock: 'Rocas naturales', bld: 'Edificio nuevo', shape: 'Ajustar casa', gone: 'Quitar casa', tree: 'Poner árboles', untree: 'Quitar árboles', paint: 'Pincel de suelo', nivel: 'Desnivel', del: 'Editar lo mío', unwall: 'Quitar tapia del juego', photo: 'Mover foto', molino: 'Molino eólico', negocio: 'Negocio', puente: 'Puente', venta: 'En venta' };
-const HINT = { puente: 'Toca un puente del juego (azul discontinuo) para cogerlo o dibuja uno nuevo punto a punto; elige la altura y pulsa Guardar', wall: 'Toca punto a punto y pulsa Guardar', ruin: 'Toca punto a punto y pulsa Guardar', rock: 'Dibuja el contorno de las rocas', bld: 'Toca las esquinas del edificio', shape: 'Toca una casa y arrastra sus esquinas', gone: 'Toca la casa que sobra', tree: 'Dibuja el contorno de la zona', untree: 'Dibuja el contorno de la zona', paint: 'Arrastra para pintar; dos dedos o botón derecho para moverte', nivel: 'Dibuja el contorno de la zona que sube o baja', del: 'Toca algo tuyo para cambiarlo o borrarlo', unwall: 'Toca una tapia blanca discontinua', photo: 'Arrastra la foto o usa las flechas', molino: 'Toca el sitio del molino; aleja el plano para ver los montes', negocio: 'Escribe el nombre y toca la puerta del negocio', venta: 'Elige qué se vende y el precio, y toca la casa, el local o el garaje (cerca de su puerta). Las naranjas las puso el juego: tócalas para cambiarlas o quitarlas. Toca la iglesia o el bar (morado) para marcar su entrada' };
+const TOOL = { zona: 'Zona de colaborador', wall: 'Tapia', ruin: 'Ruina', rock: 'Rocas naturales', bld: 'Edificio nuevo', shape: 'Ajustar casa', gone: 'Quitar casa', tree: 'Poner árboles', untree: 'Quitar árboles', paint: 'Pincel de suelo', nivel: 'Desnivel', del: 'Editar lo mío', unwall: 'Quitar tapia del juego', photo: 'Mover foto', molino: 'Molino eólico', negocio: 'Negocio', puente: 'Puente', venta: 'En venta' };
+const HINT = { zona: 'Toca las esquinas de la zona que le das y pulsa Guardar zona', puente: 'Toca un puente del juego (azul discontinuo) para cogerlo o dibuja uno nuevo punto a punto; elige la altura y pulsa Guardar', wall: 'Toca punto a punto y pulsa Guardar', ruin: 'Toca punto a punto y pulsa Guardar', rock: 'Dibuja el contorno de las rocas', bld: 'Toca las esquinas del edificio', shape: 'Toca una casa y arrastra sus esquinas', gone: 'Toca la casa que sobra', tree: 'Dibuja el contorno de la zona', untree: 'Dibuja el contorno de la zona', paint: 'Arrastra para pintar; dos dedos o botón derecho para moverte', nivel: 'Dibuja el contorno de la zona que sube o baja', del: 'Toca algo tuyo para cambiarlo o borrarlo', unwall: 'Toca una tapia blanca discontinua', photo: 'Arrastra la foto o usa las flechas', molino: 'Toca el sitio del molino; aleja el plano para ver los montes', negocio: 'Escribe el nombre y toca la puerta del negocio', venta: 'Elige qué se vende y el precio, y toca la casa, el local o el garaje (cerca de su puerta). Las naranjas las puso el juego: tócalas para cambiarlas o quitarlas. Toca la iglesia o el bar (morado) para marcar su entrada' };
 function resize() { const r = map.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0); draw(); }
 const W = () => cv.width / (devicePixelRatio || 1), H = () => cv.height / (devicePixelRatio || 1);
 const toS = (x, z) => [(x - view.cx) * view.s + W() / 2, (z - view.cz) * view.s + H() / 2];
@@ -163,6 +165,7 @@ function draw() {
     for (const q of cur) { const [a, b] = toS(q[0], q[1]); g.beginPath(); g.arc(a, b, 5, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#000'; g.stroke(); }
   }
   if (mode === 'paint' && hover) { const [a, b] = toS(hover[0], hover[1]); g.beginPath(); g.arc(a, b, Math.max(3, +$('brush').value * view.s), 0, 7); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.setLineDash([3, 3]); g.strokeStyle = '#000'; g.stroke(); g.setLineDash([]); }
+  drawZonas();
   // escala gráfica
   const m = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(v => v * view.s >= 50) || 5000, x0 = 16, y0 = H() - 18;
   g.fillStyle = '#fff'; g.fillRect(x0, y0, m * view.s, 4); g.font = '600 12px system-ui'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', x0, y0 - 6);
@@ -236,6 +239,7 @@ function drawPaint() {
 }
 async function saveStroke(st) {
   if (!col || !st.p.length) { stroke = null; draw(); status('Sin conexión: el trazo no se ha guardado'); return; }
+  if (!zoneOk(st.p)) { stroke = null; draw(); outMsg(); return; }
   const doc = { kind: 'suelo', mat: st.mat, r: st.r, xy: st.p.flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), at: Date.now() };
   const id = newId(); st.id = id; items.push({ id, raw: doc, kind: 'suelo', mat: st.mat, r: st.r, p: st.p, at: doc.at }); stroke = null; draw();
   try { await col.doc(id).set(doc); push(() => col.doc(id).delete(), null, () => col.doc(id).set(doc)); status(st.mat === 'borrar' ? 'Borrado del suelo guardado' : 'Trazo guardado'); } catch (e) { items = items.filter(i => i.id !== id); draw(); status('No se ha podido guardar el trazo (' + (e.message || e.code) + ')'); }
@@ -247,6 +251,8 @@ let showRoads = true; $('showRoads').onchange = e => { showRoads = e.target.chec
 $('showSuelo').onchange = e => { showSuelo = e.target.checked; draw(); };
 $('bSave').onclick = async () => {
   if (!col || cur.length < (area() ? 3 : 2)) return;
+  if (mode === 'zona') return saveZona();
+  if (!zoneOk(cur)) return outMsg();
   const doc = { kind: { ruin: 'ruin', bld: 'building', tree: 'grove', untree: 'clear', rock: 'rocks', nivel: 'nivel', puente: 'puente' }[mode] || 'wall', xy: cur.flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), at: Date.now() };
   if (mode === 'bld') { doc.floors = +$('floors').value; if ($('bstyle').value) doc.estilo = $('bstyle').value; }
   if (mode === 'rock') doc.alto = $('whigh').value;
@@ -260,7 +266,9 @@ $('bNo').onclick = () => { sel = null; $('confirm').hidden = true; draw(); };
 $('bYes').onclick = async () => {
   const s = sel; sel = null; $('confirm').hidden = true; draw(); if (!s) return; status('Guardando…');
   try {
+    if (s.reset && !['owner', 'free', 'editor'].includes(role)) return;
     if (s.reset) { await resetAll(); return; }
+    if (s.item && !zoneOk(s.item.p)) return outMsg();
     if (s.item) { const raw = s.item.raw, id = s.item.id; await col.doc(id).delete(); push(() => col.doc(id).set(raw), null, () => col.doc(id).delete()); status('Borrado'); }
     else if (s.cat) { const k = docId(keyOf(s.cat)), v = { id: s.cat.id, cx: s.cat.c[0], cz: s.cat.c[1], at: Date.now() };
       if (gone.has(k)) { const old = gone.get(k); await colGone.doc(k).delete(); push(() => colGone.doc(k).set(old), null, () => colGone.doc(k).delete()); status('La casa vuelve a estar'); }
@@ -319,6 +327,7 @@ $('eCancel').onclick = () => { if (sel?.orig) sel.item.p = sel.orig; sel = null;
 $('eDel').onclick = () => { const it = sel?.item; if (!it) return; $('edit').hidden = true; it.raw?.ref ? ask('¿Dejarla como la pone el juego?', 'Sí') : ask('¿Borrar ' + (KINDS[it.kind] || 'esto').toLowerCase() + '?', 'Sí, borrar'); };
 $('eSave').onclick = async () => {
   const it = sel?.item; if (!it || !col) return;
+  if (!zoneOk(it.p)) return outMsg();
   const k = $('eKind').value, prev = it.raw, doc = { ...it.raw, kind: k, xy: it.p.flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), at: Date.now() };
   delete doc.mat; delete doc.alto; delete doc.floors; delete doc.dh; delete doc.talud; delete doc.estilo;
   if (k === 'wall') { doc.mat = $('eMat').value; doc.alto = $('eHigh').value; }
@@ -336,7 +345,7 @@ $('eSave').onclick = async () => {
 // forma de una casa del Catastro: se guarda aparte (colección 'forma') y se puede volver a la original
 $('shapeCancel').onclick = () => { sel = null; $('shapeBar').hidden = true; $('saveAsk').hidden = true; pendingTap = null; draw(); };
 $('shapeSave').onclick = async () => {
-  const s = sel; if (!s?.cat || !colShape) return; const k = docId(keyOf(s.cat)), prev = shaped.get(k)?.raw || null;
+  const s = sel; if (!s?.cat || !colShape) return; if (!zoneOk(s.item.p)) return outMsg(); const k = docId(keyOf(s.cat)), prev = shaped.get(k)?.raw || null;
   const v = { id: s.cat.id, cx: s.cat.c[0], cz: s.cat.c[1], xy: s.item.p.flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), at: Date.now() };
   sel = null; $('shapeBar').hidden = true; status('Guardando…');
   try { await colShape.doc(k).set(v); push(() => prev ? colShape.doc(k).set(prev) : colShape.doc(k).delete(), null, () => colShape.doc(k).set(v)); status('Forma de la casa guardada'); } catch (e) { status('No se ha podido guardar (' + (e.message || e.code) + ')'); }
@@ -360,7 +369,7 @@ function ask(text, yes) { $('confirmTxt').textContent = text; $('bYes').textCont
 const ptrs = new Map(); let drag = null, pinch = null;
 cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.offsetX, e.offsetY]);
-  if (ptrs.size === 1 && mode === 'paint' && e.button === 0) { const p = toW(e.offsetX, e.offsetY); stroke = { kind: 'suelo', mat: paintMat, r: +$('brush').value, p: [p] }; drag = null; draw(); return; }
+  if (ptrs.size === 1 && mode === 'paint' && e.button === 0 && canTouch(toW(e.offsetX, e.offsetY))) { const p = toW(e.offsetX, e.offsetY); stroke = { kind: 'suelo', mat: paintMat, r: +$('brush').value, p: [p] }; drag = null; draw(); return; }
   if (ptrs.size === 1) {
     drag = { x: e.offsetX, y: e.offsetY, cx: view.cx, cz: view.cz, ox: off[0], oz: off[1], moved: false, pan: e.button === 1 || e.button === 2 };
     // ¿se ha cogido un punto? (del trazo que se dibuja o de lo que se edita)
@@ -399,6 +408,7 @@ $('askYes').onclick = async () => { const t = pendingTap; pendingTap = null; $('
 $('askNo').onclick = () => { const t = pendingTap; pendingTap = null; $('saveAsk').hidden = true; if (!$('shapeBar').hidden) $('shapeCancel').onclick(); else $('eCancel').onclick(); if (t) tap(...t); };
 function tap(px, py) {
   const [x, z] = toW(px, py);
+  if (!canTouch([x, z])) return;
   if (mode === 'photo') return;
   if (mode === 'shape' && sel?.cat && inside([x, z], sel.item.p)) return; // dentro de la que ajustas: nada (se arrastra entera)
   if (dirty()) { pendingTap = [px, py]; $('saveAsk').hidden = false; status('Tienes un cambio sin guardar'); return; }
@@ -516,7 +526,7 @@ addEventListener('resize', resize); resize();
 (async () => {
   const cm = window.claude ? await window.claude.use('comments').catch(() => null) : null; if (!cm) return;
   const b = $('bGen'), why = { writers_only: 'Solo quien edita el plano puede pedirlo', no_session: 'Claude no está atento ahora: pídelo en el chat', off: '' };
-  const check = async () => { let st = 'off'; try { st = await cm.canSendToClaude(); } catch {} b.hidden = st === 'off'; b.disabled = st !== 'available'; $('genTxt').textContent = st === 'available' ? '' : (why[st] || ''); return st; };
+  const check = async () => { let st = 'off'; try { st = await cm.canSendToClaude(); } catch {} b.hidden = st === 'off' || !['owner', 'editor', 'free'].includes(role); b.disabled = st !== 'available'; $('genTxt').textContent = st === 'available' ? '' : (why[st] || ''); return st; };
   await check(); setInterval(check, 30000);
   b.onclick = async () => {
     if (await check() !== 'available') return;
@@ -546,4 +556,98 @@ addEventListener('resize', resize); resize();
   colShape = db.collection('forma');
   colShape.onSnapshot(snap => { shaped = new Map(snap.docs.map(d => { const v = d.data(), xy = v.xy || [], p = []; for (let i = 0; i + 1 < xy.length; i += 2) p.push([xy[i], xy[i + 1]]); return [d.id, { p, raw: v }]; })); draw(); }, () => {});
   colGone.onSnapshot(snap => { gone = new Map(snap.docs.map(d => [d.id, d.data()])); draw(); }, () => {});
+})();
+
+// (2.9, Darío) colaboradores: Darío da a cada persona una zona del plano. Dentro de ella puede dibujar y guardar como
+// siempre, pero no generar el juego: con «Avisar a Darío» le deja el aviso (aquí y como comentario) y él lo genera.
+// Quien no tiene zona solo mira el plano y puede pedir una.
+function canTouch(p) {
+  if (role === 'visit') { status('Puedes mirar el plano. Para cambiar algo, pide una zona a Darío con «Pedir una zona»'); return false; }
+  if (role === 'colab' && !(zona && inside(p, zona))) { outMsg(); return false; }
+  return true;
+}
+function zoneOk(pts) { return role === 'colab' ? !!zona && pts.every(q => inside(q, zona)) : role !== 'visit'; }
+function outMsg() { status('Eso queda fuera de tu zona: solo puedes cambiar dentro de la zona verde'); }
+function toP(xy) { const p = []; for (let i = 0; i + 1 < (xy || []).length; i += 2) p.push([xy[i], xy[i + 1]]); return p; }
+function who(id) { return names[id] || 'Colaborador'; }
+function boss() { return role === 'owner' || role === 'editor'; }
+function drawZonas() {
+  const list = boss() ? [...zonas] : role === 'colab' && zona ? [[myId, { p: zona }]] : [];
+  for (const [id, z] of list) {
+    const p = z.p; if (p.length < 3) continue;
+    path(p, true); g.save(); g.fillStyle = 'rgba(0,230,118,0.07)'; g.fill(); g.setLineDash([10, 6]); g.lineWidth = 3; g.strokeStyle = '#00e676'; g.stroke(); g.restore();
+    if (boss()) { const c = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]), [a, b] = toS(c[0], c[1]), t = 'Zona de ' + who(id); g.font = '700 13px system-ui'; const w = g.measureText(t).width; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.8)'; g.strokeText(t, a - w / 2, b); g.fillStyle = '#b9f6ca'; g.fillText(t, a - w / 2, b); }
+  }
+}
+function fitZona(p) { if (!p?.length) return; const xs = p.map(q => q[0]), zs = p.map(q => q[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...zs) - Math.min(...zs); view.cx = (Math.max(...xs) + Math.min(...xs)) / 2; view.cz = (Math.max(...zs) + Math.min(...zs)) / 2; view.s = Math.min(12, Math.max(0.025, 0.8 * Math.min(W() / (w || 50), H() / (h || 50)))); draw(); }
+async function saveZona() {
+  if (!zonaFor || !db) return; const id = zonaFor, doc = { xy: cur.flatMap(q => [Math.round(q[0]), Math.round(q[1])]), at: Date.now() };
+  status('Guardando…');
+  try { await db.collection('delegados').doc(id).set(doc); cur = []; zonaFor = null; setMode('wall'); status('Zona de ' + who(id) + ' guardada: ya puede cambiar el plano dentro de ella'); db.collection('solicitudes').doc(id).delete().catch(() => {}); }
+  catch (e) { status('No se ha podido guardar la zona (' + (e.message || e.code) + ')'); }
+}
+function hace(t) { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? 'hace ' + Math.max(1, m) + ' min' : m < 1440 ? 'hace ' + Math.round(m / 60) + ' h' : 'hace ' + Math.round(m / 1440) + ' días'; }
+function colabUI() {
+  const B = boss(), n = sols.size + avisos.size;
+  $('bColab').hidden = !B; $('bColab').textContent = 'Colaboradores' + (n ? ' (' + n + ')' : '');
+  $('bAviso').hidden = role !== 'colab'; $('pide').hidden = role !== 'visit' || !myId;
+  $('bPide').disabled = pedida; $('bPide').textContent = pedida ? 'Zona pedida: Darío te la dará' : 'Pedir una zona'; $('pideTxt').hidden = pedida;
+  const lim = !B && role !== 'free'; $('bReset').hidden = $('bPhoto').hidden = lim; $('noAuto').disabled = lim;
+  if (lim) $('bGen').hidden = true;
+  if (role === 'colab' && !colabUI.shown) { colabUI.shown = true; status('Tienes una zona del plano (en verde): puedes cambiar lo que hay dentro. Cuando termines, pulsa «Avisar a Darío»'); fitZona(zona); }
+  panel();
+}
+function panel() {
+  const el = $('colab'); if (el.hidden) return; const h = [];
+  h.push('<div class="ch"><b>Colaboradores</b><button id="colabX" aria-label="Cerrar">✕</button></div><p class="mut">Comparte el plano con la persona (con permiso para participar). Cuando te pida una zona, dásela aquí: solo podrá cambiar lo que hay dentro, y cuando termine te avisa para que generes el juego.</p>');
+  if (avisos.size) { h.push('<div class="cs">Avisos</div>'); for (const [id, v] of [...avisos].sort((a, b) => b[1].at - a[1].at)) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b> ha terminado cambios en su zona · ${hace(v.at)}</span><button data-ver="${esc(id)}">Ver</button><button data-visto="${esc(id)}">Visto</button></div>`); }
+  if (sols.size) { h.push('<div class="cs">Piden zona</div>'); for (const [id, v] of sols) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b>${v.txt ? ': «' + esc(String(v.txt).slice(0, 120)) + '»' : ''} · ${hace(v.at)}</span><button class="go" data-dar="${esc(id)}">Darle zona</button><button data-no="${esc(id)}">No</button></div>`); }
+  h.push('<div class="cs">Con zona</div>');
+  if (!zonas.size) h.push('<p class="mut">Nadie todavía.</p>');
+  for (const [id] of zonas) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b></span><button data-ver="${esc(id)}">Ver</button><button data-dar="${esc(id)}">Cambiar zona</button><button data-quitar="${esc(id)}">Quitar</button></div>`);
+  el.innerHTML = h.join(''); el.querySelectorAll('[data-n]').forEach(s => { s.textContent = who(s.dataset.n); });
+}
+$('colab').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !db) return; const d = b.dataset;
+  if (b.id === 'colabX') { $('colab').hidden = true; return; }
+  if (d.ver) fitZona(zonas.get(d.ver)?.p);
+  if (d.visto) db.collection('avisos').doc(d.visto).delete().catch(er => status('No se ha podido borrar el aviso (' + (er.message || er.code) + ')'));
+  if (d.no) db.collection('solicitudes').doc(d.no).delete().catch(() => {});
+  if (d.quitar) { if (b.dataset.sure) db.collection('delegados').doc(d.quitar).delete().then(() => status('Zona quitada: ' + who(d.quitar) + ' ya solo puede mirar'), er => status('No se ha podido quitar (' + (er.message || er.code) + ')')); else { b.dataset.sure = 1; b.textContent = '¿Seguro?'; } }
+  if (d.dar) { zonaFor = d.dar; $('colab').hidden = true; setMode('zona'); cur = []; status('Zona para ' + who(d.dar) + ': toca sus esquinas (puede ser grande, un pueblo entero) y pulsa Guardar zona'); draw(); }
+});
+$('bColab').onclick = () => { $('colab').hidden = !$('colab').hidden; panel(); };
+$('bPide').onclick = async () => {
+  if (!db || !myId) return; $('bPide').disabled = true;
+  try { await db.collection('solicitudes').doc(myId).set({ txt: $('pideTxt').value.trim().slice(0, 200), at: Date.now() }); pedida = true; status('Petición enviada: cuando Darío te dé una zona, aquí la verás en verde'); }
+  catch (e) { $('bPide').disabled = false; status('No se ha podido pedir (' + (e.message || e.code) + '): pídele a Darío que te deje participar en el plano'); }
+  colabUI();
+};
+$('bAviso').onclick = async () => {
+  const b = $('bAviso'); if (!db || !myId) return; b.disabled = true;
+  try { await db.collection('avisos').doc(myId).set({ at: Date.now() }); $('genTxt').textContent = 'Aviso enviado: Darío generará el juego con tus cambios'; }
+  catch (e) { $('genTxt').textContent = 'No se ha podido avisar (' + (e.message || e.code) + ')'; }
+  try { const cm = await window.claude.use('comments'); if (cm) await cm.create({ anchor: await cm.anchorFor(b), text: 'He terminado mis cambios en mi zona del plano. Cuando puedas, genera el juego.' }); } catch {}
+  setTimeout(() => { b.disabled = false; }, 15000);
+};
+async function refreshNames() {
+  if (!ucap) return; const ids = [...new Set([...zonas.keys(), ...sols.keys(), ...avisos.keys()])].filter(Boolean); if (!ids.length) return;
+  try { const ps = await ucap.profiles(ids); for (const id of ids) names[id] = ps[id]?.name || ''; } catch {}
+  draw(); panel();
+}
+(async () => {
+  ucap = window.claude ? await window.claude.use('user').catch(() => null) : null;
+  const d = window.claude ? await window.claude.use('db').catch(() => null) : null;
+  if (!ucap || !d) return; // sin identidad: el plano funciona como siempre
+  const [own, ed] = await Promise.all([ucap.isOwner(), ucap.canEdit()]); myId = await ucap.id();
+  role = own ? 'owner' : ed ? 'editor' : 'visit'; colabUI();
+  d.collection('delegados').onSnapshot(snap => {
+    zonas = new Map(snap.docs.map(x => [x.id, { p: toP(x.data().xy), at: x.data().at || 0 }]));
+    if (!boss()) { const z = myId && zonas.get(myId); role = z ? 'colab' : 'visit'; zona = z ? z.p : null; if (!z) colabUI.shown = false; }
+    colabUI(); refreshNames(); draw();
+  }, () => {});
+  if (boss()) {
+    d.collection('solicitudes').onSnapshot(snap => { sols = new Map(snap.docs.filter(x => !zonas.has(x.id)).map(x => [x.id, x.data()])); colabUI(); refreshNames(); }, () => {});
+    d.collection('avisos').onSnapshot(snap => { avisos = new Map(snap.docs.map(x => [x.id, x.data()])); colabUI(); refreshNames(); }, () => {});
+  } else if (myId) d.collection('solicitudes').doc(myId).onSnapshot(x => { pedida = x.exists; colabUI(); }, () => {});
 })();

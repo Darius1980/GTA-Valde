@@ -47,4 +47,5 @@ jobs:
             mundo_data.php
             chat_data.php
             reportes_data.php
+            colabora_data.php
             reportes/**

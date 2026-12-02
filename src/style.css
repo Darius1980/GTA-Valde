@@ -417,3 +417,9 @@ body.topedit #stick, body.topedit #btns, body.topedit #pedals, body.topedit #hin
 #rankbox .mul { max-height: 34vh; overflow-y: auto; touch-action: pan-y; }
 #rankbox .mul .st { display: block; width: 100%; text-align: left; border: 0; background: none; color: #fff; font: 14px system-ui; padding: 7px 8px; cursor: pointer; border-radius: 8px; }
 #rankbox .mul .st:hover { background: #ffffff14; }
+/* (2.9) aviso «Ayuda a mejorar tu pueblo» */
+#colabBan { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(560px, calc(100% - 32px)); display: flex; gap: 8px; align-items: center; background: #0a0e14eb; color: #fff; border: 1px solid #f5c54266; border-radius: 12px; padding: 10px 12px; font: 14px/1.35 system-ui, sans-serif; box-shadow: 0 6px 24px #0008; }
+#colabBan span { flex: 1; } #colabBan b { color: #f5c542; }
+#colabBan button { border: 0; border-radius: 9px; padding: 8px 12px; font: 600 13px system-ui; color: #fff; background: #ffffff24; cursor: pointer; flex: none; }
+#colabBan button.go { background: #f5c542; color: #1a1306; }
+#rankbox .repbox input[type=email], #rankbox .rk input[type=text], #rankbox .rk input[type=email] { border: 0; border-radius: 9px; padding: 10px; font: 15px system-ui; background: #ffffff1a; color: #fff; }

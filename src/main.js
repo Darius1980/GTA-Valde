@@ -30,6 +30,7 @@ import { Ranking } from './ranking.js';
 import { Online } from './online.js';
 import { Chat } from './chat.js';
 import { Report } from './report.js';
+import { Colabora } from './colabora.js';
 import { Wildlife, SPECIES as WSPECIES } from './wildlife.js';
 import { Casas } from './casas.js';
 import { Locales } from './locales.js';
@@ -308,7 +309,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   }
   let rankMoney = missions.money; // lo que se gana (no lo que se gasta) suma al ranking de dinero
   const weather = new Weather({ scene, isMobile });
-  const rodadas = new Rodadas({ scene, terrain, cover: () => weather.U.snow.value, wet: () => weather.U.wet.value, road: (x, z) => { const r = terrain.rl && terrain.roadAt(x, z); return !!r && r.d < r.hw + 0.6 || !!region?.villageAt(x, z, 90); } }); /* (2.2) (la plaza y el centro de los pueblos, empedrados: sin barro) barro marrón, marca suave en seco, nieve pisada */ // (2.0) rodadas en la nieve for (const m of surfaces) weatherize(m, weather.U); outer?.setWeather(weather.U);
+  let colabora = null; const rodadas = new Rodadas({ scene, terrain, cover: () => weather.U.snow.value, wet: () => weather.U.wet.value, road: (x, z) => { const r = terrain.rl && terrain.roadAt(x, z); return !!r && r.d < r.hw + 0.6 || !!region?.villageAt(x, z, 90); } }); /* (2.2) (la plaza y el centro de los pueblos, empedrados: sin barro) barro marrón, marca suave en seco, nieve pisada */ // (2.0) rodadas en la nieve
+  for (const m of surfaces) weatherize(m, weather.U); outer?.setWeather(weather.U); // (2.9) desde la 2.0 esto quedó dentro del comentario: sin nieve ni charcos en el suelo
   weather.outer = outer; weather.ground = (x, z) => terrain.height(x, z); weather.thunder = (d, inside) => ambient.thunder?.(d, inside);
   if (saved?.weather) weather.set(saved.weather);
   weather.toast = toast; // avisos de tormenta, nieve, hielo y charcos
@@ -906,7 +908,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       c.repair(); c.fuel = 1; c.speed = 0;
       if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else if (c.aiKind) aiSpawn(c);
     }
-    regionTraffic?.update(focus, driving); rodadas.update(dt, cars, focus);
+    regionTraffic?.update(focus, driving); rodadas.update(dt, cars, focus); colabora?.update(dt);
     for (const w of walkers) w.update(dt, cars, player, focus);
 
     // cámara en tercera persona con seguimiento suave
@@ -1301,7 +1303,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     <button data-p="go">▶ Seguir</button><div class="lastp" hidden></div><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
-    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="chat">💬 Chat con los conectados</button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="help">Controles</button><button data-p="stuck">🆘 Estoy atascado: sácame a la calle</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
+    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="chat">💬 Chat con los conectados</button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="colab">🏘️ Ayuda a mejorar tu pueblo</button><button data-p="help">Controles</button><button data-p="stuck">🆘 Estoy atascado: sácame a la calle</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}<span class="padhint"><br>🎮 Stick: mover · RT/LT: acercar/alejar · A: marcar destino</span></small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
@@ -1365,6 +1367,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (a === 'rank') ranking.show();
     else if (a === 'player') ranking.player();
     else if (a === 'bug') report.show();
+    else if (a === 'colab') colabora.show();
     else if (a === 'album') album.show();
     else if (a === 'caza') caza.panel();
     else if (a === 'retos') retos.show();
@@ -1409,6 +1412,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       }
     }
   };
+  // (2.9) invitación a colaborar en el plano del pueblo
+  colabora = new Colabora({ touch: input.touch, toast, name: () => ranking.s.name, place: () => (placeEl.textContent || '').split(' · ')[0] });
   // reportar un fallo: dónde está el jugador y una captura pequeña de lo que se ve
   const report = new Report({
     touch: input.touch, name: () => ranking.s.name, toast,
@@ -1498,7 +1503,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

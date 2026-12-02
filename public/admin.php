@@ -7,6 +7,7 @@
 define('VALDE_ADMIN', 1);
 require __DIR__ . '/ranking.php'; // funciones y archivos del ranking (read_all, write_all, merge, norm...)
 require __DIR__ . '/chat.php'; // (1.94) funciones del chat (chat_load, chat_save, chat_prune)
+require __DIR__ . '/colabora.php'; // (2.9) correos de quien quiere colaborar en el plano (colab_load, colab_save)
 
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
@@ -158,6 +159,11 @@ if ($post) {
     ftruncate($hd, 0); rewind($hd); fwrite($hd, GUARD . json_encode($d, JSON_UNESCAPED_UNICODE)); fflush($hd); flock($hd, LOCK_UN); fclose($hd);
     flash($n . ' reporte(s) borrado(s).'); go('rep=1');
   }
+  if ($a === 'delcolab') { // (2.9) borrar un correo de la lista de colaboradores
+    $em = (string)($_POST['email'] ?? ''); $hd = @fopen(COLAB_FILE, 'c+');
+    if ($hd && flock($hd, LOCK_EX)) { $d = colab_load($hd); $d['list'] = array_values(array_filter($d['list'], fn($r) => $r['email'] !== $em)); colab_save($hd, $d); flock($hd, LOCK_UN); fclose($hd); flash('Correo borrado de la lista.'); }
+    go('colab=1');
+  }
   if ($a === 'delchat' || $a === 'mute' || $a === 'unmute') { // (1.94) chat: borrar mensajes, silenciar o quitar el silencio a un jugador
     $hd = @fopen(CHAT_FILE, 'c+'); if (!$hd || !flock($hd, LOCK_EX)) { flash('No se ha podido abrir el chat.'); go('chat=1'); }
     $d = chat_load($hd); chat_prune($d, time());
@@ -229,7 +235,7 @@ $ago = function ($t) { if (!$t) return '—'; $s = time() - $t; if ($s < 3600) r
 $top = function ($title) use ($csrf, $flash) {
   page_top('GTA Valde · ' . $title);
   echo '<div class="top"><div><h1>GTA VALDE</h1><div class="mut">Panel de administración</div></div><div class="row">'
-    . '<a href="admin.php">Jugadores</a><a href="admin.php?rep=1">Reportes de fallos</a><a href="admin.php?chat=1">💬 Chat</a>'
+    . '<a href="admin.php">Jugadores</a><a href="admin.php?rep=1">Reportes de fallos</a><a href="admin.php?chat=1">💬 Chat</a><a href="admin.php?colab=1">🤝 Colaboradores</a>'
     . '<form method="post">' . hidden($csrf) . '<input type="hidden" name="a" value="undo"><button title="Vuelve a como estaba antes del último cambio">↶ Deshacer último cambio</button></form>'
     . '<form method="post">' . hidden($csrf) . '<input type="hidden" name="a" value="logout"><button>Salir</button></form></div></div>';
   if ($flash) echo '<div class="flash">' . h($flash) . '</div>';
@@ -298,6 +304,18 @@ if (isset($_GET['rep'])) {
   echo '<script>var B=document.querySelectorAll(".f button");B.forEach(function(b){b.onclick=function(){B.forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".rp").forEach(function(r){r.hidden=!!b.dataset.t&&r.dataset.t!==b.dataset.t;if(r.hidden)r.querySelector("input").checked=false})}});'
     . 'document.getElementById("all").onchange=function(){var c=this.checked;document.querySelectorAll(".rp").forEach(function(r){if(!r.hidden)r.querySelector("input").checked=c})};</script>';
   page_end();
+}
+
+// (2.9) quien quiere ayudar a mejorar su pueblo en el plano (lo dejan desde el aviso del juego)
+if (isset($_GET['colab'])) {
+  $top('Colaboradores'); $list = [];
+  if (file_exists(COLAB_FILE) && ($hd = @fopen(COLAB_FILE, 'r'))) { flock($hd, LOCK_SH); $list = array_reverse(colab_load($hd)['list']); flock($hd, LOCK_UN); fclose($hd); }
+  echo '<h2>🤝 Quieren colaborar en el plano (' . count($list) . ')</h2><p class="mut">Jugadores que han dejado su correo en el aviso «Ayuda a mejorar tu pueblo» del juego. Escríbeles con la información, comparte con ellos el plano (con permiso para participar) y, cuando te pidan una zona, dásela en el botón «Colaboradores» del plano.</p>';
+  if (!$list) echo '<p class="mut">Nadie todavía.</p>';
+  if ($list) echo '<p><a href="mailto:?bcc=' . h(implode(',', array_map(fn($r) => $r['email'], $list))) . '">✉️ Escribir a todos (en copia oculta)</a></p>';
+  foreach ($list as $r) echo '<div class="row" style="justify-content:space-between;border-top:1px solid #ffffff22;padding:8px 0"><div><b><a href="mailto:' . h($r['email']) . '">' . h($r['email']) . '</a></b> · ' . h($r['nombre'] ?: 'sin nombre') . ($r['pueblo'] ? ' · quiere mejorar <b>' . h($r['pueblo']) . '</b>' : '') . ' · ' . h($ago($r['t'])) . '</div>'
+    . '<form method="post" onsubmit="return confirm(\'¿Borrar este correo de la lista?\')">' . hidden($csrf) . '<input type="hidden" name="a" value="delcolab"><input type="hidden" name="email" value="' . h($r['email']) . '"><button class="bad">Borrar</button></form></div>';
+  page_end(); exit;
 }
 
 // (1.94) chat del juego: ver los mensajes, borrar los que sobren y silenciar a quien moleste

@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.9', fecha: '02/12/2026', cambios: [
+    '🏘️ ¿Quieres ayudar a mejorar tu pueblo? Desde el menú de pausa (o en el aviso que sale al rato de jugar) deja tu correo y te contamos cómo colaborar en el plano del juego',
+    '🗺️ Plano con colaboradores: cada persona que ayuda tiene su zona del plano y puede colocar calles, casas, comercios, tapias y árboles dentro de ella',
+    '❄️ Vuelve la nieve al suelo: desde la 2.0 nevaba pero el suelo no se cubría de blanco ni se encharcaba con la lluvia',
+  ] },
   { v: '2.8', fecha: '02/12/2026', cambios: [
     '🌳 Fuera de Valde también: los árboles, claros, rocas y el suelo pintado en el plano se ven ya en toda la comarca, hasta 10 km',
   ] },
