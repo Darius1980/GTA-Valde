@@ -15,7 +15,7 @@ export class Player {
     let mx = fx * a.y + rx * a.x, mz = fz * a.y + rz * a.x;
     if (this.fling) { mx = mz = 0; } // por los aires: no se controla
     const mag = Math.min(1, Math.hypot(mx, mz));
-    const target = mag > 0.12 ? (this.crouch ? 0.85 : input.run ? 5.5 : 1.6) * mag : 0;
+    const target = mag > 0.12 ? (this.crouch ? 0.85 : input.run && !this.tired ? 5.5 : 1.6) * mag : 0;
     this.speed += (target - this.speed) * Math.min(1, dt * 8);
     if (mag > 0.12) {
       const h = Math.atan2(mx, mz); let d = h - this.heading; d = Math.atan2(Math.sin(d), Math.cos(d));

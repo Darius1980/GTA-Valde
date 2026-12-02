@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.5', fecha: '02/12/2026', cambios: [
+    '🍞 Hambre, energía y vida: unas barritas a la derecha van bajando poco a poco. Se come en bares, restaurantes, panaderías y tiendas (o en tu casa), y se recupera energía con un café, en el sofá o durmiendo. Sin energía no puedes correr y, si no comes ni descansas, te desmayas y te llevan al centro de salud',
+    '🏠 Vive en tus casas: las casas que compras tienen dentro un piso que amueblas a tu gusto (cama, cocina, comedor, sofá, tele, tocadiscos, librería, chimenea y decoración), con el color de las paredes y el suelo que quieras',
+    '😴 En tu cama duermes hasta la mañana con toda la energía, en la cocina te haces algo de comer y en el sofá descansas un rato viendo la tele',
+  ] },
   { v: '2.4', fecha: '02/12/2026', cambios: [
     '💰 Vende tu negocio: en el panel del local, el banco te da al momento el 60 % de lo que te ha costado (traspaso, reforma y equipo), o ponlo en venta al precio que quieras',
     '🏷️ Los negocios en venta de otros jugadores llevan el cartel «SE VENDE» con su precio. Al comprarlo te lo quedas con su reforma, sus muebles y su equipo, y el dinero le llega al dueño',
