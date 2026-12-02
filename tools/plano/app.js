@@ -153,7 +153,8 @@ function draw() {
   for (const it of items) if (it.kind === 'negocio') { // chincheta con el nombre
     const hi = sel && sel.item === it, [a, b] = toS(it.p[0][0], it.p[0][1]);
     g.beginPath(); g.moveTo(a, b); g.lineTo(a - 7, b - 13); g.arc(a, b - 17, 8, 2.62, 0.52); g.closePath(); g.fillStyle = hi ? '#4fc3f7' : C('--shop'); g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
-    if (view.s > 0.25 || hi) { const t = it.raw.name || 'Negocio'; g.font = '700 12px system-ui'; const w = g.measureText(t).width; g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(a + 10, b - 28, w + 8, 17); g.fillStyle = '#fff'; g.fillText(t, a + 14, b - 15); }
+    if (it.raw.revisar) { g.beginPath(); g.arc(a, b - 17, 13, 0, 7); g.lineWidth = 3; g.strokeStyle = '#ff9800'; g.stroke(); g.font = '900 13px system-ui'; g.fillStyle = '#fff'; g.fillText('?', a - 4, b - 12); } // (2.9) sitio por confirmar
+    if (view.s > 0.25 || hi || it.raw.revisar) { const t = (it.raw.revisar ? '¿? ' : '') + (it.raw.name || 'Negocio'); g.font = '700 12px system-ui'; const w = g.measureText(t).width; g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(a + 10, b - 28, w + 8, 17); g.fillStyle = '#fff'; g.fillText(t, a + 14, b - 15); }
   }
   if (editPts() && polyEdit()) { const P = sel.item.p, c = P.reduce((a, q) => [a[0] + q[0] / P.length, a[1] + q[1] / P.length], [0, 0]), [a, b] = toS(c[0], c[1]); // ✥ arrastrar entero
     g.beginPath(); g.arc(a, b, 13, 0, 7); g.fillStyle = 'rgba(79,195,247,0.85)'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.font = '700 16px system-ui'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('✥', a, b + 6); g.textAlign = 'left'; }
@@ -171,7 +172,7 @@ function draw() {
   g.fillStyle = '#fff'; g.fillRect(x0, y0, m * view.s, 4); g.font = '600 12px system-ui'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', x0, y0 - 6);
   
   const nL = items.filter(i => i.kind === 'wall' || i.kind === 'ruin').length, nB = items.filter(i => i.kind === 'building').length, nR = items.filter(i => i.kind === 'rocks').length, nS = items.filter(i => i.kind === 'suelo').length, nV = items.filter(i => i.kind === 'nivel').length, nM = items.filter(i => i.kind === 'molino').length, nN = items.filter(i => i.kind === 'negocio').length, nE = items.filter(i => i.kind === 'venta').length, nT = items.filter(i => i.kind === 'entrada').length, nZ = items.length - nL - nB - nR - nS - nV - nM - nN - nE - nT, parts = [];
-  if (nN) parts0.push(nN + (nN === 1 ? ' negocio' : ' negocios'));
+  if (nN) parts0.push(nN + (nN === 1 ? ' negocio' : ' negocios')); { const nQ = items.filter(i => i.kind === 'negocio' && i.raw.revisar).length; if (nQ) parts0.push(nQ + (nQ === 1 ? ' negocio por confirmar (naranja ?)' : ' negocios por confirmar (naranja ?)')); }
   if (nE) parts0.push(nE + ' en venta');
   if (nT) parts0.push(nT + (nT > 1 ? ' entradas' : ' entrada'));
   if (nM) parts0.push(nM + (nM === 1 ? ' molino' : ' molinos'));
@@ -338,6 +339,7 @@ $('eSave').onclick = async () => {
   if (k === 'nivel') { doc.dh = +$('eDh').value; doc.talud = $('eTalud').value; }
   if (k === 'puente') doc.alto = $('eAlto').value;
   if (k === 'venta') { delete doc.n; doc.tipo = $('eVTipo').value; doc.precio = Math.max(50, Math.min(100000, Math.round(+$('ePrecio').value || 2500))); }
+  delete doc.revisar; // (2.9) al guardarlo Darío lo da por bueno
   if (k === 'negocio') { doc.name = $('eName').value.trim() || it.raw.name || 'Negocio'; doc.tipo = $('eTipo').value; }
   sel = null; $('edit').hidden = true; draw(); status('Guardando…');
   try { await col.doc(it.id).set(doc); push(() => col.doc(it.id).set(prev), null, () => col.doc(it.id).set(doc)); status('Cambios guardados'); } catch (e) { status('No se ha podido guardar (' + (e.message || e.code) + ')'); }
@@ -513,7 +515,7 @@ function hoverInfo(px, py) {
   const [x, z] = toW(px, py), tip = $('tip'); let t = '';
   const near = (p, r) => Math.hypot(x - p[0], z - p[1]) < r / view.s;
   const it = items.find(i => (i.kind === 'negocio' || i.kind === 'molino') && near(i.p[0], 16)) || items.find(i => ['building', 'rocks', 'grove', 'clear', 'nivel'].includes(i.kind) && inside([x, z], i.p));
-  if (it) t = `<b>${KINDS[it.kind]}${it.raw?.name ? ': ' + esc(it.raw.name) : ''}</b> (dibujado en el plano)<br>Para cambiarlo o borrarlo: ✏️ Editar lo mío y tócalo. Dentro de un edificio, arrastra ✥ para moverlo entero`;
+  if (it) t = `<b>${KINDS[it.kind]}${it.raw?.name ? ': ' + esc(it.raw.name) : ''}</b> (dibujado en el plano)<br>${it.raw?.revisar ? '<b style="color:#ff9800">Por confirmar:</b> ' + esc(it.raw.revisar) + '<br>Si está bien, Editar lo mío, tócalo y Guardar cambios; si no, arrastra su chincheta a su sitio y guarda.<br>' : ''}Para cambiarlo o borrarlo: ✏️ Editar lo mío y tócalo. Dentro de un edificio, arrastra ✥ para moverlo entero`;
   else { const b = DATA.b.find(b => b.c[0] > x - 60 && b.c[0] < x + 60 && b.c[1] > z - 60 && b.c[1] < z + 60 && inside([x, z], shaped.get(docId(keyOf(b)))?.p || b.p));
     if (b) t = `<b>Casa del Catastro</b> · ${b.f} planta${b.f > 1 ? 's' : ''}${styles.get(docId(keyOf(b)))?.estilo ? ' · ' + ({ piedra: 'piedra', adobe: 'adobe', ladrillo: 'ladrillo', bloque: 'bloque' })[styles.get(docId(keyOf(b))).estilo] : ''}${gone.has(docId(keyOf(b))) ? ' · quitada' : shaped.has(docId(keyOf(b))) ? ' · forma cambiada' : ''}<br>Si no encaja con la foto: «Ajustar casa» y arrastra sus esquinas, o pincha dentro y muévela entera. Si ya no existe: «Quitar casa»`;
     else if (showRoads && DATA.rd) { for (const [k, w, ...xy] of DATA.rd) { for (let i = 0; i + 3 < xy.length; i += 2) { const ax = xy[i], az = xy[i + 1], dx = xy[i + 2] - ax, dz = xy[i + 3] - az, L = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); if (Math.hypot(x - ax - dx * u, z - az - dz * u) < Math.max(w / 2, 6 / view.s)) { t = `<b>${['', 'Carretera', 'Calle', 'Camino', 'Senda'][k]} del juego</b> · ${w} m de ancho<br>Las casas deben quedar fuera de ella; si una la pisa, ajústala`; break; } } if (t) break; } } }
