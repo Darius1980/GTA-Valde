@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.9.8', fecha: '02/12/2026', cambios: [
+    '🏘️ Más cambios del plano: dos edificios nuevos en el sur de Valde (en lugar de uno que se ha quitado) y franjas de grava pintadas en el campo, a 1 km al sureste',
+  ] },
   { v: '2.9.7', fecha: '02/12/2026', cambios: [
     '🏘️ Más retoques del plano en Valde: una zona allanada más grande y una tapia movida en el sur del pueblo',
   ] },
