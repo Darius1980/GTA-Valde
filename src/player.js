@@ -6,7 +6,7 @@ export class Player {
     this.world = world;
     this.mesh = makeCharacter({ long: false }); this.scale = world.personScale || 1; this.mesh.scale.setScalar(this.scale);
     this.pos = new THREE.Vector3(); this.vy = 0; this.heading = 0; this.speed = 0; this.grounded = true;
-    this.inCar = null;
+    this.inCar = null; this.crouch = false; this.cr = 0; // (1.99) agachado: más despacio y los animales te ven menos
   }
   update(dt, input, camYaw) {
     const { terrain, colliders, cars } = this.world;
@@ -15,7 +15,7 @@ export class Player {
     let mx = fx * a.y + rx * a.x, mz = fz * a.y + rz * a.x;
     if (this.fling) { mx = mz = 0; } // por los aires: no se controla
     const mag = Math.min(1, Math.hypot(mx, mz));
-    const target = mag > 0.05 ? (input.run ? 5.5 : 1.6) * mag : 0;
+    const target = mag > 0.05 ? (this.crouch ? 0.85 : input.run ? 5.5 : 1.6) * mag : 0;
     this.speed += (target - this.speed) * Math.min(1, dt * 8);
     if (mag > 0.05) {
       const h = Math.atan2(mx, mz); let d = h - this.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -32,7 +32,8 @@ export class Player {
     for (const c of cars) c.pushOut(this.pos, 0.35);
 
     const gy = terrain.height(this.pos.x, this.pos.z, this.pos.y);
-    if (this.grounded && (input.wasPressed('Space', 'btn:jump'))) {
+    if (this.grounded && this.crouch && input.wasPressed('Space', 'btn:jump')) this.crouch = false; // saltar te levanta
+    else if (this.grounded && (input.wasPressed('Space', 'btn:jump'))) {
       // delante un muro bajo o una roca: salta lo justo para pasar por encima (hasta 1,6 m)
       const ax = this.pos.x + Math.sin(this.heading) * 0.9, az = this.pos.z + Math.cos(this.heading) * 0.9, top = colliders.lowTop?.(ax, az, 0.8), up = top === null || top === undefined ? 0 : top - this.pos.y;
       this.vy = up > 0.4 && up < 1.7 ? Math.sqrt(30 * (up + 0.35)) : 4.8; this.grounded = false;
@@ -46,6 +47,10 @@ export class Player {
     if (this.fling) { this.mesh.rotation.x = this.fling.rot; this.mesh.position.y += 0.4 * this.scale * Math.abs(Math.sin(this.fling.rot)); } // girando sobre sí mismo
     else if (this.mesh.rotation.x) this.mesh.rotation.x = 0;
     animateCharacter(this.mesh, this.speed / this.scale, dt, !this.grounded);
+    // agachado: rodillas dobladas, cadera baja y el cuerpo echado hacia delante
+    this.cr += ((this.crouch && !this.fling ? 1 : 0) - this.cr) * Math.min(1, dt * 8);
+    if (this.cr > 0.01) { const p = this.mesh.userData.parts, k = this.cr;
+      p.hips.position.y -= 0.38 * k; p.lHip.rotation.x -= 1.05 * k; p.rHip.rotation.x -= 1.05 * k; p.lKnee.rotation.x += 1.6 * k; p.rKnee.rotation.x += 1.6 * k; p.torso.rotation.x += 0.45 * k; }
   }
   // el tren te lanza: hacia donde va y hacia fuera de la vía, hacia arriba
   launch(dirX, dirZ, sideX, sideZ) {

@@ -102,6 +102,8 @@ export class Heli {
     this.#pose(0);
   }
   get canExit() { return this.onGround && Math.abs(this.speed) < 3; }
+  // (1.99) en el círculo de encargos de un aeródromo: incendios con el helibalde
+  get atJob() { if (!this.onGround || Math.abs(this.speed) >= 3) return false; return (this.fields || [this.f]).some(f => f.job && Math.hypot(this.pos.x - f.job.x, this.pos.z - f.job.z) < 12); }
   get altitude() { return this.pos.y - this.world.terrain.height(this.pos.x, this.pos.z, this.pos.y); }
   get ready() { return this.rpm > 0.95; }
   #controls(input) {

@@ -22,7 +22,7 @@ export class FlySchool {
     return '';
   }
   begin(plane) {
-    const f = plane.f, mx = f.ax + f.ux * f.L / 2, mz = f.az + f.uz * f.L / 2, side = Math.random() < 0.5 ? 1 : -1;
+    const f = (plane.fields || [plane.f]).find(q => q.job && Math.hypot(plane.pos.x - q.job.x, plane.pos.z - q.job.z) < 12) || plane.f, mx = f.ax + f.ux * f.L / 2, mz = f.az + f.uz * f.L / 2, side = Math.random() < 0.5 ? 1 : -1;
     // despegue en el sentido de la pista, una vuelta grande por un lado y aproximación final alineada con ella
     const pts = [];
     const ahead = (d, lat, alt) => { const x = mx + f.ux * d + f.nx * lat, z = mz + f.uz * d + f.nz * lat; pts.push([x, z, alt]); };

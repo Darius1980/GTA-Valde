@@ -69,7 +69,7 @@ body.touch #mission { top: auto; bottom: calc(max(28px, env(safe-area-inset-bott
 .btn.ped { width: 62px; height: 62px; font-size: 24px; border-radius: 14px; }
 .btn.gas { background: rgba(40,140,60,.45); }
 body.touch.driving #pedals { display: flex; }
-body.touch.driving [data-btn="jump"], body.touch.driving [data-btn="run"] { display: none; }
+body.touch.driving [data-btn="jump"], body.touch.driving [data-btn="run"], body.touch.driving [data-btn="crouch"], body.drone #btns [data-btn="crouch"] { display: none; }
 body.touch.driving #btns { bottom: max(24px, env(safe-area-inset-bottom)); right: calc(max(20px, env(safe-area-inset-right)) + 82px); grid-template-columns: 64px; }
 
 /* textos en el lateral izquierdo, lejos del centro de la pantalla */
@@ -236,6 +236,7 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 #updbar div { display: flex; gap: 8px; }
 #updbar button { padding: 8px 12px; border: 0; border-radius: 9px; background: #2b3038; color: #fff; font: 700 14px system-ui, sans-serif; cursor: pointer; }
 #updbar button.pri { background: #44d46a; color: #08210f; }
+#newsbox .since { background: #1d2a3a; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
 #newsbox .ok { color: #8fd19e; font-size: 13px; }
 #newsbox .nl { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; min-height: 0; flex: 1 1 auto; font-size: 13px; line-height: 1.4; }
 #newsbox h4 { margin: 8px 0 4px; font-size: 13px; color: #9fb3c8; }

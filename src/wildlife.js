@@ -156,7 +156,7 @@ export class Wildlife {
       // ¿algo los asusta? el jugador (a pie o en coche) o un coche rápido
       let scare = null;
       for (const a of g.a) {
-        if (!this.hidden && Math.hypot(a.pos.x - focus.x, a.pos.z - focus.z) < sp.flee) scare = focus; // en el mirador no te ven
+        if (!this.hidden && Math.hypot(a.pos.x - focus.x, a.pos.z - focus.z) < sp.flee * (this.stealth?.() ? 0.4 : 1)) scare = focus; // (1.99) agachado te ven mucho más tarde // en el mirador no te ven
         for (const c of cars) if (Math.abs(c.speed) > 3 && Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) < sp.flee * 0.8) scare = c.pos;
       }
       if (scare) { if (g.flee <= 0) g.h = Math.atan2(g.c.x - scare.x, g.c.z - scare.z); g.flee = 6 + Math.random() * 2; }

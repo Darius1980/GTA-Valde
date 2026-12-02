@@ -44,6 +44,7 @@ import { Interiors } from './interiors.js';
 import { Outer } from './outer.js';
 import { Boat, BOAT_SPOTS } from './boat.js';
 import { Region, RegionTraffic, rerouteIfOff } from './region.js';
+import { Deposito, DEPOSIT_AFTER } from './deposito.js';
 import { Molinos } from './molinos.js';
 import { Negocios } from './negocios.js';
 import { FotoShop, FOTO_SHOP } from './fotoshop.js';
@@ -145,11 +146,11 @@ async function load(map) {
   // la gasolinera y el concesionario necesitan el terreno libre de árboles
   const sites = findShopSites(data, data.plaza?.start || data.spawn, colliders);
   if (plano) data.walls = planoWalls(plano); // las tapias y ruinas reales sustituyen a las automáticas
-  else if (data.style !== 'urban' && !data.walls.length) data.walls = yardWalls(data, colliders, [sites.gas, sites.shop, sites.taller?.b].filter(Boolean));
+  else if (data.style !== 'urban' && !data.walls.length) data.walls = yardWalls(data, colliders, [sites.gas, sites.shop, sites.dep, sites.taller?.b].filter(Boolean));
   scene.add(buildWalls(data, terrain, tex, colliders));
   const rocks = plano ? buildRocks(plano, terrain, tex, colliders) : null; if (rocks) scene.add(rocks); // berrocales dibujados en el plano
   const molinos = new Molinos(plano?.molinos, terrain, colliders); scene.add(molinos.group); // molinos eólicos del plano
-  const clearR = [[sites.gas, 13], [sites.shop, 15]].filter(([s]) => s);
+  const clearR = [[sites.gas, 13], [sites.shop, 15], [sites.dep, 13]].filter(([s]) => s);
   data.trees = data.trees.filter(([x, z]) => !clearR.some(([s, r]) => Math.hypot(x - s.x, z - s.z) < r) && !(airfield && onAirfield(airfield, x, z, 14)));
   const trees = new Trees(data, terrain, tex, colliders); scene.add(trees.group); trees.rocks = rocks;
   // casas de los otros pueblos quitadas o retocadas en el plano (van con id 'o' y su centro)
@@ -220,8 +221,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   if (outer) world.edge = outer.data.half - 250;
   if (outer) world.waterY = (x, z) => { const wy = outer.waterAt(x, z); return wy != null && terrain.meshGround(x, z) < wy - 0.25 ? wy : null; }; // (1.73) agua de verdad (como las lanchas)
   world.molinos = molinos; if (molinos.list.length) { camera.far = 9000; camera.updateProjectionMatrix(); } // los molinos se ven desde lejos
-  const planes = airfields.map(f => new Plane({ world, f })); for (const pl of planes) scene.add(pl.mesh); // una avioneta en cada pista
-  const helis = airfields.map(f => new Heli({ world, f })); for (const h of helis) scene.add(h.mesh); // (1.62) y un helicóptero al lado
+  const planes = airfields.map(f => new Plane({ world, f })); for (const pl of planes) scene.add(pl.mesh); for (const pl of planes) pl.fields = airfields; // una avioneta en cada pista
+  const helis = airfields.map(f => new Heli({ world, f })); for (const h of helis) { scene.add(h.mesh); h.fields = airfields; } // (1.62) y un helicóptero al lado
   const nearPlane = () => { let best = null, bd = 6; for (const pl of [...planes, ...helis]) { if (pl.busyBy) continue; const d = pl.pos.distanceTo(player.pos) + (pl.heli ? 1.5 : 0); if (d < bd) { bd = d; best = pl; } } return best; };
   const craftName = v => v?.heli ? 'al helicóptero' : 'a la avioneta';
   const plane = planes[0] || null;
@@ -306,7 +307,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   weather.toast = toast; // avisos de tormenta, nieve, hielo y charcos
   online.weather = weather; online.engine = engine; // las avionetas de los demás se oyen
   const chat = new Chat({ online, ranking, input, toast, sound: k => engine.blip(k) }); // (1.94) chat entre los conectados
-  const shops = new Shops({ scene, world, data, center, colliders, spawnVehicle, wallet: missions, toast, sound, sites, owned: (saved?.owned || []).map(v => v.kind) });
+  const shops = new Shops({ scene, world, data, center, colliders, spawnVehicle, wallet: missions, toast, sound, sites, cans: saved?.garrafas, owned: (saved?.owned || []).map(v => v.kind) });
+  shops.cars = cars;
+  const deposito = new Deposito({ scene, world, site: sites.dep, spawnVehicle, wallet: missions, toast, sound, saved: saved?.deposito });
   const jobs = new Jobs({ scene, world, data, center, drops: deliveryPoints(data), ui, toast, sound, wallet: missions, personScale: world.personScale });
   // gasolineras en los pueblos de alrededor para poder repostar en ruta
   if (outer) for (const b of findVillageGas(outer.places.filter(p => p.kind === 'village' || p.kind === 'town' || p.kind === 'hamlet'), outer.data.roads, outer.data.groups, shops.gasAt ? [shops.gasAt] : [])) shops.addGas(b, b.name);
@@ -322,7 +325,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (c.home || c.aiRespawn || c.aiKind) { c.owned = false; c.alarmDone = false; c.tune = 0; c.deco = null; c.color = palette[Math.random() * palette.length | 0]; c.repair(); c.fuel = 1; if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else aiSpawn(c); }
     else { scene.remove(c.mesh); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); }
   };
-  let toDeposit = null; // (depósito municipal de coches abandonados: se rellena más abajo)
+  // (1.99, Darío) un coche tuyo abandonado (sin garaje) se lo lleva la grúa al depósito municipal, con multa
+  const toDeposit = (c, why) => { if (!c.owned || c === driving || !deposito.site) return false; deposito.add(c, why); c.owned = false; releaseCar(c); save(); return true; };
+  deposito.onTake = (c) => { save(); };
   casas.onPark = (c, p) => {
     if (c !== driving || Math.abs(c.speed) > 1.5 || !c.owned) return;
     if (!casas.store(c, p)) return;
@@ -331,7 +336,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     player.pos.set(p.door[0], terrain.height(p.door[0], p.door[1]), p.door[1]);
     releaseCar(c); toast('🏠 Coche guardado', `En ${p.name.toLowerCase().replace(/^casa en |^garaje en /, '')}: ${casas.carsIn(p).length} de ${p.cap}. Sácalo con E / 🚪 junto a la puerta`); sound('ok'); save();
   };
-  casas.onChange = () => save(); taller.onChange = () => save();
+  casas.onChange = () => save(); taller.onChange = () => save(); shops.onChange = () => save();
   // (1.86, Darío) vender en el concesionario el coche que llevas, tuyo o robado: te bajas y el coche se va
   shops.driving = () => driving;
   shops.onSell = (c) => {
@@ -409,6 +414,19 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       o.engine = false; player.exitCar(o); flying = null; camState.yaw = player.heading + Math.PI; o.busyBy = r.busy; o.mesh.visible = false;
       ejectBusy(r.busy, o.heli ? 'al helicóptero' : 'a la avioneta');
     });
+  };
+  // (1.99, Darío) con viento fuerte, tormenta o nevada el vuelo se complica un poco: rachas que tumban el ala o el
+  // rotor, desvían el rumbo y quitan algo de sustentación; hay que corregirlas. Con buen tiempo, nada
+  let crouchTold = false;
+  const gust = { t: 0, r: 0, v: 0, y: 0, tr: 0, tv: 0, ty: 0, warned: 0 };
+  const gusts = (o, dt) => {
+    if (o.onGround) return; const W = weather.wind || { speed: 3, dir: 0 }, C = weather.cur || {};
+    const k = THREE.MathUtils.clamp((W.speed - 6) / 12, 0, 1) + (C.storm || 0) * 0.6 + (C.snow || 0) * 0.4; if (k < 0.03) return;
+    if ((gust.t -= dt) <= 0) { gust.t = 0.5 + Math.random() * 2.2; gust.tr = Math.random() * 2 - 1; gust.tv = Math.random() * 2 - 1.35; gust.ty = Math.random() * 2 - 1; }
+    const a = Math.min(1, dt * 2.2); gust.r += (gust.tr - gust.r) * a; gust.v += (gust.tv - gust.v) * a; gust.y += (gust.ty - gust.y) * a;
+    o.roll += gust.r * k * 0.32 * dt; o.heading += gust.y * k * 0.07 * dt; o.vy = (o.vy || 0) + gust.v * k * (o.heli ? 2.4 : 3.2) * dt;
+    o.pos.x += Math.sin(W.dir) * k * 1.5 * dt; o.pos.z += Math.cos(W.dir) * k * 1.5 * dt; // el viento te va llevando
+    if (k > 0.35 && performance.now() - gust.warned > 240e3) { gust.warned = performance.now(); toast('🌬️ Rachas de viento', `${C.snow > 0.3 ? 'Ventisca' : C.storm > 0.3 ? 'Tormenta' : 'Viento fuerte'}: el aparato se mueve. Corrige con los mandos y no vueles muy bajo`); }
   };
   const parkCraft = (o) => {
     o.leftAt = performance.now(); // (1.98) para devolverla sola a su hangar si se queda más de 1 hora tirada
@@ -506,7 +524,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const photo = new PhotoMode({ renderer, scene, camera, toast, engine, isMobile }); // modo foto (C, 📷 o cruceta ↑)
   // fauna del monte, álbum de fotos de animales y prueba de vuelo
   const wildlife = new Wildlife({ scene, colliders, ground: (x, z) => terrain.height(x, z), scale: (data.personScale || 1) / 0.88, isMobile, sound: (k, x, z, v) => { if (ambient.ctx) ambient.wild(k, x, z, v); },
-    ok: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 9300 && !region?.villageAt(x, z, 380) && !(terrain.rl && terrain.roadAt(x, z)) && !colliders.nearest(x, z, 14) && outer?.waterAt(x, z) == null });
+    ok: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 9300 && !region?.villageAt(x, z, 380) && !(terrain.rl && terrain.roadAt(x, z)) && !colliders.nearest(x, z, 14) && outer?.waterAt(x, z) == null }); wildlife.stealth = () => player.crouch && !driving && !flying;
   wildlife.onRunOver = (k, c, hit, a) => { caza.roadkill(a); if (c === driving && hit > 4) toast('💥 Atropello', `Has atropellado un ${SPECIES_NAME[k] || 'animal'}${hit > 12 ? ': el coche se ha llevado un buen golpe' : ''}${['jabali', 'corzo', 'conejo'].includes(k) ? '. Bájate a recogerlo: la carne se vende' : ''}`); };
   const album = new Album({ toast, sound, colliders, pay: (v) => { missions.money += v; } });
   const fotoShop = new FotoShop({ album, toast, sound, money: { get: () => missions.money, add: (v) => { missions.money += v; } } });
@@ -570,7 +588,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     try { localStorage.setItem('valde.resume', JSON.stringify({ t: Date.now(), x: +p.x.toFixed(1), z: +p.z.toFixed(1), h: +(h || 0).toFixed(2), car })); } catch (_) {}
   };
   const save = () => { saveResume(); return writeSave({
-    money: missions.money, best: missions.best, hour: dayNight.hour, day: dayNight.day, weather: weather.kind, records: race.records,
+    money: missions.money, best: missions.best, hour: dayNight.hour, day: dayNight.day, weather: weather.kind, records: race.records, garrafas: shops.cans, deposito: deposito.list,
     owned: cars.filter(c => c.owned).map(c => ({ vid: c.shared || c.vid0 || undefined, radio: c.radio ?? undefined, kind: c.kind, color: c.color, x: +c.pos.x.toFixed(1), z: +c.pos.z.toFixed(1), h: +c.heading.toFixed(2), fuel: +c.fuel.toFixed(3), health: Math.round(c.health), pp: c.papeles ? 1 : 0, tune: c.tune || 0, deco: c.deco || null })),
     casas: casas.state, locales: locales.state, retos: retos.state, granja: granja.state,
  
@@ -693,6 +711,11 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     camState.yaw -= look.dx * 0.0035; camState.pitch = THREE.MathUtils.clamp(camState.pitch + look.dy * 0.0025, drone.active && (fp || photo.view) ? 0 : fpFoot ? -1.3 : -0.25, drone.active && (fp || photo.view) ? 1.5 : fpFoot ? 1.3 : 1.2); // la cámara del dron: del frente hacia abajo
     // vista en primera persona (V, el botón 👁 o el stick derecho pulsado): en coche y avioneta se mira desde el asiento
     if (input.wasPressed('KeyV', 'btn:view')) setView(!fp);
+    if (input.wasPressed('ControlLeft', 'ControlRight', 'btn:crouch', 'pad:ls')) { // (1.99, Darío) agacharse para cazar mejor
+      if (driving || flying || drone.active) player.crouch = false;
+      else { player.crouch = !player.crouch; if (player.crouch && !crouchTold) { crouchTold = true; toast('🧎 Agachado', 'Andas despacio y los animales te ven mucho más tarde. Ctrl, 🧎 o clic en el stick izquierdo para levantarte (saltar también)'); } }
+    }
+    if ((driving || flying) && player.crouch) player.crouch = false;
     if (fp && (driving || flying)) {
       fpLook.yaw = THREE.MathUtils.clamp(fpLook.yaw - look.dx * 0.0035, -2.4, 2.4); fpLook.pitch = THREE.MathUtils.clamp(fpLook.pitch - look.dy * 0.0025, -0.9, 0.7);
       if (Math.abs(look.dx) + Math.abs(look.dy) < 0.5 && Math.abs((driving || flying).speed) > 3) { const k = Math.exp(-dt * 1.5); fpLook.yaw *= k; fpLook.pitch *= k; } // al moverse la mirada vuelve al frente
@@ -710,7 +733,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (curOffer && (offerUI.reject || input.wasPressed('KeyN', 'Escape'))) offerUI.declined = true;
     else if (pressE) {
       if (flying) {
-        if (!flying.heli && bombero.release()) { /* (1.87) en vuelo con agua: E / 💧 / A abre la compuerta */ }
+        if (bombero.release()) { /* (1.87) en vuelo con agua: E / 💧 / A abre la compuerta */ }
         else if (flying.canExit) { flying.engine = false; player.exitCar(flying); parkCraft(flying); flying = null; camState.yaw = player.heading + Math.PI; }
         else toast(flying.heli ? '🚁 En el aire' : '✈ En marcha', flying.heli ? 'Aterriza para bajarte' : 'Para la avioneta en tierra para bajarte');
       }
@@ -773,6 +796,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     world.obstacles = driving ? [...cars, ...walkers] : [...cars, ...walkers, player];
     if (tripLock) { /* va en el taxi: lo mueve trip */ }
     else if (flying) {
+      gusts(flying, dt);
       if (flying.update(dt, input, toast) === 'crash') { if (mundo.on) { flying.sharedMoved = false; mundo.push({ op: 'gone', vid: flying.vid }); } flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; sound('fail'); }
       else player.pos.copy(flying.pos);
     }
@@ -828,9 +852,18 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // coches dañados abandonados: a los 5 minutos sin nadie al volante desaparecen y sale uno nuevo
     // (en su sitio si estaba aparcado, o en otra calle si era del tráfico), siempre lejos de la vista
     if ((frameNo & 15) === 0) for (const c of cars) {
-      if ((c.shared && c !== driving) || c.auto) { c.idleT = 0; continue; } // (1.82) dejado en la calle para todos: ahí sigue
+      if (c === driving) c.usedAt = performance.now();
+      if ((c.shared && c !== driving && !c.owned) || c.auto) { c.idleT = 0; continue; } // (1.82) dejado en la calle para todos: ahí sigue
       if (c.owned && c !== driving && casas.room()) { // tuyo y con garaje: a los 10 minutos tirado lejos, a tu garaje
         c.idleT = (c.idleT || 0) + dt * 16; if (c.idleT > 180 && c.pos.distanceTo(focus) > 150) tow(c, 'grua'); continue; // (1.48) a los 3 minutos, antes 10
+      }
+      if (c.owned && c !== driving) { // (1.99) tuyo, sin garaje y tirado fuera de los pueblos (carretera, monte) 20 min: al depósito
+        if (police.inTown(c.pos.x, c.pos.z)) { c.idleT = 0; continue; }
+        c.idleT = (c.idleT || 0) + dt * 16; if (c.idleT > DEPOSIT_AFTER && c.pos.distanceTo(focus) > 150) toDeposit(c, 'abandono'); continue;
+      }
+      // (1.99) uno que no es de nadie, que cogiste y dejaste tirado sin daños: a los 10 minutos vuelve a su sitio
+      if (c !== driving && !c.owned && c.health >= 100 && c.usedAt && !c.forSale && !c.police && !c.racer && performance.now() - c.usedAt > 600e3 && c.pos.distanceTo(focus) > 120) {
+        c.usedAt = 0; c.idleT = 0; c.alarmDone = false; c.fuel = 1; c.speed = 0; if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else if (c.aiKind) aiSpawn(c); continue;
       }
       if (c === driving || c.police || c.forSale || c.racer || c.health >= 100) { c.idleT = 0; continue; }
       c.idleT = (c.idleT || 0) + dt * 16;
@@ -960,10 +993,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     headlight.intensity = driving ? 700 * beamK : 0; nearBeam.intensity = driving ? 160 * beamK : 0;
     missions.update(dt, target);
     race.update(dt, driving, target);
-    jobs.update(dt, target, driving); jobs.tick(dt);
+    jobs.update(dt, target, driving, flying); jobs.tick(dt);
     police.update(dt, target, driving, center, !!interiors.inside);
     speedTraps.update(dt, target, driving);
-    const shopHint = shops.update(dt, driving, player) || casas.update(dt, driving, player) || taller.update(dt, driving) || retos.update(dt, driving, player) || granja.update(dt, driving, player);
+    const depHint = deposito.update(dt, player, driving); const shopHint = shops.update(dt, driving, player) || depHint || casas.update(dt, driving, player) || taller.update(dt, driving) || retos.update(dt, driving, player) || granja.update(dt, driving, player);
     plaza.update(dt, dayNight, target, toast);
     locales.update(dt, driving || flying, player, dayNight, input);
     // puertas del bar y de la iglesia
@@ -1039,7 +1072,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (flying) engine.update(false, 0, 0, 1);
     else engine.update(!!driving, driving ? driving.speed : 0, driving ? input.axes().y : 0, driving ? driving.gear : 1, !!driving?.spec?.ev);
     // (1.47) varias ofertas a la vez (fumigar o prueba de vuelo): la que rechazas deja paso a la siguiente
-    const offers = [race.offer, jobs.offer, bombero.offer, fumiga.offer, fly.offer, missions.offer, shops.offer, ...casas.offers, ...locales.offers, taller.offer, ...granja.offers, granja.offer].filter(Boolean);
+    const offers = [race.offer, deposito.offer, jobs.offer, bombero.offer, fumiga.offer, fly.offer, missions.offer, shops.offer, ...casas.offers, ...locales.offers, taller.offer, ...granja.offers, granja.offer].filter(Boolean);
     for (const id of offerUI.no) if (!offers.some(o => o.id === id)) offerUI.no.delete(id);
     if (offerUI.declined && offerUI.id) offerUI.no.add(offerUI.id);
     const offer = offers.find(o => !offerUI.no.has(o.id)) || null;
@@ -1071,7 +1104,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     const hd = flying ? flying.heading : driving ? driving.heading : player.heading;
     const airLine = () => { const t = race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at; return t ? [t] : null; };
-    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...casas.flags, ...locales.flags, ...taller.flags, ...retos.flags, ...granja.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta y helicóptero']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name]), ...llamada.flags], target: race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at, route: flying ? airLine() : race.route || jobs.route || waypoint?.route || llamada.route /* (1.98) volando, línea recta al destino */, targetColor: race.target ? '#3aa0e2' : bombero.active && !fly.target && !fumiga.target ? bombero.targetColor : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
+    if ((frameNo++ & 1) === 0) minimap.draw(target.x, target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: target.x, pz: target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...deposito.flags, ...casas.flags, ...locales.flags, ...taller.flags, ...retos.flags, ...granja.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta y helicóptero']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name]), ...llamada.flags], target: race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at, route: flying ? airLine() : race.route || jobs.route || waypoint?.route || llamada.route /* (1.98) volando, línea recta al destino */, targetColor: race.target ? '#3aa0e2' : bombero.active && !fly.target && !fumiga.target ? bombero.targetColor : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
     if (!photo.view) camera.fov += ((caza.fov ?? (fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving) { const g = driving.spec?.ev ? '⚡' : String(driving.gear); if (gearBtn.dataset.g !== g) { gearBtn.dataset.g = g; gearBtn.textContent = g; } }
     if (evBtn) { const off = !(!driving && !flying && llamada.has()); if (evBtn.classList.contains('off') !== off) evBtn.classList.toggle('off', off); }
@@ -1082,7 +1115,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     hud.speed.textContent = flying ? `${Math.round(Math.abs(flying.speed) * 3.6)} km/h` : driving ? `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` : '';
     const near = !driving && cars.some(c => !c.police && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5);
     hud.hint.textContent = police.bustT > 0.3 ? '🚓 ¡Te están deteniendo! Escapa'
-      : (flying && !flying.heli ? bombero.hint(input.touch) : '') || interiors.hint || caza.hint || shopHint || jobs.hint
+      : (flying ? bombero.hint(input.touch) : '') || interiors.hint || caza.hint || shopHint || jobs.hint
       || (driving && driving.fuel <= 0 ? 'Sin gasolina: bájate y busca otro vehículo' : '')
       || (race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏁 ${race.nearName}` : '')
       || (flying && !flying.heli && flying.canExit && !flying.atJob && !fly.active && !fumiga.active && !bombero.active && flying.f?.job && Math.hypot(flying.pos.x - flying.f.job.x, flying.pos.z - flying.f.job.z) < 250 ? '✈️ Encargos (aros, fumigar, incendios): rueda hasta el círculo amarillo «ENCARGOS» junto al hangar' : '')
@@ -1092,7 +1125,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       || (!driving && nearBoat() ? (input.touch ? 'Pulsa 🚪 para subir a la lancha' : 'E para subir a la lancha') : '')
       || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
-    const act = flying ? (flying.onGround && flying.canExit ? '🚪' : !flying.heli && bombero.canDrop ? '💧' : '') : driving ? '🚪' : caza.acting ? '✋'
+    const act = flying ? (flying.onGround && flying.canExit ? '🚪' : bombero.canDrop ? '💧' : '') : driving ? '🚪' : caza.acting ? '✋'
       : interiors.hint ? (interiors.inside?.kind === 'bar' ? '🍺' : '🛒') : shopHint?.startsWith('Comprar') ? '🛒' : shopHint?.startsWith('🏠 Comprar') || shopHint?.startsWith('🏠 Sacar') ? '🏠' : near || nearPlane() || (!driving && nearBoat()) ? '🚪' : '';
     if (actBtn && actBtn.dataset.ic !== act) { actBtn.dataset.ic = act; actBtn.textContent = act; actBtn.classList.toggle('off', !act); }
     document.body.classList.toggle('driving', !!driving || !!flying);
@@ -1408,7 +1441,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input, explode };
+  window.__game = { chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

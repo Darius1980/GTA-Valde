@@ -226,7 +226,8 @@ export class Plane {
     this.health = 100; this.hitCool = 0; // (1.48) daños: los golpes pequeños abollan, uno fuerte la estrella
     this.#pose(0);
   }
-  get atJob() { const j = this.f.job; return !!j && this.onGround && Math.abs(this.speed) < 3 && Math.hypot(this.pos.x - j.x, this.pos.z - j.z) < 10; }
+  // (1.99, Darío) cualquier avioneta coge los encargos (bomberos, fumigar) del aeródromo donde haya aterrizado, aunque no sea el suyo
+  get atJob() { if (!this.onGround || Math.abs(this.speed) >= 3) return false; return (this.fields || [this.f]).some(f => f.job && Math.hypot(this.pos.x - f.job.x, this.pos.z - f.job.z) < 10); }
   get canExit() { return this.onGround && Math.abs(this.speed) < 3; }
   get altitude() { const g = this.world.terrain.height(this.pos.x, this.pos.z, this.pos.y), w = this.world.waterY?.(this.pos.x, this.pos.z); return this.pos.y - (w != null ? Math.max(g, w) : g); }
   // mandos de vuelo: el acelerador es una palanca (gatillo derecho, ▲ o Shift la suben; gatillo izquierdo, ▼ o Espacio la bajan

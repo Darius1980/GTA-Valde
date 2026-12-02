@@ -45,7 +45,7 @@ export class Jobs {
     for (const n of this.negocios) {
       // pueblo del negocio, para decirlo entre paréntesis en los encargos (pedido de Darío, 1.61)
       const v = this.region?.villageAt(n.xy[0], n.xy[1], 1500); n.pueblo = v ? (v.short || v.name) : null; n.label = n.pueblo ? `${n.name} (${n.pueblo})` : n.name;
-      const d = { id: 'neg', neg: n, icon: '📦', name: `Reparto de ${n.label}`, at: n.at, color: 0xffb300, needsCar: true };
+      const d = { id: 'neg', neg: n, icon: '📦', name: `Reparto de ${n.label}`, at: n.at, color: 0xffb300, needsCar: false }; // (1.99) a pie, en lo que quieras o volando
       d.marker = beam(d.color); d.marker.scale.set(1, 0.55, 1); this.scene.add(d.marker); this.place(d.marker, d.at); this.defs.push(d);
     }
   }
@@ -85,12 +85,12 @@ export class Jobs {
       if (others.length && Math.random() < 0.6) {
         const o = others[Math.floor(Math.random() * others.length)], far = Math.hypot(o.at[0] - pos.x, o.at[1] - pos.z) > 700;
         if (far) this.goFar(o.at, o.label, pos); else { this.destName = o.label; this.setDrop(o.at, pos, 5); this.fareDist = Math.hypot(o.at[0] - pos.x, o.at[1] - pos.z); }
-        this.toast(`📦 ${n.label}`, `Lleva este pedido a ${o.label} sin darte golpes`);
+        this.toast(`📦 ${n.label}`, `Lleva este pedido a ${o.label} como quieras (a pie, en coche, en moto o volando) y a tiempo. Si se rompe el vehículo, sigue en otro`);
       } else {
         const away = this.region && Math.hypot(pos.x - this.center[0], pos.z - this.center[1]) > 1500;
         const pool = (away ? this.region.spotsNear(pos.x, pos.z, 100, 450) : this.drops).filter(p => { const k = Math.hypot(p[0] - pos.x, p[1] - pos.z); return k > 100 && k < 500; });
         const dest = pool[Math.floor(Math.random() * pool.length)] || this.drops[0];
-        this.toast(`📦 ${n.label}`, 'Lleva el pedido a la casa de la marca verde sin darte golpes');
+        this.toast(`📦 ${n.label}`, 'Lleva el pedido a la casa de la marca verde como quieras (a pie, en coche o volando) y a tiempo');
         this.setDrop(dest, pos, 5); this.fareDist = Math.hypot(dest[0] - pos.x, dest[1] - pos.z);
       }
     } else {
@@ -132,7 +132,8 @@ export class Jobs {
     const cand = this.drops.filter(([x, z]) => { const d = Math.hypot(x - pos.x, z - pos.z); return d > 25 && d < 160; });
     const list = cand.length ? cand : this.drops; this.setDrop(list[Math.floor(Math.random() * list.length)], pos, 3.2);
   }
-  update(dt, pos, driving) {
+  update(dt, pos, driving, flying) {
+    const air = flying && !flying.onGround; // en el aire no se recoge ni se entrega
     const t = performance.now() / 1000;
     for (const m of [...this.defs.map(d => d.marker), this.dropM]) if (m.visible) { m.userData.col.material.opacity = 0.22 + 0.1 * Math.sin(t * 3); }
     if (this.cool > 0) this.cool -= dt;
@@ -145,7 +146,7 @@ export class Jobs {
         d.marker.visible = !!d.at && this.cool <= 0 && !busy && (d.id !== 'neg' || Math.hypot(pos.x - d.at[0], pos.z - d.at[1]) < 700);
         if (d.id === 'taxi' && !(this.fareWalk > 0)) { this.fare.visible = d.marker.visible; if (this.fare.visible) { this.fare.lookAt(pos.x, this.fare.position.y, pos.z); animateCharacter(this.fare, 0, dt); } }
         if (!d.marker.visible) continue;
-        const near = Math.hypot(pos.x - d.at[0], pos.z - d.at[1]) < 3.5;
+        const near = !air && Math.hypot(pos.x - d.at[0], pos.z - d.at[1]) < (flying ? 9 : 3.5);
         if (near && d.needsCar && !driving) { this.hint = `${d.icon} ${d.name}: necesitas un vehículo`; continue; }
         if (near && (!driving || Math.abs(driving.speed) < 3)) { const at = { x: pos.x, z: pos.z }; this.offer = { id: `job:${d.id}`, text: `${d.icon} ${d.name}`, go: () => this.begin(d, at) }; break; }
       }
@@ -154,9 +155,10 @@ export class Jobs {
     const d = this.job; this.time -= dt;
     if (!this.time0) this.time0 = this.time + dt;
     if (d.id === 'taxi' && driving) { if (this._lp) this.km += Math.min(50, Math.hypot(pos.x - this._lp[0], pos.z - this._lp[1])) / 1000; this._lp = [pos.x, pos.z]; }
-    if (d.needsCar && driving) { // golpes con la carga
-      if (this._h0 === undefined) this._h0 = driving.health;
-      if (driving.health < this._h0 - 2) { this.hits++; this._h0 = driving.health; if (d.id === 'leche') this.toast('🥛 ¡Cuidado!', 'Se ha derramado algo de leche: -10 €'); if (d.id === 'taxi') this.toast('🚕 ¡Ay!', 'Al pasajero no le ha gustado el golpe: la carrera baja un 15 %'); if (d.id === 'neg') this.toast('📦 ¡Cuidado!', 'Se ha roto algo del pedido: -5 €'); }
+    const veh = driving || flying; if (veh !== this._hv) { this._hv = veh; this._h0 = undefined; } // (1.99) cambias de vehículo con el pedido: cuentan los golpes del nuevo
+    if ((d.needsCar || d.id === 'neg') && veh && veh.health != null) { // golpes con la carga
+      if (this._h0 === undefined) this._h0 = veh.health;
+      if (veh.health < this._h0 - 2) { this.hits++; this._h0 = veh.health; if (d.id === 'leche') this.toast('🥛 ¡Cuidado!', 'Se ha derramado algo de leche: -10 €'); if (d.id === 'taxi') this.toast('🚕 ¡Ay!', 'Al pasajero no le ha gustado el golpe: la carrera baja un 15 %'); if (d.id === 'neg') this.toast('📦 ¡Cuidado!', 'Se ha roto algo del pedido: -5 €'); }
     }
     // fuera del coche del trabajo: 20 s para volver a subir antes de que se cancele
     if (d.needsCar && driving && !this.jobCar) this.jobCar = driving;
@@ -167,7 +169,7 @@ export class Jobs {
       this.away = (this.away || 0) + dt;
       if (this.away > 20) { this.fail(why); return; }
     } else this.away = 0;
-    if (Math.hypot(pos.x - this.dropM.userData.at[0], pos.z - this.dropM.userData.at[1]) < 3.6 && (!driving || Math.abs(driving.speed) < 4)) {
+    if (!air && Math.hypot(pos.x - this.dropM.userData.at[0], pos.z - this.dropM.userData.at[1]) < (flying ? 12 : 3.6) && (!driving || Math.abs(driving.speed) < 4) && (!flying || Math.abs(flying.speed) < 3)) {
       let pay;
       if (d.id === 'leche') pay = Math.max(15, 70 + Math.round(Math.max(0, this.time)) - this.hits * 10);
       else if (d.id === 'correo') pay = 12 + Math.max(0, Math.round(this.time / 2));
@@ -185,7 +187,7 @@ export class Jobs {
       const rt = this.route; let cut = 0;
       for (let i = 0; i < Math.min(rt.length, 30); i++) if (Math.hypot(rt[i][0] - pos.x, rt[i][1] - pos.z) < 30) cut = i;
       if (cut) rt.splice(0, cut);
-      if (this.destName) rerouteIfOff(this, 'route', this.region, pos.x, pos.z, this.dropM.userData.at, this.toast);
+      if (this.destName && !flying) rerouteIfOff(this, 'route', this.region, pos.x, pos.z, this.dropM.userData.at, this.toast);
     }
     const left = this.destName ? ` a ${this.destName} · ${(Math.hypot(this.dropM.userData.at[0] - pos.x, this.dropM.userData.at[1] - pos.z) / 1000).toFixed(1)} km` : '';
     const label = d.id === 'correo' ? `✉️ Carta ${5 - this.left}/4` : `${d.icon} ${d.id === 'taxi' ? 'Lleva al pasajero' + left : d.id === 'neg' ? 'Lleva el pedido' + left : 'A la cooperativa'}`;

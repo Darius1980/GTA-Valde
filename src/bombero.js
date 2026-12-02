@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { MARK_LAYER, beam } from './missions.js';
 
-const FPS = 4, CAP = 2500, FILL_S = 6, DROP_S = 2.2, MAX_SPOTS = 46, LOSE = 44, SPREAD_S = 11;
+const FPS = 4, CAP_H = 1100, FILL_H = 7, CAP = 2500, FILL_S = 6, DROP_S = 2.2, MAX_SPOTS = 46, LOSE = 44, SPREAD_S = 11;
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 function radial(stops, size = 64) {
@@ -56,11 +56,12 @@ export class Bombero {
   get active() { return this.state !== 'idle'; }
   get burning() { return this.spots.filter(s => s.i > 0.05).length; }
   // en el minimapa: el agua más cercana si el depósito está vacío, si no el fuego
-  get target() { if (this.state !== 'go') return null; return this.tank < CAP * 0.15 && this.water ? this.water : this.c; }
-  get targetColor() { return this.tank < CAP * 0.15 && this.water ? '#3aa0e2' : '#ff5a2a'; }
+  get cap() { return this.heli ? CAP_H : CAP; }
+  get target() { if (this.state !== 'go') return null; return this.tank < this.cap * 0.15 && this.water ? this.water : this.c; }
+  get targetColor() { return this.tank < this.cap * 0.15 && this.water ? '#3aa0e2' : '#ff5a2a'; }
   line() {
     if (this.state !== 'go') return '';
-    const n = this.burning, pc = Math.round(this.tank / CAP * 100);
+    const n = this.burning, pc = Math.round(this.tank / this.cap * 100);
     return `🔥 Incendio en ${this.name} · <b>${n}</b> focos · 💧 ${pc} % · <b class="${this.time < 60 ? 'late' : ''}">${mmss(this.time)}</b>`;
   }
   // agua donde se puede cargar: puntos de los embalses grandes con agua honda alrededor (para entrar rozando)
@@ -103,7 +104,7 @@ export class Bombero {
     return s;
   }
   begin(pl, n) {
-    this.#clear();
+    this.#clear(); this.heli = !!pl.heli;
     this.tank = 0; this.c = { x: n.x, z: n.z }; this.name = this.villageName(n.x, n.z); this.prize = this.#prize(n); this.state = 'go'; this.spreadT = SPREAD_S;
     const w = this.#nearWater(n.x, n.z); this.water = w ? { x: w.p.x, z: w.p.z } : null;
     this.limit = this.time = Math.round(420 + n.d / 35 + n.w / 9);
@@ -111,9 +112,10 @@ export class Bombero {
     this.g.visible = true;
     this.fireMark.position.set(n.x, this.terrain.height(n.x, n.z), n.z); this.fireMark.visible = true;
     if (this.water) { this.waterMark.position.set(this.water.x, w.p.y, this.water.z); this.waterMark.visible = true; }
-    this.toast('🔥 Incendio', `Fuego ${n.monte ? 'en el monte' : 'en un campo'} de ${this.name} (${(n.d / 1000).toFixed(1)} km). Carga agua rozando con la avioneta un embalse (baliza azul, ${(n.w / 1000).toFixed(1)} km del fuego): baja suave hasta pasar a menos de 3 m del agua, con las alas rectas, y sigue recto unos segundos. Luego pasa bajo sobre las llamas y suelta el agua con E (o el botón 💧) cuando el aro del suelo se ponga verde. Pagan ${this.prize} €.${this.#weatherNote()}`);
+    if (this.heli) this.toast('🔥 Incendio (helibalde)', `Fuego ${n.monte ? 'en el monte' : 'en un campo'} de ${this.name} (${(n.d / 1000).toFixed(1)} km). Llevas el helibalde colgando: para cargarlo quédate casi quieto a menos de 12 m sobre un embalse (baliza azul, ${(n.w / 1000).toFixed(1)} km del fuego). Luego ponte encima de las llamas y suelta el agua con E (o 💧) cuando el aro se ponga verde. Pagan ${this.prize} €.${this.#weatherNote()}`);
+    else this.toast('🔥 Incendio', `Fuego ${n.monte ? 'en el monte' : 'en un campo'} de ${this.name} (${(n.d / 1000).toFixed(1)} km). Carga agua rozando con la avioneta un embalse (baliza azul, ${(n.w / 1000).toFixed(1)} km del fuego): baja suave hasta pasar a menos de 3 m del agua, con las alas rectas, y sigue recto unos segundos. Luego pasa bajo sobre las llamas y suelta el agua con E (o el botón 💧) cuando el aro del suelo se ponga verde. Pagan ${this.prize} €.${this.#weatherNote()}`);
   }
-  #clear() { this.eLife?.fill(0); this.ePos?.fill(-1e5); this.aim.visible = false; this.falls = []; this.dropT = 0; for (const f of this.flames) f.visible = false; for (const s of this.smoke) { s.visible = false; s.userData.life = 0; } this.spots = []; this.burnt.count = 0; this.fireMark.visible = this.waterMark.visible = false; this.light.intensity = 0; }
+  #clear() { if (this.bucket) this.bucket.visible = this.cable.visible = false; this.eLife?.fill(0); this.ePos?.fill(-1e5); this.aim.visible = false; this.falls = []; this.dropT = 0; for (const f of this.flames) f.visible = false; for (const s of this.smoke) { s.visible = false; s.userData.life = 0; } this.spots = []; this.burnt.count = 0; this.fireMark.visible = this.waterMark.visible = false; this.light.intensity = 0; }
   #end(keep) { this.aim.visible = false; this.dropT = 0; this.canDrop = false; this.state = 'idle'; this.cool = 8; this.next = null; this.fireMark.visible = this.waterMark.visible = false;
     if (keep) { this.fade = 120; for (const s of this.spots) s.i = Math.min(s.i, 0); } else { this.#clear(); this.g.visible = false; } }
   fail(why) { this.toast('🔥 Incendio perdido', why); this.sound?.('fail'); this.#end(false); }
@@ -123,14 +125,20 @@ export class Bombero {
   }
   // la avioneta toca el agua (plane.onWater): llena el depósito
   #scoop(pl, dt) {
-    if (this.tank >= CAP) { if (!this.fullMsg) { this.fullMsg = true; this.toast('💧 Depósito lleno', `${CAP} litros. Sube y vuela hasta el humo del incendio`); this.sound?.('ok'); } return; }
-    this.fullMsg = false; this.tank = Math.min(CAP, this.tank + CAP / FILL_S * dt);
+    const cap = this.cap;
+    if (this.tank >= cap) { if (!this.fullMsg) { this.fullMsg = true; this.toast(this.heli ? '💧 Helibalde lleno' : '💧 Depósito lleno', `${cap} litros. Sube y vuela hasta el humo del incendio`); this.sound?.('ok'); } return; }
+    this.fullMsg = false; this.tank = Math.min(cap, this.tank + cap / (this.heli ? FILL_H : FILL_S) * dt);
+    if (this.heli) { for (let k = 0; k < Math.ceil(dt * 60); k++) { const a = Math.random() * 6.283, r = 1 + Math.random() * 2; this.#emit(this.bucket.position.x + Math.cos(a) * r, this.bucket.position.y, this.bucket.position.z + Math.sin(a) * r, Math.cos(a) * 3, 1 + Math.random() * 3, Math.sin(a) * 3, 0.8); } return; }
     const fx = Math.sin(pl.heading), fz = Math.cos(pl.heading), rx = fz, rz = -fx;
     for (let k = 0; k < Math.ceil(dt * 120); k++) { const side = (Math.random() * 2 - 1) * 3; this.#emit(pl.pos.x - fx * 2 + rx * side, pl.pos.y - 1, pl.pos.z - fz * 2 + rz * side, fx * pl.speed * 0.3 + rx * side * 2, 2 + Math.random() * 5, fz * pl.speed * 0.3 + rz * side * 2, 1 + Math.random() * 0.6); }
   }
   // (1.87) punto donde cae el agua: la misma cuenta que las gotas (salen a 3/4 de la velocidad, el aire las frena y caen
   // con la gravedad). Antes el efecto se aplicaba mucho más lejos de donde se veía caer el agua
   #impact(pl) {
+    if (pl.heli) { // el helibalde suelta el agua casi debajo, 8 m por debajo del aparato
+      const b = this.bucket.position, agl = Math.max(2, b.y - this.terrain.height(b.x, b.z)), t = Math.sqrt(2 * agl / 9.8), sp = pl.speed || 0;
+      return { x: b.x + Math.sin(pl.heading) * sp * t * 0.6, z: b.z + Math.cos(pl.heading) * sp * t * 0.6, t, agl };
+    }
     const agl = Math.max(2, pl.pos.y - this.terrain.height(pl.pos.x, pl.pos.z)), sp = Math.max(0, pl.speed || 0), fx = Math.sin(pl.heading), fz = Math.cos(pl.heading);
     const t = (-3 + Math.sqrt(9 + 19.6 * agl)) / 9.8, d = sp * 0.75 * (1 - Math.exp(-0.8 * t)) / 0.8;
     return { x: pl.pos.x + fx * d, z: pl.pos.z + fz * d, t, agl };
@@ -143,9 +151,10 @@ export class Bombero {
   }
   #drop(pl, dt) {
     const I = this.#impact(pl), fx = Math.sin(pl.heading), fz = Math.cos(pl.heading), sp = pl.speed || 30;
-    const out = Math.min(this.tank, CAP / DROP_S * dt); this.tank -= out;
-    const R = 16 + I.agl * 0.3, conc = THREE.MathUtils.clamp(1.9 - I.agl / 50, 0.45, 1.6);
+    const out = Math.min(this.tank, this.cap / DROP_S * dt); this.tank -= out;
+    const R = (this.heli ? 11 : 16) + I.agl * 0.3, conc = THREE.MathUtils.clamp(1.9 - I.agl / 50, 0.45, 1.6) * (this.heli ? 1.7 : 1); // el helibalde, más concentrado
     this.falls.push({ x: I.x, z: I.z, R, pw: out / CAP * 5 * conc, t: I.t }); // apaga cuando llega al suelo
+    if (this.heli) { const b = this.bucket.position; for (let k = 0; k < Math.ceil(dt * 200); k++) this.#emit(b.x + (Math.random() - 0.5) * 1.5, b.y - 0.8, b.z + (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 3 + fx * sp * 0.3, -3 - Math.random() * 3, (Math.random() - 0.5) * 3 + fz * sp * 0.3, I.t + 0.3); return; }
     for (let k = 0; k < Math.ceil(dt * 260); k++) { const side = (Math.random() * 2 - 1) * 2.5; this.#emit(pl.pos.x + fz * side, pl.pos.y - 0.8, pl.pos.z - fx * side, fx * sp * 0.75 + (Math.random() - 0.5) * 3, -2 - Math.random() * 2, fz * sp * 0.75 + (Math.random() - 0.5) * 3, I.t + 0.3); }
   }
   #land(dt) {
@@ -156,19 +165,20 @@ export class Bombero {
   }
   update(dt, flying, busy) {
     this.offer = null; if (this.cool > 0) this.cool -= dt;
-    const pl = flying && !flying.heli ? flying : null;
-    if (pl) pl.cargo = this.state === 'go' ? this.tank / CAP : 0;
+    const pl = flying || null; // (1.99) también el helicóptero, con el helibalde
+    if (pl && !pl.heli) pl.cargo = this.state === 'go' ? this.tank / CAP : 0;
+    this.#bucket(pl);
     this.#particles(dt);
     if (this.state === 'idle') {
       if (this.fade > 0) { this.fade -= dt; this.#fire(dt); if (this.fade <= 0) { this.#clear(); this.g.visible = false; } }
       if (pl && pl.atJob && this.cool <= 0 && !busy) {
         if (!this.next || this.next.pl !== pl) { const n = this.#pick(pl); this.next = n ? { pl, n } : null; }
         const n = this.next?.n;
-        if (n) this.offer = { id: 'incendio', text: `🔥 Bomberos: apagar un incendio en ${this.villageName(n.x, n.z)} (${(n.d / 1000).toFixed(1)} km): ${this.#prize(n)} €`, go: () => this.begin(pl, n) };
+        if (n) this.offer = { id: 'incendio', text: `🔥 Bomberos${pl.heli ? ' (helibalde)' : ''}: apagar un incendio en ${this.villageName(n.x, n.z)} (${(n.d / 1000).toFixed(1)} km): ${this.#prize(n)} €`, go: () => this.begin(pl, n) };
       } else if (!pl) this.next = null;
       return;
     }
-    if (!pl) return this.fail('Te has bajado de la avioneta: los bomberos de tierra se encargan');
+    if (!pl || !!pl.heli !== this.heli) return this.fail(this.heli ? 'Te has bajado del helicóptero: los bomberos de tierra se encargan' : 'Te has bajado de la avioneta: los bomberos de tierra se encargan');
     this.time -= dt;
     // el fuego crece: los focos se avivan y saltan a su alrededor, más hacia donde sopla el viento
     const F = this.fierce; this.spreadT -= dt * (0.7 + Math.min(1.5, (this.wind?.()?.speed || 3) / 8)) * F;
@@ -189,8 +199,9 @@ export class Bombero {
     if (n >= LOSE) return this.fail('El fuego se ha descontrolado y han tenido que venir los hidroaviones de Brigadas');
     if (this.time <= 0) return this.fail('Se acabó el tiempo: el fuego ha llegado demasiado lejos');
     this.#land(dt);
-    this.canDrop = !pl.onGround && !pl.onWater && this.tank > 0; this.aimOk = false;
-    if (pl.onWater && !pl.onGround) { this.dropT = 0; this.#scoop(pl, dt); }
+    const wet = pl.heli ? this.#heliWater(pl) : pl.onWater;
+    this.canDrop = !pl.onGround && !wet && this.tank > 0; this.aimOk = false;
+    if (wet && !pl.onGround) { this.dropT = 0; this.#scoop(pl, dt); }
     if (this.canDrop) {
       const I = this.#impact(pl), near = Math.hypot(pl.pos.x - this.c.x, pl.pos.z - this.c.z) < 700;
       this.aimOk = I.agl < 90 && this.spots.some(s => s.i > 0 && (s.x - I.x) ** 2 + (s.z - I.z) ** 2 < 225);
@@ -198,6 +209,25 @@ export class Bombero {
       if (this.dropT > 0) { this.dropT -= dt; this.#drop(pl, dt); if (this.tank <= 0) { this.dropT = 0; this.toast('💧 Depósito vacío', `Quedan ${this.burning} focos. Vuelve al embalse a cargar más agua`); } }
       else if (near && I.agl >= 90 && (this.hintT -= dt) <= 0) { this.hintT = 7; this.toast('🔥 Muy alto', `Baja a menos de 90 m para soltar el agua (vas a ${Math.round(I.agl)} m). Cuanto más bajo, más apaga`); }
     } else { this.aim.visible = false; this.dropT = 0; }
+  }
+  // (1.99) el helibalde carga si está metido en el agua: helicóptero casi quieto y a menos de 12 m sobre el embalse
+  #heliWater(h) { const w = this.outer?.waterAt(h.pos.x, h.pos.z); return w != null && h.pos.y - w < 12 && Math.abs(h.speed || 0) < 9 && this.bucket.position.y < w + 1.2; }
+  // el helibalde: cable y cubo colgando bajo el helicóptero mientras dura el encargo
+  #bucket(pl) {
+    if (!this.bucket) {
+      const g = this.bucket = new THREE.Group();
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.75, 1.3, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0xd8471e, roughness: 0.7, side: THREE.DoubleSide }));
+      const bot = new THREE.Mesh(new THREE.CircleGeometry(0.75, 14).rotateX(Math.PI / 2), cone.material); bot.position.y = -0.65;
+      const water = this.bucketWater = new THREE.Mesh(new THREE.CircleGeometry(1.05, 14).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f7fa8, roughness: 0.2 }));
+      g.add(cone, bot, water); this.scene.add(g);
+      this.cable = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x222222 })); this.cable.frustumCulled = false; this.scene.add(this.cable);
+    }
+    const on = this.state === 'go' && this.heli && pl?.heli; this.bucket.visible = this.cable.visible = !!on; if (!on) return;
+    const b = this.bucket.position, gy = this.terrain.height(pl.pos.x, pl.pos.z), w = this.outer?.waterAt(pl.pos.x, pl.pos.z), floor = Math.max(gy, w ?? -1e9) + 0.7;
+    const tx = pl.pos.x - Math.sin(pl.heading) * (pl.speed || 0) * 0.12, tz = pl.pos.z - Math.cos(pl.heading) * (pl.speed || 0) * 0.12; // se queda un poco atrás con la velocidad
+    b.set(tx, Math.max(floor - (w != null ? 1.3 : 0), pl.pos.y - 14), tz);
+    const f = this.tank / CAP_H; this.bucketWater.visible = f > 0.03; this.bucketWater.position.y = -0.6 + f * 1.15;
+    const p = this.cable.geometry.attributes.position; p.setXYZ(0, pl.pos.x, pl.pos.y, pl.pos.z); p.setXYZ(1, b.x, b.y + 0.65, b.z); p.needsUpdate = true;
   }
   // consejo en pantalla mientras llevas agua cerca del fuego
   hint(touch) {

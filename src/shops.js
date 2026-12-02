@@ -21,6 +21,7 @@ export const FOR_SALE = [
 // cambiaste en el taller de Otero) va a medias: paga algo más que robado, pero también uno cada pocos minutos
 export const VALUE = { tractor: 300, moto: 450, sedan: 600, '4x4': 650, suv: 750, van: 800, pickup: 900, sport: 1500, ev: 2500 };
 const TUNE_SPENT = [0, 250, 800, 1800]; // lo pagado en potencia en el taller de Otero
+export const CAN_PRICE = 20; // (1.99) garrafa de gasolina: medio depósito
 export const STOLEN_WAIT = 240; // segundos entre dos coches robados vendidos
 export function sellPrice(car) {
   const base = VALUE[car.kind]; if (!base || car.police || car.racer || car.boat || car.burnt || car.wrecked) return 0;
@@ -63,12 +64,15 @@ export function findShopSites(data, center, colliders) {
   if (gs) out.gas = beside(gs, gs.w / 2 + 8);
   const cs = along(['trunk', 'tertiary'], 220, lim * 1.4, out.gas ? [[out.gas.x, out.gas.z]] : []);
   if (cs) out.shop = beside(cs, cs.w / 2 + 11);
+  // (1.99) depósito municipal de coches, en otra carretera de las afueras
+  const ds = along(['tertiary', 'unclassified', 'trunk'], 260, lim * 1.4, [out.gas, out.shop].filter(Boolean).map(s => [s.x, s.z]));
+  if (ds) out.dep = beside(ds, ds.w / 2 + 10.5);
   return out;
 }
 
 export class Shops {
-  constructor({ scene, world, data, center, colliders, spawnVehicle, wallet, toast, sound, owned, sites }) {
-    this.spawnVehicle = spawnVehicle;
+  constructor({ scene, world, data, center, colliders, spawnVehicle, wallet, toast, sound, owned, sites, cans }) {
+    this.spawnVehicle = spawnVehicle; this.cans = cans | 0;
     Object.assign(this, { scene, world, wallet, toast, sound, spawnVehicle });
     const T = world.terrain;
     this.places = [];
@@ -188,7 +192,13 @@ export class Shops {
       if (!p.marker) continue;
       const d = Math.hypot(pos.x - p.x, pos.z - p.z);
       if (d > 5) continue;
-      if (!driving) { hint = 'Ven en coche para repostar'; continue; }
+      if (!driving) { // (1.99, Darío) garrafas: para echar gasolina a un coche que se ha quedado seco (o al del garaje)
+        hint = 'Ven en coche para repostar, o compra una garrafa';
+        if (p.kind === 'gas' && (this.cans || 0) < 3) this.offer = { id: 'shop:buycan', text: `⛽ Comprar una garrafa de gasolina por ${CAN_PRICE} € (llevas ${this.cans || 0})`, go: () => {
+          if (this.wallet.money < CAN_PRICE) { this.toast('⛽ No te llega', `La garrafa cuesta ${CAN_PRICE} €`); this.sound?.('fail'); return; }
+          this.wallet.money -= CAN_PRICE; this.cans = (this.cans || 0) + 1; this.toast('⛽ Garrafa comprada', `Llevas ${this.cans}. Con el coche por debajo de la mitad te preguntará si quieres echarla (o acércate a pie a un coche sin gasolina)`); this.sound?.('ok'); this.onChange?.(); } };
+        continue;
+      }
       if (Math.abs(driving.speed) > 1.5) { hint = 'Para aquí'; continue; }
       if (p.kind === 'gas') {
         const ev = driving.spec?.ev; // (1.93) el eléctrico se carga en el poste de la gasolinera, más barato
@@ -198,6 +208,13 @@ export class Shops {
           if (this.wallet.money < cost) { this.toast(ev ? '🔌 No te llega' : '⛽ No te llega', `${ev ? 'Cargar' : 'Llenar'} cuesta ${cost} €`); this.sound?.('fail'); return; }
           this.wallet.money -= cost; driving.fuel = 1; this.toast(ev ? '🔌 Batería cargada' : '⛽ Depósito lleno', `-${cost} €`); this.sound?.('ok'); } };
       }
+    }
+    // (1.99) usar una garrafa: dentro de un coche con menos de medio depósito, o a pie junto a uno sin gasolina
+    if (!this.offer && this.cans > 0) {
+      const car = driving && !driving.boat && !driving.spec?.ev && driving.fuel < 0.5 && Math.abs(driving.speed) < 1.5 ? driving
+        : !driving ? (this.cars || []).find(c => !c.boat && !c.spec?.ev && !c.forSale && !c.burnt && c.fuel < 0.5 && c.pos.distanceTo(player.pos) < 3.5) : null;
+      if (car) this.offer = { id: 'shop:usecan', text: driving ? `⛽ Gasolina por debajo de la mitad: ¿echar una garrafa? (llevas ${this.cans})` : `⛽ Echar una garrafa a este ${SPEC[car.kind]?.name.toLowerCase() || 'coche'} (llevas ${this.cans})`, go: () => {
+        if (!(this.cans > 0)) return; this.cans--; car.fuel = Math.min(1, car.fuel + 0.5); this.toast('⛽ Garrafa echada', `Medio depósito más. Te quedan ${this.cans} garrafas`); this.sound?.('ok'); this.onChange?.(); } };
     }
     return hint;
   }

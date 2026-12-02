@@ -2,6 +2,18 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '1.99', fecha: '02/12/2026', cambios: [
+    '📦 Pedidos amarillos libres: recoges el pedido y lo llevas como quieras, a pie, en coche, en moto o en helicóptero (aterrizando junto a la marca). Si se rompe el vehículo, sigues en otro: lo que cuenta es llegar a tiempo',
+    '⛽ Garrafas de gasolina en las gasolineras (20 €, hasta 3): con menos de medio depósito te pregunta si quieres echarla, o acércate a pie a un coche sin gasolina',
+    '🚛 Depósito municipal: un coche tuyo abandonado en la carretera o el monte (si no tienes garaje) se lo lleva la grúa a los 20 minutos. Te avisan y para recogerlo pagas la multa: 60 € y 30 € más por cada día',
+    '🚗 Los coches que coges por ahí y dejas tirados sin daños vuelven solos a su sitio a los 10 minutos',
+    '📋 Al entrar después de una actualización salen todos los cambios desde la última versión que jugaste',
+    '✈️ Cualquier avioneta puede coger los encargos de bomberos o de fumigar del aeródromo donde aterrice, aunque no sea el suyo',
+    '🚁 Helicóptero apagafuegos con helibalde: coge el encargo de incendio en el círculo del aeródromo, carga el cubo quedándote quieto a poca altura sobre un embalse y suéltalo encima de las llamas',
+    '🌬️ Con viento fuerte, tormenta o ventisca, las rachas mueven la avioneta y el helicóptero: hay que corregir',
+    '🧎 Agacharse: Ctrl, el botón 🧎 o clic en el stick izquierdo. Andas despacio y los animales te ven mucho más tarde. Ojo: el clic del stick ya no sirve para correr',
+    '🏁 Carreras más duras: rivales más rápidos, con menos errores, que te cierran el paso desde más lejos y aprietan si te escapas',
+  ] },
   { v: '1.98', fecha: '02/12/2026', cambios: [
     '📦 Al entregar un pedido, el tiempo ya no se queda en pantalla: sale «Entregado con X s de sobra» y se quita a los 10 segundos',
     '🛸 El dron que dejas parado vuelve solo contigo a los 2 minutos (antes 10)',
@@ -475,11 +487,13 @@ export async function showNews() {
   const outdated = isNewer(remote);
   if (!outdated && seen === VERSION) return;
   // las versiones nuevas hasta el último resumen (incluido), que ya cuenta lo anterior
-  const cut = NOVEDADES.findIndex(n => n.resumen), list = cut >= 0 ? NOVEDADES.slice(0, cut + 1) : NOVEDADES;
-  const items = list.filter(n => !seen || newer(n.v, seen) || n.resumen).slice(0, 3);
+  // (1.99, Darío) «Cambios desde tu última conexión»: todas las versiones desde la última que jugaste (hasta 30);
+  // a quien entra por primera vez, solo la última
+  const items = seen ? NOVEDADES.filter(n => newer(n.v, seen)).slice(0, 30) : NOVEDADES.slice(0, 1);
   const box = document.createElement('div'); box.id = 'newsbox';
   box.innerHTML = `<div class="nw"><b>GTA Valde</b><p class="dev">Juego en continuo desarrollo · versión <i>${esc(VERSION)}</i></p>
     ${outdated ? `<p class="up">Hay una versión más nueva (<i>${esc(remote)}</i>). ${IN_APP ? 'Instala el APK nuevo o juega en la web para tener los últimos cambios.' : 'Refresca para jugar con los últimos cambios.'}</p>` : remote ? '<p class="ok">✅ Ya tienes la última versión.</p>' : ''}
+    ${seen && items.length && seen !== VERSION ? `<p class="since">📋 Cambios desde tu última conexión: de la <i>${esc(seen)}</i> a la <i>${esc(VERSION)}</i>${items.length > 1 ? ` (${items.length} versiones)` : ''}</p>` : ''}
     ${items.length ? `<div class="nl">${items.map(n => `<h4>${n.titulo ? esc(n.titulo) : `Versión ${esc(n.v)}`} · ${esc(n.fecha)}</h4><ul>${n.cambios.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('')}</div>` : ''}
     <div class="nb">${outdated && !IN_APP ? '<button data-n="refresh" class="pri">🔄 Refrescar juego</button>' : ''}<button data-n="ok" class="${outdated && !IN_APP ? '' : 'pri'}">Jugar</button></div></div>`;
   document.body.appendChild(box);
