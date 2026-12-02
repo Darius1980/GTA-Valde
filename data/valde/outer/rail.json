@@ -2,11 +2,55 @@
   "version": 0.6,
   "generator": "Overpass API 0.7.62.11 87bfad18",
   "osm3s": {
-    "timestamp_osm_base": "2026-11-18T10:23:02Z",
+    "timestamp_osm_base": "2026-07-15T15:22:01Z",
     "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
   },
   "elements": [
 
+{
+  "type": "way",
+  "id": 47095776,
+  "nodes": [
+    476030140,
+    2688511367,
+    2688511363,
+    476030141
+  ],
+  "tags": {
+    "electrified": "no",
+    "gauge": "1668",
+    "layer": "-1",
+    "maxspeed": "145",
+    "name": "Línea Zamora - A Coruña",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "ref": "822",
+    "tunnel": "yes",
+    "url": "http://www.afzamorana.es/",
+    "usage": "main"
+  }
+},
+{
+  "type": "way",
+  "id": 62219005,
+  "nodes": [
+    476030141,
+    600561731,
+    2688511322,
+    2688511392
+  ],
+  "tags": {
+    "electrified": "no",
+    "gauge": "1668",
+    "maxspeed": "145",
+    "name": "Línea Zamora - A Coruña",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "ref": "822",
+    "url": "http://www.afzamorana.es/",
+    "usage": "main"
+  }
+},
 {
   "type": "way",
   "id": 92794969,
@@ -126,6 +170,73 @@
 },
 {
   "type": "way",
+  "id": 99323658,
+  "nodes": [
+    600561995,
+    2688511405,
+    476030130,
+    2688511374,
+    476030131,
+    476030132,
+    2688511334,
+    600561994,
+    2688511390,
+    476030133,
+    2688511362,
+    600561992,
+    2688511348,
+    600561990,
+    2688511389,
+    476030134,
+    2688511332,
+    600561989,
+    600561988,
+    476030135,
+    2688511394,
+    2688511336,
+    2688511325,
+    476030136,
+    2688511379,
+    600561735,
+    2688511372,
+    2688511321,
+    2688511388,
+    600561734,
+    2688511384,
+    476030137,
+    2688511330,
+    2688511328,
+    8003895540,
+    8236625027,
+    2688511386,
+    476030138,
+    2688511366,
+    2688511360,
+    600561733,
+    2688511376,
+    2688511342,
+    476030139,
+    2688511382,
+    2688511380,
+    600561732,
+    2688511393,
+    2688511402,
+    476030140
+  ],
+  "tags": {
+    "electrified": "no",
+    "gauge": "1668",
+    "maxspeed": "145",
+    "name": "Línea Zamora - A Coruña",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "ref": "822",
+    "url": "http://www.afzamorana.es/",
+    "usage": "main"
+  }
+},
+{
+  "type": "way",
   "id": 172189202,
   "nodes": [
     1831217330,
@@ -225,6 +336,117 @@
     "start_date": "2020-10-27",
     "usage": "main",
     "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 172189205,
+  "nodes": [
+    1831217274,
+    1076135663,
+    1076135616,
+    1076135750,
+    1076135802,
+    6386843143,
+    6386843144,
+    1076135923,
+    6386843145,
+    1076135760,
+    1076135904,
+    1076135924,
+    1076135619,
+    5046026635,
+    6386843142,
+    3451756076
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 229260551,
+  "nodes": [
+    2378815034,
+    2378815035
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 229260552,
+  "nodes": [
+    2378815035,
+    1076135815,
+    1076135877,
+    1076135577
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 263227279,
+  "nodes": [
+    2688511392,
+    600561730
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "no",
+    "gauge": "1668",
+    "layer": "1",
+    "maxspeed": "145",
+    "name": "Línea Zamora - A Coruña",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "ref": "822",
+    "url": "http://www.afzamorana.es/",
+    "usage": "main"
   }
 },
 {
@@ -481,6 +703,120 @@
 },
 {
   "type": "way",
+  "id": 290707161,
+  "nodes": [
+    2942150932,
+    13892231141,
+    13892231149,
+    2942150999,
+    2942150945,
+    2942150989,
+    2942150998
+  ],
+  "tags": {
+    "gauge": "1668",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "service": "siding"
+  }
+},
+{
+  "type": "way",
+  "id": 290707167,
+  "nodes": [
+    13892231140,
+    13892231157,
+    2942150965,
+    2942151001,
+    2942151003,
+    2942150978
+  ],
+  "tags": {
+    "gauge": "1668",
+    "maxspeed": "145",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "service": "siding"
+  }
+},
+{
+  "type": "way",
+  "id": 290731928,
+  "nodes": [
+    2942356871,
+    13892211836,
+    2942356863,
+    13892211838,
+    13892211837,
+    2942356878,
+    2942356865,
+    13892211828,
+    2942356882
+  ],
+  "tags": {
+    "gauge": "1668",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "ref": "822",
+    "service": "siding"
+  }
+},
+{
+  "type": "way",
+  "id": 290731929,
+  "nodes": [
+    2942356869,
+    2942356873,
+    2942356878
+  ],
+  "tags": {
+    "gauge": "1668",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "ref": "822",
+    "service": "siding"
+  }
+},
+{
+  "type": "way",
+  "id": 338110484,
+  "nodes": [
+    3451756080,
+    6386843141,
+    1076135636,
+    3451756097,
+    1076135903,
+    6386843136,
+    1076135927,
+    6386843137,
+    6386843138,
+    6386843139,
+    1076135621,
+    1076135638,
+    1076135811,
+    6386843140,
+    1076135591,
+    3451756108
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
   "id": 338110486,
   "nodes": [
     3451756119,
@@ -572,6 +908,84 @@
 },
 {
   "type": "way",
+  "id": 338110488,
+  "nodes": [
+    3451756118,
+    3451756119
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "-1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "tunnel": "yes",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 338110490,
+  "nodes": [
+    3451756076,
+    3451756080
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "-1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "tunnel": "yes",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 338110491,
+  "nodes": [
+    3451756108,
+    3451756109
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
   "id": 338110492,
   "nodes": [
     3451756168,
@@ -604,6 +1018,64 @@
 },
 {
   "type": "way",
+  "id": 338110493,
+  "nodes": [
+    3451756109,
+    1076135725,
+    1076135763,
+    1076135907,
+    1076135732,
+    1076135868,
+    8838052615,
+    8838052616,
+    8838052614,
+    3451756118
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 338118089,
+  "nodes": [
+    1076135577,
+    3451841702
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "-1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "tunnel": "yes",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
   "id": 338118098,
   "nodes": [
     3451841694,
@@ -618,10 +1090,6 @@
     "layer": "1",
     "maxspeed": "300",
     "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
-    "operator": "Adif",
-    "operator:wikidata": "Q358752",
-    "owner": "Adif AV",
-    "owner:wikidata": "Q115684403",
     "passenger_lines": "2",
     "railway": "rail",
     "railway:etcs": "2",
@@ -630,6 +1098,405 @@
     "start_date": "2020-10-27",
     "usage": "main",
     "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 338118099,
+  "nodes": [
+    3451841717,
+    3451841718
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 338118106,
+  "nodes": [
+    3451841718,
+    8837873230,
+    8837873231,
+    8837873232,
+    8837873233,
+    8837873234,
+    8837873235,
+    8837873236,
+    8837873237,
+    8837873238,
+    8837873239,
+    8837873240,
+    8837873241,
+    8837873242,
+    8837873243,
+    8837873244,
+    8837873245,
+    8837873246,
+    8837873247,
+    8837873248,
+    8837873250,
+    8837873249,
+    8837873251,
+    8837873252,
+    8837873253,
+    8837873254,
+    8837873255,
+    8837873256,
+    8837873257,
+    8837873258,
+    8837873259,
+    8837873260,
+    8837873261,
+    8837873262,
+    8837873263,
+    8837873265,
+    8837873264,
+    8837873266,
+    8837873267,
+    8837873268,
+    8837873269,
+    8837873270,
+    8837873271,
+    8837873272,
+    8837873273,
+    8837873274,
+    8837873275,
+    8837873276,
+    8837873277,
+    8837873278,
+    8837873279,
+    8837873280,
+    8837873281,
+    8837873282,
+    8837873283,
+    8837873284,
+    8837873285,
+    8837873286,
+    8837873287,
+    8837873288,
+    2141454852
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 338118112,
+  "nodes": [
+    3451841695,
+    8837844357,
+    1076135930,
+    8837844358,
+    8837844359,
+    8837844360,
+    1076135626,
+    8837844361,
+    1076135643,
+    8837844362,
+    2378815034
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 338118113,
+  "nodes": [
+    3451841702,
+    1076135603,
+    8837844363,
+    8837844364,
+    1076135742,
+    8837844365,
+    8837844366,
+    1076135973,
+    8837844367,
+    8837844368,
+    3451841717
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 682009915,
+  "nodes": [
+    6386843132,
+    6386843116,
+    6386843115,
+    6386843114,
+    6386843113,
+    6386843112,
+    6386843111,
+    6386843110,
+    6386843109,
+    6386843108,
+    6386843107,
+    6386843106,
+    6386843105,
+    6386843104,
+    6386843103,
+    6386843133
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 682009916,
+  "nodes": [
+    6386843133,
+    6386843135
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "-1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "tunnel": "yes",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 682009917,
+  "nodes": [
+    6386843135,
+    6386843130,
+    6386843129,
+    6386843128,
+    6386843127,
+    6386843126,
+    6386843125,
+    6386843124,
+    6386843123,
+    6386843122,
+    6386843121,
+    6386843120,
+    6386843119,
+    6386843118,
+    6386843117,
+    6386843134
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 818897985,
+  "nodes": [
+    7647514651,
+    2688511338
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "no",
+    "gauge": "1668",
+    "layer": "1",
+    "maxspeed": "145",
+    "name": "Línea Zamora- Linarejos - Puebla de Sanabria",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "url": "http://www.afzamorana.es/",
+    "usage": "main"
+  }
+},
+{
+  "type": "way",
+  "id": 818897986,
+  "nodes": [
+    600561730,
+    2688511359,
+    2688511399,
+    476030142,
+    2688511404,
+    600561729,
+    2688511351,
+    2688511410,
+    476030143,
+    2688511385,
+    7647514651
+  ],
+  "tags": {
+    "electrified": "no",
+    "gauge": "1668",
+    "maxspeed": "145",
+    "name": "Línea Zamora - A Coruña",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "ref": "822",
+    "url": "http://www.afzamorana.es/",
+    "usage": "main"
+  }
+},
+{
+  "type": "way",
+  "id": 818897987,
+  "nodes": [
+    7647514652,
+    2942356868
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "no",
+    "gauge": "1668",
+    "layer": "1",
+    "maxspeed": "145",
+    "name": "Línea Zamora- Linarejos - Puebla de Sanabria",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "ref": "822",
+    "url": "http://www.afzamorana.es/",
+    "usage": "main"
+  }
+},
+{
+  "type": "way",
+  "id": 818897988,
+  "nodes": [
+    2688511338,
+    476030144,
+    600560808,
+    2688511391,
+    2688511365,
+    476814085,
+    2688511371,
+    2688511323,
+    600560807,
+    2688511344,
+    2688511368,
+    2688511383,
+    2688511398,
+    476814092,
+    476814096,
+    2688511408,
+    476814771,
+    2688511381,
+    600560805,
+    2688511355,
+    476814777,
+    2688511400,
+    2688511396,
+    2688511346,
+    2688511370,
+    476814782,
+    2688511356,
+    2942356872,
+    600560804,
+    2942356874,
+    476814785,
+    600560801,
+    7289669283,
+    476814790,
+    2942356870,
+    7647514652
+  ],
+  "tags": {
+    "electrified": "no",
+    "gauge": "1668",
+    "maxspeed": "145",
+    "name": "Línea Zamora - A Coruña",
+    "railway": "rail",
+    "railway:asfa": "yes",
+    "ref": "822",
+    "url": "http://www.afzamorana.es/",
+    "usage": "main"
   }
 },
 {
@@ -867,6 +1734,176 @@
 },
 {
   "type": "way",
+  "id": 954836022,
+  "nodes": [
+    8837844352,
+    8837844351
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 954836023,
+  "nodes": [
+    8837844354,
+    8837844353
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "-1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "tunnel": "yes",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 954836024,
+  "nodes": [
+    8837844353,
+    8837844339,
+    8837844338,
+    8837844337,
+    8837844336,
+    8837844335,
+    8837844334,
+    8837844333,
+    8837844332,
+    8837844331,
+    8837844352
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 954836025,
+  "nodes": [
+    8837844356,
+    8837844355
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 954836026,
+  "nodes": [
+    8837844355,
+    8837844341,
+    8837844340,
+    8837844354
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 954836027,
+  "nodes": [
+    8837848428,
+    8837844350,
+    8837844349,
+    8837844348,
+    8837844347,
+    8837844346,
+    8837844345,
+    8837844344,
+    8837844343,
+    8837844342,
+    8837844356
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
   "id": 954836028,
   "nodes": [
     8837848429,
@@ -881,10 +1918,6 @@
     "layer": "1",
     "maxspeed": "300",
     "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
-    "operator": "Adif",
-    "operator:wikidata": "Q358752",
-    "owner": "Adif AV",
-    "owner:wikidata": "Q115684403",
     "passenger_lines": "2",
     "railway": "rail",
     "railway:etcs": "2",
@@ -984,6 +2017,89 @@
 },
 {
   "type": "way",
+  "id": 954838332,
+  "nodes": [
+    8837844351,
+    8837873229,
+    8837873228,
+    8837873227,
+    8837873226,
+    8837873225,
+    8837873224,
+    8837873223,
+    8837873222,
+    8837873221,
+    8837873220,
+    8837873219,
+    8837873218,
+    8837873217,
+    8837856616,
+    8837856615,
+    8837856614,
+    8837856613,
+    8837856612,
+    8837856611,
+    8837856610,
+    8837856609,
+    8837856608,
+    8837856607,
+    8837856606,
+    8837856605,
+    8837856604,
+    8837856603,
+    8837856602,
+    8837856601,
+    8837856600,
+    8837856599,
+    8837856598,
+    8837856597,
+    8837856596,
+    8837856595,
+    8837856594,
+    8837856593,
+    8837856592,
+    8837856591,
+    8837856590,
+    8837856589,
+    8837856588,
+    8837856587,
+    8837856586,
+    8837856585,
+    8837856584,
+    8837856583,
+    8837856582,
+    8837856581,
+    8837856580,
+    8837856579,
+    8837856578,
+    8837856577,
+    8837856576,
+    8837856575,
+    8837856574,
+    8837856573,
+    8837856572,
+    8837856571,
+    8837847319
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
   "id": 954856166,
   "nodes": [
     8838052612,
@@ -1041,6 +2157,171 @@
     "start_date": "2020-10-27",
     "usage": "main",
     "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 954856167,
+  "nodes": [
+    8838052611,
+    8838052610,
+    8838052609,
+    8838052608,
+    8838052607,
+    8838052606,
+    8838052605,
+    8838052604,
+    8838052603,
+    8838052613
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 954856168,
+  "nodes": [
+    8838052613,
+    8838052612
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "-1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "tunnel": "yes",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 954856169,
+  "nodes": [
+    6386843134,
+    8838052611
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "50",
+    "gauge": "1435",
+    "highspeed": "yes",
+    "layer": "1",
+    "maxspeed": "300",
+    "name": "Línea de Alta Velocidad Olmedo-Zamora-Galicia",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "railway:etcs": "2",
+    "railway:traffic_mode": "passenger",
+    "ref": "982",
+    "start_date": "2020-10-27",
+    "usage": "main",
+    "voltage": "25000"
+  }
+},
+{
+  "type": "way",
+  "id": 1524147009,
+  "nodes": [
+    13892211828,
+    13892211829,
+    13892211830,
+    13892211831,
+    13892211832,
+    13892211833,
+    13892211834,
+    13892211835,
+    13892211836
+  ],
+  "tags": {
+    "electrified": "no",
+    "gauge": "1668",
+    "railway": "rail",
+    "ref": "822",
+    "service": "siding"
+  }
+},
+{
+  "type": "way",
+  "id": 1524149481,
+  "nodes": [
+    2942150945,
+    13892231142,
+    13892231143,
+    13892231144,
+    13892231145,
+    13892231146,
+    13892231147,
+    13892231148,
+    13892231149
+  ],
+  "tags": {
+    "electrified": "no",
+    "gauge": "1668",
+    "railway": "rail",
+    "service": "siding"
+  }
+},
+{
+  "type": "way",
+  "id": 1524149482,
+  "nodes": [
+    13892231150,
+    13892231140,
+    13892231151,
+    13892231152,
+    13892231153,
+    13892231154,
+    13892231155,
+    13892231156
+  ],
+  "tags": {
+    "electrified": "no",
+    "gauge": "1668",
+    "railway": "rail",
+    "service": "siding"
+  }
+},
+{
+  "type": "way",
+  "id": 1524149483,
+  "nodes": [
+    13892231157,
+    13892231158,
+    13892231159,
+    13892231160,
+    13892231161
+  ],
+  "tags": {
+    "electrified": "no",
+    "gauge": "1668",
+    "layer": "-1",
+    "railway": "rail",
+    "service": "siding"
   }
 },
 {
@@ -1921,6 +3202,30 @@
 },
 {
   "type": "node",
+  "id": 2942150945,
+  "lat": 41.9083938,
+  "lon": -6.3789691
+},
+{
+  "type": "node",
+  "id": 2942150965,
+  "lat": 41.9112123,
+  "lon": -6.3812651
+},
+{
+  "type": "node",
+  "id": 2942150978,
+  "lat": 41.9096712,
+  "lon": -6.3805273
+},
+{
+  "type": "node",
+  "id": 2942150989,
+  "lat": 41.9081223,
+  "lon": -6.3788189
+},
+{
+  "type": "node",
   "id": 2942150997,
   "lat": 41.9118653,
   "lon": -6.3814877
@@ -1933,9 +3238,27 @@
 },
 {
   "type": "node",
+  "id": 2942150999,
+  "lat": 41.9117432,
+  "lon": -6.3812758
+},
+{
+  "type": "node",
+  "id": 2942151001,
+  "lat": 41.9107851,
+  "lon": -6.3811471
+},
+{
+  "type": "node",
   "id": 2942151002,
   "lat": 41.9086377,
   "lon": -6.3792599
+},
+{
+  "type": "node",
+  "id": 2942151003,
+  "lat": 41.9103460,
+  "lon": -6.3810183
 },
 {
   "type": "node",
@@ -1945,15 +3268,135 @@
 },
 {
   "type": "node",
+  "id": 13892231140,
+  "lat": 41.9120995,
+  "lon": -6.3816998
+},
+{
+  "type": "node",
+  "id": 13892231141,
+  "lat": 41.9122253,
+  "lon": -6.3816376
+},
+{
+  "type": "node",
+  "id": 13892231142,
+  "lat": 41.9086514,
+  "lon": -6.3790993
+},
+{
+  "type": "node",
+  "id": 13892231143,
+  "lat": 41.9088844,
+  "lon": -6.3792412
+},
+{
+  "type": "node",
+  "id": 13892231144,
+  "lat": 41.9094296,
+  "lon": -6.3796210
+},
+{
+  "type": "node",
+  "id": 13892231145,
+  "lat": 41.9104034,
+  "lon": -6.3802868
+},
+{
+  "type": "node",
+  "id": 13892231146,
+  "lat": 41.9112437,
+  "lon": -6.3808608
+},
+{
+  "type": "node",
+  "id": 13892231147,
+  "lat": 41.9116988,
+  "lon": -6.3811843
+},
+{
+  "type": "node",
+  "id": 13892231148,
+  "lat": 41.9117873,
+  "lon": -6.3812552
+},
+{
+  "type": "node",
+  "id": 13892231149,
+  "lat": 41.9121315,
+  "lon": -6.3815672
+},
+{
+  "type": "node",
   "id": 13892231150,
   "lat": 41.9124620,
   "lon": -6.3818964
 },
 {
   "type": "node",
+  "id": 13892231151,
+  "lat": 41.9117951,
+  "lon": -6.3815057
+},
+{
+  "type": "node",
+  "id": 13892231152,
+  "lat": 41.9110216,
+  "lon": -6.3809693
+},
+{
+  "type": "node",
+  "id": 13892231153,
+  "lat": 41.9097091,
+  "lon": -6.3800551
+},
+{
+  "type": "node",
+  "id": 13892231154,
+  "lat": 41.9089279,
+  "lon": -6.3795146
+},
+{
+  "type": "node",
+  "id": 13892231155,
+  "lat": 41.9083516,
+  "lon": -6.3791201
+},
+{
+  "type": "node",
   "id": 13892231156,
   "lat": 41.9080498,
   "lon": -6.3788565
+},
+{
+  "type": "node",
+  "id": 13892231157,
+  "lat": 41.9116954,
+  "lon": -6.3814940
+},
+{
+  "type": "node",
+  "id": 13892231158,
+  "lat": 41.9113532,
+  "lon": -6.3812562
+},
+{
+  "type": "node",
+  "id": 13892231159,
+  "lat": 41.9109300,
+  "lon": -6.3809644
+},
+{
+  "type": "node",
+  "id": 13892231160,
+  "lat": 41.9103142,
+  "lon": -6.3805529
+},
+{
+  "type": "node",
+  "id": 13892231161,
+  "lat": 41.9098075,
+  "lon": -6.3801952
 },
 {
   "type": "node",
@@ -2089,6 +3532,24 @@
 },
 {
   "type": "node",
+  "id": 2942356865,
+  "lat": 41.8493445,
+  "lon": -6.2092979
+},
+{
+  "type": "node",
+  "id": 2942356873,
+  "lat": 41.8490968,
+  "lon": -6.2084396
+},
+{
+  "type": "node",
+  "id": 2942356878,
+  "lat": 41.8492287,
+  "lon": -6.2088527
+},
+{
+  "type": "node",
   "id": 2942356880,
   "lat": 41.8495949,
   "lon": -6.2102313
@@ -2098,6 +3559,30 @@
   "id": 2942356882,
   "lat": 41.8495335,
   "lon": -6.2099199
+},
+{
+  "type": "node",
+  "id": 13892211828,
+  "lat": 41.8494016,
+  "lon": -6.2094857
+},
+{
+  "type": "node",
+  "id": 13892211829,
+  "lat": 41.8493303,
+  "lon": -6.2091765
+},
+{
+  "type": "node",
+  "id": 13892211830,
+  "lat": 41.8491252,
+  "lon": -6.2081515
+},
+{
+  "type": "node",
+  "id": 13892211831,
+  "lat": 41.8489134,
+  "lon": -6.2070860
 },
 {
   "type": "node",
@@ -2113,9 +3598,63 @@
 },
 {
   "type": "node",
+  "id": 2942356863,
+  "lat": 41.8480458,
+  "lon": -6.2028392
+},
+{
+  "type": "node",
+  "id": 2942356869,
+  "lat": 41.8486612,
+  "lon": -6.2061544
+},
+{
+  "type": "node",
   "id": 8003895539,
   "lat": 41.8485572,
   "lon": -6.2049392
+},
+{
+  "type": "node",
+  "id": 13892211832,
+  "lat": 41.8487094,
+  "lon": -6.2060715
+},
+{
+  "type": "node",
+  "id": 13892211833,
+  "lat": 41.8485066,
+  "lon": -6.2050839
+},
+{
+  "type": "node",
+  "id": 13892211834,
+  "lat": 41.8483371,
+  "lon": -6.2042100
+},
+{
+  "type": "node",
+  "id": 13892211835,
+  "lat": 41.8481276,
+  "lon": -6.2031916
+},
+{
+  "type": "node",
+  "id": 13892211836,
+  "lat": 41.8480281,
+  "lon": -6.2026865
+},
+{
+  "type": "node",
+  "id": 13892211837,
+  "lat": 41.8481078,
+  "lon": -6.2032806
+},
+{
+  "type": "node",
+  "id": 13892211838,
+  "lat": 41.8480654,
+  "lon": -6.2030295
 },
 {
   "type": "node",
@@ -2137,6 +3676,12 @@
 },
 {
   "type": "node",
+  "id": 476814790,
+  "lat": 41.8453320,
+  "lon": -6.1880375
+},
+{
+  "type": "node",
   "id": 476814796,
   "lat": 41.8473289,
   "lon": -6.1923088
@@ -2146,6 +3691,12 @@
   "id": 600560799,
   "lat": 41.8462490,
   "lon": -6.1890510
+},
+{
+  "type": "node",
+  "id": 600560801,
+  "lat": 41.8444359,
+  "lon": -6.1874067
 },
 {
   "type": "node",
@@ -2173,9 +3724,615 @@
 },
 {
   "type": "node",
+  "id": 2942356870,
+  "lat": 41.8455481,
+  "lon": -6.1881986
+},
+{
+  "type": "node",
   "id": 2942356881,
   "lat": 41.8472422,
   "lon": -6.1915935
+},
+{
+  "type": "node",
+  "id": 7289669283,
+  "lat": 41.8450102,
+  "lon": -6.1877768
+},
+{
+  "type": "node",
+  "id": 7647514652,
+  "lat": 41.8458068,
+  "lon": -6.1884471
+},
+{
+  "type": "node",
+  "id": 600561995,
+  "lat": 41.7685720,
+  "lon": -6.0839689
+},
+{
+  "type": "node",
+  "id": 2688511405,
+  "lat": 41.7689926,
+  "lon": -6.0847168
+},
+{
+  "type": "node",
+  "id": 476030131,
+  "lat": 41.7720108,
+  "lon": -6.0887086
+},
+{
+  "type": "node",
+  "id": 476030130,
+  "lat": 41.7694269,
+  "lon": -6.0853752
+},
+{
+  "type": "node",
+  "id": 2688511374,
+  "lat": 41.7698637,
+  "lon": -6.0859893
+},
+{
+  "type": "node",
+  "id": 2688511321,
+  "lat": 41.8020964,
+  "lon": -6.1286967
+},
+{
+  "type": "node",
+  "id": 2688511372,
+  "lat": 41.8018385,
+  "lon": -6.1281767
+},
+{
+  "type": "node",
+  "id": 600561735,
+  "lat": 41.8003957,
+  "lon": -6.1252681
+},
+{
+  "type": "node",
+  "id": 476030135,
+  "lat": 41.7921027,
+  "lon": -6.1095020
+},
+{
+  "type": "node",
+  "id": 476030136,
+  "lat": 41.7934808,
+  "lon": -6.1115260
+},
+{
+  "type": "node",
+  "id": 2688511325,
+  "lat": 41.7931598,
+  "lon": -6.1109769
+},
+{
+  "type": "node",
+  "id": 2688511336,
+  "lat": 41.7927895,
+  "lon": -6.1104287
+},
+{
+  "type": "node",
+  "id": 2688511379,
+  "lat": 41.7939295,
+  "lon": -6.1124197
+},
+{
+  "type": "node",
+  "id": 2688511394,
+  "lat": 41.7924923,
+  "lon": -6.1099883
+},
+{
+  "type": "node",
+  "id": 476030133,
+  "lat": 41.7821185,
+  "lon": -6.1015060
+},
+{
+  "type": "node",
+  "id": 476030132,
+  "lat": 41.7789336,
+  "lon": -6.0977851
+},
+{
+  "type": "node",
+  "id": 600561994,
+  "lat": 41.7814070,
+  "lon": -6.1008570
+},
+{
+  "type": "node",
+  "id": 2688511334,
+  "lat": 41.7809547,
+  "lon": -6.1003390
+},
+{
+  "type": "node",
+  "id": 2688511390,
+  "lat": 41.7817235,
+  "lon": -6.1011681
+},
+{
+  "type": "node",
+  "id": 476030134,
+  "lat": 41.7866017,
+  "lon": -6.1038616
+},
+{
+  "type": "node",
+  "id": 600561989,
+  "lat": 41.7874848,
+  "lon": -6.1046165
+},
+{
+  "type": "node",
+  "id": 600561990,
+  "lat": 41.7855250,
+  "lon": -6.1033090
+},
+{
+  "type": "node",
+  "id": 600561992,
+  "lat": 41.7830211,
+  "lon": -6.1021230
+},
+{
+  "type": "node",
+  "id": 2688511332,
+  "lat": 41.7871209,
+  "lon": -6.1042655
+},
+{
+  "type": "node",
+  "id": 2688511348,
+  "lat": 41.7835514,
+  "lon": -6.1024285
+},
+{
+  "type": "node",
+  "id": 2688511362,
+  "lat": 41.7825767,
+  "lon": -6.1018241
+},
+{
+  "type": "node",
+  "id": 2688511389,
+  "lat": 41.7861409,
+  "lon": -6.1035880
+},
+{
+  "type": "node",
+  "id": 600561988,
+  "lat": 41.7902418,
+  "lon": -6.1074831
+},
+{
+  "type": "node",
+  "id": 476030138,
+  "lat": 41.8121984,
+  "lon": -6.1491992
+},
+{
+  "type": "node",
+  "id": 476030139,
+  "lat": 41.8140704,
+  "lon": -6.1512774
+},
+{
+  "type": "node",
+  "id": 600561733,
+  "lat": 41.8130338,
+  "lon": -6.1503885
+},
+{
+  "type": "node",
+  "id": 2688511342,
+  "lat": 41.8137620,
+  "lon": -6.1510711
+},
+{
+  "type": "node",
+  "id": 2688511360,
+  "lat": 41.8127744,
+  "lon": -6.1500854
+},
+{
+  "type": "node",
+  "id": 2688511366,
+  "lat": 41.8125113,
+  "lon": -6.1497161
+},
+{
+  "type": "node",
+  "id": 2688511376,
+  "lat": 41.8134415,
+  "lon": -6.1508061
+},
+{
+  "type": "node",
+  "id": 2688511380,
+  "lat": 41.8149284,
+  "lon": -6.1516300
+},
+{
+  "type": "node",
+  "id": 2688511382,
+  "lat": 41.8144652,
+  "lon": -6.1514686
+},
+{
+  "type": "node",
+  "id": 2688511386,
+  "lat": 41.8119780,
+  "lon": -6.1487030
+},
+{
+  "type": "node",
+  "id": 476030137,
+  "lat": 41.8083836,
+  "lon": -6.1392788
+},
+{
+  "type": "node",
+  "id": 2688511384,
+  "lat": 41.8080173,
+  "lon": -6.1386391
+},
+{
+  "type": "node",
+  "id": 8003895540,
+  "lat": 41.8094378,
+  "lon": -6.1417732
+},
+{
+  "type": "node",
+  "id": 8236625027,
+  "lat": 41.8102474,
+  "lon": -6.1439832
+},
+{
+  "type": "node",
+  "id": 2688511328,
+  "lat": 41.8090477,
+  "lon": -6.1407114
+},
+{
+  "type": "node",
+  "id": 2688511330,
+  "lat": 41.8087301,
+  "lon": -6.1399837
+},
+{
+  "type": "node",
+  "id": 476030140,
+  "lat": 41.8164737,
+  "lon": -6.1517469
+},
+{
+  "type": "node",
+  "id": 476030141,
+  "lat": 41.8198903,
+  "lon": -6.1495570
+},
+{
+  "type": "node",
+  "id": 600561732,
+  "lat": 41.8152895,
+  "lon": -6.1517356
+},
+{
+  "type": "node",
+  "id": 2688511363,
+  "lat": 41.8170982,
+  "lon": -6.1515684
+},
+{
+  "type": "node",
+  "id": 2688511367,
+  "lat": 41.8166904,
+  "lon": -6.1517154
+},
+{
+  "type": "node",
+  "id": 2688511393,
+  "lat": 41.8156607,
+  "lon": -6.1517851
+},
+{
+  "type": "node",
+  "id": 2688511402,
+  "lat": 41.8160405,
+  "lon": -6.1517841
+},
+{
+  "type": "node",
+  "id": 476030143,
+  "lat": 41.8270803,
+  "lon": -6.1482439
+},
+{
+  "type": "node",
+  "id": 600561729,
+  "lat": 41.8259103,
+  "lon": -6.1473563
+},
+{
+  "type": "node",
+  "id": 600561731,
+  "lat": 41.8221192,
+  "lon": -6.1477733
+},
+{
+  "type": "node",
+  "id": 2688511322,
+  "lat": 41.8227549,
+  "lon": -6.1473820
+},
+{
+  "type": "node",
+  "id": 2688511351,
+  "lat": 41.8262875,
+  "lon": -6.1475674
+},
+{
+  "type": "node",
+  "id": 2688511385,
+  "lat": 41.8274117,
+  "lon": -6.1486271
+},
+{
+  "type": "node",
+  "id": 2688511410,
+  "lat": 41.8267046,
+  "lon": -6.1478629
+},
+{
+  "type": "node",
+  "id": 476030142,
+  "lat": 41.8249659,
+  "lon": -6.1470483
+},
+{
+  "type": "node",
+  "id": 600561730,
+  "lat": 41.8237453,
+  "lon": -6.1470486
+},
+{
+  "type": "node",
+  "id": 2688511359,
+  "lat": 41.8240923,
+  "lon": -6.1470170
+},
+{
+  "type": "node",
+  "id": 2688511392,
+  "lat": 41.8235648,
+  "lon": -6.1470859
+},
+{
+  "type": "node",
+  "id": 2688511399,
+  "lat": 41.8244718,
+  "lon": -6.1469955
+},
+{
+  "type": "node",
+  "id": 2688511404,
+  "lat": 41.8254862,
+  "lon": -6.1471854
+},
+{
+  "type": "node",
+  "id": 476814782,
+  "lat": 41.8403640,
+  "lon": -6.1837209
+},
+{
+  "type": "node",
+  "id": 600560804,
+  "lat": 41.8412442,
+  "lon": -6.1851422
+},
+{
+  "type": "node",
+  "id": 2688511346,
+  "lat": 41.8399349,
+  "lon": -6.1824870
+},
+{
+  "type": "node",
+  "id": 2688511356,
+  "lat": 41.8406477,
+  "lon": -6.1842474
+},
+{
+  "type": "node",
+  "id": 2688511370,
+  "lat": 41.8401709,
+  "lon": -6.1832431
+},
+{
+  "type": "node",
+  "id": 2942356872,
+  "lat": 41.8409131,
+  "lon": -6.1847058
+},
+{
+  "type": "node",
+  "id": 476814771,
+  "lat": 41.8393978,
+  "lon": -6.1761914
+},
+{
+  "type": "node",
+  "id": 476814777,
+  "lat": 41.8391218,
+  "lon": -6.1788652
+},
+{
+  "type": "node",
+  "id": 600560805,
+  "lat": 41.8391266,
+  "lon": -6.1776676
+},
+{
+  "type": "node",
+  "id": 2688511355,
+  "lat": 41.8391130,
+  "lon": -6.1782070
+},
+{
+  "type": "node",
+  "id": 2688511381,
+  "lat": 41.8392488,
+  "lon": -6.1768152
+},
+{
+  "type": "node",
+  "id": 2688511396,
+  "lat": 41.8392634,
+  "lon": -6.1798840
+},
+{
+  "type": "node",
+  "id": 2688511400,
+  "lat": 41.8391688,
+  "lon": -6.1794071
+},
+{
+  "type": "node",
+  "id": 2688511408,
+  "lat": 41.8396376,
+  "lon": -6.1754785
+},
+{
+  "type": "node",
+  "id": 476814085,
+  "lat": 41.8408462,
+  "lon": -6.1674175
+},
+{
+  "type": "node",
+  "id": 476814092,
+  "lat": 41.8410234,
+  "lon": -6.1717577
+},
+{
+  "type": "node",
+  "id": 476814096,
+  "lat": 41.8408813,
+  "lon": -6.1722287
+},
+{
+  "type": "node",
+  "id": 600560807,
+  "lat": 41.8411879,
+  "lon": -6.1689239
+},
+{
+  "type": "node",
+  "id": 2688511323,
+  "lat": 41.8411197,
+  "lon": -6.1684202
+},
+{
+  "type": "node",
+  "id": 2688511344,
+  "lat": 41.8412510,
+  "lon": -6.1695494
+},
+{
+  "type": "node",
+  "id": 2688511365,
+  "lat": 41.8406963,
+  "lon": -6.1670093
+},
+{
+  "type": "node",
+  "id": 2688511368,
+  "lat": 41.8412586,
+  "lon": -6.1700711
+},
+{
+  "type": "node",
+  "id": 2688511371,
+  "lat": 41.8410078,
+  "lon": -6.1679398
+},
+{
+  "type": "node",
+  "id": 2688511383,
+  "lat": 41.8412388,
+  "lon": -6.1705882
+},
+{
+  "type": "node",
+  "id": 2688511398,
+  "lat": 41.8411551,
+  "lon": -6.1711429
+},
+{
+  "type": "node",
+  "id": 476030144,
+  "lat": 41.8400031,
+  "lon": -6.1657377
+},
+{
+  "type": "node",
+  "id": 600560808,
+  "lat": 41.8402435,
+  "lon": -6.1661105
+},
+{
+  "type": "node",
+  "id": 2688511338,
+  "lat": 41.8370178,
+  "lon": -6.1616376
+},
+{
+  "type": "node",
+  "id": 2688511391,
+  "lat": 41.8404879,
+  "lon": -6.1665569
+},
+{
+  "type": "node",
+  "id": 7647514651,
+  "lat": 41.8369681,
+  "lon": -6.1615701
+},
+{
+  "type": "node",
+  "id": 476814785,
+  "lat": 41.8419828,
+  "lon": -6.1858286
+},
+{
+  "type": "node",
+  "id": 2942356874,
+  "lat": 41.8416393,
+  "lon": -6.1855432
+},
+{
+  "type": "node",
+  "id": 600561734,
+  "lat": 41.8044167,
+  "lon": -6.1325792
+},
+{
+  "type": "node",
+  "id": 2688511388,
+  "lat": 41.8023955,
+  "lon": -6.1292125
 },
 {
   "type": "node",
@@ -2911,6 +5068,450 @@
 },
 {
   "type": "node",
+  "id": 1076135750,
+  "lat": 41.8535991,
+  "lon": -5.9741622
+},
+{
+  "type": "node",
+  "id": 6386843114,
+  "lat": 41.8535684,
+  "lon": -5.9741975
+},
+{
+  "type": "node",
+  "id": 1076135616,
+  "lat": 41.8501946,
+  "lon": -5.9688338
+},
+{
+  "type": "node",
+  "id": 6386843115,
+  "lat": 41.8501639,
+  "lon": -5.9688691
+},
+{
+  "type": "node",
+  "id": 1076135663,
+  "lat": 41.8365471,
+  "lon": -5.9474668
+},
+{
+  "type": "node",
+  "id": 1831217274,
+  "lat": 41.8355645,
+  "lon": -5.9459296
+},
+{
+  "type": "node",
+  "id": 6386843116,
+  "lat": 41.8365165,
+  "lon": -5.9475022
+},
+{
+  "type": "node",
+  "id": 6386843132,
+  "lat": 41.8355339,
+  "lon": -5.9459650
+},
+{
+  "type": "node",
+  "id": 1076135907,
+  "lat": 41.9065807,
+  "lon": -6.0556720
+},
+{
+  "type": "node",
+  "id": 8838052608,
+  "lat": 41.9065472,
+  "lon": -6.0557024
+},
+{
+  "type": "node",
+  "id": 1076135903,
+  "lat": 41.8921438,
+  "lon": -6.0311709
+},
+{
+  "type": "node",
+  "id": 6386843126,
+  "lat": 41.8935692,
+  "lon": -6.0332109
+},
+{
+  "type": "node",
+  "id": 6386843127,
+  "lat": 41.8921151,
+  "lon": -6.0312090
+},
+{
+  "type": "node",
+  "id": 6386843136,
+  "lat": 41.8935983,
+  "lon": -6.0331733
+},
+{
+  "type": "node",
+  "id": 1076135811,
+  "lat": 41.9000062,
+  "lon": -6.0430841
+},
+{
+  "type": "node",
+  "id": 6386843119,
+  "lat": 41.8999743,
+  "lon": -6.0431174
+},
+{
+  "type": "node",
+  "id": 1076135725,
+  "lat": 41.9043096,
+  "lon": -6.0511588
+},
+{
+  "type": "node",
+  "id": 1076135763,
+  "lat": 41.9052650,
+  "lon": -6.0530591
+},
+{
+  "type": "node",
+  "id": 3451756109,
+  "lat": 41.9032678,
+  "lon": -6.0491197
+},
+{
+  "type": "node",
+  "id": 8838052609,
+  "lat": 41.9052315,
+  "lon": -6.0530895
+},
+{
+  "type": "node",
+  "id": 8838052610,
+  "lat": 41.9042762,
+  "lon": -6.0511893
+},
+{
+  "type": "node",
+  "id": 8838052611,
+  "lat": 41.9032345,
+  "lon": -6.0491598
+},
+{
+  "type": "node",
+  "id": 1076135591,
+  "lat": 41.9020018,
+  "lon": -6.0466958
+},
+{
+  "type": "node",
+  "id": 3451756108,
+  "lat": 41.9027833,
+  "lon": -6.0482046
+},
+{
+  "type": "node",
+  "id": 6386843117,
+  "lat": 41.9019751,
+  "lon": -6.0467357
+},
+{
+  "type": "node",
+  "id": 6386843118,
+  "lat": 41.9007184,
+  "lon": -6.0444225
+},
+{
+  "type": "node",
+  "id": 6386843134,
+  "lat": 41.9027503,
+  "lon": -6.0482359
+},
+{
+  "type": "node",
+  "id": 6386843140,
+  "lat": 41.9007506,
+  "lon": -6.0443899
+},
+{
+  "type": "node",
+  "id": 1076135621,
+  "lat": 41.8986310,
+  "lon": -6.0407601
+},
+{
+  "type": "node",
+  "id": 1076135638,
+  "lat": 41.8993219,
+  "lon": -6.0419188
+},
+{
+  "type": "node",
+  "id": 6386843120,
+  "lat": 41.8992903,
+  "lon": -6.0419526
+},
+{
+  "type": "node",
+  "id": 6386843121,
+  "lat": 41.8985998,
+  "lon": -6.0407946
+},
+{
+  "type": "node",
+  "id": 6386843122,
+  "lat": 41.8975128,
+  "lon": -6.0390599
+},
+{
+  "type": "node",
+  "id": 6386843123,
+  "lat": 41.8967371,
+  "lon": -6.0378372
+},
+{
+  "type": "node",
+  "id": 6386843124,
+  "lat": 41.8959789,
+  "lon": -6.0366797
+},
+{
+  "type": "node",
+  "id": 6386843137,
+  "lat": 41.8960089,
+  "lon": -6.0366435
+},
+{
+  "type": "node",
+  "id": 6386843138,
+  "lat": 41.8967676,
+  "lon": -6.0378017
+},
+{
+  "type": "node",
+  "id": 6386843139,
+  "lat": 41.8975436,
+  "lon": -6.0390248
+},
+{
+  "type": "node",
+  "id": 1076135927,
+  "lat": 41.8952489,
+  "lon": -6.0355262
+},
+{
+  "type": "node",
+  "id": 6386843125,
+  "lat": 41.8952193,
+  "lon": -6.0355632
+},
+{
+  "type": "node",
+  "id": 1076135619,
+  "lat": 41.8725725,
+  "lon": -6.0039134
+},
+{
+  "type": "node",
+  "id": 6386843105,
+  "lat": 41.8725419,
+  "lon": -6.0039488
+},
+{
+  "type": "node",
+  "id": 3451756076,
+  "lat": 41.8780565,
+  "lon": -6.0121195
+},
+{
+  "type": "node",
+  "id": 3451756080,
+  "lat": 41.8791053,
+  "lon": -6.0136628
+},
+{
+  "type": "node",
+  "id": 6386843103,
+  "lat": 41.8764237,
+  "lon": -6.0098902
+},
+{
+  "type": "node",
+  "id": 6386843133,
+  "lat": 41.8780269,
+  "lon": -6.0121564
+},
+{
+  "type": "node",
+  "id": 6386843135,
+  "lat": 41.8790760,
+  "lon": -6.0137001
+},
+{
+  "type": "node",
+  "id": 6386843142,
+  "lat": 41.8764534,
+  "lon": -6.0098533
+},
+{
+  "type": "node",
+  "id": 5046026635,
+  "lat": 41.8750056,
+  "lon": -6.0077006
+},
+{
+  "type": "node",
+  "id": 6386843104,
+  "lat": 41.8749753,
+  "lon": -6.0077366
+},
+{
+  "type": "node",
+  "id": 1076135760,
+  "lat": 41.8638785,
+  "lon": -5.9902800
+},
+{
+  "type": "node",
+  "id": 1076135904,
+  "lat": 41.8667312,
+  "lon": -5.9947411
+},
+{
+  "type": "node",
+  "id": 6386843107,
+  "lat": 41.8667005,
+  "lon": -5.9947763
+},
+{
+  "type": "node",
+  "id": 6386843108,
+  "lat": 41.8638478,
+  "lon": -5.9903153
+},
+{
+  "type": "node",
+  "id": 1076135923,
+  "lat": 41.8603336,
+  "lon": -5.9847245
+},
+{
+  "type": "node",
+  "id": 6386843110,
+  "lat": 41.8603029,
+  "lon": -5.9847598
+},
+{
+  "type": "node",
+  "id": 1076135802,
+  "lat": 41.8563832,
+  "lon": -5.9785313
+},
+{
+  "type": "node",
+  "id": 6386843111,
+  "lat": 41.8585960,
+  "lon": -5.9820834
+},
+{
+  "type": "node",
+  "id": 6386843112,
+  "lat": 41.8573888,
+  "lon": -5.9801964
+},
+{
+  "type": "node",
+  "id": 6386843113,
+  "lat": 41.8563524,
+  "lon": -5.9785665
+},
+{
+  "type": "node",
+  "id": 6386843143,
+  "lat": 41.8574195,
+  "lon": -5.9801612
+},
+{
+  "type": "node",
+  "id": 6386843144,
+  "lat": 41.8586267,
+  "lon": -5.9820480
+},
+{
+  "type": "node",
+  "id": 6386843109,
+  "lat": 41.8619282,
+  "lon": -5.9873187
+},
+{
+  "type": "node",
+  "id": 6386843145,
+  "lat": 41.8619684,
+  "lon": -5.9872834
+},
+{
+  "type": "node",
+  "id": 1076135924,
+  "lat": 41.8694059,
+  "lon": -5.9989702
+},
+{
+  "type": "node",
+  "id": 6386843106,
+  "lat": 41.8693752,
+  "lon": -5.9990055
+},
+{
+  "type": "node",
+  "id": 1076135636,
+  "lat": 41.8828643,
+  "lon": -6.0187507
+},
+{
+  "type": "node",
+  "id": 6386843129,
+  "lat": 41.8828358,
+  "lon": -6.0187891
+},
+{
+  "type": "node",
+  "id": 6386843130,
+  "lat": 41.8811311,
+  "lon": -6.0165148
+},
+{
+  "type": "node",
+  "id": 6386843141,
+  "lat": 41.8811597,
+  "lon": -6.0164766
+},
+{
+  "type": "node",
+  "id": 3451756097,
+  "lat": 41.8876216,
+  "lon": -6.0251167
+},
+{
+  "type": "node",
+  "id": 6386843128,
+  "lat": 41.8875931,
+  "lon": -6.0251551
+},
+{
+  "type": "node",
+  "id": 8838052604,
+  "lat": 41.9132567,
+  "lon": -6.0690011
+},
+{
+  "type": "node",
+  "id": 8838052616,
+  "lat": 41.9132898,
+  "lon": -6.0689700
+},
+{
+  "type": "node",
   "id": 1076135593,
   "lat": 41.9175915,
   "lon": -6.0764589
@@ -2977,6 +5578,12 @@
 },
 {
   "type": "node",
+  "id": 3451756118,
+  "lat": 41.9141712,
+  "lon": -6.0706307
+},
+{
+  "type": "node",
   "id": 3451756119,
   "lat": 41.9146393,
   "lon": -6.0714770
@@ -3001,9 +5608,63 @@
 },
 {
   "type": "node",
+  "id": 8838052603,
+  "lat": 41.9139805,
+  "lon": -6.0703696
+},
+{
+  "type": "node",
   "id": 8838052612,
   "lat": 41.9146069,
   "lon": -6.0715094
+},
+{
+  "type": "node",
+  "id": 8838052613,
+  "lat": 41.9141386,
+  "lon": -6.0706628
+},
+{
+  "type": "node",
+  "id": 8838052614,
+  "lat": 41.9140134,
+  "lon": -6.0703379
+},
+{
+  "type": "node",
+  "id": 1076135868,
+  "lat": 41.9113070,
+  "lon": -6.0650734
+},
+{
+  "type": "node",
+  "id": 8838052605,
+  "lat": 41.9122684,
+  "lon": -6.0670741
+},
+{
+  "type": "node",
+  "id": 8838052606,
+  "lat": 41.9112735,
+  "lon": -6.0651039
+},
+{
+  "type": "node",
+  "id": 8838052615,
+  "lat": 41.9123018,
+  "lon": -6.0670435
+},
+{
+  "type": "node",
+  "id": 1076135732,
+  "lat": 41.9090740,
+  "lon": -6.0606339
+},
+{
+  "type": "node",
+  "id": 8838052607,
+  "lat": 41.9090405,
+  "lon": -6.0606643
 },
 {
   "type": "node",
@@ -3115,6 +5776,570 @@
 },
 {
   "type": "node",
+  "id": 2141454852,
+  "lat": 42.0419156,
+  "lon": -6.5039624
+},
+{
+  "type": "node",
+  "id": 8837847319,
+  "lat": 42.0418759,
+  "lon": -6.5039721
+},
+{
+  "type": "node",
+  "id": 8837856572,
+  "lat": 42.0372052,
+  "lon": -6.4692138
+},
+{
+  "type": "node",
+  "id": 8837873287,
+  "lat": 42.0372449,
+  "lon": -6.4692041
+},
+{
+  "type": "node",
+  "id": 8837856573,
+  "lat": 42.0361745,
+  "lon": -6.4616751
+},
+{
+  "type": "node",
+  "id": 8837856574,
+  "lat": 42.0359777,
+  "lon": -6.4602671
+},
+{
+  "type": "node",
+  "id": 8837856575,
+  "lat": 42.0358630,
+  "lon": -6.4594929
+},
+{
+  "type": "node",
+  "id": 8837856576,
+  "lat": 42.0357287,
+  "lon": -6.4585884
+},
+{
+  "type": "node",
+  "id": 8837856577,
+  "lat": 42.0354222,
+  "lon": -6.4565825
+},
+{
+  "type": "node",
+  "id": 8837873282,
+  "lat": 42.0354618,
+  "lon": -6.4565714
+},
+{
+  "type": "node",
+  "id": 8837873283,
+  "lat": 42.0357683,
+  "lon": -6.4585776
+},
+{
+  "type": "node",
+  "id": 8837873284,
+  "lat": 42.0359027,
+  "lon": -6.4594822
+},
+{
+  "type": "node",
+  "id": 8837873285,
+  "lat": 42.0360174,
+  "lon": -6.4602568
+},
+{
+  "type": "node",
+  "id": 8837873286,
+  "lat": 42.0362143,
+  "lon": -6.4616651
+},
+{
+  "type": "node",
+  "id": 8837856578,
+  "lat": 42.0351409,
+  "lon": -6.4547948
+},
+{
+  "type": "node",
+  "id": 8837856579,
+  "lat": 42.0345803,
+  "lon": -6.4514242
+},
+{
+  "type": "node",
+  "id": 8837856580,
+  "lat": 42.0342421,
+  "lon": -6.4494964
+},
+{
+  "type": "node",
+  "id": 8837873279,
+  "lat": 42.0342814,
+  "lon": -6.4494837
+},
+{
+  "type": "node",
+  "id": 8837873280,
+  "lat": 42.0346197,
+  "lon": -6.4514120
+},
+{
+  "type": "node",
+  "id": 8837873281,
+  "lat": 42.0351805,
+  "lon": -6.4547832
+},
+{
+  "type": "node",
+  "id": 8837856571,
+  "lat": 42.0411108,
+  "lon": -6.4982718
+},
+{
+  "type": "node",
+  "id": 8837873288,
+  "lat": 42.0411506,
+  "lon": -6.4982621
+},
+{
+  "type": "node",
+  "id": 8837856581,
+  "lat": 42.0340343,
+  "lon": -6.4483487
+},
+{
+  "type": "node",
+  "id": 8837856582,
+  "lat": 42.0338429,
+  "lon": -6.4473124
+},
+{
+  "type": "node",
+  "id": 8837856583,
+  "lat": 42.0335990,
+  "lon": -6.4460112
+},
+{
+  "type": "node",
+  "id": 8837856584,
+  "lat": 42.0332514,
+  "lon": -6.4442213
+},
+{
+  "type": "node",
+  "id": 8837856585,
+  "lat": 42.0329845,
+  "lon": -6.4428769
+},
+{
+  "type": "node",
+  "id": 8837873274,
+  "lat": 42.0330235,
+  "lon": -6.4428627
+},
+{
+  "type": "node",
+  "id": 8837873275,
+  "lat": 42.0332905,
+  "lon": -6.4442074
+},
+{
+  "type": "node",
+  "id": 8837873276,
+  "lat": 42.0336381,
+  "lon": -6.4459977
+},
+{
+  "type": "node",
+  "id": 8837873277,
+  "lat": 42.0338822,
+  "lon": -6.4472991
+},
+{
+  "type": "node",
+  "id": 8837873278,
+  "lat": 42.0340735,
+  "lon": -6.4483357
+},
+{
+  "type": "node",
+  "id": 8837856586,
+  "lat": 42.0327193,
+  "lon": -6.4415736
+},
+{
+  "type": "node",
+  "id": 8837856587,
+  "lat": 42.0324977,
+  "lon": -6.4405009
+},
+{
+  "type": "node",
+  "id": 8837856588,
+  "lat": 42.0322880,
+  "lon": -6.4395044
+},
+{
+  "type": "node",
+  "id": 8837856589,
+  "lat": 42.0320578,
+  "lon": -6.4384339
+},
+{
+  "type": "node",
+  "id": 8837856590,
+  "lat": 42.0317819,
+  "lon": -6.4371810
+},
+{
+  "type": "node",
+  "id": 8837856591,
+  "lat": 42.0315726,
+  "lon": -6.4362367
+},
+{
+  "type": "node",
+  "id": 8837873268,
+  "lat": 42.0316112,
+  "lon": -6.4362210
+},
+{
+  "type": "node",
+  "id": 8837873269,
+  "lat": 42.0318207,
+  "lon": -6.4371655
+},
+{
+  "type": "node",
+  "id": 8837873270,
+  "lat": 42.0320966,
+  "lon": -6.4384186
+},
+{
+  "type": "node",
+  "id": 8837873271,
+  "lat": 42.0323268,
+  "lon": -6.4394894
+},
+{
+  "type": "node",
+  "id": 8837873272,
+  "lat": 42.0325367,
+  "lon": -6.4404862
+},
+{
+  "type": "node",
+  "id": 8837873273,
+  "lat": 42.0327583,
+  "lon": -6.4415591
+},
+{
+  "type": "node",
+  "id": 8837856592,
+  "lat": 42.0311292,
+  "lon": -6.4342938
+},
+{
+  "type": "node",
+  "id": 8837856593,
+  "lat": 42.0306329,
+  "lon": -6.4321880
+},
+{
+  "type": "node",
+  "id": 8837856594,
+  "lat": 42.0303946,
+  "lon": -6.4311964
+},
+{
+  "type": "node",
+  "id": 8837856595,
+  "lat": 42.0300155,
+  "lon": -6.4296425
+},
+{
+  "type": "node",
+  "id": 8837873264,
+  "lat": 42.0304330,
+  "lon": -6.4311795
+},
+{
+  "type": "node",
+  "id": 8837873265,
+  "lat": 42.0300539,
+  "lon": -6.4296253
+},
+{
+  "type": "node",
+  "id": 8837873266,
+  "lat": 42.0306714,
+  "lon": -6.4321714
+},
+{
+  "type": "node",
+  "id": 8837873267,
+  "lat": 42.0311678,
+  "lon": -6.4342775
+},
+{
+  "type": "node",
+  "id": 8837856596,
+  "lat": 42.0295979,
+  "lon": -6.4279790
+},
+{
+  "type": "node",
+  "id": 8837856597,
+  "lat": 42.0291103,
+  "lon": -6.4260758
+},
+{
+  "type": "node",
+  "id": 8837856598,
+  "lat": 42.0286018,
+  "lon": -6.4241228
+},
+{
+  "type": "node",
+  "id": 8837856599,
+  "lat": 42.0283024,
+  "lon": -6.4229875
+},
+{
+  "type": "node",
+  "id": 8837873260,
+  "lat": 42.0283405,
+  "lon": -6.4229693
+},
+{
+  "type": "node",
+  "id": 8837873261,
+  "lat": 42.0286400,
+  "lon": -6.4241047
+},
+{
+  "type": "node",
+  "id": 8837873262,
+  "lat": 42.0291485,
+  "lon": -6.4260579
+},
+{
+  "type": "node",
+  "id": 8837873263,
+  "lat": 42.0296362,
+  "lon": -6.4279614
+},
+{
+  "type": "node",
+  "id": 8837856608,
+  "lat": 42.0248326,
+  "lon": -6.4096126
+},
+{
+  "type": "node",
+  "id": 8837873251,
+  "lat": 42.0248711,
+  "lon": -6.4095957
+},
+{
+  "type": "node",
+  "id": 8837856609,
+  "lat": 42.0241861,
+  "lon": -6.4068998
+},
+{
+  "type": "node",
+  "id": 8837856610,
+  "lat": 42.0238547,
+  "lon": -6.4054690
+},
+{
+  "type": "node",
+  "id": 8837856611,
+  "lat": 42.0234828,
+  "lon": -6.4038206
+},
+{
+  "type": "node",
+  "id": 8837873248,
+  "lat": 42.0235215,
+  "lon": -6.4038050
+},
+{
+  "type": "node",
+  "id": 8837873249,
+  "lat": 42.0242246,
+  "lon": -6.4068834
+},
+{
+  "type": "node",
+  "id": 8837873250,
+  "lat": 42.0238933,
+  "lon": -6.4054530
+},
+{
+  "type": "node",
+  "id": 8837856612,
+  "lat": 42.0229230,
+  "lon": -6.4012649
+},
+{
+  "type": "node",
+  "id": 8837856613,
+  "lat": 42.0226691,
+  "lon": -6.4000667
+},
+{
+  "type": "node",
+  "id": 8837856614,
+  "lat": 42.0224128,
+  "lon": -6.3988297
+},
+{
+  "type": "node",
+  "id": 8837856615,
+  "lat": 42.0222178,
+  "lon": -6.3978866
+},
+{
+  "type": "node",
+  "id": 8837856616,
+  "lat": 42.0219458,
+  "lon": -6.3965128
+},
+{
+  "type": "node",
+  "id": 8837873243,
+  "lat": 42.0219848,
+  "lon": -6.3964988
+},
+{
+  "type": "node",
+  "id": 8837873244,
+  "lat": 42.0222568,
+  "lon": -6.3978723
+},
+{
+  "type": "node",
+  "id": 8837873245,
+  "lat": 42.0224517,
+  "lon": -6.3988150
+},
+{
+  "type": "node",
+  "id": 8837873246,
+  "lat": 42.0227080,
+  "lon": -6.4000519
+},
+{
+  "type": "node",
+  "id": 8837873247,
+  "lat": 42.0229619,
+  "lon": -6.4012497
+},
+{
+  "type": "node",
+  "id": 8837856600,
+  "lat": 42.0280533,
+  "lon": -6.4220406
+},
+{
+  "type": "node",
+  "id": 8837856601,
+  "lat": 42.0277821,
+  "lon": -6.4210249
+},
+{
+  "type": "node",
+  "id": 8837856602,
+  "lat": 42.0273915,
+  "lon": -6.4195498
+},
+{
+  "type": "node",
+  "id": 8837856603,
+  "lat": 42.0269977,
+  "lon": -6.4180643
+},
+{
+  "type": "node",
+  "id": 8837856604,
+  "lat": 42.0265528,
+  "lon": -6.4163796
+},
+{
+  "type": "node",
+  "id": 8837873255,
+  "lat": 42.0265909,
+  "lon": -6.4163615
+},
+{
+  "type": "node",
+  "id": 8837873256,
+  "lat": 42.0270358,
+  "lon": -6.4180460
+},
+{
+  "type": "node",
+  "id": 8837873257,
+  "lat": 42.0274296,
+  "lon": -6.4195316
+},
+{
+  "type": "node",
+  "id": 8837873258,
+  "lat": 42.0278202,
+  "lon": -6.4210066
+},
+{
+  "type": "node",
+  "id": 8837873259,
+  "lat": 42.0280914,
+  "lon": -6.4220223
+},
+{
+  "type": "node",
+  "id": 8837856605,
+  "lat": 42.0261244,
+  "lon": -6.4147384
+},
+{
+  "type": "node",
+  "id": 8837856606,
+  "lat": 42.0257502,
+  "lon": -6.4132958
+},
+{
+  "type": "node",
+  "id": 8837856607,
+  "lat": 42.0252753,
+  "lon": -6.4113952
+},
+{
+  "type": "node",
+  "id": 8837873252,
+  "lat": 42.0253137,
+  "lon": -6.4113778
+},
+{
+  "type": "node",
+  "id": 8837873253,
+  "lat": 42.0257884,
+  "lon": -6.4132782
+},
+{
+  "type": "node",
+  "id": 8837873254,
+  "lat": 42.0261625,
+  "lon": -6.4147204
+},
+{
+  "type": "node",
   "id": 8837844373,
   "lat": 42.0116893,
   "lon": -6.3155184
@@ -3172,6 +6397,474 @@
   "id": 8837848438,
   "lat": 42.0071912,
   "lon": -6.2921004
+},
+{
+  "type": "node",
+  "id": 8837873217,
+  "lat": 42.0217256,
+  "lon": -6.3953963
+},
+{
+  "type": "node",
+  "id": 8837873218,
+  "lat": 42.0214355,
+  "lon": -6.3938829
+},
+{
+  "type": "node",
+  "id": 8837873219,
+  "lat": 42.0211076,
+  "lon": -6.3921181
+},
+{
+  "type": "node",
+  "id": 8837873220,
+  "lat": 42.0209062,
+  "lon": -6.3909939
+},
+{
+  "type": "node",
+  "id": 8837873239,
+  "lat": 42.0209455,
+  "lon": -6.3909811
+},
+{
+  "type": "node",
+  "id": 8837873240,
+  "lat": 42.0211469,
+  "lon": -6.3921051
+},
+{
+  "type": "node",
+  "id": 8837873241,
+  "lat": 42.0214747,
+  "lon": -6.3938695
+},
+{
+  "type": "node",
+  "id": 8837873242,
+  "lat": 42.0217647,
+  "lon": -6.3953826
+},
+{
+  "type": "node",
+  "id": 8837873221,
+  "lat": 42.0206644,
+  "lon": -6.3896477
+},
+{
+  "type": "node",
+  "id": 8837873222,
+  "lat": 42.0204594,
+  "lon": -6.3884406
+},
+{
+  "type": "node",
+  "id": 8837873223,
+  "lat": 42.0201170,
+  "lon": -6.3863994
+},
+{
+  "type": "node",
+  "id": 8837873224,
+  "lat": 42.0198945,
+  "lon": -6.3850270
+},
+{
+  "type": "node",
+  "id": 8837873225,
+  "lat": 42.0196999,
+  "lon": -6.3837924
+},
+{
+  "type": "node",
+  "id": 8837873234,
+  "lat": 42.0197394,
+  "lon": -6.3837813
+},
+{
+  "type": "node",
+  "id": 8837873235,
+  "lat": 42.0199340,
+  "lon": -6.3850156
+},
+{
+  "type": "node",
+  "id": 8837873236,
+  "lat": 42.0201565,
+  "lon": -6.3863876
+},
+{
+  "type": "node",
+  "id": 8837873237,
+  "lat": 42.0204988,
+  "lon": -6.3884286
+},
+{
+  "type": "node",
+  "id": 8837873238,
+  "lat": 42.0207038,
+  "lon": -6.3896352
+},
+{
+  "type": "node",
+  "id": 1076135973,
+  "lat": 42.0183714,
+  "lon": -6.3739514
+},
+{
+  "type": "node",
+  "id": 8837844333,
+  "lat": 42.0183315,
+  "lon": -6.3739601
+},
+{
+  "type": "node",
+  "id": 8837844334,
+  "lat": 42.0179489,
+  "lon": -6.3707038
+},
+{
+  "type": "node",
+  "id": 8837844366,
+  "lat": 42.0179888,
+  "lon": -6.3706955
+},
+{
+  "type": "node",
+  "id": 3451841717,
+  "lat": 42.0188115,
+  "lon": -6.3773792
+},
+{
+  "type": "node",
+  "id": 3451841718,
+  "lat": 42.0188439,
+  "lon": -6.3776153
+},
+{
+  "type": "node",
+  "id": 8837844351,
+  "lat": 42.0188042,
+  "lon": -6.3776252
+},
+{
+  "type": "node",
+  "id": 8837844352,
+  "lat": 42.0187718,
+  "lon": -6.3773889
+},
+{
+  "type": "node",
+  "id": 8837873226,
+  "lat": 42.0194636,
+  "lon": -6.3822433
+},
+{
+  "type": "node",
+  "id": 8837873227,
+  "lat": 42.0192592,
+  "lon": -6.3808622
+},
+{
+  "type": "node",
+  "id": 8837873228,
+  "lat": 42.0191074,
+  "lon": -6.3798101
+},
+{
+  "type": "node",
+  "id": 8837873229,
+  "lat": 42.0189470,
+  "lon": -6.3786629
+},
+{
+  "type": "node",
+  "id": 8837873230,
+  "lat": 42.0189868,
+  "lon": -6.3786529
+},
+{
+  "type": "node",
+  "id": 8837873231,
+  "lat": 42.0191471,
+  "lon": -6.3797999
+},
+{
+  "type": "node",
+  "id": 8837873232,
+  "lat": 42.0192988,
+  "lon": -6.3808517
+},
+{
+  "type": "node",
+  "id": 8837873233,
+  "lat": 42.0195032,
+  "lon": -6.3822325
+},
+{
+  "type": "node",
+  "id": 8837844331,
+  "lat": 42.0185374,
+  "lon": -6.3756065
+},
+{
+  "type": "node",
+  "id": 8837844332,
+  "lat": 42.0184304,
+  "lon": -6.3747639
+},
+{
+  "type": "node",
+  "id": 8837844367,
+  "lat": 42.0184703,
+  "lon": -6.3747549
+},
+{
+  "type": "node",
+  "id": 8837844368,
+  "lat": 42.0185772,
+  "lon": -6.3755971
+},
+{
+  "type": "node",
+  "id": 1076135742,
+  "lat": 42.0176256,
+  "lon": -6.3673154
+},
+{
+  "type": "node",
+  "id": 8837844335,
+  "lat": 42.0177598,
+  "lon": -6.3690246
+},
+{
+  "type": "node",
+  "id": 8837844336,
+  "lat": 42.0175855,
+  "lon": -6.3673226
+},
+{
+  "type": "node",
+  "id": 8837844337,
+  "lat": 42.0172652,
+  "lon": -6.3640463
+},
+{
+  "type": "node",
+  "id": 8837844364,
+  "lat": 42.0173053,
+  "lon": -6.3640395
+},
+{
+  "type": "node",
+  "id": 8837844365,
+  "lat": 42.0177998,
+  "lon": -6.3690168
+},
+{
+  "type": "node",
+  "id": 1076135603,
+  "lat": 42.0169863,
+  "lon": -6.3603715
+},
+{
+  "type": "node",
+  "id": 3451841702,
+  "lat": 42.0167782,
+  "lon": -6.3576683
+},
+{
+  "type": "node",
+  "id": 8837844338,
+  "lat": 42.0170505,
+  "lon": -6.3616238
+},
+{
+  "type": "node",
+  "id": 8837844339,
+  "lat": 42.0169461,
+  "lon": -6.3603773
+},
+{
+  "type": "node",
+  "id": 8837844353,
+  "lat": 42.0167380,
+  "lon": -6.3576737
+},
+{
+  "type": "node",
+  "id": 8837844363,
+  "lat": 42.0170907,
+  "lon": -6.3616175
+},
+{
+  "type": "node",
+  "id": 1076135577,
+  "lat": 42.0166108,
+  "lon": -6.3553040
+},
+{
+  "type": "node",
+  "id": 8837844354,
+  "lat": 42.0165705,
+  "lon": -6.3553091
+},
+{
+  "type": "node",
+  "id": 1076135815,
+  "lat": 42.0159502,
+  "lon": -6.3458353
+},
+{
+  "type": "node",
+  "id": 1076135877,
+  "lat": 42.0162535,
+  "lon": -6.3500564
+},
+{
+  "type": "node",
+  "id": 2378815034,
+  "lat": 42.0158089,
+  "lon": -6.3440606
+},
+{
+  "type": "node",
+  "id": 2378815035,
+  "lat": 42.0158292,
+  "lon": -6.3443126
+},
+{
+  "type": "node",
+  "id": 8837844340,
+  "lat": 42.0162133,
+  "lon": -6.3500615
+},
+{
+  "type": "node",
+  "id": 8837844341,
+  "lat": 42.0159100,
+  "lon": -6.3458408
+},
+{
+  "type": "node",
+  "id": 8837844355,
+  "lat": 42.0157890,
+  "lon": -6.3443184
+},
+{
+  "type": "node",
+  "id": 8837844356,
+  "lat": 42.0157687,
+  "lon": -6.3440665
+},
+{
+  "type": "node",
+  "id": 1076135626,
+  "lat": 42.0152037,
+  "lon": -6.3377481
+},
+{
+  "type": "node",
+  "id": 1076135643,
+  "lat": 42.0156040,
+  "lon": -6.3416963
+},
+{
+  "type": "node",
+  "id": 8837844342,
+  "lat": 42.0156701,
+  "lon": -6.3428680
+},
+{
+  "type": "node",
+  "id": 8837844343,
+  "lat": 42.0155639,
+  "lon": -6.3417032
+},
+{
+  "type": "node",
+  "id": 8837844344,
+  "lat": 42.0153691,
+  "lon": -6.3397222
+},
+{
+  "type": "node",
+  "id": 8837844345,
+  "lat": 42.0151637,
+  "lon": -6.3377559
+},
+{
+  "type": "node",
+  "id": 8837844361,
+  "lat": 42.0154092,
+  "lon": -6.3397149
+},
+{
+  "type": "node",
+  "id": 8837844362,
+  "lat": 42.0157103,
+  "lon": -6.3428617
+},
+{
+  "type": "node",
+  "id": 1076135930,
+  "lat": 42.0145025,
+  "lon": -6.3319770
+},
+{
+  "type": "node",
+  "id": 8837844346,
+  "lat": 42.0149911,
+  "lon": -6.3362241
+},
+{
+  "type": "node",
+  "id": 8837844347,
+  "lat": 42.0147923,
+  "lon": -6.3345538
+},
+{
+  "type": "node",
+  "id": 8837844348,
+  "lat": 42.0146288,
+  "lon": -6.3332412
+},
+{
+  "type": "node",
+  "id": 8837844349,
+  "lat": 42.0144627,
+  "lon": -6.3319867
+},
+{
+  "type": "node",
+  "id": 8837844350,
+  "lat": 42.0143097,
+  "lon": -6.3308601
+},
+{
+  "type": "node",
+  "id": 8837844357,
+  "lat": 42.0143495,
+  "lon": -6.3308501
+},
+{
+  "type": "node",
+  "id": 8837844358,
+  "lat": 42.0146686,
+  "lon": -6.3332319
+},
+{
+  "type": "node",
+  "id": 8837844359,
+  "lat": 42.0148322,
+  "lon": -6.3345450
+},
+{
+  "type": "node",
+  "id": 8837844360,
+  "lat": 42.0150311,
+  "lon": -6.3362157
 },
 {
   "type": "node",
