@@ -2,7 +2,7 @@
 // lejos de pueblos, carreteras y casas, cada uno a sus horas, y huyen si te acercas. Se pueden fotografiar (álbum).
 import * as THREE from 'three';
 import { quadruped, animate, mat } from './animals.js';
-import { fox, wolf, boar, roe } from './beasts.js';
+import { fox, wolf, boar, roe, stag, badger, wildcat, partridge } from './beasts.js';
 
 // hours: [desde, hasta) en horas del juego (pueden cruzar la medianoche); w: lo frecuentes que son
 export const SPECIES = {
@@ -18,14 +18,27 @@ export const SPECIES = {
     hint: 'De día en el campo, cerca de los caminos. Corren en zigzag: hace falta rapidez.' },
   buitre: { name: 'Buitre', icon: '🦅', n: [2, 4], flee: 0, run: 0, walk: 0, size: 2.4, hours: [[9, 18.5]], w: 0.8,
     hint: 'De día, planeando en círculos muy alto sobre el monte. Desde la avioneta es más fácil.' },
+  // (2.0, Darío) más fauna de la Culebra y la Carballeda
+  venado: { name: 'Ciervo (venado)', icon: '🦌', n: [2, 5], flee: 70, run: 12, walk: 0.7, size: 1.3, hours: [[6, 10], [18, 23]], w: 0.55,
+    hint: 'Manadas al amanecer y al anochecer en los claros del monte. Muy desconfiados: agáchate y usa el zoom.' },
+  liebre: { name: 'Liebre', icon: '🐇', n: [1, 2], flee: 18, run: 10, walk: 0.5, size: 0.35, hours: [[6, 22]], w: 0.9,
+    hint: 'En los campos abiertos y rastrojos, sola o en pareja. Más grande y rápida que el conejo.' },
+  perdiz: { name: 'Perdiz roja', icon: '🐦', n: [4, 8], flee: 20, run: 6, walk: 0.35, size: 0.3, hours: [[7, 20]], w: 0.9,
+    hint: 'Bandos en los cultivos y los bordes de los caminos. Salen corriendo en cuanto te ven.' },
+  tejon: { name: 'Tejón', icon: '🦡', n: [1, 2], flee: 15, run: 4, walk: 0.4, size: 0.45, hours: [[21, 5]], w: 0.6,
+    hint: 'Solo de noche cerrada, hozando cerca de los arroyos y del monte bajo.' },
+  gatomontes: { name: 'Gato montés', icon: '🐈', n: [1, 1], flee: 35, run: 9, walk: 0.6, size: 0.45, hours: [[18, 7]], w: 0.35,
+    hint: 'Muy escaso: al anochecer en el monte más cerrado, lejos de todo.' },
+  aguila: { name: 'Águila real', icon: '🦅', n: [1, 2], flee: 0, run: 0, walk: 0, size: 1.8, hours: [[9, 18]], w: 0.4, fly: true,
+    hint: 'De día, en parejas, planeando sobre las sierras. Más pequeña y oscura que el buitre.' },
 };
 // peso relativo para el golpe de un atropello
-const MASS = { jabali: 1, corzo: 0.8, lobo: 0.6, zorro: 0.2, conejo: 0.05 };
+const MASS = { jabali: 1, corzo: 0.8, lobo: 0.6, zorro: 0.2, conejo: 0.05, venado: 1.4, liebre: 0.08, perdiz: 0.03, tejon: 0.2, gatomontes: 0.1 };
 const inHours = (sp, h) => sp.hours.some(([a, b]) => a < b ? h >= a && h < b : h >= a || h < b);
 
-function vulture() {
+function vulture(eagle = false) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const brown = mat(0x4e3b2a), dark = mat(0x2a2018), pale = mat(0xd9ccb2);
+  const brown = mat(eagle ? 0x3a2a1c : 0x4e3b2a), dark = mat(0x2a2018), pale = mat(eagle ? 0xb3823e : 0xd9ccb2); // el águila: más oscura con la nuca dorada
   const b = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), brown); b.scale.set(0.9, 0.75, 2.1); body.add(b);
   const ruff = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), pale); ruff.position.set(0, 0.06, 0.48); body.add(ruff);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), pale); head.position.set(0, 0.1, 0.72); body.add(head);
@@ -82,6 +95,12 @@ function model(kind, k) {
     case 'corzo': return roe(k === 0);
     case 'conejo': return rabbit();
     case 'buitre': return vulture();
+    case 'aguila': { const v = vulture(true); v.scale.setScalar(0.75); return v; }
+    case 'venado': return stag(k === 0);
+    case 'liebre': { const r = rabbit(); r.scale.setScalar(1.45); return r; }
+    case 'perdiz': return partridge();
+    case 'tejon': return badger();
+    case 'gatomontes': return wildcat();
   }
 }
 
@@ -108,7 +127,7 @@ export class Wildlife {
       for (let k = 0; k < n; k++) {
         const mesh = model(kind, k); mesh.scale.multiplyScalar(this.scale); this.scene.add(mesh);
         const a = { kind, mesh, pos: new THREE.Vector3(x + (Math.random() - 0.5) * 10, 0, z + (Math.random() - 0.5) * 10), heading: Math.random() * 6, speed: 0, t: Math.random() * 4, zig: 0 };
-        if (kind === 'buitre') { a.r = 40 + Math.random() * 50; a.ang = Math.random() * 6; a.alt = 70 + Math.random() * 90; a.w = (0.12 + Math.random() * 0.08) * (Math.random() < 0.5 ? 1 : -1); }
+        if (kind === 'buitre' || kind === 'aguila') { a.r = 40 + Math.random() * 50; a.ang = Math.random() * 6; a.alt = 70 + Math.random() * 90; a.w = (0.12 + Math.random() * 0.08) * (Math.random() < 0.5 ? 1 : -1); }
         g.a.push(a);
       }
       this.groups.push(g); return;
@@ -140,7 +159,7 @@ export class Wildlife {
     }
     for (const g of this.groups) {
       const sp = SPECIES[g.kind], gd = Math.hypot(g.c.x - focus.x, g.c.z - focus.z), show = gd < 480;
-      if (g.kind === 'buitre') {
+      if (g.kind === 'buitre' || g.kind === 'aguila') {
         for (const a of g.a) {
           a.mesh.visible = show; a.ang += a.w * dt;
           const x = g.c.x + Math.cos(a.ang) * a.r, z = g.c.z + Math.sin(a.ang) * a.r;
@@ -171,7 +190,7 @@ export class Wildlife {
         const ox = g.c.x - a.pos.x, oz = g.c.z - a.pos.z, od = Math.hypot(ox, oz);
         if (g.flee > 0) {
           let h = g.h + (od > 6 ? Math.atan2(ox, oz) - g.h : 0) * 0.3;
-          if (g.kind === 'conejo') { a.zig -= dt; if (a.zig <= 0) { a.zig = 0.3 + Math.random() * 0.4; a.zo = (Math.random() - 0.5) * 1.6; } h += a.zo; }
+          if (g.kind === 'conejo' || g.kind === 'liebre' || g.kind === 'perdiz') { a.zig -= dt; if (a.zig <= 0) { a.zig = 0.3 + Math.random() * 0.4; a.zo = (Math.random() - 0.5) * 1.6; } h += a.zo; }
           a.heading += Math.atan2(Math.sin(h - a.heading), Math.cos(h - a.heading)) * Math.min(1, dt * 6);
           a.speed += (sp.run - a.speed) * Math.min(1, dt * 4);
         } else {
@@ -197,7 +216,7 @@ export class Wildlife {
           this.onRunOver?.(g.kind, c, m * v, a); break;
         }
         if (a.dead !== undefined || !show) continue;
-        a.pos.y = this.ground(a.pos.x, a.pos.z) + (g.kind === 'conejo' && a.speed > 1 ? Math.abs(Math.sin(performance.now() / 70)) * 0.15 : 0);
+        a.pos.y = this.ground(a.pos.x, a.pos.z) + ((g.kind === 'conejo' || g.kind === 'liebre') && a.speed > 1 ? Math.abs(Math.sin(performance.now() / 70)) * 0.15 : 0);
         a.mesh.position.copy(a.pos); a.mesh.rotation.y = a.heading;
         animate(a.mesh, a.speed, dt, g.flee > 0 || a.walk ? 0 : (g.kind === 'lobo' ? 0.4 : 1));
       }

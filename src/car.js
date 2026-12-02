@@ -28,6 +28,9 @@ export const SPEC = {
   pickup:  { g1: [5.8, 13.5], g2: [3.7, 29], g3: [5.4, 57], circ: [-1.4, 0, 1.4], r: 1.0, wb: 2.75, slope: 0.4, off: 0.2, range: 42000, mass: 1.6, name: 'Pickup' },
   // (1.93) eléctrico: sin marchas (un solo tirón fuerte desde parado hasta la punta) y batería en vez de depósito
   ev:      { g1: [8.6, 68], g2: [8.6, 68], g3: [8.6, 68], ev: true, circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.7, slope: 0.9, off: 1.1, range: 60000, mass: 1.3, name: 'Eléctrico' },
+  // (2.0) camión y autobús: lentos, pesados, largos
+  camion:  { g1: [3.0, 8.5], g2: [2.1, 17], g3: [2.2, 25], circ: [-3.2, -1.6, 0, 1.6, 3.2], r: 1.25, wb: 5.4, slope: 0.35, off: 0.2, range: 90000, mass: 6, name: 'Camión' },
+  bus:     { g1: [2.9, 8.5], g2: [2.0, 17], g3: [2.1, 25], circ: [-4.4, -2.2, 0, 2.2, 4.4], r: 1.3, wb: 6.4, slope: 0.4, off: 0.4, range: 90000, mass: 7, name: 'Autobús' },
   moto:    { g1: [7.5, 16], g2: [4.8, 33], g3: [6.8, 66], circ: [-0.55, 0.55], r: 0.45, wb: 1.4, slope: 0.8, off: 0.8, range: 45000, mass: 0.25, name: 'Moto' },
 };
 const TUNE_K = [1, 1.12, 1.25, 1.4]; // etapas de potencia del taller de Otero (taller.js)

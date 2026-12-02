@@ -2,6 +2,17 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.0', fecha: '02/12/2026', cambios: [
+    '☄️ Bólidos más espectaculares y más a menudo: resplandor azul verdoso y una estela que se queda 2 o 3 segundos en el cielo y se va diluyendo poco a poco',
+    '🌙 Luna nueva, mucho más real: sus mares y cráteres en su sitio (Tycho con sus rayos), sombreada como una esfera según la fase y con la luz cenicienta en la parte oscura',
+    '🌳 Árboles cercanos más realistas: tronco que se abre en ramas y la copa cubierta de hojas sueltas, como la hierba de los prados',
+    '❄️ Con nieve en el suelo, los coches dejan rodadas que se van tapando poco a poco',
+    '🚚 Camiones y autobuses por las carreteras de la comarca (y se pueden conducir)',
+    '🦌 Fauna nueva para ver, fotografiar y cazar: ciervos (venados) con su cuerna, liebres, bandos de perdices, tejones de noche, el escaso gato montés y el águila real',
+    '📺 Locales más detallados: tele de verdad en la pared, cafetera de bar con sus grupos y tazas, tocadiscos con el disco girando y altavoces, máquina de discos clásica con luces y plantas con hojas',
+    '🔭 Miradores nuevos en el monte de los demás pueblos de la comarca',
+    '🏞️ Presa de Agavanzal (Ribadelago) en el Tera: presa de gravedad blanca con las compuertas verdes de los aliviaderos, la central al pie y la carretera por encima',
+  ] },
   { v: '1.99', fecha: '02/12/2026', cambios: [
     '📦 Pedidos amarillos libres: recoges el pedido y lo llevas como quieras, a pie, en coche, en moto o en helicóptero (aterrizando junto a la marca). Si se rompe el vehículo, sigues en otro: lo que cuenta es llegar a tiempo',
     '⛽ Garrafas de gasolina en las gasolineras (20 €, hasta 3): con menos de medio depósito te pregunta si quieres echarla, o acércate a pie a un coche sin gasolina',

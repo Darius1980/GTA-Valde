@@ -1011,6 +1011,7 @@ export function buildWalls(data, terrain, tex, colliders) {
 }
 
 // ---------- árboles (encinas y robles) instanciados con dos niveles de detalle ----------
+const _dark = new THREE.Color();
 export function crownGeometry(detail, lobes) {
   const g = mergeGeometries(Array.from({ length: lobes }, (_, k) => {
     const g = new THREE.IcosahedronGeometry(1, detail); const p = g.attributes.position;
@@ -1021,6 +1022,51 @@ export function crownGeometry(detail, lobes) {
     return g.index ? g.toNonIndexed() : g;
   }));
   g.computeVertexNormals(); return g;
+}
+// (2.0, Darío: árboles más realistas) los cercanos llevan tronco que se abre en ramas y la copa cubierta de
+// «tarjetas» de hojas (hojitas sueltas con transparencia), como la hierba de los prados, alrededor de un núcleo oscuro
+function leafTexture() {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  let sd = 7; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 230; i++) {
+    const x = 18 + r() * (S - 36), y = 18 + r() * (S - 36), d = Math.hypot(x - S / 2, y - S / 2) / (S / 2); if (d > 0.95 && r() < 0.7) continue;
+    const L = 9 + r() * 9, W = L * (0.42 + r() * 0.15), a = r() * 6.283;
+    g.save(); g.translate(x, y); g.rotate(a);
+    g.fillStyle = `hsl(${88 + r() * 30},${34 + r() * 22}%,${30 + r() * 26}%)`; g.beginPath(); g.ellipse(0, 0, L, W, 0, 0, 6.283); g.fill();
+    g.strokeStyle = 'rgba(30,45,20,0.45)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke(); // nervio
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function leafCards(n = 64) {
+  const pos = [], nor = [], uv = [], idx = []; let sd = 11; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < n; i++) {
+    // repartidas por la superficie de la copa (esfera algo achatada), un poco hacia dentro y hacia fuera
+    const th = r() * 6.283, ph = Math.acos(1 - 2 * Math.pow(r(), 0.8)), rad = 0.7 + r() * 0.35;
+    const cx = Math.sin(ph) * Math.cos(th) * rad, cy = Math.cos(ph) * rad * 0.82 - 0.05, cz = Math.sin(ph) * Math.sin(th) * rad;
+    const nrm = new THREE.Vector3(cx, cy * 1.2, cz).normalize();
+    a.copy(up).cross(nrm); if (a.lengthSq() < 1e-4) a.set(1, 0, 0); a.normalize(); b.copy(nrm).cross(a).normalize();
+    const rot = r() * 6.283, ca = Math.cos(rot), sa = Math.sin(rot), sz = 0.32 + r() * 0.18;
+    const A = a.clone().multiplyScalar(ca).addScaledVector(b, sa).multiplyScalar(sz), B = b.clone().multiplyScalar(ca).addScaledVector(a, -sa).multiplyScalar(sz);
+    const tilt = nrm.clone().multiplyScalar(0.15 * (r() - 0.5)); const base = pos.length / 3;
+    for (const [s1, s2, u, w] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) {
+      v.set(cx, cy, cz).addScaledVector(A, s1).addScaledVector(B, s2).add(tilt.clone().multiplyScalar(s1));
+      pos.push(v.x, v.y, v.z); nor.push(nrm.x, nrm.y, nrm.z); uv.push(u, w);
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+}
+// tronco que se abre en 3 ramas metidas en la copa (en el espacio del tronco: 2 m de alto a escala 1)
+function branchyTrunk() {
+  const parts = [], trunk = new THREE.CylinderGeometry(0.11, 0.2, 2.1, 7); trunk.translate(0, 1.05, 0); parts.push(trunk);
+  for (let k = 0; k < 4; k++) {
+    const a = k * 1.7 + 0.4, L = 0.9 + (k % 2) * 0.35, br = new THREE.CylinderGeometry(0.035, 0.08, L, 5); br.translate(0, L / 2, 0);
+    br.rotateZ(0.65 + (k % 2) * 0.25); br.rotateY(a); br.translate(0, 1.55 + k * 0.12, 0); parts.push(br.index ? br.toNonIndexed() : br);
+  }
+  const g = mergeGeometries(parts.map(q => q.index ? q.toNonIndexed() : q)); g.computeVertexNormals(); return g;
 }
 export class Trees {
   // (1.91, rendimiento) los árboles lejanos van por zonas de 400 m, cada una con su esfera de recorte: solo se dibujan
@@ -1034,8 +1080,13 @@ export class Trees {
     const NEAR = 600, CELL = 400;
     this.crownGeo = crownGeometry(0, 3); this.farGeo = crownGeometry(0, 1); this.farGeo.scale(1.25, 1.2, 1.25);
     this.hiCrown = new THREE.InstancedMesh(crownGeometry(1, 4), leafMat, NEAR);
-    this.hiTrunk = new THREE.InstancedMesh(trunkGeo, barkMat, NEAR);
+    this.hiTrunk = new THREE.InstancedMesh(branchyTrunk(), barkMat, NEAR);
     this.hiCrown.castShadow = this.hiTrunk.castShadow = true; this.hiCrown.receiveShadow = true;
+    // (2.0) hojas sueltas alrededor de la copa de los cercanos; el núcleo queda más pequeño y oscuro (la sombra de dentro)
+    this.hiCrown.geometry.scale(0.86, 0.86, 0.86);
+    const lt = leafTexture(), leafCard = new THREE.MeshStandardMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0xc4d0a8 });
+    this.hiLeaves = new THREE.InstancedMesh(leafCards(64), leafCard, NEAR); this.hiLeaves.castShadow = true; this.hiLeaves.receiveShadow = true;
+    this.hiLeaves.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: 0.45 });
     this.mats = []; this.colors = []; this.slot = [];
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     const byCell = new Map();
@@ -1057,8 +1108,8 @@ export class Trees {
       this.group.add(crown, trunk); this.cells.push({ x: (ci + 0.5) * CELL, z: (cj + 0.5) * CELL, crown, trunk });
     }
     this.zero = new THREE.Matrix4().makeScale(0, 0, 0); this.near = []; this.last = null; this.lastVis = null;
-    this.group.add(this.hiTrunk, this.hiCrown);
-    this.hiCrown.count = this.hiTrunk.count = 0;
+    this.group.add(this.hiTrunk, this.hiCrown, this.hiLeaves);
+    this.hiCrown.count = this.hiTrunk.count = this.hiLeaves.count = 0;
   }
   // zonas visibles según la distancia (cada 15 m) y los cercanos con el modelo detallado y sombra
   update(pos, far = 2800) {
@@ -1082,12 +1133,13 @@ export class Trees {
       if (dx * dx + dz * dz < R2) this.near.push(i);
     }
     this.near.forEach((i, k) => {
-      this.hiTrunk.setMatrixAt(k, this.mats[i][0]); this.hiCrown.setMatrixAt(k, this.mats[i][1]); this.hiCrown.setColorAt(k, this.colors[i]);
+      this.hiTrunk.setMatrixAt(k, this.mats[i][0]); this.hiCrown.setMatrixAt(k, this.mats[i][1]); this.hiCrown.setColorAt(k, _dark.copy(this.colors[i]).multiplyScalar(0.72)); this.hiLeaves.setMatrixAt(k, this.mats[i][1]); this.hiLeaves.setColorAt(k, this.colors[i]);
       const [cr, tr, n] = this.slot[i]; tr.setMatrixAt(n, this.zero); cr.setMatrixAt(n, this.zero); touched.add(cr); touched.add(tr);
     });
-    this.hiCrown.count = this.hiTrunk.count = this.near.length;
+    this.hiCrown.count = this.hiTrunk.count = this.hiLeaves.count = this.near.length;
     for (const im of touched) im.instanceMatrix.needsUpdate = true;
-    for (const im of [this.hiTrunk, this.hiCrown]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); if (im.boundingSphere) im.boundingSphere.radius += 6; }
+    if (this.hiLeaves.instanceColor) this.hiLeaves.instanceColor.needsUpdate = true;
+    for (const im of [this.hiTrunk, this.hiCrown, this.hiLeaves]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); if (im.boundingSphere) im.boundingSphere.radius += 6; }
     if (this.hiCrown.instanceColor) this.hiCrown.instanceColor.needsUpdate = true;
   }
 }

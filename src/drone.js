@@ -64,7 +64,7 @@ export class Drone {
   land(msg) { this.active = this.parked = this.homing = false; this.mesh.visible = false; if (msg) this.toast('🛸 Dron', msg); }
   // volver a manejar a la persona: el dron se queda quieto en el aire donde está (1.31)
   park() { this.active = false; this.parked = true; this.idleT = 0; this.homing = false; this.vel.set(0, 0, 0);
-    this.toast('🛸 Dron en espera', 'Se queda en el aire. B o 🛸 para volver a manejarlo; si no lo atiendes en 10 minutos vuelve solo contigo'); }
+    this.toast('🛸 Dron en espera', 'Se queda en el aire. B o 🛸 para volver a manejarlo; si no lo atiendes en 2 minutos vuelve solo contigo'); }
   resume(player) { this.active = true; this.parked = this.homing = false; this.home = player.pos.clone(); this.toast('🛸 Dron', 'Vuelves a manejar el dron'); }
   // mientras está en espera: gasta batería y, a los 2 minutos o con poca batería, vuelve solo hasta el jugador
   idle(dt, to) {

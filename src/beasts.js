@@ -106,3 +106,45 @@ export function roe(male) {
   }
   return q;
 }
+
+// (2.0, Darío: más animales) ciervo (venado) con cuerna grande, liebre, tejón, gato montés, perdiz roja y águila
+export function stag(male) {
+  const q = quadruped({ len: 1.35, h: 0.52, w: 0.4, legLen: 0.88, color: 0x7a4a28, belly: 0xcdb48c, head: 0.15, neck: 0.58, tail: 0.08, ears: 'deer', antlers: false });
+  const u = q.userData, hg = u.headG;
+  ell(0.2, mat(0xe8dcc4), 0, 0.88 + 0.3, -0.62, 0.9, 1, 0.5, u.body, 10); // culero claro
+  ell(0.05, mat(0x1a1410, 0.3), 0, -0.05, 0.22, 1.2, 1, 0.8, hg, 8); // morro
+  if (male) { ell(0.16, mat(0x5a3a22), 0, -0.16, 0.02, 1, 1.2, 1.1, hg, 10); // collar de pelo largo
+    const mt = mat(0x6b5640, 0.8);
+    for (const s of [-1, 1]) { // cuerna: vara que sube y se abre hacia atrás con varias puntas
+      const b = part(new THREE.CylinderGeometry(0.014, 0.026, 0.62, 6), mt, s * 0.08, 0.36, -0.06, hg); b.rotation.set(-0.45, 0, -s * 0.45);
+      for (const [t, len, ax] of [[0.12, 0.2, 1.1], [0.3, 0.18, 0.9], [0.48, 0.16, 0.6], [0.6, 0.14, -0.3]]) {
+        const tip = part(new THREE.CylinderGeometry(0.006, 0.012, len, 4), mt, s * (0.08 + t * 0.42), 0.1 + t * 0.55, -0.06 - t * 0.27, hg); tip.rotation.set(-ax, 0, -s * 0.3);
+      }
+    }
+  }
+  return q;
+}
+export function badger() {
+  const q = quadruped({ len: 0.62, h: 0.26, w: 0.32, legLen: 0.11, color: 0x8d8b86, belly: 0x262626, head: 0.085, neck: 0.04, tail: 0.1, ears: 'cat' });
+  const hg = q.userData.headG, w = mat(0xf2f0ea), k = mat(0x1a1a1a);
+  ell(0.07, w, 0, 0, 0.03, 0.9, 0.85, 1.6, hg, 10); for (const s of [-1, 1]) ell(0.03, k, s * 0.04, 0.01, 0.05, 0.6, 0.7, 2.2, hg, 8); // cara blanca con dos franjas negras
+  return q;
+}
+export function wildcat() {
+  const q = quadruped({ len: 0.58, h: 0.24, w: 0.2, legLen: 0.3, color: 0x8a7a62, belly: 0xc4b79c, head: 0.09, neck: 0.12, tail: 0.32, ears: 'cat' });
+  const k = mat(0x2a241c); for (let i = 0; i < 4; i++) ell(0.028, k, 0, 0.36 + 0.06, -0.32 - i * 0.07, 1.1, 0.6, 0.5, q.userData.body, 6); // anillas de la cola (aprox.)
+  return q;
+}
+export function partridge() {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const m = mat(0x8e8577), red = mat(0xc0301e), wht = mat(0xf2eee4), blk = mat(0x1c1a18), rufo = mat(0xb06a3a);
+  ell(0.1, m, 0, 0.16, 0, 0.9, 0.85, 1.25, body, 10); ell(0.06, rufo, 0, 0.12, 0.02, 1.05, 0.7, 1.2, body, 8); // cuerpo y flancos
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) ell(0.012, wht, s * 0.085, 0.15, -0.04 + i * 0.03, 0.3, 1.4, 0.5, body, 5); // listas de los flancos
+  const head = new THREE.Group(); head.position.set(0, 0.25, 0.1); body.add(head);
+  ell(0.045, m, 0, 0, 0, 1, 1, 1.1, head, 8); ell(0.035, wht, 0, -0.02, 0.025, 1, 0.9, 0.8, head, 8); ell(0.04, blk, 0, -0.035, 0.015, 1.05, 0.35, 0.9, head, 8); // garganta y collar
+  part(new THREE.ConeGeometry(0.012, 0.03, 5), red, 0, 0, 0.055, head).rotation.x = Math.PI / 2;
+  const tail = part(new THREE.ConeGeometry(0.04, 0.08, 5), m, 0, 0.17, -0.12, body); tail.rotation.x = -1.7;
+  const legs = []; for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.03, 0.1, 0); body.add(hip); part(new THREE.CylinderGeometry(0.006, 0.006, 0.1, 4), red, 0, -0.05, 0, hip); legs.push({ hip, front: s > 0, side: s }); }
+  root.userData = { legs, headG: head, neckG: head, tailG: new THREE.Group(), body, phase: Math.random() * 6, legLen: 0.1 };
+  return root;
+}

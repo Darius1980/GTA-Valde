@@ -12,6 +12,9 @@ export const PRODUCTOS = {
   jabali: { name: 'Jabalí', icon: '🐗', cat: 'caza', eur: 3.5, kg: [35, 85] },
   corzo: { name: 'Corzo', icon: '🦌', cat: 'caza', eur: 8, kg: [16, 27] },
   conejo: { name: 'Conejo', icon: '🐇', cat: 'caza', eur: 6, kg: [1, 1.7] },
+  venado: { name: 'Venado', icon: '🦌', cat: 'caza', eur: 7, kg: [80, 150] },
+  liebre: { name: 'Liebre', icon: '🐇', cat: 'caza', eur: 7, kg: [2.8, 4.8] },
+  perdiz: { name: 'Perdiz', icon: '🐦', cat: 'caza', eur: 22, kg: [0.38, 0.55] },
   carpa: { name: 'Carpa', icon: '🐟', cat: 'pesca', eur: 2.5, kg: [0.8, 9] },
   barbo: { name: 'Barbo', icon: '🐟', cat: 'pesca', eur: 3, kg: [0.4, 3.5] },
   blackbass: { name: 'Black bass', icon: '🐟', cat: 'pesca', eur: 6, kg: [0.4, 2.6] },
@@ -38,16 +41,17 @@ const SEASON = {
   zorro: [[[10, 12], [1, 31]], [[8, 15], [9, 15]]],
   jabali: 'all', // en batida o en aguardo, todo el año
   corzo: [[[4, 1], [8, 1]], [[9, 1], [10, 12]]], // rececho
-  lobo: null, buitre: null, // protegidos
+  venado: [[[9, 1], [2, 28]]], liebre: [[[10, 12], [1, 31]]], perdiz: [[[10, 12], [1, 31]]], // (2.0)
+  lobo: null, buitre: null, tejon: null, gatomontes: null, aguila: null, // protegidos
 };
-const RANGO = { conejo: 45, zorro: 45, jabali: 140, corzo: 160, lobo: 140 };
+const RANGO = { conejo: 45, zorro: 45, jabali: 140, corzo: 160, lobo: 140, venado: 180, liebre: 50, perdiz: 45 };
 const md = (d) => (d.getMonth() + 1) * 100 + d.getDate();
 export function enTemporada(kind, d = new Date()) {
   const s = SEASON[kind]; if (s === 'all') return true; if (!s) return false;
   const x = md(d);
   return s.some(([[m0, d0], [m1, d1]]) => { const a = m0 * 100 + d0, b = m1 * 100 + d1; return a <= b ? x >= a && x <= b : x >= a || x <= b; });
 }
-const SEASON_TXT = { conejo: 'del 12 de octubre al 31 de enero, y en la media veda (15 de agosto a 15 de septiembre)', zorro: 'como el conejo', jabali: 'todo el año', corzo: 'del 1 de abril al 1 de agosto y del 1 de septiembre al 12 de octubre', lobo: 'protegido: no se caza' };
+const SEASON_TXT = { venado: 'del 1 de septiembre al 28 de febrero (la berrea, en septiembre)', liebre: 'como el conejo, sin media veda', perdiz: 'del 12 de octubre al 31 de enero', conejo: 'del 12 de octubre al 31 de enero, y en la media veda (15 de agosto a 15 de septiembre)', zorro: 'como el conejo', jabali: 'todo el año', corzo: 'del 1 de abril al 1 de agosto y del 1 de septiembre al 12 de octubre', lobo: 'protegido: no se caza' };
 const TROUT = (d = new Date()) => { const x = md(d); return x >= 401 && x <= 1015; };
 
 const ITEMS = [
@@ -245,7 +249,7 @@ export class Caza {
     let best = null, bt = Infinity;
     for (const a of this.wildlife.list) {
       if (a.dead !== undefined || a.kind === 'buitre' || !a.mesh.visible) continue;
-      const sz = (this.wildlife.scale || 1) * (({ conejo: 0.25, zorro: 0.5, corzo: 0.9, jabali: 0.8, lobo: 0.9 })[a.kind] || 0.6);
+      const sz = (this.wildlife.scale || 1) * (({ conejo: 0.25, zorro: 0.5, corzo: 0.9, jabali: 0.8, lobo: 0.9, venado: 1.3, liebre: 0.35, perdiz: 0.3, tejon: 0.45, gatomontes: 0.45 })[a.kind] || 0.6);
       const c = new THREE.Vector3(a.pos.x, a.pos.y + sz * 0.45, a.pos.z), t = c.clone().sub(o).dot(dir);
       if (t < 1 || t > (RANGO[a.kind] || 60) || t > bt) continue;
       const miss = c.clone().sub(o.clone().addScaledVector(dir, t)).length(), r = sz * 0.5 + 0.1 + (this._z ? 0 : t * 0.004);
@@ -454,7 +458,7 @@ export class Caza {
       <p><small>La caza se vende en la carnicería y los restaurantes; el pescado, en los restaurantes y las tiendas.</small></p>
       <h4>Licencias</h4><div class="it">${ITEMS.filter(i => i.id[0] === 'l').map(it => `<div class="ii ${it.has(s) ? 'got' : ''}"><i>${it.icon}</i><div><b>${it.name}</b><small>${it.desc} · se tramita por internet</small></div>${it.has(s) ? '<span>✔ La tienes</span>' : `<button data-buy="${it.id}" ${this.money.get() < it.price ? 'disabled' : ''}>Sacarla · ${it.price} €</button>`}</div>`).join('')}</div>
       <p><small>Equipo: ${s.gear.escopeta ? '🎯 escopeta' : 'sin escopeta'} · ${s.gear.cana ? '🎣 caña' : 'sin caña'} · 🧨 ${s.ammo} cartuchos. Se compran en la Armería El Tera, junto a la plaza de Valde.</small></p>
-      <h4>Temporadas (fecha de hoy)</h4><div class="it">${['jabali', 'corzo', 'conejo', 'zorro', 'lobo'].map(k => { const on = enTemporada(k), n = PRODUCTOS[k]?.name || (k === 'zorro' ? 'Zorro' : 'Lobo'), ic = PRODUCTOS[k]?.icon || (k === 'zorro' ? '🦊' : '🐺');
+      <h4>Temporadas (fecha de hoy)</h4><div class="it">${['jabali', 'corzo', 'venado', 'conejo', 'liebre', 'perdiz', 'zorro', 'lobo'].map(k => { const on = enTemporada(k), n = PRODUCTOS[k]?.name || (k === 'zorro' ? 'Zorro' : 'Lobo'), ic = PRODUCTOS[k]?.icon || (k === 'zorro' ? '🦊' : '🐺');
         return `<div class="ii"><i>${ic}</i><div><b>${n}</b><small>${SEASON_TXT[k]}</small></div><span style="color:${on ? '#47d16c' : '#e2574c'}">${on ? 'Abierta' : k === 'lobo' ? 'Protegido' : 'Cerrada'}</span></div>`; }).join('')}
         <div class="ii"><i>🐠</i><div><b>Trucha (ríos)</b><small>del 1 de abril al 15 de octubre; en los embalses (carpa, barbo, black bass, lucio, tenca) todo el año</small></div><span style="color:${TROUT() ? '#47d16c' : '#e2574c'}">${TROUT() ? 'Abierta' : 'Cerrada'}</span></div></div>
       <p><small>Se caza lejos de los pueblos (más de 300 m), y de noche solo el jabalí. Los animales salen a sus horas: el corzo al amanecer y al atardecer, el conejo de día, el jabalí de noche.</small></p>`);

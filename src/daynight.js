@@ -19,20 +19,38 @@ const dirFrom = (v, { elev, az }) => {
   return v.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
 };
 
+// (2.0, Darío: luna más realista) disco sombreado píxel a píxel como una esfera iluminada por el sol según la fase,
+// con los mares en su sitio (Imbrio, Serenidad, Tranquilidad, Crisis, Procelas...), cráteres con rayos (Tycho,
+// Copérnico), oscurecimiento hacia el borde y la luz cenicienta en la parte en sombra
+const MARIA = [[-0.32, -0.4, 0.27, 1], [0.13, -0.33, 0.17, 1], [0.29, -0.05, 0.19, 1], [0.63, -0.25, 0.1, 1.1], [0.5, 0.15, 0.13, 0.9], [0.33, 0.27, 0.08, 0.8],
+  [-0.68, -0.12, 0.2, 0.9], [-0.6, 0.15, 0.2, 0.85], [-0.45, 0.36, 0.1, 0.9], [-0.18, 0.34, 0.16, 0.85], [0, -0.15, 0.09, 0.8], [-0.3, -0.7, 0.1, 0.6], [0.05, -0.72, 0.1, 0.6], [-0.45, -0.15, 0.14, 0.7]];
+const CRATERS = [[-0.1, 0.68, 0.03, 1], [-0.33, -0.05, 0.028, 0.6], [-0.56, -0.07, 0.02, 0.35], [0.05, -0.6, 0.025, 0.25]];
 function moonTexture(phase) {
-  // fase 0 = nueva, 0.5 = llena. Se dibuja la parte iluminada con el terminador como elipse.
-  const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), r = S / 2 - 4;
-  g.translate(S / 2, S / 2);
-  const glow = g.createRadialGradient(0, 0, r * 0.9, 0, 0, S / 2); glow.addColorStop(0, 'rgba(220,225,255,0.25)'); glow.addColorStop(1, 'rgba(220,225,255,0)');
-  g.fillStyle = glow; g.fillRect(-S / 2, -S / 2, S, S);
-  g.fillStyle = 'rgba(40,45,60,0.35)'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); // cara oscura apenas visible
-  const k = Math.cos(phase * Math.PI * 2), waxing = phase < 0.5;
-  g.fillStyle = '#f2f0e6'; g.beginPath();
-  g.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, !waxing);           // borde iluminado
-  g.ellipse(0, 0, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, (k > 0) === waxing); // terminador
-  g.fill();
-  g.fillStyle = 'rgba(120,120,130,0.25)'; // mares
-  for (const [x, y, rr] of [[-12, -14, 12], [10, -4, 9], [-4, 14, 10], [16, 18, 6]]) { g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); }
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), img = g.createImageData(S, S), d = img.data;
+  const R = S / 2 - 6, th = phase * Math.PI * 2, Lx = Math.sin(th), Lz = -Math.cos(th);
+  const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+  const noise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi), b = hash(xi + 1, yi), cc = hash(xi, yi + 1), dd = hash(xi + 1, yi + 1); return a + (b - a) * u + (cc - a) * v + (a - b - cc + dd) * u * v; };
+  for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+    const x = (px - S / 2 + 0.5) / R, y = (py - S / 2 + 0.5) / R, r2 = x * x + y * y, o = (py * S + px) * 4;
+    if (r2 > 1.06) { d[o + 3] = 0; continue; }
+    if (r2 > 1) { const k = (1.06 - r2) / 0.06; d[o] = 210; d[o + 1] = 220; d[o + 2] = 255; d[o + 3] = k * k * 40; continue; } // halo
+    const z = Math.sqrt(1 - r2);
+    // albedo: tierras altas claras, mares oscuros de borde irregular, grano fino y cráteres pequeños
+    let m = 0; for (const [mx, my, mr, k] of MARIA) { const q = Math.hypot(x - mx, y - my) / mr; m += k * Math.exp(-q * q * 1.6); }
+    m += 0.35 * (noise(x * 5 + 3, y * 5) - 0.5) + 0.12 * (noise(x * 14, y * 14 + 2) - 0.5);
+    const mare = Math.max(0, Math.min(1, (m - 0.3) / 0.38)), mare2 = mare * mare * (3 - 2 * mare);
+    let alb = 0.86 - 0.3 * mare2 + 0.07 * (noise(x * 9 + 5, y * 9) - 0.5) + 0.04 * (noise(x * 40, y * 40 + 7) - 0.5);
+    for (const [cx, cy, cr, ray] of CRATERS) { const q = Math.hypot(x - cx, y - cy);
+      if (q < cr) alb += 0.1; else if (q < cr * 1.5) alb -= 0.05;
+      const ang = Math.atan2(y - cy, x - cx); if (ray && q < 0.7 * ray) alb += 0.16 * ray * Math.pow(Math.max(0, Math.sin(ang * 7 + cx * 30) * Math.sin(ang * 13 + 1)), 4) * (1 - q / (0.7 * ray)); }
+    alb = Math.max(0.25, Math.min(1.05, alb));
+    const lit = x * Lx + z * Lz, sh = Math.max(0, Math.min(1, (lit + 0.04) / 0.16)), limb = 0.62 + 0.38 * Math.pow(z, 0.45);
+    const L = sh * limb * alb, earth = 0.07 * alb * (1 - sh); // luz cenicienta
+    d[o] = Math.min(255, (L * 245 + earth * 120) | 0); d[o + 1] = Math.min(255, (L * 240 + earth * 130) | 0); d[o + 2] = Math.min(255, (L * 228 + earth * 170) | 0);
+    d[o + 3] = Math.min(255, 70 + 185 * Math.max(sh, 0.12)) | 0;
+  }
+  g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 

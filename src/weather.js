@@ -107,7 +107,7 @@ export class Weather {
       g2.fillStyle = r2; g2.fillRect(0, 0, 64, 64); this.glowTex = new THREE.CanvasTexture(c2); }
     this.fb = null; this.fbT = 60 + Math.random() * 120;
     this.fbSprites = [];
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 150; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
       sp.visible = false; sp.frustumCulled = false; sp.renderOrder = 3; scene.add(sp); this.fbSprites.push(sp);
     }
@@ -369,29 +369,30 @@ export class Weather {
     const side = new THREE.Vector3(-Math.sin(th), 0, Math.cos(th)).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
     const dir = side.addScaledVector(new THREE.Vector3(0, -1, 0), big ? 0.35 + Math.random() * 0.35 : 0.25 + Math.random() * 0.4).normalize();
     this.fb = { big, p, dir, v: big ? 520 + Math.random() * 200 : 1500 + Math.random() * 600, t: 0, life: big ? 3.2 + Math.random() * 2.2 : 0.7 + Math.random() * 0.5,
-      size: big ? 44 : 12, trail: [], frags: [], hue: big && Math.random() < 0.6 ? 'green' : 'white' };
+      size: big ? 44 : 12, trail: [], frags: [], hue: big && Math.random() < 0.85 ? 'green' : 'white', st: 0 }; // (2.0, Darío) casi siempre azul verdoso, como quemando otros compuestos
     if (big && this.toast) setTimeout(() => this.toast?.('☄️ ¡Un bólido!', 'Una roca del espacio ardiendo al entrar en la atmósfera. Pide un deseo'), 600);
   }
   #bolide(dt, focus, dayNight, hemi, cloud) {
     const sprites = this.fbSprites;
     const ok = dayNight.n > 0.8 && cloud < 0.3 && !this.inside && focus.y > -500;
-    if (ok && !this.fb) { this.fbT -= dt; if (this.fbT <= 0) { this.fbT = 70 + Math.random() * 200; this.shootingStar(Math.random() < 0.3); } }
+    if (ok && !this.fb) { this.fbT -= dt; if (this.fbT <= 0) { this.fbT = 50 + Math.random() * 150; this.shootingStar(Math.random() < 0.45); } }
     const f = this.fb;
     if (!f) return;
     f.t += dt; const k = f.t / f.life;
-    if (k < 1) { f.p.addScaledVector(f.dir, f.v * dt); f.trail.unshift({ p: f.p.clone(), a: 1 }); }
+    if (k < 1) { f.p.addScaledVector(f.dir, f.v * dt); if ((f.st -= dt) <= 0) { f.st = f.big ? 0.035 : 0.02; f.trail.unshift({ p: f.p.clone(), a: 1, age: 0 }); } }
     // brillo: sube, da un fogonazo al final (cuando se rompe) y se apaga
     const flare = k < 1 ? (0.35 + 0.65 * k) * (k > 0.82 ? 1 + 1.6 * Math.sin((k - 0.82) / 0.18 * Math.PI) : 1) : 0;
     if (f.big && k >= 0.9 && !f.broke) { f.broke = true; for (let i = 0; i < 7; i++) f.frags.push({ p: f.p.clone(), v: f.dir.clone().multiplyScalar(f.v * (0.6 + Math.random() * 0.35)).add(new THREE.Vector3((Math.random() - 0.5) * 90, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 90)), a: 1, s: 6 + Math.random() * 10 }); }
-    const maxTrail = f.big ? 60 : 22; if (f.trail.length > maxTrail) f.trail.length = maxTrail;
-    for (const q of f.trail) q.a -= dt * (f.big ? 0.55 : 2.2);
+    // (2.0) la estela se queda 2-3 s en el cielo y se va diluyendo poco a poco: se ensancha y pierde brillo
+    const maxTrail = f.big ? 95 : 30; if (f.trail.length > maxTrail) f.trail.length = maxTrail;
+    for (const q of f.trail) { q.age += dt; q.a -= dt * (f.big ? 0.36 : 1.6); }
     for (const q of f.frags) { q.p.addScaledVector(q.v, dt); q.a -= dt * 0.7; }
     let i = 0;
     const put = (pos, size, op, color) => { if (i >= sprites.length || op <= 0.01) return; const s = sprites[i++]; s.visible = true; s.position.copy(focus).add(pos); s.scale.setScalar(size); s.material.opacity = Math.min(1, op); s.material.color.setHex(color); };
-    const headC = f.hue === 'green' ? 0xb8ffd0 : 0xfff6e0;
-    if (k < 1) { put(f.p, f.size * (1 + flare), 1, headC); put(f.p, f.size * 3.2 * (0.6 + flare), 0.35 * flare, f.hue === 'green' ? 0x60ff90 : 0xffe0a0); }
-    f.trail.forEach((q, n) => { const u = n / maxTrail; put(q.p, f.size * (0.9 - 0.6 * u), q.a * (1 - u) * (f.big ? 0.75 : 0.6), u < 0.25 ? 0xfff0c0 : u < 0.6 ? 0xffb050 : 0xd05020); });
-    for (const q of f.frags) put(q.p, q.s, q.a, 0xffc060);
+    const headC = f.hue === 'green' ? 0xc8fff0 : 0xfff6e0, G = f.hue === 'green';
+    if (k < 1) { put(f.p, f.size * (1 + flare), 1, headC); put(f.p, f.size * 3.4 * (0.6 + flare), 0.42 * flare, G ? 0x3cffc8 : 0xffe0a0); put(f.p, f.size * 7 * (0.5 + flare), 0.12 * flare, G ? 0x2aa8ff : 0xffc080); }
+    f.trail.forEach((q, n) => { const u = Math.min(1, q.age / 2.8), wide = 0.8 + u * 1.6; put(q.p, f.size * wide * (n < 3 ? 0.9 : 0.6), q.a * (f.big ? 0.7 : 0.55) * (1 - u * 0.5), G ? (u < 0.15 ? 0xd8fff4 : u < 0.5 ? 0x48f0c0 : 0x3f8fd0) : (u < 0.15 ? 0xfff0c0 : u < 0.5 ? 0xffb050 : 0xa05030)); });
+    for (const q of f.frags) put(q.p, q.s, q.a, G ? 0x9affe0 : 0xffc060);
     for (; i < sprites.length; i++) if (sprites[i].visible) sprites[i].visible = false;
     // alumbra el campo: un bólido grande se nota en el suelo y en las fachadas
     if (f.big && k < 1) { const L = flare * 0.9; hemi.intensity += L; const o = (L * 0.08).toFixed(3); if (this.flash < 0.01 && this.flashEl.style.opacity !== o) this.flashEl.style.opacity = o; }

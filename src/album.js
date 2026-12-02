@@ -13,7 +13,7 @@ export const ALL = {
   ciervo: { name: 'Ciervo', icon: '🦌', hint: 'Al atardecer, junto a la carretera de entrada a Val de Santa María.' },
   ...Object.fromEntries(Object.entries(SPECIES).map(([k, s]) => [k, { name: s.name, icon: s.icon, hint: s.hint }])),
 };
-export const PAY = { gato: 20, perro: 20, gallina: 20, oveja: 30, ciervo: 80, lobo: 200, zorro: 90, jabali: 90, corzo: 80, conejo: 60, buitre: 120 };
+export const PAY = { gato: 20, perro: 20, gallina: 20, oveja: 30, ciervo: 80, lobo: 200, zorro: 90, jabali: 90, corzo: 80, conejo: 60, buitre: 120, venado: 130, liebre: 70, perdiz: 60, tejon: 140, gatomontes: 250, aguila: 180 };
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Album {

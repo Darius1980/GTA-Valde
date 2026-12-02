@@ -315,6 +315,54 @@ function lightsMats() {
   };
 }
 
+// (2.0, Darío: más variedad de tráfico) camión de caja y autobús de línea: cajas grandes, ventanillas, ruedas
+// dobles detrás, espejos y luces. Mismas piezas que los demás vehículos (ruedas, luces, pintura) para que el resto
+// del juego (daños, faros, conducir) funcione igual
+export function makeBig(color = 0xd8d8d8, bus = false) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, metalness: 0.25, clearcoat: 0.6 });
+  const black = std(0x161616, 0.7), tyre = std(0x1a1a1a, 0.95), rim = std(0xbfc4c8, 0.4, 0.6), chrome = std(0xd0d4d8, 0.25, 0.9), white = std(0xeeeeea, 0.6);
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x15232c, roughness: 0.05, metalness: 0.3 });
+  const { light, rear } = lightsMats(); const W = bus ? 2.5 : 2.4, wheels = [];
+  const gl = (o) => { o.userData.noDent = true; body.add(o); return o; };
+  if (bus) {
+    const L = 11, z0 = -L / 2;
+    body.add(box(W, 2.35, L, paint, 0, 1.95, 0, 0.12)); // carrocería
+    body.add(box(W + 0.02, 0.35, L - 0.2, white, 0, 0.95, 0, 0.04)); // faldón
+    for (const sd of [-1, 1]) gl(box(0.02, 0.95, L - 2.6, glass, (W / 2 + 0.005) * sd, 2.45, -0.4, 0)); // ventanillas
+    gl(box(W - 0.2, 1.3, 0.03, glass, 0, 2.3, L / 2 + 0.005, 0)); gl(box(W - 0.4, 0.7, 0.03, glass, 0, 2.6, z0 - 0.005, 0));
+    gl(box(0.03, 1.9, 1.0, glass, W / 2 + 0.01, 1.85, L / 2 - 1.4, 0)); // puerta delantera (lado derecho)
+    gl(box(0.03, 1.9, 1.0, glass, W / 2 + 0.01, 1.85, -0.8, 0)); // puerta central
+    body.add(box(W - 0.3, 0.25, 0.04, black, 0, 3.0, L / 2 + 0.01, 0.02)); // letrero de línea
+    for (const sd of [-1, 1]) { body.add(box(0.22, 0.14, 0.05, light, 0.85 * sd, 1.15, L / 2 + 0.02, 0.02)); body.add(box(0.18, 0.3, 0.05, rear, 0.95 * sd, 1.3, z0 - 0.02, 0.02)); }
+    for (const sd of [-1, 1]) { const m = box(0.05, 0.4, 0.15, black, (W / 2 + 0.25) * sd, 2.7, L / 2 - 0.1, 0); body.add(m); }
+    for (const [z, dual] of [[L / 2 - 2.2, false], [-L / 2 + 2.9, true]]) for (const sd of [-1, 1]) {
+      const pivot = new THREE.Group(); pivot.position.set((W / 2 - (dual ? 0.38 : 0.25)) * sd, 0.52, z); const spin = wheel(0.52, dual ? 0.5 : 0.3, tyre, rim, 8); pivot.add(spin); root.add(pivot);
+      wheels.push({ pivot, spin, front: z > 0, R: 0.52 });
+    }
+    root.userData = { wheels, body, lightMat: light, rearMat: rear, paint, wipers: [], seat: [0.6, 2.0, L / 2 - 1.1] };
+  } else {
+    // cabina delante, caja detrás (lona o chapa)
+    const cabZ = 2.9;
+    body.add(box(W, 1.9, 1.9, paint, 0, 2.0, cabZ, 0.1)); body.add(box(W, 0.5, 0.6, paint, 0, 1.25, cabZ + 1.15, 0.08)); // cabina y morro
+    gl(box(W - 0.25, 0.85, 0.03, glass, 0, 2.45, cabZ + 0.96, 0)); for (const sd of [-1, 1]) gl(box(0.02, 0.7, 0.8, glass, (W / 2 + 0.005) * sd, 2.45, cabZ + 0.3, 0));
+    body.add(box(W - 0.3, 0.35, 0.05, chrome, 0, 1.3, cabZ + 1.46, 0.02)); // calandra
+    body.add(box(W + 0.05, 0.2, 6.2, black, 0, 0.95, -0.9, 0.02)); // chasis
+    const cargo = std(color === 0xd8d8d8 ? 0xe8e8e4 : 0xdedbd2, 0.85); body.add(box(W + 0.05, 2.7, 5.8, cargo, 0, 2.45, -1.05, 0.05));
+    body.add(box(W + 0.07, 0.12, 5.82, paint, 0, 1.15, -1.05, 0.02)); // franja
+    for (const sd of [-1, 1]) { body.add(box(0.25, 0.15, 0.05, light, 0.85 * sd, 1.35, cabZ + 1.47, 0.02)); body.add(box(0.15, 0.28, 0.05, rear, 1.0 * sd, 1.15, -3.97, 0.02)); }
+    for (const sd of [-1, 1]) body.add(box(0.05, 0.45, 0.15, black, (W / 2 + 0.25) * sd, 2.6, cabZ + 0.85, 0));
+    for (const [z, dual] of [[cabZ + 0.3, false], [-2.3, true], [-3.3, true]]) for (const sd of [-1, 1]) {
+      const pivot = new THREE.Group(); pivot.position.set((W / 2 - (dual ? 0.38 : 0.25)) * sd, 0.5, z); const spin = wheel(0.5, dual ? 0.5 : 0.3, tyre, rim, 8); pivot.add(spin); root.add(pivot);
+      wheels.push({ pivot, spin, front: z > 0, R: 0.5 });
+    }
+    root.userData = { wheels, body, lightMat: light, rearMat: rear, paint, wipers: [], seat: [0.55, 2.3, cabZ + 0.2] };
+  }
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.6, bus ? 11.8 : 8.6), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35, depthWrite: false, alphaMap: contactShadow() }));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; root.add(sh);
+  return root;
+}
+
 // Tractor: ruedas traseras grandes, capó largo y cabina acristalada
 export function makeTractor(color = 0x2f7d32) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -379,6 +427,8 @@ export function makeMoto(color = 0xc0392b) {
 }
 
 export function makeVehicle(kind, color) {
+  if (kind === 'camion') return makeBig(color, false);
+  if (kind === 'bus') return makeBig(color, true);
   if (kind === 'tractor') return makeTractor(color);
   if (kind === 'moto') return makeMoto(color);
   return makeCar(color, kind);
