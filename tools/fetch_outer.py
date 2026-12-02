@@ -1,4 +1,4 @@
-"""Descarga los datos del entorno lejano (radio de 20 km desde la 2.10; antes 10 km) de un mapa.
+"""Descarga los datos del entorno lejano (radio de 22 km desde la 2.10, para que entre la presa de Valparaíso; antes 10 km) de un mapa.
 
 Uso: python tools/fetch_outer.py <mapa>      (usa "outer_half" de tools/maps.json)
 
