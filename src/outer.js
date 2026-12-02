@@ -8,7 +8,7 @@ import { waterMaterial, stillFlow } from './water.js';
 const TILE = 2000; // teselas de carreteras, edificios y árboles
 
 export class Outer {
-  constructor({ data, terrain, tex, colliders, ortho, scene, base, mainMat }) {
+  constructor({ data, terrain, tex, colliders, ortho, scene, base, mainMat, paint = null, treeBlock = null }) {
     Object.assign(this, { data, terrain, tex, colliders, scene, base, ortho, mainMat });
     this.group = new THREE.Group(); scene.add(this.group);
     this.shared = new Map(); this.surfaces = []; this.U = null;
@@ -25,7 +25,7 @@ export class Outer {
       if (data.mid.suelo) { const c2 = document.createElement('canvas'); c2.width = c2.height = 1024; const t2 = new THREE.CanvasTexture(c2); t2.anisotropy = 4; this.mid.lc = { cv: c2, g: c2.getContext('2d'), tex: { value: t2 } }; }
     }
     this.lc = this.mid?.lc ? { full: this.mid.lc.tex, fullB: this.mid.bounds, center: { value: null }, centerB: { value: new THREE.Vector4(9e5, 9e5, 9e5 + 1, 9e5 + 1) } } : null;
-    const mat = terrainMaterial(ortho, ortho, data.ortho.bounds, [9e5, 9e5, 9e5 + 1, 9e5 + 1], tex, null, null, this.mid, this.lc);
+    const mat = terrainMaterial(ortho, ortho, data.ortho.bounds, [9e5, 9e5, 9e5 + 1, 9e5 + 1], tex, null, paint, this.mid, this.lc); // (2.8) con lo pintado en el plano lejos del pueblo
     this.terrainMat = mat; this.surfaces.push(mat);
     this.chunks = [];
     // ---- (1.64) láminas de agua de embalses y lagunas: su nivel (el de la orilla) se calcula antes que el relieve, y en
@@ -110,7 +110,7 @@ export class Outer {
       }
     }
     for (const g of data.groups) for (const b of g.b) { const c = b.p[0]; tile(c[0], c[1]).b.push(b); }
-    for (const tr of data.trees) tile(tr[0], tr[1]).trees.push(tr);
+    for (const tr of data.trees) if (!treeBlock?.(tr[0], tr[1])) tile(tr[0], tr[1]).trees.push(tr); // (2.8) sin los claros del plano
     // encina: copa ancha y achaparrada, tronco corto
     this.fams = crownFamilies(); this.wet = treeWet(data.water); this.trunk = new THREE.CylinderGeometry(0.13, 0.21, 2, 5); this.trunk.translate(0, 1, 0);
     this.leafMat = new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x9aa884, roughness: 0.95, flatShading: true });

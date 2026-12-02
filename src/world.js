@@ -1587,8 +1587,9 @@ export function buildBridges(roads, terrain, tex, colliders) {
 const ptInPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 const pairs = (xy) => { const P = []; for (let i = 0; i + 1 < xy.length; i += 2) P.push([xy[i], xy[i + 1]]); return P; };
 // suelo pintado en el plano: tierra (rojo), hierba (verde), grava (azul); la goma recorta. Cubre la foto de cerca (±300 m)
-export function groundPaint(strokes, R = 0, size = 0) {
+export function groundPaint(strokes, R = 0, size = 0, box = null) {
   if (!strokes?.length) return null;
+  if (box) return paintBox(strokes, box);
   // el lienzo cubre todo lo pintado (al menos 300 m, como mucho el terreno del pueblo, 1800 m) con hasta 4096 px
   if (!R) { R = 300; for (const st of strokes) { const P = pairs(st.xy); for (const [x, z] of P) R = Math.max(R, Math.abs(x) + (st.r || 2) + 4, Math.abs(z) + (st.r || 2) + 4); } R = Math.min(1800, Math.ceil(R / 50) * 50); }
   if (!size) size = R <= 300 ? 2048 : 4096;
@@ -1602,6 +1603,34 @@ export function groundPaint(strokes, R = 0, size = 0) {
   }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
   return { tex: t, bounds: new THREE.Vector4(-R, -R, 2 * R, 2 * R) };
+}
+// (2.8, Darío: pintar fuera de Valde) lo pintado lejos del pueblo, en un lienzo que cubre solo esa zona (hasta 4096 px)
+export function outerPaint(strokes, inner = 1650) {
+  const far = (strokes || []).filter(st => { const P = pairs(st.xy); return P.some(([x, z]) => Math.abs(x) > inner || Math.abs(z) > inner); });
+  if (!far.some(st => st.mat !== 'borrar')) return null;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const st of far) for (const [x, z] of pairs(st.xy)) { const r = (st.r || 2) + 4; x0 = Math.min(x0, x - r); z0 = Math.min(z0, z - r); x1 = Math.max(x1, x + r); z1 = Math.max(z1, z + r); }
+  return paintBox(far, [x0, z0, x1, z1]);
+}
+function paintBox(strokes, [x0, z0, x1, z1]) {
+  const W = x1 - x0, H = z1 - z0, s = Math.min(1, 4096 / Math.max(W, H)), cw = Math.max(8, Math.ceil(W * s)), ch = Math.max(8, Math.ceil(H * s));
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d');
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const COL = { tierra: '#f00', hierba: '#0f0', grava: '#00f', monte: '#ff0', bosque: '#0ff' };
+  for (const st of strokes) {
+    const P = pairs(st.xy); if (!P.length) continue;
+    g.globalCompositeOperation = st.mat === 'borrar' ? 'destination-out' : 'source-over'; g.strokeStyle = COL[st.mat] || '#000'; g.lineWidth = Math.max(1, 2 * st.r * s);
+    g.beginPath(); P.forEach((p, i) => i ? g.lineTo((p[0] - x0) * s, (p[1] - z0) * s) : g.moveTo((p[0] - x0) * s, (p[1] - z0) * s)); if (P.length === 1) g.lineTo((P[0][0] - x0) * s + 0.01, (P[0][1] - z0) * s); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+  return { tex: t, bounds: new THREE.Vector4(x0, z0, W, H) };
+}
+// (2.8) los claros y rocas del plano también quitan los árboles de la comarca (los de outer.json)
+export function planoTreeBlock(plano) {
+  const P = [...(plano?.claros || []), ...(plano?.rocas || []).map(r => r.xy)].map(pairs).filter(p => p.length >= 3);
+  if (!P.length) return null;
+  const bb = P.map(p => [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))]);
+  return (x, z) => P.some((p, i) => x >= bb[i][0] && x <= bb[i][2] && z >= bb[i][1] && z <= bb[i][3] && ptInPoly(x, z, p));
 }
 // desniveles del plano: la zona queda llana a su altura media + dh, y un talud de w metros la une con lo de alrededor
 const TALUD = { suave: 12, medio: 6, fuerte: 3, muro: 1 };

@@ -477,8 +477,8 @@ function tap(px, py) {
     }
     if (best) { cur = best.p.map(q => q.slice()); push(() => { cur = []; }, null, () => { cur = best.p.map(q => q.slice()); }); draw(); status('Puente cogido: arrastra sus puntos si hace falta, elige la altura y pulsa Guardar'); return; }
   }
-  const lim = mode === 'puente' ? FAR : EDIT;
-  if (Math.abs(x) > lim || Math.abs(z) > lim) { status(mode === 'puente' ? 'Fuera del mapa: el puente tiene que estar a menos de 10 km del pueblo' : 'Fuera del plano: se puede dibujar hasta 4 km del pueblo'); return; }
+  const far = ['puente', 'tree', 'untree', 'rock'].includes(mode), lim = far ? FAR : EDIT; // (2.8) árboles y rocas en toda la comarca
+  if (Math.abs(x) > lim || Math.abs(z) > lim) { status(far ? 'Fuera del mapa: tiene que estar a menos de 10 km del pueblo' : 'Fuera del plano: se puede dibujar hasta 4 km del pueblo'); return; }
   const arr = cur, pt = [x, z]; cur.push(pt); push(() => { arr.pop(); }, () => cur === arr && arr.length > 0, () => { arr.push(pt); }); draw();
 }
 // coordenadas bajo el ratón (o el dedo): latitud/longitud y UTM 30N (ETRS89), como los datos del IGN y el Catastro
