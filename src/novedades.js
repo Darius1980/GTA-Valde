@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.9.6', fecha: '02/12/2026', cambios: [
+    '🏘️ Casas retocadas en Valde y en Otero de Bodas, y algunas que ya no estaban quitadas, según el plano del pueblo',
+  ] },
   { v: '2.9.5', fecha: '02/12/2026', cambios: [
     '✈️ Avionetas y helicópteros vuelven solos a su aeródromo cuando se quedan 20 minutos fuera de su sitio, también los que dejó otro jugador o el que se cerró el juego volando (antes se quedaban perdidos para siempre)',
   ] },
