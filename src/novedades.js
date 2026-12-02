@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.7', fecha: '02/12/2026', cambios: [
+    '🏘️ Cada casa con su estilo: las que se marquen en el plano salen como clásicas de piedra o de adobe, o modernas de ladrillo visto o de bloque',
+  ] },
   { v: '2.5', fecha: '02/12/2026', cambios: [
     '🍞 Hambre, energía y vida: unas barritas a la derecha van bajando poco a poco. Se come en bares, restaurantes, panaderías y tiendas (o en tu casa), y se recupera energía con un café, en el sofá o durmiendo. Sin energía no puedes correr y, si no comes ni descansas, te desmayas y te llevan al centro de salud',
     '🏠 Vive en tus casas: las casas que compras tienen dentro un piso que amueblas a tu gusto (cama, cocina, comedor, sofá, tele, tocadiscos, librería, chimenea y decoración), con el color de las paredes y el suelo que quieras',

@@ -386,6 +386,8 @@ export function buildBuildings(data, terrain, tex, colliders) {
   const facade = new GeoBuilder(), plaster = new GeoBuilder(), facadeGround = new GeoBuilder(), plasterGround = new GeoBuilder(), stone = new GeoBuilder(), roof = new GeoBuilder(), eaves = new GeoBuilder(), flat = new GeoBuilder();
   const urbanB = (tex.urban || []).map(() => new GeoBuilder()), groundB = (tex.urbanGround || []).map(() => new GeoBuilder());
   const ashlar = new GeoBuilder(), brick = new GeoBuilder(); let church = null; const chimneys = [];
+  const STY = {}; for (const k of ['Adobe', 'Brick', 'Block']) STY[k] = [new GeoBuilder(), new GeoBuilder()]; // (2.7) estilo marcado en el plano: [arriba, planta baja]
+  const STY_OF = { adobe: 'Adobe', ladrillo: 'Brick', bloque: 'Block' };
   let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (const b of data.buildings) {
     let pts = b.p.slice(); if (signedArea(pts) > 0) pts.reverse(); // orden que deja la normal de los muros hacia fuera
@@ -416,8 +418,9 @@ export function buildBuildings(data, terrain, tex, colliders) {
       if (b.use !== 'ind' && floors >= 3) gB = groundB[Math.floor(rnd() * groundB.length)];
     } else if (b.use === 'agr') wallB = stone;
     else { const k = rnd() < 0.35 ? 1 : 0; wallB = k ? plaster : facade; gB = k ? (floors > 1 && rnd() < 0.7 ? facadeGround : plasterGround) : facadeGround; } // revocadas arriba y de piedra abajo, como en la calle del Río
+    if (!isChurch && !urban) { if (b.style === 'piedra') { wallB = facade; gB = facadeGround; } else if (STY_OF[b.style]) [wallB, gB] = STY[STY_OF[b.style]]; } // (2.7) el estilo que marcó Darío
     const t = 0.82 + rnd() * 0.25;
-    for (const gb of [facade, plaster, facadeGround, plasterGround, stone, ashlar, ...urbanB, ...groundB]) gb.tint = [t, t * (0.97 + rnd() * 0.05), t * (0.95 + rnd() * 0.05)];
+    for (const gb of [facade, plaster, facadeGround, plasterGround, stone, ashlar, ...urbanB, ...groundB, ...Object.values(STY).flat()]) gb.tint = [t, t * (0.97 + rnd() * 0.05), t * (0.95 + rnd() * 0.05)];
     if (isChurch) ashlar.tint = [1, 1, 1];
     const age = rnd(); roof.tint = [0.75 + 0.3 * (1 - age), 0.72 + 0.25 * (1 - age) + 0.08 * age, 0.7 + 0.2 * age];
     const gH = urban ? 3.6 : 3.0, gTop = top + gH; // planta baja
@@ -475,7 +478,7 @@ export function buildBuildings(data, terrain, tex, colliders) {
           continue;
         }
         const hp = roofY(p[0], p[1]), hq = roofY(q[0], q[1]);
-        const gable = urban || isChurch ? wallB : stone;
+        const gable = urban || isChurch || (b.style && b.style !== 'piedra') ? wallB : stone;
         if (hp - eave > 0.05 || hq - eave > 0.05) {
           if (urban && !isChurch) gable.quad([p[0], eave, p[1]], [q[0], eave, q[1]], [q[0], hq, q[1]], [p[0], hp, p[1]],
             [0.02, 0.02], [0.03, 0.02], [0.03, 0.03], [0.02, 0.03]); // revoco liso (esquina sin ventana)
@@ -529,6 +532,7 @@ export function buildBuildings(data, terrain, tex, colliders) {
   add(ashlar, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.churchStone, roughness: 0.95 }));
   add(facadeGround, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.facadeGround, roughness: 0.92 }), tex.facadeGroundNight));
   add(plasterGround, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.facadePlasterGround, roughness: 0.95 }), tex.facadePlasterGroundNight));
+  for (const [k, [u, gr]] of Object.entries(STY)) { if (tex['facade' + k]) { add(u, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex['facade' + k], roughness: 0.93 }), tex['facade' + k + 'Night'])); add(gr, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex['facade' + k + 'Ground'], roughness: 0.93 }), tex['facade' + k + 'GroundNight'])); } }
   if (church) group.add(buildChurchDetails(church, terrain, tex, colliders));
   urbanB.forEach((gb, k) => add(gb, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.urban[k], roughness: 0.9 })));
   groundB.forEach((gb, k) => add(gb, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.urbanGround[k], roughness: 0.85 })));
@@ -1642,9 +1646,11 @@ export function applyPlano(data, plano) {
   for (const o of [data.ortho.full, data.ortho.center]) { const b = o.bounds; o.bounds = [dx + b[0] * s, dz + b[1] * s, dx + b[2] * s, dz + b[3] * s]; }
   const cen = (p) => [p.reduce((a, q) => a + q[0], 0) / p.length, p.reduce((a, q) => a + q[1], 0) / p.length];
   data.buildings = data.buildings.filter(b => !(plano.quitar || []).some(q => q.id === b.id && Math.hypot(...cen(b.p).map((v, i) => v - q.c[i])) < 1.5));
+  // (2.7) estilo de cada casa (piedra, adobe, ladrillo, bloque) marcado en el plano; se busca antes de cambiarle la forma
+  for (const e of plano.estilos || []) { const b = data.buildings.find(b => b.id === e.id && Math.hypot(...cen(b.p).map((v, i) => v - e.c[i])) < 1.5); if (b) b.style = e.estilo; }
   // casas del Catastro a las que Darío les cambió la forma tirando de sus esquinas
   for (const fm of plano.formas || []) { const b = data.buildings.find(b => b.id === fm.id && Math.hypot(...cen(b.p).map((v, i) => v - fm.c[i])) < 1.5); if (b) { const p = pairs(fm.xy); if (p.length >= 3) b.p = p; } }
-  const nuevos = (plano.edificios || []).map((e, i) => ({ p: pairs(e.xy), f: e.f || 1, id: 'plano' + i })).filter(b => b.p.length >= 3);
+  const nuevos = (plano.edificios || []).map((e, i) => ({ p: pairs(e.xy), f: e.f || 1, id: 'plano' + i, style: e.estilo || undefined })).filter(b => b.p.length >= 3);
   data.buildings.push(...nuevos);
   // árboles: fuera de los claros, de las casas nuevas y de las tapias dibujadas
   const lines = (plano.lineas || []).map(l => pairs(l.xy)), claros = [...(plano.claros || []), ...(plano.rocas || []).map(r => r.xy)].map(pairs);

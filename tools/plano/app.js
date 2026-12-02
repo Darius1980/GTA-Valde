@@ -6,6 +6,7 @@ const FAR = 10000, PLANO = 4000, MID = 1800, EDIT = 4000, imgMid = new Image(), 
 const ROTOR = 86; // palas de 86 m, buje a 150 m
 let view = { cx: -10, cz: 10, s: 2 }; // centro (m) y píxeles por metro
 // mode: wall | ruin | bld (dibujar) · gone (quitar casa del Catastro) · del (borrar algo mío)
+let styles = new Map(), colStyle = null; const STYLE_COL = { piedra: 'rgba(158,158,158,0.45)', adobe: 'rgba(200,149,90,0.5)', ladrillo: 'rgba(192,80,58,0.5)', bloque: 'rgba(176,184,192,0.5)' };
 let shaped = new Map(), colShape = null, wallGone = new Map(), noAuto = false, colWallGone = null, trees = [], treeGone = new Map(), colTree = null, colTreeGone = null, off = [0, 0], offSaved = [0, 0], fz = 1, frot = 0, mode = 'wall', cur = [], items = [], gone = new Map(), sel = null, showGame = true, db = null, col = null, colGone = null;
 const hist = []; // pasos para deshacer: { undo(): void|Promise, alive?(): bool }
 const redoSt = []; // lo deshecho, para rehacer (Ctrl+Y)
@@ -90,7 +91,7 @@ function draw() {
     const k = docId(keyOf(b)), off = gone.has(k), editing = sel?.cat === b && sel.item, bp = editing ? sel.item.p : shaped.get(k)?.p || b.p;
     path(bp, true);
     if (off) { if (mode === 'gone') { g.setLineDash([4, 4]); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,59,48,0.7)'; g.stroke(); g.setLineDash([]); } } // quitada: no se ve (en Quitar casa, un contorno tenue para recuperarla)
-    else { g.fillStyle = 'rgba(255,255,255,0.12)'; g.fill(); g.lineWidth = shaped.has(k) ? 2 : 1.2; g.strokeStyle = shaped.has(k) ? '#ffd54f' : 'rgba(255,255,255,0.85)'; g.stroke(); }
+    else { g.fillStyle = STYLE_COL[styles.get(k)?.estilo] || 'rgba(255,255,255,0.12)'; g.fill(); g.lineWidth = shaped.has(k) ? 2 : 1.2; g.strokeStyle = shaped.has(k) ? '#ffd54f' : 'rgba(255,255,255,0.85)'; g.stroke(); }
     if (sel && sel.cat === b) { path(bp, true); g.lineWidth = 4; g.strokeStyle = '#4fc3f7'; g.stroke(); }
   }
   // árboles: los del juego (verde oscuro), los quitados (aspa roja) y los nuevos (verde vivo)
@@ -185,7 +186,7 @@ function draw() {
 function setMode(m) { pendEnt = null;
   mode = m; for (const [id, k] of [['bWall', 'wall'], ['bRuin', 'ruin'], ['bBld', 'bld'], ['bGone', 'gone'], ['bDel', 'del'], ['bPhoto', 'photo'], ['bTree', 'tree'], ['bUntree', 'untree'], ['bUnwall', 'unwall'], ['bRock', 'rock'], ['bShape', 'shape'], ['bPaint', 'paint'], ['bNivel', 'nivel'], ['bMolino', 'molino'], ['bNegocio', 'negocio'], ['bPuente', 'puente'], ['bVenta', 'venta']]) $(id).setAttribute('aria-pressed', String(k === m));
   $('nudge').hidden = m !== 'photo'; $('paintBar').hidden = m !== 'paint'; if (m === 'paint' && !showSuelo) { showSuelo = $('showSuelo').checked = true; } $('nivelBar').hidden = m !== 'nivel'; $('negBar').hidden = m !== 'negocio'; $('ventaBar').hidden = m !== 'venta'; $('puenteBar').hidden = m !== 'puente'; $('toolName').textContent = TOOL[m]; status(HINT[m]); cv.style.cursor = m === 'paint' ? 'none' : 'crosshair';
-  $('floors').hidden = m !== 'bld'; $('wmat').hidden = m !== 'wall'; $('whigh').hidden = !['wall', 'ruin', 'rock'].includes(m);
+  $('floors').hidden = $('bstyle').hidden = m !== 'bld'; $('wmat').hidden = m !== 'wall'; $('whigh').hidden = !['wall', 'ruin', 'rock'].includes(m);
   if (!drawing()) cur = []; sel = null; $('confirm').hidden = true; $('edit').hidden = true; $('shapeBar').hidden = true; draw();
 }
 for (const [id, k] of [['bWall', 'wall'], ['bRuin', 'ruin'], ['bBld', 'bld'], ['bGone', 'gone'], ['bDel', 'del'], ['bPhoto', 'photo'], ['bTree', 'tree'], ['bUntree', 'untree'], ['bUnwall', 'unwall'], ['bRock', 'rock'], ['bShape', 'shape'], ['bPaint', 'paint'], ['bNivel', 'nivel'], ['bMolino', 'molino'], ['bNegocio', 'negocio'], ['bPuente', 'puente'], ['bVenta', 'venta']]) $(id).onclick = () => setMode(k);
@@ -247,7 +248,7 @@ $('showSuelo').onchange = e => { showSuelo = e.target.checked; draw(); };
 $('bSave').onclick = async () => {
   if (!col || cur.length < (area() ? 3 : 2)) return;
   const doc = { kind: { ruin: 'ruin', bld: 'building', tree: 'grove', untree: 'clear', rock: 'rocks', nivel: 'nivel', puente: 'puente' }[mode] || 'wall', xy: cur.flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), at: Date.now() };
-  if (mode === 'bld') doc.floors = +$('floors').value;
+  if (mode === 'bld') { doc.floors = +$('floors').value; if ($('bstyle').value) doc.estilo = $('bstyle').value; }
   if (mode === 'rock') doc.alto = $('whigh').value;
   if (mode === 'nivel') { doc.dh = +$('dh').value; doc.talud = $('talud').value; }
   if (mode === 'puente') doc.alto = $('palto').value;
@@ -308,8 +309,8 @@ $('eDh').innerHTML = $('dh').innerHTML; $('eTalud').innerHTML = $('talud').inner
 function openEdit(it) {
   const line = it.kind === 'wall' || it.kind === 'ruin';
   $('eKind').innerHTML = (line ? ['wall', 'ruin'] : it.kind === 'grove' || it.kind === 'clear' ? ['grove', 'clear'] : [it.kind]).map(k => `<option value="${k}"${k === it.kind ? ' selected' : ''}>${KINDS[k]}</option>`).join('');
-  $('eMat').value = it.mat; $('eHigh').value = it.alto; $('eFloors').value = String(it.floors); if (it.kind === 'suelo') $('eSuelo').value = it.mat; if (it.kind === 'nivel') { $('eDh').value = String(it.dh); $('eTalud').value = it.talud; } if (it.kind === 'negocio') { $('eName').value = it.raw.name || ''; $('eTipo').value = it.raw.tipo || 'otro'; } if (it.kind === 'venta') { $('eVTipo').querySelector('[value=no]').hidden = !it.raw.ref; $('eVTipo').value = it.raw.tipo || 'casa'; $('ePrecio').value = String(it.raw.precio || 2500); } if (it.kind === 'puente') $('eAlto').value = String(it.raw.alto ?? 'auto');
-  const upd = () => { const k = $('eKind').value; $('eMat').hidden = k !== 'wall'; $('eHigh').hidden = !['wall', 'ruin', 'rocks'].includes(k); $('eFloors').hidden = k !== 'building'; $('eSuelo').hidden = k !== 'suelo'; $('eDh').hidden = $('eTalud').hidden = k !== 'nivel'; $('eName').hidden = $('eTipo').hidden = k !== 'negocio'; $('eAlto').hidden = k !== 'puente'; $('eVTipo').hidden = $('ePrecio').hidden = k !== 'venta'; };
+  $('eStyle').value = it.raw?.estilo || ''; $('eMat').value = it.mat; $('eHigh').value = it.alto; $('eFloors').value = String(it.floors); if (it.kind === 'suelo') $('eSuelo').value = it.mat; if (it.kind === 'nivel') { $('eDh').value = String(it.dh); $('eTalud').value = it.talud; } if (it.kind === 'negocio') { $('eName').value = it.raw.name || ''; $('eTipo').value = it.raw.tipo || 'otro'; } if (it.kind === 'venta') { $('eVTipo').querySelector('[value=no]').hidden = !it.raw.ref; $('eVTipo').value = it.raw.tipo || 'casa'; $('ePrecio').value = String(it.raw.precio || 2500); } if (it.kind === 'puente') $('eAlto').value = String(it.raw.alto ?? 'auto');
+  const upd = () => { const k = $('eKind').value; $('eMat').hidden = k !== 'wall'; $('eHigh').hidden = !['wall', 'ruin', 'rocks'].includes(k); $('eFloors').hidden = $('eStyle').hidden = k !== 'building'; $('eSuelo').hidden = k !== 'suelo'; $('eDh').hidden = $('eTalud').hidden = k !== 'nivel'; $('eName').hidden = $('eTipo').hidden = k !== 'negocio'; $('eAlto').hidden = k !== 'puente'; $('eVTipo').hidden = $('ePrecio').hidden = k !== 'venta'; };
   $('eDel').hidden = !!it.auto; $('eDel').textContent = it.raw?.ref ? 'Como lo pone el juego' : 'Borrar';
   sel.orig = it.p.map(q => q.slice()); it.p = it.p.map(q => q.slice());
   $('eKind').onchange = upd; upd(); $('edit').hidden = false; draw();
@@ -319,11 +320,11 @@ $('eDel').onclick = () => { const it = sel?.item; if (!it) return; $('edit').hid
 $('eSave').onclick = async () => {
   const it = sel?.item; if (!it || !col) return;
   const k = $('eKind').value, prev = it.raw, doc = { ...it.raw, kind: k, xy: it.p.flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), at: Date.now() };
-  delete doc.mat; delete doc.alto; delete doc.floors; delete doc.dh; delete doc.talud;
+  delete doc.mat; delete doc.alto; delete doc.floors; delete doc.dh; delete doc.talud; delete doc.estilo;
   if (k === 'wall') { doc.mat = $('eMat').value; doc.alto = $('eHigh').value; }
   if (k === 'ruin') { doc.mat = 'piedra'; doc.alto = $('eHigh').value; }
   if (k === 'rocks') doc.alto = $('eHigh').value;
-  if (k === 'building') doc.floors = +$('eFloors').value;
+  if (k === 'building') { doc.floors = +$('eFloors').value; if ($('eStyle').value) doc.estilo = $('eStyle').value; }
   if (k === 'suelo') doc.mat = $('eSuelo').value;
   if (k === 'nivel') { doc.dh = +$('eDh').value; doc.talud = $('eTalud').value; }
   if (k === 'puente') doc.alto = $('eAlto').value;
@@ -339,6 +340,13 @@ $('shapeSave').onclick = async () => {
   const v = { id: s.cat.id, cx: s.cat.c[0], cz: s.cat.c[1], xy: s.item.p.flatMap(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), at: Date.now() };
   sel = null; $('shapeBar').hidden = true; status('Guardando…');
   try { await colShape.doc(k).set(v); push(() => prev ? colShape.doc(k).set(prev) : colShape.doc(k).delete(), null, () => colShape.doc(k).set(v)); status('Forma de la casa guardada'); } catch (e) { status('No se ha podido guardar (' + (e.message || e.code) + ')'); }
+  draw();
+};
+// (2.7, Darío) estilo de cada casa: se guarda al elegirlo (colección 'estilo', como 'forma')
+$('sStyle').onchange = async () => {
+  const s = sel; if (!s?.cat || !colStyle) return; const k = docId(keyOf(s.cat)), prev = styles.get(k) || null, v = $('sStyle').value;
+  const doc = { id: s.cat.id, cx: s.cat.c[0], cz: s.cat.c[1], estilo: v, at: Date.now() };
+  try { if (v) await colStyle.doc(k).set(doc); else await colStyle.doc(k).delete(); push(() => prev ? colStyle.doc(k).set(prev) : colStyle.doc(k).delete(), null, () => v ? colStyle.doc(k).set(doc) : colStyle.doc(k).delete()); status(v ? 'Estilo guardado: ' + $('sStyle').selectedOptions[0].textContent : 'La casa vuelve al estilo que pone el juego'); } catch (e) { status('No se ha podido guardar (' + (e.message || e.code) + ')'); }
   draw();
 };
 $('shapeOrig').onclick = async () => {
@@ -411,7 +419,7 @@ function tap(px, py) {
     const b = DATA.b.find(b => !gone.has(docId(keyOf(b))) && inside([x, z], shaped.get(docId(keyOf(b)))?.p || b.p));
     if (!b) { sel = null; $('shapeBar').hidden = true; draw(); return; }
     const k = docId(keyOf(b)), p0 = (shaped.get(k)?.p || b.p).map(q => q.slice());
-    sel = { cat: b, item: { p: p0.map(q => q.slice()) }, orig: p0 }; $('shapeOrig').disabled = !shaped.has(k); $('shapeBar').hidden = false; status('Arrastra las esquinas azules y pulsa Guardar forma'); draw(); return;
+    sel = { cat: b, item: { p: p0.map(q => q.slice()) }, orig: p0 }; $('sStyle').value = styles.get(k)?.estilo || ''; $('shapeOrig').disabled = !shaped.has(k); $('shapeBar').hidden = false; status('Arrastra las esquinas azules y pulsa Guardar forma'); draw(); return;
   }
   if (mode === 'gone') { // casa del Catastro bajo el dedo
     const b = DATA.b.find(b => inside([x, z], b.p));
@@ -497,7 +505,7 @@ function hoverInfo(px, py) {
   const it = items.find(i => (i.kind === 'negocio' || i.kind === 'molino') && near(i.p[0], 16)) || items.find(i => ['building', 'rocks', 'grove', 'clear', 'nivel'].includes(i.kind) && inside([x, z], i.p));
   if (it) t = `<b>${KINDS[it.kind]}${it.raw?.name ? ': ' + esc(it.raw.name) : ''}</b> (dibujado en el plano)<br>Para cambiarlo o borrarlo: ✏️ Editar lo mío y tócalo. Dentro de un edificio, arrastra ✥ para moverlo entero`;
   else { const b = DATA.b.find(b => b.c[0] > x - 60 && b.c[0] < x + 60 && b.c[1] > z - 60 && b.c[1] < z + 60 && inside([x, z], shaped.get(docId(keyOf(b)))?.p || b.p));
-    if (b) t = `<b>Casa del Catastro</b> · ${b.f} planta${b.f > 1 ? 's' : ''}${gone.has(docId(keyOf(b))) ? ' · quitada' : shaped.has(docId(keyOf(b))) ? ' · forma cambiada' : ''}<br>Si no encaja con la foto: «Ajustar casa» y arrastra sus esquinas, o pincha dentro y muévela entera. Si ya no existe: «Quitar casa»`;
+    if (b) t = `<b>Casa del Catastro</b> · ${b.f} planta${b.f > 1 ? 's' : ''}${styles.get(docId(keyOf(b)))?.estilo ? ' · ' + ({ piedra: 'piedra', adobe: 'adobe', ladrillo: 'ladrillo', bloque: 'bloque' })[styles.get(docId(keyOf(b))).estilo] : ''}${gone.has(docId(keyOf(b))) ? ' · quitada' : shaped.has(docId(keyOf(b))) ? ' · forma cambiada' : ''}<br>Si no encaja con la foto: «Ajustar casa» y arrastra sus esquinas, o pincha dentro y muévela entera. Si ya no existe: «Quitar casa»`;
     else if (showRoads && DATA.rd) { for (const [k, w, ...xy] of DATA.rd) { for (let i = 0; i + 3 < xy.length; i += 2) { const ax = xy[i], az = xy[i + 1], dx = xy[i + 2] - ax, dz = xy[i + 3] - az, L = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); if (Math.hypot(x - ax - dx * u, z - az - dz * u) < Math.max(w / 2, 6 / view.s)) { t = `<b>${['', 'Carretera', 'Calle', 'Camino', 'Senda'][k]} del juego</b> · ${w} m de ancho<br>Las casas deben quedar fuera de ella; si una la pisa, ajústala`; break; } } if (t) break; } } }
   tip.hidden = !t; if (t) { tip.innerHTML = t; tip.style.left = Math.min(px + 14, cv.clientWidth - 280) + 'px'; tip.style.top = (py + 16) + 'px'; }
 }
@@ -534,6 +542,7 @@ addEventListener('resize', resize); resize();
   colWallGone.onSnapshot(snap => { wallGone = new Map(snap.docs.map(d => [d.id, d.data()])); draw(); }, () => {});
   db.collection('ajuste').doc('tapias').onSnapshot(d => { noAuto = !!(d.exists && d.data().todas); $('noAuto').checked = noAuto; draw(); }, () => {});
   $('noAuto').onchange = e => { noAuto = e.target.checked; draw(); db.collection('ajuste').doc('tapias').set({ todas: noAuto, at: Date.now() }).then(() => status(noAuto ? 'Se quitan todas las tapias del juego' : 'Vuelven las tapias del juego'), er => status('No se ha podido guardar (' + (er.message || er.code) + ')')); };
+  colStyle = db.collection('estilo'); colStyle.onSnapshot(snap => { styles = new Map(snap.docs.map(d => [d.id, d.data()])); draw(); }, () => {});
   colShape = db.collection('forma');
   colShape.onSnapshot(snap => { shaped = new Map(snap.docs.map(d => { const v = d.data(), xy = v.xy || [], p = []; for (let i = 0; i + 1 < xy.length; i += 2) p.push([xy[i], xy[i + 1]]); return [d.id, { p, raw: v }]; })); draw(); }, () => {});
   colGone.onSnapshot(snap => { gone = new Map(snap.docs.map(d => [d.id, d.data()])); draw(); }, () => {});

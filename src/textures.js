@@ -93,8 +93,26 @@ export function makeTextures(renderer) {
     g.fillStyle = '#d9cfbd'; g.fillRect(0, 0, w, 384);
     for (let i = 0; i < 8000; i++) { g.fillStyle = `rgba(${r() < .5 ? 0 : 255},${r() < .5 ? 0 : 240},200,0.05)`; g.fillRect(r() * w, r() * 384, 2 + r() * 5, 2 + r() * 5); }
   };
+  // (2.7, Darío: estilo de cada casa desde el plano) clásica de adobe; modernas de ladrillo visto y de bloque de hormigón
+  const adobeBase = (g, r, w) => {
+    g.fillStyle = '#b48a5e'; g.fillRect(0, 0, w, 384);
+    for (let y = 0, row = 0; y < 384; y += 24, row++) for (let x = -(row % 2) * 36; x < w; x += 72) { const v = (r() - 0.5) * 22; g.fillStyle = `rgb(${172 + v | 0},${130 + v * 0.8 | 0},${92 + v * 0.6 | 0})`; g.fillRect(x + 2, y + 2, 68, 20); }
+    for (let i = 0; i < 2600; i++) { g.fillStyle = r() < 0.5 ? 'rgba(230,200,140,0.35)' : 'rgba(70,45,25,0.18)'; g.fillRect(r() * w, r() * 384, 1 + r() * 4, 1); } // paja y tierra
+    g.fillStyle = 'rgba(60,40,25,0.22)'; g.fillRect(0, 340, w, 44);
+  };
+  const brickBase = (g, r, w) => {
+    g.fillStyle = '#d8cfc0'; g.fillRect(0, 0, w, 384);
+    for (let y = 0, row = 0; y < 384; y += 10, row++) for (let x = -(row % 2) * 15; x < w; x += 30) { const v = (r() - 0.5) * 30; g.fillStyle = `rgb(${178 + v | 0},${84 + v * 0.5 | 0},${58 + v * 0.4 | 0})`; g.fillRect(x + 1, y + 1, 28, 8); }
+  };
+  const blockBase = (g, r, w) => {
+    g.fillStyle = '#8f8c86'; g.fillRect(0, 0, w, 384);
+    for (let y = 0, row = 0; y < 384; y += 26, row++) for (let x = -(row % 2) * 26; x < w; x += 52) { const v = (r() - 0.5) * 16; g.fillStyle = `rgb(${168 + v | 0},${166 + v | 0},${160 + v | 0})`; g.fillRect(x + 1.5, y + 1.5, 49, 23);
+      for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(x + 2 + r() * 46, y + 2 + r() * 20, 2, 2); } }
+  };
   for (const [name, baseFn, openFn, seed] of [['facade', stoneBase, upper, 7], ['facadeGround', stoneBase, ground, 8],
-    ['facadePlaster', plasterBase, upper, 11], ['facadePlasterGround', plasterBase, ground, 12]]) {
+    ['facadePlaster', plasterBase, upper, 11], ['facadePlasterGround', plasterBase, ground, 12],
+    ['facadeAdobe', adobeBase, upper, 21], ['facadeAdobeGround', adobeBase, ground, 22], ['facadeBrick', brickBase, upper, 23], ['facadeBrickGround', brickBase, ground, 24],
+    ['facadeBlock', blockBase, upper, 25], ['facadeBlockGround', blockBase, ground, 26]]) {
     const W = openFn === ground ? 1024 : 512;
     const [c, g] = canvas(W, 384); const r = rng(seed);
     baseFn(g, r, W);
