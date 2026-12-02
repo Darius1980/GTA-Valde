@@ -1,2 +1,6 @@
 node_modules
 dist
+
+# pruebas locales
+tools/_*.mjs
+__pycache__/
