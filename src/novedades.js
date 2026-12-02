@@ -2,6 +2,13 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.3', fecha: '02/12/2026', cambios: [
+    '🧰 Negocios con equipamiento: en el panel de tu local compras el equipo poco a poco (cafetera, grifo de cerveza, cocina, horno, vitrina de escopetas, elevador, cabina de pintura, banco de potencia…). Cada pieza abre servicios para los demás jugadores y sube lo que da el negocio al día',
+    '🔁 Cambia de negocio cuando quieras (licencia de 400 €): bar, restaurante, tienda, panadería, carnicería, farmacia y ahora también pescadería, armería, ferretería y taller de coches. El equipo que ya compraste se guarda por si vuelves',
+    '🛎️ En el negocio de otro jugador, en la barra o el mostrador, pides lo que tenga: café, caña, menú del día, garrafas de gasolina, licencias y escopetas en su armería, o le vendes el pescado o la caza. Lo que pagas es para el dueño',
+    '🛠️ Talleres de los jugadores: llega con el coche hasta la puerta y te lo reparan; con cabina de pintura lo pintan y con banco de potencia lo mejoran',
+    '💼 Lo que otros jugadores pagan en tus negocios lo cobras al conectarte, con un aviso de quién ha pagado y qué',
+  ] },
   { v: '2.2', fecha: '02/12/2026', cambios: [
     '📐 Coloca los muebles de tu negocio desde arriba: en el panel del local, «Colocar los muebles desde arriba». Ves el local en planta y arrastras cada mueble con el ratón o el dedo (con el mando: stick para moverlo, cruceta para cambiar de mueble y A para girarlo)',
     '🎵 Elige la música de tu bar: junto al tocadiscos o la máquina de discos (o desde el panel del local) escoges un estilo y una emisora, y la oye todo el que entre',

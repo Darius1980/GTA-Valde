@@ -29,6 +29,7 @@ export const COMPRAN = {
   restaurante: { pesca: 1, caza: 0.8 },
   tienda: { pesca: 0.7, caza: 0.6 },
   armeria: {},
+  pescaderia: { pesca: 1.1 }, // (2.3) las de los jugadores
 };
 export const precio = (it, tipo) => Math.max(1, Math.round((PRODUCTOS[it.k]?.eur || 0) * it.kg * ((COMPRAN[tipo] || {})[PRODUCTOS[it.k]?.cat] || 0)));
 
@@ -436,12 +437,12 @@ export class Caza {
     const bind = () => {
       for (const b of box.querySelectorAll('[data-buy]')) b.addEventListener('click', () => {
         const it = ITEMS.find(i => i.id === b.dataset.buy); if (!it || this.money.get() < it.price) return;
-        this.money.add(-it.price); it.buy(this.s); this.save(); this.sound?.('ok'); this.toast(`${it.icon} ${it.name}`, `Comprado por ${it.price} €`); draw();
+        this.money.add(-it.price); this.shopO?.pay?.(it.price, it.name.toLowerCase()); it.buy(this.s); this.save(); this.sound?.('ok'); this.toast(`${it.icon} ${it.name}`, `Comprado por ${it.price} €`); draw();
       });
       for (const b of box.querySelectorAll('[data-sell]')) b.addEventListener('click', () => {
         const tipo = b.dataset.sell, cat = b.dataset.cat, sold = this.s.items.filter(it => (COMPRAN[tipo] || {})[PRODUCTOS[it.k]?.cat] && (!cat || PRODUCTOS[it.k].cat === cat));
         if (!sold.length) return;
-        const total = sold.reduce((a, it) => a + precio(it, tipo), 0);
+        const total = sold.reduce((a, it) => a + Math.round(precio(it, tipo) * (this.shopO?.bonus || 1)), 0);
         this.s.items = this.s.items.filter(it => !sold.includes(it)); this.money.add(total); this.save(); this.sound?.('ok');
         this.toast('💶 Vendido', `${sold.length} pieza${sold.length > 1 ? 's' : ''}: +${total} €`); draw();
       });
@@ -451,21 +452,21 @@ export class Caza {
   }
   #gearHtml() {
     const s = this.s, m = this.money.get();
-    return `<h4>Equipo y licencias</h4><div class="it">${ITEMS.map(it => { const has = it.has(s);
+    return `<h4>Equipo y licencias</h4><div class="it">${ITEMS.filter(it => !this.shopO?.only || this.shopO.only(it)).map(it => { const has = it.has(s);
       return `<div class="ii ${has ? 'got' : ''}"><i>${it.icon}</i><div><b>${esc(it.name)}</b><small>${esc(it.desc)}${it.count ? ' · ' + it.count(s) : ''}</small></div>${has ? '<span>✔ La tienes</span>' : `<button data-buy="${it.id}" ${m < it.price ? 'disabled' : ''}>Comprar · ${it.price} €</button>`}</div>`; }).join('')}</div>`;
   }
   #sellHtml(tipo) {
     const buys = COMPRAN[tipo] || {}, items = this.s.items, mine = items.filter(it => buys[PRODUCTOS[it.k]?.cat]);
     const what = Object.keys(buys).map(c => c === 'caza' ? 'caza' : 'pescado').join(' y ');
     if (!what) return '';
-    const total = mine.reduce((a, it) => a + precio(it, tipo), 0);
-    return `<h4>Vender ${what}</h4>${mine.length ? `<div class="rl">${mine.map(it => `<span>${PRODUCTOS[it.k].icon} ${PRODUCTOS[it.k].name} ${kgTxt(it.kg)} kg · ${precio(it, tipo)} €</span>`).join('')}</div>
+    const total = mine.reduce((a, it) => a + Math.round(precio(it, tipo) * (this.shopO?.bonus || 1)), 0);
+    return `<h4>Vender ${what}</h4>${mine.length ? `<div class="rl">${mine.map(it => `<span>${PRODUCTOS[it.k].icon} ${PRODUCTOS[it.k].name} ${kgTxt(it.kg)} kg · ${Math.round(precio(it, tipo) * (this.shopO?.bonus || 1))} €</span>`).join('')}</div>
       <button data-sell="${tipo}" class="pri">Venderlo todo · ${total} €</button>` : `<p>No llevas nada que compren aquí${items.length ? ` (llevas ${items.length} pieza${items.length > 1 ? 's' : ''} que se venden en otro sitio)` : ''}.</p>`}
       <p><small>Pagan ${Object.entries(buys).map(([c, f]) => `${c === 'caza' ? 'la caza' : 'el pescado'} ${f >= 1 ? 'a buen precio' : `al ${Math.round(f * 100)} %`}`).join(' y ')}.</small></p>`;
   }
   // mostrador de un negocio (carnicería, restaurante, tienda, armería)
-  shop(r, onSmall) {
-    this.onSmall = onSmall;
+  shop(r, onSmall, o = {}) {
+    this.onSmall = onSmall; this.shopO = o; // (2.3) o = { only(item), pay(eur, qué), bonus } para los negocios de los jugadores
     const tipo = r.tipo, s = this.s;
     this.#box(`${r.icon} ${esc(r.name)}`, () => `<p>Tienes <b>${this.money.get()} €</b>.</p>
       ${tipo === 'armeria' ? this.#gearHtml() + `<p><small>El pescado se vende en los restaurantes y tiendas; la caza, en la carnicería (Cárnicas La Culebra) y los restaurantes.</small></p>` : this.#sellHtml(tipo)}
@@ -474,7 +475,7 @@ export class Caza {
   }
   // menú de pausa: tu despensa, licencias y temporadas
   panel() {
-    const s = this.s;
+    const s = this.s; this.shopO = {};
     this.#box('🦌 Caza y pesca', () => `<p>Tienes <b>${this.money.get()} €</b>. ${s.stats.caza} piezas cazadas y ${s.stats.pesca} peces en total${s.stats.best ? ` · tu mejor pez: ${PRODUCTOS[s.stats.best.k].name.toLowerCase()} de ${kgTxt(s.stats.best.kg)} kg` : ''}.</p>
       <h4>Tu despensa (${s.items.length}/${MAX})</h4>${s.items.length ? `<div class="rl">${s.items.map(it => `<span>${PRODUCTOS[it.k].icon} ${PRODUCTOS[it.k].name} ${kgTxt(it.kg)} kg</span>`).join('')}</div>` : '<p>Vacía.</p>'}
       <p><small>La caza se vende en la carnicería y los restaurantes; el pescado, en los restaurantes y las tiendas.</small></p>

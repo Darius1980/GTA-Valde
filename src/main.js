@@ -449,6 +449,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   casas.onEvict = (list, p) => { list.forEach((v, i) => { const [sx, sz, sh] = p.spot, k = i * 6.5; const c = spawnVehicle(v.kind, v.color, sx + Math.sin(sh) * k, sz + Math.cos(sh) * k, sh); c.owned = true; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); shareCar(c); }); };
   mundo.onState = ({ first, fresh }) => {
     const me = mundo.me, V = mundo.v, now = performance.now();
+    // (2.3) lo que otros jugadores han pagado en tus negocios: se cobra al conectarse
+    if (mundo.cash > 0 && !mundo.cobrando) { mundo.cobrando = true; mundo.now({ op: 'cobrar' }).then(r => { mundo.cobrando = false; const a = +r?.amt || 0; if (a > 0) { missions.money += a; sound('ok'); save();
+      const ev = (r.ev || []).slice(-3).map(e => `${e.by}: ${e.w}`).join(' · '); toast('💼 Te han pagado en tus negocios', `+${a} €${ev ? ' · ' + ev : ''}`); } }); }
     // al empezar: tus coches de la partida guardada. Si el servidor ya los tiene (puede que otro los haya movido),
     // manda el servidor; si no, se quedan donde estaban y se comparten
     if (first) for (const c of cars.filter(k => k.pendingShare)) {
@@ -592,7 +595,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // (1.80) bares, tiendas y locales que se compran y se reforman por dentro
   const locales = new Locales({ scene, world, data, interiors, casas, saved: saved?.locales, toast, sound, wallet: missions, playerName: () => ranking.s.name,
     extra: (r) => ['carniceria', 'restaurante', 'tienda'].includes(r.own?.room?.tipo || r.tipo) ? { label: '🦌 Vender caza y pesca', go: () => caza.shop(r, null) } : null });
-  locales.onChange = () => save(); locales.camera = camera; locales.canvas = renderer.domElement; locales.input = input; /* (2.2) vista cenital */
+  locales.onChange = () => save(); locales.getCar = () => driving; locales.onTaller = (car, o) => taller.show(car, o); locales.onPay = (it, amt, what) => mundo.push({ op: 'pay', pid: it.id, amt, what }); locales.onShop = (r, o) => caza.shop(r, null, o); locales.onCan = () => { if ((shops.cans || 0) >= 3) return false; shops.cans = (shops.cans || 0) + 1; save(); return true; }; /* (2.3) servicios de los negocios */ locales.camera = camera; locales.canvas = renderer.domElement; locales.input = input; /* (2.2) vista cenital */
   locales.buyRemote = casas.buyRemote; locales.onClaim = (it) => { mundo.push({ op: 'buy', pid: it.id }); locales.pushLook(it); }; locales.onLook = (it, l) => mundo.push({ op: 'look', pid: it.id, l }); /* (2.1) la reforma, para que la vean todos */ // (1.82) también se venden una sola vez
   const offerEl = document.getElementById('offer'), offerUI = { no: new Set(), id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
   for (const [sel, k] of [['.yes', 'accept'], ['.no', 'reject']]) { const b = offerEl.querySelector(sel); const f = (e) => { e.preventDefault(); e.stopPropagation(); offerUI[k] = true; }; b.addEventListener('click', f); b.addEventListener('touchstart', f, { passive: false }); }
@@ -788,6 +791,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         const [what, cost] = menu[Math.random() * menu.length | 0];
         if (missions.money >= cost) { missions.money -= cost; toast(title, `${bar ? 'Te tomas' : 'Compras'} ${what}: -${cost} €`); sound('ok'); } else toast(title, 'No te llega el dinero'); };
         if (r.tipo === 'foto') fotoShop.show();
+        else if (r.other && r.tipo === 'armeria') toast(title, 'Esta armería aún no tiene género a la venta'); /* (2.3) la de otro jugador vende según su equipo */
         else if (['carniceria', 'restaurante', 'tienda', 'armeria'].includes(r.tipo)) caza.shop(r, r.tipo === 'armeria' ? null : smallBuy); // (1.64) vender la caza y la pesca
         else smallBuy();
       }

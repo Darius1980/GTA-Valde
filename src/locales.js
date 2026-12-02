@@ -29,6 +29,17 @@ export const EQUIP = {
   taller: [['herramientas', '🔧', 'Herramientas (llaves inglesas, gato)', 800], ['elevador', '🏗️', 'Elevador', 2500], ['pintura', '🎨', 'Cabina de pintura', 3000], ['tuning', '⚙️', 'Banco de potencia', 4000]],
 };
 const CAMBIO = 400; // cambiar de actividad: licencia del ayuntamiento
+// (2.3) lo que se sirve en cada negocio, según el equipo que tenga: [id, icono, nombre, precio]. Lo que pagan los demás
+// jugadores va al dueño (mundo.php op pay; él lo cobra al conectarse). El dueño se lo toma a mitad de precio
+const SERV = {
+  bar: { cafetera: [['cafe', '☕', 'Café', 2]], grifo: [['cana', '🍺', 'Caña', 2]], cocina: [['tapa', '🍢', 'Ración', 6], ['bocata', '🥪', 'Bocadillo', 5]] },
+  restaurante: { cocina: [['menu', '🍽️', 'Menú del día', 12]], horno: [['asado', '🔥', 'Asado de leña', 18]], cafetera: [['cafe', '☕', 'Café', 2]] },
+  tienda: { nevera: [['refresco', '🥤', 'Refresco', 2]], bocadillos: [['bocata', '🥪', 'Bocadillo', 5]] },
+  panaderia: { horno: [['pan', '🥖', 'Barra de pan', 1], ['bolleria', '🥐', 'Bollería', 3]], cafetera: [['cafe', '☕', 'Café', 2]] },
+  farmacia: { botiquin: [['botiquin', '🩹', 'Botiquín de viaje', 8]], nevera: [['suero', '🧃', 'Suero y vitaminas', 4]] },
+  ferreteria: { panel: [['herr', '🧰', 'Caja de herramientas', 35]], llaves: [['llave', '🗝️', 'Copia de llave', 6]] },
+};
+const EQ_BONUS = 0.08; // cada pieza del equipo sube un 8 % lo que hace el negocio al día
 const isBar = (t) => t === 'bar' || t === 'restaurante';
 // partes que se reforman; cada una con 4 acabados [nombre, precio]. El 0 es lo que había (o nada, en un local vacío)
 const PARTS = [
@@ -132,7 +143,9 @@ export class Locales {
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); if (this.cur && this.own(this.cur)) this.pushLook(this.cur); }
   quality(it) { const b = this.biz(it); return PARTS.reduce((a, p) => a + (b.lv[p.id] || 0), 0) / MAXQ; }
   isOpen(it) { const b = this.biz(it); return !!b.tipo && (it.src !== 'local' || ((b.lv.barra || 0) > 0 && (b.lv.mueble || 0) > 0)); }
-  daily(it) { const b = this.biz(it); return this.isOpen(it) ? Math.round(BIZ[b.tipo][2] * (0.4 + 1.6 * this.quality(it)) / 5) * 5 : 0; }
+  daily(it) { const b = this.biz(it); return this.isOpen(it) ? Math.round(BIZ[b.tipo][2] * (0.4 + 1.6 * this.quality(it)) * (1 + EQ_BONUS * this.eqCount(it)) / 5) * 5 : 0; }
+  eq(it) { const b = this.biz(it); return (b.tipo && b.eq?.[b.tipo]) || {}; }
+  eqCount(it) { return Object.keys(this.eq(it)).filter(k => (EQUIP[this.biz(it).tipo] || []).some(e => e[0] === k)).length; }
   clients(it) { return this.isOpen(it) ? 1 + Math.round(this.quality(it) * 6) : 0; }
 
   // --- la sala que se monta con la reforma: cáscara fija (suelo, paredes, techo) y lo de dentro, que se rehace
@@ -492,7 +505,7 @@ export class Locales {
   update(dt, driving, player, dayNight, input) {
     if (this.vinyl?.parent) this.vinyl.rotation.y += dt * 3.5; // el disco gira
     this.offers = [];
-    this.#music(); if (!this.top && !this.placing) this.#musicOffer(player);
+    this.#music(); if (!this.top && !this.placing) { this.#musicOffer(player); this.#servOffers(player, this.getCar?.()); }
     this.#placeUpdate(player, input); if (this.top) { if (!this.interiors.inside?.own) this.endTop(); else this.#topInput(dt, input); }
     if (this.staff) animateCharacter(this.staff, 0, dt);
     // la caja: cada día del juego que pasa, lo que han hecho tus negocios (como mucho 3 días seguidos sin jugar)
@@ -536,6 +549,65 @@ export class Locales {
     const P = player.pos, near = ['tocadiscos', 'maquina'].some(k => { const G = this.pieces[k]?.G; return G && Math.hypot(P.x - G.position.x, P.z - G.position.z) < 1.7; });
     if (near) this.offers.push({ id: 'musica:' + it.id, text: `🎵 ${this.biz(it).mu ? 'Suena ' + this.biz(it).mu.n + '. ¿Cambias la música?' : '¿Eliges la música del local?'}`, go: () => this.musicBox(it) });
   }
+  // qué abre cada pieza del equipo (para el panel)
+  #eqWhat(tipo, id) {
+    const sv = SERV[tipo]?.[id]; if (sv) return 'Sirve: ' + sv.map(x => x[2].toLowerCase()).join(', ');
+    return ({ armeria: { licencias: 'Vende licencias de caza y pesca', cartuchos: 'Vende cartuchos y cañas', vitrina: 'Vende escopetas y miras' },
+      ferreteria: { garrafas: 'Vende garrafas de gasolina' }, pescaderia: { hielo: 'Compra el pescado que traigan', camara: 'Lo paga un 15 % mejor' },
+      carniceria: { camara: 'Paga la caza un 15 % mejor', sierra: 'Más clientes' },
+      taller: { herramientas: 'Repara coches (entra con el coche hasta la puerta)', elevador: 'Reparaciones un 15 % más baratas', pintura: 'Pinta coches y les pone marcas', tuning: 'Sube la potencia' } }[tipo] || {})[id] || 'Más clientes';
+  }
+  // pagar en un negocio: si es de otro jugador, el dinero le llega a él
+  #pay(it, eur, what) { if (!this.own(it) && eur > 0) this.onPay?.(it, eur, what); }
+  #servOffers(player, car) {
+    const inside = this.interiors.inside, P = player.pos;
+    if (car && !car.boat && !car.heli && !car.plane) { // talleres de los jugadores: se entra con el coche
+      for (const it of this.list) {
+        if (!this.own(it) && !this.remoteLook(it)) continue; const b = this.biz(it), eq = this.eq(it);
+        if (b.tipo !== 'taller' || !eq.herramientas || Math.hypot(car.pos.x - it.door[0], car.pos.z - it.door[1]) > 9) continue;
+        const own = this.own(it);
+        this.offers.push({ id: 'tallerj:' + it.id, text: `🛠️ ${b.name}${own ? ' (tuyo)' : ''}: ¿le echas un vistazo al coche?`, go: () => this.onTaller?.(car, { title: '🛠️ ' + b.name, k: (own ? 0.5 : 1) * (eq.elevador ? 0.85 : 1),
+          allow: { fix: true, tune: !!eq.tuning, paint: !!eq.pintura, deco: !!eq.pintura }, pay: (e, w) => this.#pay(it, e, w) }) });
+        return;
+      }
+      return;
+    }
+    const it = inside && !inside.own && inside.other; if (!it || !inside.In?.counter) return; // en el tuyo, en la barra sale tu panel
+    if (Math.hypot(P.x - inside.In.counter[0], P.z - inside.In.counter[1]) > 1.9) return;
+    if (!this.#servList(it).length) return;
+    this.offers.push({ id: 'serv:' + it.id, text: `🛎️ ${this.biz(it).name}: ¿qué vas a querer?`, go: () => this.servBox(it) });
+  }
+  #servList(it) {
+    const b = this.biz(it), eq = this.eq(it), out = [];
+    for (const [k, list] of Object.entries(SERV[b.tipo] || {})) if (eq[k]) out.push(...list);
+    if (b.tipo === 'ferreteria' && eq.garrafas) out.push(['garrafa', '⛽', 'Garrafa de gasolina', 15]);
+    if (b.tipo === 'armeria' && (eq.licencias || eq.cartuchos || eq.vitrina)) out.push(['armeria', '🎯', 'Ver la armería', 0]);
+    if ((b.tipo === 'pescaderia' && eq.hielo) || (b.tipo === 'carniceria' && eq.camara)) out.push(['vender', '💶', b.tipo === 'pescaderia' ? 'Vender pescado' : 'Vender caza', 0]);
+    return out;
+  }
+  servBox(it) {
+    document.getElementById('rankbox')?.remove(); document.exitPointerLock?.();
+    const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox localbox';
+    const own = this.own(it), k = own ? 0.5 : 1;
+    const draw = () => {
+      const b = this.biz(it), m = this.wallet.money;
+      box.innerHTML = `<div class="rk"><div class="rkh"><b>${BIZ[b.tipo]?.[0] || '🏪'} ${esc(b.name)}</b><button data-r="x">✕</button></div><p>Tienes <b>${m} €</b>.${own ? ' Es tuyo: a mitad de precio.' : ''}</p>
+        <div class="it">${this.#servList(it).map(([id, ic, n, c]) => { const pr = Math.max(c ? 1 : 0, Math.round(c * k)); return `<div class="ii"><i>${ic}</i><div><b>${esc(n)}</b></div><button data-s="${id}" ${m < pr ? 'disabled' : ''}>${pr ? pr + ' €' : 'Ver'}</button></div>`; }).join('')}</div></div>`;
+      box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
+      for (const e of box.querySelectorAll('[data-s]')) e.addEventListener('click', () => {
+        const S = this.#servList(it).find(x => x[0] === e.dataset.s); if (!S) return; const [id, ic, n, c] = S, pr = Math.max(c ? 1 : 0, Math.round(c * k));
+        const B = this.biz(it), shopR = { ...it.room, tipo: B.tipo, icon: BIZ[B.tipo]?.[0] || '🏪', name: B.name };
+        if (id === 'armeria') { box.remove(); const eq = this.eq(it); this.onShop?.(shopR, { only: (x) => x.id[0] === 'l' ? !!eq.licencias : ['cart', 'cana'].includes(x.id) ? !!eq.cartuchos : !!eq.vitrina, pay: (eur, w) => this.#pay(it, eur, w) }); return; }
+        if (id === 'vender') { box.remove(); this.onShop?.(shopR, { bonus: this.eq(it).camara ? 1.15 : 1 }); return; }
+        if (this.wallet.money < pr) return;
+        if (id === 'garrafa' && !this.onCan?.()) { this.toast('⛽ Ya llevas 3 garrafas', 'No caben más'); return; }
+        this.wallet.money -= pr; this.#pay(it, pr, n.toLowerCase()); this.onConsume?.(id); this.sound?.('ok');
+        this.toast(`${ic} ${n}`, `-${pr} €${own ? '' : ' · para ' + (this.ownerOf(it) || 'el dueño')}`); draw();
+      });
+    };
+    draw(); document.body.appendChild(box);
+    for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  }
   musicBox(it) {
     document.getElementById('rankbox')?.remove(); document.exitPointerLock?.();
     const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox localbox';
@@ -569,7 +641,7 @@ export class Locales {
       const b = this.biz(it), m = this.wallet.money, empty = it.src === 'local';
       let html = `<div class="rk"><div class="rkh"><b>${b.tipo ? BIZ[b.tipo][0] : '🏪'} ${esc(b.name)}</b><button data-r="x">✕</button></div><p>Tienes <b>${m} €</b>.</p>`;
       if (!b.tipo) {
-        html += `<h4>¿Qué negocio abres?</h4><div class="it">${Object.entries(BIZ).filter(([k]) => !['pescaderia', 'armeria', 'ferreteria', 'taller'].includes(k) /* (2.2) con su equipamiento */).map(([k, v]) => `<div class="ii"><i>${v[0]}</i><div><b>${v[1]}</b><small>Hasta ${Math.round(v[2] * 2 / 5) * 5} € al día bien reformado</small></div><button data-tipo="${k}">Elegir</button></div>`).join('')}</div>`;
+        html += `<h4>¿Qué negocio abres?</h4><div class="it">${Object.entries(BIZ).map(([k, v]) => `<div class="ii"><i>${v[0]}</i><div><b>${v[1]}</b><small>Hasta ${Math.round(v[2] * 2 / 5) * 5} € al día bien reformado</small></div><button data-tipo="${k}">Elegir</button></div>`).join('')}</div>`;
       } else {
         const d = this.daily(it), q = Math.round(this.quality(it) * 100);
         html += `<p>${this.isOpen(it) ? `Abierto · reforma al <b>${q} %</b> · <b>${d} €</b> cada día del juego · ${this.clients(it)} cliente${this.clients(it) > 1 ? 's' : ''}` : `<b>Cerrado</b>: ponle ${isBar(b.tipo) ? 'barra' : 'mostrador'} y ${isBar(b.tipo) ? 'mesas' : 'estanterías'} para abrir`}</p>`;
@@ -579,6 +651,9 @@ export class Locales {
           html += `<h4>${p.icon} ${typeof p.name === 'function' ? p.name(b.tipo) : p.name}</h4><div class="lo">${opts.map(([n, c], i) => { const has = i === 0 || got & (1 << i);
             return `<button data-p="${p.id}" data-i="${i}" class="${i === cur ? 'on' : ''}" ${i === cur || (!has && m < c) ? 'disabled' : ''}><b>${esc(n)}</b><small>${i === cur ? '✔ Puesto' : has ? 'Ya lo tienes' : c + ' €'}</small></button>`; }).join('')}</div>`;
         }
+        { const E = EQUIP[b.tipo] || [], has = this.eq(it);
+          if (E.length) html += `<h4>🧰 Equipamiento</h4><p class="n">Cada pieza abre servicios para los demás jugadores (lo que pagan es para ti) y sube un ${Math.round(EQ_BONUS * 100)} % lo que da el negocio.</p><div class="it">${E.map(([id, ic, n, c]) => `<div class="ii ${has[id] ? 'got' : ''}"><i>${ic}</i><div><b>${esc(n)}</b><small>${esc(this.#eqWhat(b.tipo, id))}</small></div>${has[id] ? '<span>✔ Lo tienes</span>' : `<button data-eq="${id}" ${m < c ? 'disabled' : ''}>${c} €</button>`}</div>`).join('')}</div>`;
+          html += `<h4>🔁 Cambiar de negocio</h4><p class="n">Licencia nueva: ${CAMBIO} €. El equipo que ya compraste se guarda por si vuelves.</p><div class="lo">${Object.entries(BIZ).filter(([k]) => k !== b.tipo).map(([k, v]) => `<button data-ct="${k}" ${m < CAMBIO ? 'disabled' : ''}><b>${v[0]} ${v[1]}</b><small>${Object.keys(b.eq?.[k] || {}).length ? 'Ya tienes equipo' : (EQUIP[k] || []).reduce((a, e) => a + e[3], 0) + ' € de equipo'}</small></button>`).join('')}</div>`; }
         if (this.pieces && Object.keys(this.pieces).length) {
           html += `<h4>🎵 Música</h4><button data-mu>🎵 ${b.mu ? 'Suena: ' + esc(b.mu.n) + ' · cambiar' : 'Elegir la música del local'}</button><h4>📐 Colocar a tu gusto</h4><button data-top class="pri">📐 Colocar los muebles desde arriba</button><p class="n">O elige una pieza y llévala andando hasta donde la quieras.</p><div class="lo">${Object.entries(this.pieces).map(([k, p]) => `<button data-mv="${k}"><b>${esc(p.label)}</b><small>${b.pos?.[k] ? 'Movida' : 'En su sitio'} · Mover</small></button>`).join('')}</div>`;
           if (b.pos && Object.keys(b.pos).length) html += '<button data-reset>↺ Volver a colocarlo todo como al principio</button>';
@@ -602,6 +677,16 @@ export class Locales {
         b.lv[p.id] = i; this.save(); this.#furnish(it); this.sound?.('ok'); if (!has) this.toast('🛠️ Reforma', `${n}: -${c} € · ahora da ${this.daily(it)} € al día`); draw();
       });
       box.querySelector('[data-top]')?.addEventListener('click', () => { box.remove(); this.startTop(it); });
+      for (const e of box.querySelectorAll('[data-eq]')) e.addEventListener('click', () => {
+        const b = this.biz(it), E = (EQUIP[b.tipo] || []).find(q => q[0] === e.dataset.eq); if (!E || this.wallet.money < E[3]) return;
+        this.wallet.money -= E[3]; b.eq ||= {}; b.eq[b.tipo] ||= {}; b.eq[b.tipo][E[0]] = 1; this.save(); this.sound?.('ok');
+        this.toast(`${E[1]} ${E[2]}`, `-${E[3]} € · ${this.#eqWhat(b.tipo, E[0])} · ahora da ${this.daily(it)} € al día`); draw();
+      });
+      for (const e of box.querySelectorAll('[data-ct]')) e.addEventListener('click', () => {
+        const b = this.biz(it), t = e.dataset.ct; if (!BIZ[t] || this.wallet.money < CAMBIO) return;
+        this.wallet.money -= CAMBIO; b.tipo = t; this.save(); this.#open(it); this.#furnish(it); this.#roomName(b.name); this.sound?.('ok');
+        this.toast(`${BIZ[t][0]} Ahora es ${BIZ[t][1].toLowerCase()}`, `Licencia: -${CAMBIO} €. Compra su equipo para abrir servicios`); draw();
+      });
       box.querySelector('[data-mu]')?.addEventListener('click', () => { box.remove(); this.musicBox(it); });
       for (const e of box.querySelectorAll('[data-mv]')) e.addEventListener('click', () => { box.remove(); this.startPlace(it, e.dataset.mv); });
       box.querySelector('[data-reset]')?.addEventListener('click', () => { this.biz(it).pos = {}; this.save(); this.#furnish(it); this.sound?.('ok'); draw(); });

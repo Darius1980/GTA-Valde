@@ -45,7 +45,7 @@ export class Mundo {
       this.waits = this.waits.filter(w => !w.done);
       this.wr = Array.isArray(j.wr) ? j.wr : [];
       const fresh = j.p && j.v; if (fresh) { this.p = j.p; this.v = j.v; }
-      this.ver = j.ver || this.ver;
+      this.ver = j.ver || this.ver; this.cash = j.cash | 0;
       const first = !this.ready; this.ready = true;
       this.onState?.({ first, fresh, res: j.res || [], ops });
     } catch (_) {
