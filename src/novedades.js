@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1.3', fecha: '03/12/2026', cambios: [
+    '🍺 Arreglado: en la barra o el mostrador la E (o A, o el botón) no abría la carta: se cerraba nada más abrirse. Ahora sale la lista para elegir',
+    '🗺️ Dentro de un bar o una tienda, el mapa y el menú de pausa te ponen en el local, no en un descampado lejos del pueblo',
+  ] },
   { v: '3.1.2', fecha: '03/12/2026', cambios: [
     '💡 Dentro de bares, tiendas e iglesia las personas ya no se ven negras de noche',
     '🔑 Ya no se pregunta al entrar si compras el local: «Adquirir el local» está al final de la carta de la barra o el mostrador',
