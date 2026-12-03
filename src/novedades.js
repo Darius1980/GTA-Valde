@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1.6', fecha: '03/12/2026', cambios: [
+    '🍞 El hambre, la energía y la vida duran el doble: la comida aguanta 2 horas de juego, la energía hora y media, y sin comer o sin descansar la vida baja la mitad de rápido',
+  ] },
   { v: '3.1.5', fecha: '03/12/2026', cambios: [
     '✈️ Si otro jugador se ha llevado la avioneta o el helicóptero, ya no se ve en el hangar aunque deje el juego en segundo plano o se quede sin cobertura. Vuelve a su aeródromo a los 20 minutos, como estaba dicho',
     '🗺️ El minimapa solo enseña los puntos de misiones y sitios que tienes a 5 km o menos (tu casa, tu negocio y tu coche eléctrico, siempre). En el mapa grande siguen todos',

@@ -1,7 +1,7 @@
 // (2.0, Darío) comer y descansar: hambre, energía y vida van bajando poco a poco. Se come en bares, restaurantes,
 // panaderías y tiendas (o en tu casa) y se descansa durmiendo en tu cama o con un café. Sin comer ni descansar baja la
 // vida y, si llega a cero, te desmayas: te llevan al centro de salud y te cobran el traslado.
-const FOOD_S = 60 * 60, ENERGY_S = 45 * 60; // segundos de juego (reales) de lleno a vacío
+const FOOD_S = 120 * 60, ENERGY_S = 90 * 60; // (3.1.6, Darío: duran el doble) segundos de juego (reales) de lleno a vacío
 const KEY = 'valde.needs';
 
 export class Necesidades {
@@ -32,7 +32,7 @@ body.photo #needs,body.drone #needs{display:none}`;
     if (paused) return null;
     this.food = Math.max(0, this.food - dt * 100 / FOOD_S);
     this.energy = Math.max(0, this.energy - dt * 100 / ENERGY_S * (running ? 1.8 : 1));
-    if (this.food <= 0 || this.energy <= 0) this.life = Math.max(0, this.life - dt * (this.food <= 0 && this.energy <= 0 ? 0.5 : 0.25));
+    if (this.food <= 0 || this.energy <= 0) this.life = Math.max(0, this.life - dt * (this.food <= 0 && this.energy <= 0 ? 0.25 : 0.125));
     else if (this.food > 45 && this.energy > 30) this.life = Math.min(100, this.life + dt * 0.08);
     const warn = (k, v, title, txt) => { if (v < 18 && !this.warned[k]) { this.warned[k] = true; this.toast(title, txt); this.sound?.('fail'); } };
     warn('food', this.food, '🍞 Tienes hambre', 'Come algo en un bar, un restaurante, una panadería o una tienda (o en tu casa, si tienes)');
