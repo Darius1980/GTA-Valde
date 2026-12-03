@@ -37,7 +37,6 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: ${{ secrets.FTP_DIR || './' }}
           local-dir: ./dist/
-          state-name: .ftp-deploy-sync-state-restaura.json # temporal: obliga a subirlo todo
           exclude: |
             **/.git*
             **/.git*/**
