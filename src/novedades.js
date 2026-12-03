@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1.1', fecha: '03/12/2026', cambios: [
+    '🚗 Arreglado: lejos de Valde (a más de 11 km, como en Figueruela de Abajo) los coches, las personas y las carreteras ya van por encima del terreno; antes se hundían en él en las lomas',
+  ] },
   { v: '3.1', fecha: '03/12/2026', cambios: [
     '🗺️ El mundo crece: ahora llega a 22 km de Valde en cada dirección (antes 10 km), con muchos pueblos nuevos como Camarzana de Tera, Tábara, Santibáñez de Vidriales, Santa Croya y Santa Marta de Tera, Calzada de Tera o San Vitero, sus casas, carreteras, ríos y embalses',
     '🌊 La presa de Valparaíso, con su carretera por la coronación, compuertas y la central al pie',

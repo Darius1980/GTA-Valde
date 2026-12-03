@@ -1,7 +1,7 @@
 // Entorno lejano (radio de 10 km): relieve con ortofoto, carreteras y caminos, pueblos de alrededor y encinas.
 // Todo va por teselas que se construyen al acercarse y se ocultan más allá de la niebla.
 import * as THREE from 'three';
-import { buildBuildings, buildRoads, terrainMaterial, crownFamilies, treeWet, treeSpecies, treeParts, smoothRoads, buildBridges } from './world.js';
+import { buildBuildings, buildRoads, terrainMaterial, crownFamilies, treeWet, treeSpecies, treeParts, smoothRoads, buildBridges, OUT_C } from './world.js';
 import { weatherize } from './weather.js';
 import { waterMaterial, stillFlow } from './water.js';
 
@@ -14,7 +14,7 @@ export class Outer {
     this.shared = new Map(); this.surfaces = []; this.U = null;
     this.places = data.places || [];
     // ---- relieve por trozos de 32 x 32 celdas
-    const t = data.terrain, n = t.n, cell = t.cell, o = t.origin[0], E = t.edge, h = terrain.o.h, C = 32;
+    const t = data.terrain, n = t.n, cell = t.cell, o = t.origin[0], E = t.edge, h = terrain.o.h, C = OUT_C;
     // ortofoto media: mosaico de 2 x 2 teselas de 2 km alrededor del jugador en un lienzo de 2048 px
     this.mid = null;
     if (data.mid) {
@@ -52,8 +52,7 @@ export class Outer {
     // faldón que baja 25 m por su borde para tapar las rendijas con los trozos finos de al lado
     for (let cj = 0; cj < n - 1; cj += C) for (let ci = 0; ci < n - 1; ci += C) {
       const cw = Math.min(C, n - 1 - ci), cd = Math.min(C, n - 1 - cj);
-      const far = Math.max(Math.abs(o + (ci + cw / 2) * cell), Math.abs(o + (cj + cd / 2) * cell)) > 11000;
-      const s = far && cw % 2 === 0 && cd % 2 === 0 ? 2 : 1, W = cw / s + 1, D = cd / s + 1;
+      const s = terrain.outerStep(ci, cj), W = cw / s + 1, D = cd / s + 1;
       const skirt = s > 1 ? 2 * (W + D) - 4 : 0, NV = W * D + skirt;
       const pos = new Float32Array(NV * 3), nor = new Float32Array(NV * 3), idx = [];
       for (let b = 0; b < D; b++) for (let a = 0; a < W; a++) {

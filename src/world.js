@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+export const OUT_C = 32, OUT_FAR = 11000; // trozos de la malla lejana (outer.js)
 export class Terrain {
   constructor(meta, heights) {
     this.n = meta.n; this.cell = meta.cell; this.ox = meta.origin[0]; this.oz = meta.origin[1]; this.h = heights;
@@ -11,10 +12,20 @@ export class Terrain {
   outerHeight(x, z) {
     const o = this.o, n = o.n, h = o.h;
     const fx = Math.max(0, Math.min(n - 1.0001, (x - o.ox) / o.cell)), fz = Math.max(0, Math.min(n - 1.0001, (z - o.oz) / o.cell));
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-    const a = h[j * n + i], b = h[j * n + i + 1], c = h[(j + 1) * n + i], d = h[(j + 1) * n + i + 1];
+    let i = Math.floor(fx), j = Math.floor(fz);
+    // (3.1.1) los trozos lejanos (outerStep) se dibujan con un punto de cada dos: el suelo sigue esos mismos triángulos
+    // de 80 m; antes se tomaba la rejilla de 40 m y en los lomos el coche iba hasta metros por debajo de la malla
+    const s = this.outerStep(i, j); if (s > 1) { const ci = i - (i % OUT_C), cj = j - (j % OUT_C); i = ci + Math.floor((i - ci) / s) * s; j = cj + Math.floor((j - cj) / s) * s; }
+    const u = (fx - i) / s, v = (fz - j) / s;
+    const a = h[j * n + i], b = h[j * n + i + s], c = h[(j + s) * n + i], d = h[(j + s) * n + i + s];
     // mismos triángulos que la malla (diagonal b-c): el coche y las carreteras pisan justo el suelo dibujado
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+  }
+  // paso de la malla lejana en el trozo de OUT_C x OUT_C celdas que contiene la celda (i, j): 2 más allá de 11 km
+  outerStep(i, j) {
+    const o = this.o, n = o.n, ci = i - (i % OUT_C), cj = j - (j % OUT_C), cw = Math.min(OUT_C, n - 1 - ci), cd = Math.min(OUT_C, n - 1 - cj);
+    const far = Math.max(Math.abs(o.ox + (ci + cw / 2) * o.cell), Math.abs(o.oz + (cj + cd / 2) * o.cell)) > OUT_FAR;
+    return far && cw % 2 === 0 && cd % 2 === 0 ? 2 : 1;
   }
   // tableros de los puentes: el suelo transitable pasa por encima del cauce
   addDeck(ax, az, bx, bz, ya, yb, hw) {
