@@ -671,7 +671,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   };
   const menu = document.getElementById('maps');
   // vuelta tras cerrarse en segundo plano (o recargar) hace menos de 30 min: se sigue donde estaba
-  const resume = (() => { try { const r = JSON.parse(localStorage.getItem('valde.resume') || 'null'); return r && Date.now() - r.t < 30 * 60e3 && Number.isFinite(r.x) && Number.isFinite(r.z) && Math.max(Math.abs(r.x), Math.abs(r.z)) < 12000 ? r : null; } catch (_) { return null; } })();
+  const resume = (() => { try { const r = JSON.parse(localStorage.getItem('valde.resume') || 'null'); return r && Date.now() - r.t < 30 * 60e3 && Number.isFinite(r.x) && Number.isFinite(r.z) && Math.max(Math.abs(r.x), Math.abs(r.z)) < 23000 ? r : null; } catch (_) { return null; } })();
   // (1.48) al empezar, tus coches que se quedaron en la calle aparecen en tu garaje si tienes uno con sitio (menos el que
   // llevabas si la partida sigue donde la dejaste)
   if (!mundo.on) { let n = 0, where = null; // (1.82) con mundo compartido se quedan en la calle, donde los dejaste, para todos
@@ -682,7 +682,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (n) { setTimeout(() => toast('🏠 Tus coches', n > 1 ? `${n} coches tuyos están en tus garajes` : `Tu coche está en tu garaje (${where.name})`), 2500); save(); } }
   // ?ir=x,z[,rumbo]: empieza a pie en ese sitio (lo usan los enlaces «Ver en el juego» de los reportes de fallos)
   const ir = (new URLSearchParams(location.search).get('ir') || '').split(',').map(Number);
-  if (ir.length >= 2 && ir.every(Number.isFinite) && Math.max(Math.abs(ir[0]), Math.abs(ir[1])) < 12000) {
+  if (ir.length >= 2 && ir.every(Number.isFinite) && Math.max(Math.abs(ir[0]), Math.abs(ir[1])) < 23000) {
     const [x, z, h = 0] = ir;
     player.pos.set(x, terrain.height(x, z), z); player.heading = h;
     outer?.prime(player.pos, dayNight.far);

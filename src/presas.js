@@ -1,7 +1,6 @@
 // (2.0, Darío) presas de verdad con la carretera por la coronación. Agavanzal (Ribadelago 2, en el Tera): presa de
 // gravedad blanca, con los aliviaderos de compuertas verdes en el centro bajando por el paramento y la central al pie.
 // La carretera de encima es un puente más (world.applyPuentes) para que se pueda pasar con el coche.
-// Valparaíso queda a unos 20 km, fuera del mapa actual: irá cuando se amplíe el mundo.
 import * as THREE from 'three';
 
 // (2.10, reporte de Darío) la coronación es la carretera que bordea el embalse por el este, no el camino de abajo
@@ -9,7 +8,10 @@ export const PRESAS = [{ name: 'Presa de Agavanzal', a: [5976, -918], b: [5817, 
   // (2.9.3/2.9.4, reportes de Darío) la del embalse cerca de Valparaíso: la coronación es el camino entero de 550 m
   // (OSM, de servicio) que bajaba con el relieve y se metía bajo el agua; ahora va a nivel, por encima del cuerpo de la presa
   { name: 'Presa de la central', a: [-4868, -3462], b: [-4759, -2946], gates: 2, ph: 0.5,
-    xy: [-4757, -2938, -4869, -3471, -4868, -3502] }];
+    xy: [-4757, -2938, -4869, -3471, -4868, -3502] },
+  // (2.10) la de Valparaíso, ya dentro del mundo de 22 km: la carretera de la coronación ya era puente en OSM
+  { name: 'Presa de Valparaíso', a: [-20132, -6878], b: [-20334, -6576], gates: 4, ph: 0.55,
+    xy: [-20137.8, -6869.1, -20241.1, -6718.7, -20338.8, -6569.3] }];
 export const presaPuentes = () => PRESAS.map(p => ({ xy: p.xy || [...p.a, ...p.b], alto: 'auto', presa: true }));
 
 export function buildPresas(scene, terrain, outer) {
