@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); echo '{"er
 const FILE = __DIR__ . '/mundo_data.php';
 const RANK = __DIR__ . '/ranking_data.php';
 const GUARD = "<?php http_response_code(404); exit; ?>\n";
-const HOLD_TTL = 90;          // quien lleva un vehículo y deja de dar señales (cerró el juego) lo suelta a los 90 s
+const HOLD_TTL = 90;          // quien lleva un coche y deja de dar señales (cerró el juego) lo suelta a los 90 s (aeronaves: AIR_TTL)
 const FREE_TTL = 6 * 3600;    // un coche que no es de nadie desaparece a las 6 horas de dejarlo
 const AIR_TTL = 20 * 60;      // (2.9.5) avioneta o helicóptero dejado fuera de su sitio: a los 20 min vuelve a su aeródromo (antes no volvía nunca)
 const MAX_VEH = 90, MAX_OWN = 12, MAX_OPS = 12;
@@ -107,8 +107,17 @@ function clean_car($c, $num) {
 $vidOk = fn($v) => preg_match('/^[a-z0-9]{3,24}$/', (string)$v) === 1;
 
 // vehículos que se llevaban y su conductor dejó de dar señales: se quedan donde se vieron por última vez
-foreach ($W['v'] as $vid => &$e) if (!empty($e['u']) && $now - (int)($e['ut'] ?? 0) > HOLD_TTL) { $e['u'] = ''; $e['un'] = ''; $e['t'] = $now; $expired = true; }
+// (3.1.5, Darío) una avioneta o un helicóptero que alguien se ha llevado sigue fuera de su aeródromo aunque deje de dar
+// señales (móvil en segundo plano, sin cobertura...): nadie lo ve en el hangar hasta que pasan los 20 min y vuelve a su sitio
+$back = [];
+foreach ($W['v'] as $vid => &$e) if (!empty($e['u'])) {
+  $air = in_array($e['k'], ['avion', 'heli'], true);
+  if ($now - (int)($e['ut'] ?? 0) <= ($air ? AIR_TTL : HOLD_TTL)) continue;
+  if ($air) $back[] = $vid; else { $e['u'] = ''; $e['un'] = ''; $e['t'] = $now; }
+  $expired = true;
+}
 unset($e);
+foreach ($back as $vid) unset($W['v'][$vid]);
 // coches de nadie dejados hace mucho, fuera
 foreach ($W['v'] as $vid => $e) if (empty($e['o']) && empty($e['u']) && $now - (int)($e['t'] ?? 0) > (in_array($e['k'], ['avion', 'heli'], true) ? AIR_TTL : FREE_TTL)) { unset($W['v'][$vid]); $expired = true; }
 $changed = !empty($expired); $res = [];

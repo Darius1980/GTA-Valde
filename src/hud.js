@@ -75,7 +75,9 @@ export class Minimap {
       g.fillStyle = '#2ee66b'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); g.stroke();
     }
     // salidas de las carreras: banderitas rojas (en el borde si están lejos)
+    // (3.1.5, Darío) solo los que están a 5 km o menos; lo tuyo (casa, negocio, coche eléctrico) siempre
     for (const f of extra.flags || []) {
+      if (!MINE.has(f[2]) && (f[0] - px) ** 2 + (f[1] - pz) ** 2 > NEAR2) continue;
       let x = (f[0] - px) * k, y = (f[1] - pz) * k; const d = Math.hypot(x, y), lim = r - 7;
       if (d > lim) { x *= lim / d; y *= lim / d; }
       g.fillStyle = FLAG[f[2]] || '#e2403a'; g.strokeStyle = '#000'; g.lineWidth = 1;
@@ -107,6 +109,7 @@ export class Minimap {
 }
 
 // colores de los puntos del minimapa
+const NEAR2 = 5000 * 5000, MINE = new Set(['micasa', 'minegocio', 'ev']);
 // qué es cada punto (burbuja del mapa de pausa) si la marca no trae su propio nombre
 const KIND = { deposito: ['🚛', 'Depósito municipal'], race: ['🏁', 'Salida de carrera'], leche: ['🥛', 'Trabajo: la leche'], correo: ['✉️', 'Trabajo: el correo'], taxi: ['🚕', 'Trabajo: taxi'], gas: ['⛽', 'Gasolinera'], taller: ['🔧', 'Taller'], shop: ['🛒', 'Tienda'], bar: ['🍺', 'Bar'], church: ['⛪', 'Iglesia'], air: ['✈️', 'Aeródromo'], neg: ['📦', 'Reparto'], mirador: ['🔭', 'Mirador'], foto: ['📷', 'Tienda de fotos'], casa: ['🏷️', 'Se vende'], vendida: ['🔒', 'Vendida'], micasa: ['🏠', 'Tu casa'], radar: ['📸', 'Radar de velocidad'], lancha: ['🚤', 'Lancha'], armeria: ['🎯', 'Armería'], traspaso: ['🏪', 'Negocio en venta'], minegocio: ['💼', 'Tu negocio'], ev: ['⚡', 'Tu coche eléctrico'] };
 const flagLabel = (f) => { const [ic, gen] = KIND[f[2]] || ['📍', 'Punto']; const n = f[3]; return !n ? `${ic} ${gen}` : /^\p{Extended_Pictographic}/u.test(n) ? n : `${ic} ${n}`; };

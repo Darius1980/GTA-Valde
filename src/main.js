@@ -499,6 +499,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         if (c.owned && !mundo.wr.some(w => w.vid === vid)) { c.sharedAt = now; mundo.push({ op: 'park', car: carData(c) }); continue; } // el tuyo no se pierde
         unshare(c, false); dropCar(c);
       }
+      // (3.1.5) la que llevo yo tiene que constar como mía: si el servidor la soltó (estuve sin conexión), la cojo otra vez
+      // para que los demás no la vean en el hangar mientras vuelo
+      if (flying?.vid && !V[flying.vid]?.u) mundo.push({ op: 'take', vid: flying.vid, car: craftData(flying) });
       for (const o of crafts) if (!V[o.vid] && o !== flying && (o.sharedMoved || o.busyBy)) { o.busyBy = null; o.mesh.visible = true; if (o.sharedMoved) { o.reset(); o.sharedMoved = false; } }
     }
     // tus coches que ha destrozado otro jugador: la grúa los lleva a tu garaje
