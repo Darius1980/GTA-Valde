@@ -1,6 +1,7 @@
 // (3.0, Darío) al pedir en la barra o en el mostrador de un bar, restaurante o tienda del pueblo sale la carta:
 // se elige qué tomar, comer o comprar (antes te ponían algo al azar). Cada cosa llena el hambre (🍞), la energía (⚡)
 // o la vida (❤️) en lo que dice. Se puede pedir varias veces sin cerrar; con el mando se mueve con la cruceta y A pide.
+import { saleHtml, bindSale } from './carta.js';
 const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // [icono, nombre, precio €, hambre, energía, vida, qué dice al pedirlo]
 const CARTA = {
@@ -21,18 +22,18 @@ const CARTA = {
 export function cartaDe(r) { return CARTA[r.tipo] || (r.kind === 'bar' ? CARTA.bar : CARTA.tienda); }
 
 // muestra la carta de un local; wallet = { money }, needs = Necesidades
-export function showCarta(r, { wallet, needs, toast, sound }) {
+export function showCarta(r, { wallet, needs, toast, sound, sale = null, items: only = null }) { // sale: «Adquirir el local» (2.9.8)
   document.getElementById('rankbox')?.remove(); document.exitPointerLock?.();
-  const items = cartaDe(r), bar = r.kind === 'bar' || r.tipo === 'restaurante';
+  const items = only || cartaDe(r), bar = r.kind === 'bar' || r.tipo === 'restaurante';
   const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox localbox cartabox';
   const fx = ([, , , f = 0, e = 0, l = 0]) => [f && `🍞 +${f}`, e && `⚡ +${e}`, l && `❤️ +${l}`].filter(Boolean).join(' · ');
   const draw = () => {
-    const m = wallet.money;
+    const m = wallet.money, st = box.querySelector('.rk')?.scrollTop || 0;
     box.innerHTML = `<div class="rk"><div class="rkh"><b>${esc(r.icon || '🏪')} ${esc(r.name || 'Tienda')}</b><button data-r="x">✕</button></div>
       <p>${bar ? '¿Qué vas a tomar?' : '¿Qué te pongo?'} Tienes <b>${m} €</b>.</p>
-      <div class="it">${items.map((it, i) => `<div class="ii"><i>${it[0]}</i><div><b>${esc(it[1])}</b>${fx(it) ? `<small>${fx(it)}</small>` : ''}</div><button data-c="${i}" ${m < it[2] ? 'disabled' : ''}>${it[2]} €</button></div>`).join('')}</div>
-      <p><small>🍞 hambre · ⚡ energía · ❤️ vida. Puedes pedir varias cosas.</small></p><p class="padtip">🎮 Cruceta: elegir · A: pedir · B: cerrar</p></div>`;
-    box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
+      ${items.length ? `<div class="it">${items.map((it, i) => `<div class="ii"><i>${it[0]}</i><div><b>${esc(it[1])}</b>${fx(it) ? `<small>${fx(it)}</small>` : ''}</div><button data-c="${i}" ${m < it[2] ? 'disabled' : ''}>${it[2]} €</button></div>`).join('')}</div>
+      <p><small>🍞 hambre · ⚡ energía · ❤️ vida. Puedes pedir varias cosas.</small></p>` : ''}${saleHtml(sale, m)}<p class="padtip">🎮 Cruceta: elegir · A: pedir · B: cerrar</p></div>`;
+    box.querySelector('[data-r=x]').addEventListener('click', () => box.remove()); bindSale(box, sale); box.querySelector('.rk').scrollTop = st;
     for (const b of box.querySelectorAll('[data-c]')) b.addEventListener('click', () => {
       const it = items[+b.dataset.c]; if (!it) return; const [ic, n, c, f = 0, e = 0, l = 0] = it;
       if (wallet.money < c) { toast(`${r.icon || '🏪'} ${r.name}`, 'No te llega el dinero'); sound?.('fail'); return; }

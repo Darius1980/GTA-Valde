@@ -257,24 +257,34 @@ export class BigMap {
   constructor(canvas, mini, names) {
     Object.assign(this, { cv: canvas, mini, names, zoom: 1.2, cx: 0, cz: 0 }); // zoom = píxeles por metro... en escala logarítmica abajo
     this.g = canvas.getContext('2d');
-    let drag = null, pinch = null;
-    const pt = e => [e.clientX, e.clientY];
-    let down = null, moved = false;
+    // (2.9.8) se sigue cada dedo por separado: antes, al pellizcar, el segundo dedo contaba como arrastre y el mapa saltaba
+    const dedos = new Map(); let down = null, moved = false;
     // ratón: al pasar por encima de un punto sale qué es
     const local = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    canvas.addEventListener('pointermove', e => { if (drag || e.pointerType !== 'mouse') return; this.aim = false; this.hover = local(e); this.draw(); });
+    canvas.addEventListener('pointermove', e => { if (dedos.size || e.pointerType !== 'mouse') return; this.aim = false; this.hover = local(e); this.draw(); });
     canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && this.hover) { this.hover = null; this.draw(); } });
-    canvas.addEventListener('pointerdown', e => { drag = pt(e); down = drag; moved = false; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointermove', e => { if (!drag || pinch) return; const [x, y] = pt(e); if (Math.hypot(x - down[0], y - down[1]) > 8) moved = true; this.cx -= (x - drag[0]) / this.k; this.cz -= (y - drag[1]) / this.k; drag = [x, y]; this.draw(); });
+    canvas.addEventListener('pointerdown', e => { if (e.isPrimary) dedos.clear(); dedos.set(e.pointerId, local(e)); if (dedos.size === 1) { down = local(e); moved = false; } else moved = true; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => {
+      const prev = dedos.get(e.pointerId); if (!prev) return;
+      const p = local(e), otro = [...dedos].find(([id]) => id !== e.pointerId)?.[1]; dedos.set(e.pointerId, p);
+      if (!otro) { // un dedo: arrastrar
+        if (Math.hypot(p[0] - down[0], p[1] - down[1]) > 8) moved = true;
+        this.cx -= (p[0] - prev[0]) / this.k; this.cz -= (p[1] - prev[1]) / this.k; this.draw(); return;
+      }
+      // dos dedos: lo que hay entre ellos se queda entre ellos al acercar o alejar
+      const m0 = [(prev[0] + otro[0]) / 2, (prev[1] + otro[1]) / 2], m1 = [(p[0] + otro[0]) / 2, (p[1] + otro[1]) / 2];
+      const d0 = Math.hypot(prev[0] - otro[0], prev[1] - otro[1]), d1 = Math.hypot(p[0] - otro[0], p[1] - otro[1]);
+      this.cx -= (m1[0] - m0[0]) / this.k; this.cz -= (m1[1] - m0[1]) / this.k;
+      this.zoomBy(d0 > 0 && d1 > 0 ? d1 / d0 : 1, m1[0], m1[1]);
+    });
     // un toque sin arrastrar marca (o quita) el destino
-    canvas.addEventListener('pointerup', e => { drag = null; if (down && !moved && !pinch && this.onPick) { const [sx, sy] = local(e), h = this.pickAt(sx, sy, e.pointerType === 'mouse' ? 14 : 26); this.hover = h ? [h.sx, h.sy] : null; this.aim = false; if (h) this.onPick(h.x, h.z); else this.onPick(this.cx + (sx - this.W / 2) / this.k, this.cz + (sy - this.H / 2) / this.k); } down = null; }); canvas.addEventListener('pointercancel', () => (drag = null));
-    canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
-    canvas.addEventListener('touchmove', e => {
-      if (e.touches.length !== 2) { pinch = null; return; }
-      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-      if (pinch) this.zoomBy(d / pinch); pinch = d; e.preventDefault();
-    }, { passive: false });
-    canvas.addEventListener('touchend', () => (pinch = null));
+    canvas.addEventListener('pointerup', e => {
+      if (!dedos.delete(e.pointerId) || dedos.size) return;
+      if (down && !moved && this.onPick) { const [sx, sy] = local(e), h = this.pickAt(sx, sy, e.pointerType === 'mouse' ? 14 : 26); this.hover = h ? [h.sx, h.sy] : null; this.aim = false; if (h) this.onPick(h.x, h.z); else this.onPick(this.cx + (sx - this.W / 2) / this.k, this.cz + (sy - this.H / 2) / this.k); }
+      down = null;
+    });
+    canvas.addEventListener('pointercancel', e => { dedos.delete(e.pointerId); });
+    canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 1.25 : 0.8, ...local(e)); }, { passive: false });
   }
   get k() { return this.zoom; }
   // el punto del mapa más cercano a (sx, sy) en pantalla, con lo que es
@@ -302,7 +312,11 @@ export class BigMap {
     if (Math.abs(z) >= 0.05) this.zoom = Math.max(0.025, Math.min(4, this.zoom * Math.exp(z * 2.2 * dt)));
     this.aim = true; this.hover = null; this.draw(); return true;
   }
-  zoomBy(f) { this.zoom = Math.max(0.025, Math.min(4, this.zoom * f)); this.draw(); }
+  // acerca o aleja dejando quieto el punto (sx, sy) de la pantalla; sin punto, el centro
+  zoomBy(f, sx = this.W / 2, sy = this.H / 2) {
+    const dx = sx - this.W / 2, dy = sy - this.H / 2, x = this.cx + dx / this.zoom, z = this.cz + dy / this.zoom;
+    this.zoom = Math.max(0.025, Math.min(4, this.zoom * f)); this.cx = x - dx / this.zoom; this.cz = z - dy / this.zoom; this.draw();
+  }
   open(state) { this.aim = false; this.hover = null; this.s = state; this.cx = state.px; this.cz = state.pz; this.resize(); this.draw(); }
   resize() {
     const dpr = Math.min(2, devicePixelRatio), r = this.cv.getBoundingClientRect();
@@ -312,10 +326,18 @@ export class BigMap {
     const g = this.g, W = this.W, H = this.H, k = this.k, s = this.s, m = this.mini; if (!s) return;
     const X = x => W / 2 + (x - this.cx) * k, Y = z => H / 2 + (z - this.cz) * k;
     g.fillStyle = '#28301f'; g.fillRect(0, 0, W, H);
-    const img = (im, b) => { if (im) g.drawImage(im, X(b[0]), Y(b[0]), (b[2] - b[0]) * k, (b[2] - b[0]) * k); };
+    // (2.9.8) de cada foto se dibuja solo el trozo que se ve: estirar la imagen entera a decenas de miles de píxeles
+    // puede salir mal en el móvil
+    const put = (im, x0, z0, w, h) => {
+      const a = Math.max(x0, this.cx - W / 2 / k), b = Math.max(z0, this.cz - H / 2 / k), c = Math.min(x0 + w, this.cx + W / 2 / k), d = Math.min(z0 + h, this.cz + H / 2 / k);
+      if (c <= a || d <= b) return;
+      const u = im.width / w, v = im.height / h;
+      g.drawImage(im, (a - x0) * u, (b - z0) * v, (c - a) * u, (d - b) * v, X(a), Y(b), (c - a) * k, (d - b) * k);
+    };
+    const img = (im, b) => { if (im) put(im, b[0], b[0], b[2] - b[0], b[2] - b[0]); };
     if (m.outer) img(m.outer.img, m.outer.b);
     // de cerca, la ortofoto buena de fuera del pueblo (y la de detalle de los pueblos)
-    if (m.tiles && k > 0.12) { if (!m.tiles.onload) m.tiles.onload = () => { clearTimeout(this.rt); this.rt = setTimeout(() => { if (this.cv.offsetParent) this.draw(); }, 60); }; for (const [im, X0, Z0, w, h] of m.tiles.list(this.cx - W / 2 / k, this.cz - H / 2 / k, this.cx + W / 2 / k, this.cz + H / 2 / k, k > 0.6)) g.drawImage(im, X(X0), Y(Z0), w * k, h * k); }
+    if (m.tiles && k > 0.12) { if (!m.tiles.onload) m.tiles.onload = () => { clearTimeout(this.rt); this.rt = setTimeout(() => { if (this.cv.offsetParent) this.draw(); }, 60); }; for (const [im, X0, Z0, w, h] of m.tiles.list(this.cx - W / 2 / k, this.cz - H / 2 / k, this.cx + W / 2 / k, this.cz + H / 2 / k, k > 0.6)) put(im, X0, Z0, w, h); }
     img(m.img, m.b);
     g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = Math.max(1, Math.min(3, k * 2));
     if (k > 0.3) for (const st of m.streets) { g.beginPath(); st.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }

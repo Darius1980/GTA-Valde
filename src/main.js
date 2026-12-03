@@ -98,6 +98,9 @@ sun.castShadow = true; sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ?
 const sc = sun.shadow.camera; sc.left = sc.bottom = -70; sc.right = sc.top = 70; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xbfd4ee, 0x6b5a40, 0.9); scene.add(hemi);
+// (2.9.8) luz de relleno de los interiores: de noche las personas salían casi negras (apagada en la calle; se crea ya
+// para que encenderla no recompile los materiales)
+const indoorLight = new THREE.AmbientLight(0xfff0dc, 0); scene.add(indoorLight);
 
 const loading = document.getElementById('loading'), bar = document.getElementById('bar');
 const progress = (f, msg) => { bar.style.width = `${Math.round(f * 100)}%`; if (msg) document.getElementById('lmsg').textContent = msg; };
@@ -346,7 +349,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (c.mesh.userData.rider) c.mesh.userData.rider.visible = false;
     c.driver = false; player.exitCar(c); driving = null; scene.add(headlight);
     player.pos.set(p.door[0], terrain.height(p.door[0], p.door[1]), p.door[1]);
-    releaseCar(c); toast('🏠 Coche guardado', `En ${p.name.toLowerCase().replace(/^casa en |^garaje en /, '')}: ${casas.carsIn(p).length} de ${p.cap}. Sácalo con E / 🚪 junto a la puerta`); sound('ok'); save();
+    releaseCar(c); toast('🏠 Coche guardado', `En ${p.name.toLowerCase().replace(/^casa en |^garaje en /, '')}: ${casas.carsIn(p).length} de ${p.cap}. Sácalo con ${input.touch ? '🏠' : 'E'} junto a la puerta`); sound('ok'); save();
   };
   casas.onChange = () => save(); taller.onChange = () => save(); shops.onChange = () => save();
   // (1.86, Darío) vender en el concesionario el coche que llevas, tuyo o robado: te bajas y el coche se va
@@ -767,7 +770,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     photo.droneMode = drone.active;
     const pressE = !locales.top && (!tripLock && input.wasPressed('KeyE', 'KeyF', 'Enter') || (!tripLock && !caza.lock && input.wasPressed('btn:action'))); /* (2.2) en la vista cenital E termina */ // (1.75) con un pez picado, A sirve para clavarlo
     if (locales.placing && pressE) locales.drop(); // (1.81) dejar la pieza que estás colocando en tu negocio
-    else if (curOffer && (offerUI.accept || pressE && !offerUI.declined)) { const o = curOffer; offerUI.declined = true; o.go(); }
+    else if (curOffer && (offerUI.accept || pressE && !offerUI.declined && !interiors.hint)) { /* (2.9.8) en la barra o el mostrador el botón abre la carta; la oferta de arriba solo con «Sí» */ const o = curOffer; offerUI.declined = true; o.go(); }
     else if (curOffer && (offerUI.reject || input.wasPressed('KeyN', 'Escape'))) offerUI.declined = true;
     else if (pressE) {
       if (flying) {
@@ -798,10 +801,11 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else if (interiors.inside?.own && interiors.hint) locales.show(interiors.inside);
       else if (interiors.inside?.In && interiors.hint) {
         const r = interiors.inside, bar = r.kind === 'bar', title = `${r.icon} ${r.name}`;
-        const smallBuy = () => showCarta(r, { wallet: missions, needs, toast, sound }); // (3.0) la carta: eliges qué tomar o comprar
+        // (3.0 + 2.9.8) la carta: se elige qué tomar o comprar; en el negocio de otro jugador con equipo, su carta (y cobra él); al final, «Adquirir el local»
+        const smallBuy = () => { if (r.other && locales.hasServ(r.other)) locales.servBox(r.other); else showCarta(r, { wallet: missions, needs, toast, sound, sale: locales.saleFor(r) }); };
         if (r.tipo === 'foto') fotoShop.show();
-        else if (r.other && r.tipo === 'armeria') toast(title, 'Esta armería aún no tiene género a la venta'); /* (2.3) la de otro jugador vende según su equipo */
-        else if (['carniceria', 'restaurante', 'tienda', 'armeria'].includes(r.tipo) && (r.tipo === 'armeria' || caza.s.items.length)) caza.shop(r, r.tipo === 'armeria' ? null : smallBuy); // (1.64) vender la caza y la pesca
+        else if (r.other && r.tipo === 'armeria') { const sale = locales.saleFor(r); if (sale) showCarta(r, { wallet: missions, needs, toast, sound, sale, items: [] }); else toast(title, 'Esta armería aún no tiene género a la venta'); } /* (2.3) la de otro jugador vende según su equipo */
+        else if (['carniceria', 'restaurante', 'tienda', 'armeria'].includes(r.tipo) && (r.tipo === 'armeria' || caza.s.items.length)) caza.shop(r, r.tipo === 'armeria' ? null : smallBuy, { sale: locales.saleFor(r) }); // (1.64) vender la caza y la pesca
         else smallBuy();
       }
       else if (caza.tryPick()) { save(); }
@@ -1011,6 +1015,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     dayNight.cloud = weather.cur.cloud; dayNight.update(dt, target);
     weather.inside = !!interiors.inside;
+    indoorLight.intensity = interiors.inside ? 1.4 : 0;
     weather.update(dt, interiors.inside ? new THREE.Vector3(0, -999, 0) : camera.position, dayNight, sun, hemi, sky);
     world.grip = weather.grip; world.snow = Math.max(weather.U.snow.value, weather.ice * 0.85); world.aqua = weather.aqua; // la nieve cuajada y el hielo hacen patinar
     weather.splash(dt, cars, camera.position); if (molinos) molinos.wind = weather.wind.speed;
@@ -1167,7 +1172,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if ((frameNo & 15) === 0) clockEl.textContent = (dayNight.n > 0.5 ? '🌙 ' : '') + dayNight.clock;
     hud.speed.textContent = flying ? `${Math.round(Math.abs(flying.speed) * 3.6)} km/h` : driving ? `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` : '';
     const near = !driving && cars.some(c => !c.police && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5);
-    hud.hint.textContent = police.bustT > 0.3 ? '🚓 ¡Te están deteniendo! Escapa'
+    // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
+    const act = flying ? (flying.onGround && flying.canExit ? '🚪' : bombero.canDrop ? '💧' : '') : driving ? '🚪' : caza.acting ? '✋'
+      : interiors.hint ? (interiors.inside?.kind === 'bar' ? '🍺' : '🛒') : shopHint?.startsWith('Comprar') ? '🛒' : shopHint?.startsWith('🏠 Comprar') || shopHint?.startsWith('🏠 Sacar') ? '🏠' : near || nearPlane() || (!driving && nearBoat()) ? '🚪' : '';
+    const hintTxt = police.bustT > 0.3 ? '🚓 ¡Te están deteniendo! Escapa'
       : (flying ? bombero.hint(input.touch) : '') || interiors.hint || caza.hint || shopHint || jobs.hint
       || (driving && driving.fuel <= 0 ? 'Sin gasolina: bájate y busca otro vehículo' : '')
       || (race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏁 ${race.nearName}` : '')
@@ -1178,9 +1186,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       || (!driving && !flying ? (() => { const o = [...planes, ...helis].find(k => k.busyBy && k.pos.distanceTo(player.pos) < 9); return o ? `🔒 ${o.heli ? 'Este helicóptero' : 'Esta avioneta'} lo lleva ahora ${o.busyBy}` : ''; })() : '') /* (2.0.1) */
       || (!driving && nearBoat() ? (input.touch ? 'Pulsa 🚪 para subir a la lancha' : 'E para subir a la lancha') : '')
       || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
-    // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
-    const act = flying ? (flying.onGround && flying.canExit ? '🚪' : bombero.canDrop ? '💧' : '') : driving ? '🚪' : caza.acting ? '✋'
-      : interiors.hint ? (interiors.inside?.kind === 'bar' ? '🍺' : '🛒') : shopHint?.startsWith('Comprar') ? '🛒' : shopHint?.startsWith('🏠 Comprar') || shopHint?.startsWith('🏠 Sacar') ? '🏠' : near || nearPlane() || (!driving && nearBoat()) ? '🚪' : '';
+    // (2.9.8) «(E / 🚪)» pasa a ser lo que de verdad hay que pulsar: el icono del botón, la E o la A del mando
+    const hintOut = (hintTxt || '').replace('(E / 🚪)', `(${input.pad ? 'A' : input.touch ? act || '🚪' : 'E'})`);
+    if (hud.hint.textContent !== hintOut) hud.hint.textContent = hintOut;
     if (actBtn && actBtn.dataset.ic !== act) { actBtn.dataset.ic = act; actBtn.textContent = act; actBtn.classList.toggle('off', !act); }
     document.body.classList.toggle('driving', !!driving || !!flying);
     document.body.classList.toggle('drone', drone.active);

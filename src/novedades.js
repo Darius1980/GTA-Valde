@@ -2,6 +2,14 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1.2', fecha: '03/12/2026', cambios: [
+    '💡 Dentro de bares, tiendas e iglesia las personas ya no se ven negras de noche',
+    '🔑 Ya no se pregunta al entrar si compras el local: «Adquirir el local» está al final de la carta de la barra o el mostrador',
+    '🛡️ El botón de la barra abre la carta y ya no acepta sin querer la oferta que salga arriba: para eso, «Sí»',
+    '🗺️ Mapa grande: al ampliar con dos dedos o con la rueda ya no se va del sitio',
+    '🍞 Hambre, energía y vida en una fila debajo del dinero, sin tapar los botones',
+    '👆 Los avisos muestran el botón que hay que pulsar (🍺, 🛒, 🏠, la E o la A del mando), no siempre una puerta',
+  ] },
   { v: '3.1.1', fecha: '03/12/2026', cambios: [
     '🚗 Arreglado: lejos de Valde (a más de 11 km, como en Figueruela de Abajo) los coches, las personas y las carreteras ya van por encima del terreno; antes se hundían en él en las lomas',
   ] },
