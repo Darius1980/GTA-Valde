@@ -3,6 +3,7 @@
 // Con licencia y caña se pesca en los embalses (desde la orilla o desde la lancha) y en los ríos. Lo que cazas y
 // pescas va a la despensa y se vende en la carnicería, los restaurantes y las tiendas.
 // Se guarda en localStorage valde.caza (y va con la partida de la cuenta, ranking.js PARTIDA).
+import { saleHtml, bindSale } from './carta.js';
 import * as THREE from 'three';
 
 const KEY = 'valde.caza';
@@ -471,7 +472,9 @@ export class Caza {
     this.#box(`${r.icon} ${esc(r.name)}`, () => `<p>Tienes <b>${this.money.get()} €</b>.</p>
       ${tipo === 'armeria' ? this.#gearHtml() + `<p><small>El pescado se vende en los restaurantes y tiendas; la caza, en la carnicería (Cárnicas La Culebra) y los restaurantes.</small></p>` : this.#sellHtml(tipo)}
       ${onSmall ? `<button data-small>${tipo === 'restaurante' ? '🍽️ Tomar algo' : '🛒 Comprar algo'}</button>` : ''}
-      ${tipo !== 'armeria' && !s.items.length ? '<p><small>Con licencia, caña o escopeta (de la Armería El Tera, en Valde) puedes cazar y pescar y vender aquí lo que consigas.</small></p>' : ''}`);
+      ${tipo !== 'armeria' && !s.items.length ? '<p><small>Con licencia, caña o escopeta (de la Armería El Tera, en Valde) puedes cazar y pescar y vender aquí lo que consigas.</small></p>' : ''}${saleHtml(o.sale, this.money.get())}`);
+    const box = document.getElementById('rankbox'), bind = () => bindSale(box, o.sale); bind();
+    new MutationObserver(bind).observe(box, { childList: true }); // la ventana se vuelve a pintar al comprar o vender
   }
   // menú de pausa: tu despensa, licencias y temporadas
   panel() {

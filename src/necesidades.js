@@ -12,12 +12,12 @@ export class Necesidades {
     const el = this.el = document.createElement('div'); el.id = 'needs';
     el.innerHTML = '<span title="Hambre"><i>🍞</i><b><em></em></b></span><span title="Energía"><i>⚡</i><b><em></em></b></span><span title="Vida"><i>❤️</i><b><em></em></b></span>';
     const st = document.createElement('style');
-    st.textContent = `#needs{position:fixed;z-index:4;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 196px);display:flex;flex-direction:column;gap:3px;pointer-events:none}
+    st.textContent = `#needs{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:2px 8px;margin:2px 0;pointer-events:none}
 #needs span{display:flex;align-items:center;gap:4px;font:12px system-ui}#needs i{font-style:normal;width:16px;text-align:center}
-#needs b{display:block;width:62px;height:7px;border-radius:4px;background:#0006;overflow:hidden;box-shadow:0 0 0 1px #0004}#needs em{display:block;height:100%;border-radius:4px;background:#47d16c;transition:width .4s}
+#needs b{display:block;width:40px;height:7px;border-radius:4px;background:#0006;overflow:hidden;box-shadow:0 0 0 1px #0004}#needs em{display:block;height:100%;border-radius:4px;background:#47d16c;transition:width .4s}
 #needs .low em{background:#e2a23a}#needs .crit em{background:#e2453a;animation:needsBlink 1s infinite}@keyframes needsBlink{50%{opacity:.4}}
 body.photo #needs,body.drone #needs{display:none}`;
-    document.head.appendChild(st); document.body.appendChild(el);
+    document.head.appendChild(st); const money = document.getElementById('money'); if (money) money.after(el); else document.body.appendChild(el);
     this.bars = [...el.querySelectorAll('span')]; this.t = 0; this.draw();
   }
   get state() { return { food: Math.round(this.food), energy: Math.round(this.energy), life: Math.round(this.life) }; }

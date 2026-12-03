@@ -3,6 +3,7 @@
 // barra o mostrador, mesas o estanterías, luz y decoración, cada parte con sus acabados y su precio. El negocio da
 // dinero cada día del juego, más cuanto mejor esté reformado (y con más clientes dentro).
 // Todos los negocios tuyos usan la misma sala, lejos del mapa, que se monta con la reforma del que entras.
+import { saleHtml, bindSale } from './carta.js';
 import * as THREE from 'three';
 import { makeCharacter, animateCharacter, textTex } from './models.js';
 import { signTex } from './negocios.js';
@@ -486,6 +487,13 @@ export class Locales {
   }
   #roomName(v) { const t = this.In.name.material.map; this.In.name.material.map = textTex(v.toUpperCase(), this.In.bg, this.In.fg, 1024, 110); t.dispose(); }
   enter(r) { const it = r.own || r.other; if (!it) return; if (this.placing) { this.placing = null; document.getElementById('placebar')?.remove(); } this.cur = it; this.#furnish(it); }
+  // (2.9.8) «Adquirir el local» al final de la carta: { price, text, go } o null si no está en venta
+  saleFor(room) {
+    const it = this.list.find(i => i.room === room); if (!it || this.own(it)) return null;
+    const who = this.ownerOf(it), sale = who && +this.remote[it.id]?.s; if (who && !sale) return null;
+    return sale ? { price: sale, text: `Lo vende ${who}, con su reforma y su equipo`, go: () => this.#buySale(it, sale) }
+      : { price: it.price, text: 'Para llevarlo tú y reformarlo', go: () => this.buy(it) };
+  }
   buy(it) {
     if (this.own(it) || it.buying) return;
     const who = this.ownerOf(it); if (who) { this.toast(`🔒 ${it.name}`, `Ya es de ${who}`); this.sound?.('fail'); return; }
@@ -530,7 +538,7 @@ export class Locales {
     if (driving) return;
     const P = player.pos, inside = this.interiors.inside;
     for (const it of this.list) {
-      if (this.own(it)) continue;
+      if (this.own(it) || it.room) continue; // (2.9.8, Darío) con barra o mostrador no se pregunta: va al final de la carta
       const sale = this.ownerOf(it) && +this.remote[it.id]?.s; if (this.ownerOf(it) && !sale) continue;
       const near = inside ? inside === it.room && Math.hypot(P.x - this.interiors.inside.In.counter[0], P.z - this.interiors.inside.In.counter[1]) < 1.8
         : Math.hypot(P.x - it.door[0], P.z - it.door[1]) < 3.2 || (it.sign && Math.hypot(P.x - it.sign.position.x, P.z - it.sign.position.z) < 2.2);
@@ -622,6 +630,7 @@ export class Locales {
     if ((b.tipo === 'pescaderia' && eq.hielo) || (b.tipo === 'carniceria' && eq.camara)) out.push(['vender', '💶', b.tipo === 'pescaderia' ? 'Vender pescado' : 'Vender caza', 0]);
     return out;
   }
+  hasServ(it) { return this.#servList(it).length > 0; }
   servBox(it) {
     document.getElementById('rankbox')?.remove(); document.exitPointerLock?.();
     const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox localbox';
@@ -629,7 +638,8 @@ export class Locales {
     const draw = () => {
       const b = this.biz(it), m = this.wallet.money;
       box.innerHTML = `<div class="rk"><div class="rkh"><b>${BIZ[b.tipo]?.[0] || '🏪'} ${esc(b.name)}</b><button data-r="x">✕</button></div><p>Tienes <b>${m} €</b>.${own ? ' Es tuyo: a mitad de precio.' : ''}</p>
-        <div class="it">${this.#servList(it).map(([id, ic, n, c]) => { const pr = Math.max(c ? 1 : 0, Math.round(c * k)); return `<div class="ii"><i>${ic}</i><div><b>${esc(n)}</b></div><button data-s="${id}" ${m < pr ? 'disabled' : ''}>${pr ? pr + ' €' : 'Ver'}</button></div>`; }).join('')}</div></div>`;
+        <div class="it">${this.#servList(it).map(([id, ic, n, c]) => { const pr = Math.max(c ? 1 : 0, Math.round(c * k)); return `<div class="ii"><i>${ic}</i><div><b>${esc(n)}</b></div><button data-s="${id}" ${m < pr ? 'disabled' : ''}>${pr ? pr + ' €' : 'Ver'}</button></div>`; }).join('')}</div>${saleHtml(this.saleFor(it.room), m)}</div>`;
+      bindSale(box, this.saleFor(it.room));
       box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
       for (const e of box.querySelectorAll('[data-s]')) e.addEventListener('click', () => {
         const S = this.#servList(it).find(x => x[0] === e.dataset.s); if (!S) return; const [id, ic, n, c] = S, pr = Math.max(c ? 1 : 0, Math.round(c * k));

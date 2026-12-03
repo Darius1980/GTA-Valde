@@ -2,6 +2,15 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '2.9.8', fecha: '03/12/2026', cambios: [
+    '💡 Dentro de bares, tiendas e iglesia las personas ya no se ven negras de noche',
+    '🍺 En la barra o el mostrador sale la lista de productos con su precio para elegir',
+    '🛡️ El botón de la barra ya no acepta sin querer la oferta que salga arriba: para eso, «Sí»',
+    '🔑 Ya no se pregunta al entrar si compras el local: «Adquirir el local» está al final de la lista de la barra o el mostrador',
+    '🗺️ Mapa grande: al ampliar con dos dedos o con la rueda ya no se va del sitio',
+    '🍞 Hambre, energía y vida en una fila debajo del dinero, sin tapar los botones',
+    '👆 Los avisos muestran el icono del botón que hay que pulsar (🍺, 🛒, 🏠), no siempre una puerta',
+  ] },
   { v: '2.9.7', fecha: '02/12/2026', cambios: [
     '🏘️ Más retoques del plano en Valde: una zona allanada más grande y una tapia movida en el sur del pueblo',
   ] },
