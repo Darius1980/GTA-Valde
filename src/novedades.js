@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1', fecha: '03/12/2026', cambios: [
+    '🗺️ El mundo crece: ahora llega a 22 km de Valde en cada dirección (antes 10 km), con muchos pueblos nuevos como Camarzana de Tera, Tábara, Santibáñez de Vidriales, Santa Croya y Santa Marta de Tera, Calzada de Tera o San Vitero, sus casas, carreteras, ríos y embalses',
+    '🌊 La presa de Valparaíso, con su carretera por la coronación, compuertas y la central al pie',
+    '📸 Fotos aéreas detalladas en 102 pueblos de la comarca',
+  ] },
   { v: '3.0', fecha: '03/12/2026', cambios: [
     '🍽️ En los bares, restaurantes, panaderías y tiendas del pueblo sale la carta y eliges qué tomar, comer o comprar (antes te ponían algo al azar). Cada cosa dice cuánta hambre, energía o vida te da y puedes pedir varias',
     '🎮 Todos los menús se usan con el mando, sin ratón: la cruceta (o el stick) mueve el recuadro amarillo, A elige, B cierra y el stick derecho baja por las listas largas. En el menú de pausa, la cruceta va por los botones y el stick sigue moviendo el mapa',

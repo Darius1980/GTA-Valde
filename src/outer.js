@@ -155,10 +155,16 @@ export class Outer {
   alongRoad(x, z, ux, uz, hw) {
     if (!this.rh) { // todas las vías (también caminos y pistas), troceadas en celdas de 20 m
       this.rh = new Map();
+      // (2.10) solo las celdas por donde pasa algún cauce (y sus vecinas): con 22 km la rejilla de todas las vías ocupaba ~50 MB
+      const near = new Set(), cell = (x, z) => Math.floor(x / 20) * 100003 + Math.floor(z / 20);
+      for (const rv of this.data.water?.rivers || []) for (let i = 0; i < rv.p.length - 1; i++) {
+        const [ax, az] = rv.p[i], [bx, bz] = rv.p[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 10);
+        for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; for (let gi = -1; gi <= 1; gi++) for (let gj = -1; gj <= 1; gj++) near.add(cell(x + gi * 20, z + gj * 20)); }
+      }
       for (const r of this.data.roads) for (let i = 0; i < r.p.length - 1; i++) {
         const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], s = { ax, az, bx, bz, hw: (r.w || 4) / 2 }, n = Math.ceil(Math.hypot(bx - ax, bz - az) / 10);
         const keys = new Set(); for (let k = 0; k <= n; k++) keys.add(Math.floor((ax + (bx - ax) * k / n) / 20) * 100003 + Math.floor((az + (bz - az) * k / n) / 20));
-        for (const key of keys) { let l = this.rh.get(key); if (!l) this.rh.set(key, l = []); l.push(s); }
+        for (const key of keys) { if (!near.has(key)) continue; let l = this.rh.get(key); if (!l) this.rh.set(key, l = []); l.push(s); }
       }
     }
     const rl = this.rh;

@@ -328,6 +328,9 @@ for i in range(NM):
         im.save(os.path.join(OUT, f"ortho_m_{i}_{NM - 1 - j}.jpg"), quality=78); have_m += 1
 if have_m: mid = {"tile": MT, "n": NM, "x0": -HALF, "z0": -HALF, "file": "ortho_m_{i}_{j}.jpg"}
 print("ortofoto media:", have_m, "teselas")
+# (2.10) en el anillo nuevo (más allá de 10,5 km) fuera las pistas y sendas: eran 3.250 km y casi doblaban la memoria del
+# juego (grafo de rutas, rejillas); se siguen viendo en la foto aérea
+roads = [r for r in roads if not (r["k"] in ("track", "path", "footway", "bridleway", "cycleway", "steps") and max(max(abs(p[0]), abs(p[1])) for p in r["p"]) > 10500)]
 out = {"half": HALF, "detail": detail, "mid": mid, "terrain": terrain, "ortho": ortho, "roads": roads, "water": water, "groups": bgroups, "trees": trees, "places": places}
 json.dump(out, open(os.path.join(OUT, "outer.json"), "w"), separators=(",", ":"))
 for f in ("outer.json", "terrain_outer.json", "ortho_outer.jpg"):

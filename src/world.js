@@ -122,7 +122,7 @@ export function levelRoads(terrain, roadSets) {
   const list = [];
   for (const roads of roadSets) for (const r of roads) {
     if (r.bridge || NO_LEVEL.has(r.k) || r.p.length < 2) continue;
-    const P = densify(r.p, 4), Y = P.map(([x, z]) => terrain.meshGround(x, z)), far = Math.max(Math.abs(P[0][0]), Math.abs(P[0][1])) > (terrain.E ?? Infinity) - 150;
+    const ring = Math.max(Math.abs(r.p[0][0]), Math.abs(r.p[0][1])) > 10500, P = densify(r.p, ring ? 10 : 4), Y = P.map(([x, z]) => terrain.meshGround(x, z)), far = Math.max(Math.abs(P[0][0]), Math.abs(P[0][1])) > (terrain.E ?? Infinity) - 150; /* (2.10) en el anillo de 10 a 22 km, el relieve es de 40 m: puntos cada 10 m (memoria) */
     // Y: el suelo en el eje, pero nunca por debajo del de los bordes (sin peralte, la calzada no se mete bajo tierra por el lado alto)
     for (let i = 0; i < P.length; i++) { const j = Math.min(i, P.length - 2), dx = P[j + 1][0] - P[j][0], dz = P[j + 1][1] - P[j][1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * r.w / 2, nz = dx / l * r.w / 2;
       Y[i] = Math.max(Y[i], terrain.meshGround(P[i][0] + nx, P[i][1] + nz) - 0.05, terrain.meshGround(P[i][0] - nx, P[i][1] - nz) - 0.05); }
