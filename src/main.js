@@ -658,7 +658,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   race.busy = () => missions.state === 'deliver' || jobs.active || !!interiors.inside;
   jobs.busy = () => race.active || missions.state === 'deliver' || !!interiors.inside;
   clockEl.textContent = dayNight.clock;
-  for (const ev of ['keydown', 'touchstart', 'mousedown']) addEventListener(ev, () => engine.start(), { once: true });
+  // (3.1.14) el sonido arranca y se reanuda con cualquier gesto, también los que los botones táctiles se quedan
+  // (captura, antes que su stopPropagation) y en los que el navegador sí deja sonar (touchend, click); antes solo
+  // el primer keydown/touchstart/mousedown, y si ese no valía (o se jugaba con mando) no se oía nada hasta la radio
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {} // iPhone en silencio
+  const wakeAudio = () => { engine.start(); const c = engine.ctx; if (c && c.state !== 'running' && !(() => { try { return paused; } catch (_) { return false; } })()) c.resume?.().catch?.(() => {}); };
+  for (const ev of ['keydown', 'touchstart', 'touchend', 'mousedown', 'pointerup', 'click']) addEventListener(ev, wakeAudio, { capture: true, passive: true });
   const camState = { yaw: player.heading + Math.PI, pitch: 0.25, dist: 4.6, pos: new THREE.Vector3() };
   trip = trip0();
   const tren = rail?.regT ? new Tren({ rail, player, camState, terrain, outer, dayNight, toast, sound, wallet: missions, placeEl: document.getElementById('place'), touch: () => input.touch }) : null; // (3.1.9) el regional
@@ -1507,10 +1512,11 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (online.count || driving?.speed || flying) bigmap.draw();
     }
   };
-  let mapT = 0;
+  let mapT = 0, audioT = 1;
   function frame(ts) {
     if (ts !== undefined) { rafDt = lastTs ? Math.max(0.001, (ts - lastTs) / 1000) : 1 / 60; lastTs = ts; }
     input.pollPad();
+    if ((audioT -= rafDt) < 0) { audioT = 1; if (!paused && engine.ctx?.state !== 'running' && (navigator.userActivation?.hasBeenActive ?? true)) wakeAudio(); } // (3.1.14) con mando no hay gestos
     if (input.wasPressed('KeyP')) setPause(!paused);
     if (paused) {
       try { pausedStep(Math.min(rafDt, 0.1)); } catch (e) { if (errs++ < 5) console.error(e); }
