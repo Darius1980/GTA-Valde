@@ -4,7 +4,38 @@
 // en primera persona, desde el asiento), «Siguiente parada ⏭» adelanta hasta la próxima estación y en cada parada E / 🚪 baja.
 // Los trenes los mueve Rail (rail.js: regStep / regNext). (3.1.11) Vía única: se cruzan en las estaciones; los que van
 // hacia Zamora paran en la vía de cruce, con su propio andén al otro lado.
+import * as THREE from 'three';
 const FARE = 2;
+// (3.1.14) interior del coche (en sus coordenadas: x a lo ancho, y arriba, z a lo largo): suelo, techo con luces, paredes con
+// las ventanas abiertas (la carrocería por fuera no se ve desde dentro, así que se ve el paisaje), testeros y filas de asientos 2+2
+const FLOOR = 1.15, WIN0 = 2.05, WIN1 = 3.0, ROOF = 3.5, HW = 1.36, ZE = 11.4;
+const WINS = []; for (let x = 150; x < 880; x += 62) WINS.push([-12.1 + x / 1024 * 23.2, -12.1 + (x + 50) / 1024 * 23.2]); // como en la textura de fuera
+const ROWS = []; for (let z = -8.6; z <= 8.7; z += 0.95) ROWS.push(z);
+let interiorGeo = null;
+function buildInterior() {
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o });
+  if (!interiorGeo) interiorGeo = { wall: M(0xd9d6cf, { side: THREE.DoubleSide, emissive: 0x2a2926 }), floor: M(0x4b4f55), roof: M(0xe8e6e0, { side: THREE.DoubleSide, emissive: 0x77746c }), seat: M(0x2c4f86), seatB: M(0x3a3f47), lamp: new THREE.MeshBasicMaterial({ color: 0xfffbe8 }), frame: M(0x9aa0a6, { metalness: 0.4, roughness: 0.4 }) };
+  const G = interiorGeo, g = new THREE.Group(), box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
+  box(HW * 2, 0.05, ZE * 2, G.floor, 0, FLOOR - 0.025, 0);
+  box(HW * 2, 0.05, ZE * 2, G.roof, 0, ROOF + 0.025, 0);
+  box(0.25, 0.03, ZE * 1.8, G.lamp, -0.55, ROOF - 0.01, 0); box(0.25, 0.03, ZE * 1.8, G.lamp, 0.55, ROOF - 0.01, 0);
+  for (const sx of [-1, 1]) {
+    const x = sx * HW;
+    box(0.06, WIN0 - FLOOR, ZE * 2, G.wall, x, (FLOOR + WIN0) / 2, 0);   // bajo las ventanas
+    box(0.06, ROOF - WIN1, ZE * 2, G.wall, x, (WIN1 + ROOF) / 2, 0);     // sobre ellas
+    let z0 = -ZE; for (const [a, b] of WINS) { if (a > z0) box(0.06, WIN1 - WIN0, a - z0, G.wall, x, (WIN0 + WIN1) / 2, (a + z0) / 2); z0 = b; }
+    box(0.06, WIN1 - WIN0, ZE - z0, G.wall, x, (WIN0 + WIN1) / 2, (ZE + z0) / 2);
+    box(0.09, 0.05, ZE * 2, G.frame, x - sx * 0.02, WIN0, 0); box(0.04, 0.04, ZE * 2, G.frame, x - sx * 0.35, ROOF - 0.35, 0); // marco y portaequipajes
+  }
+  for (const z of [-ZE, ZE]) { box(HW * 2, ROOF - FLOOR, 0.06, G.wall, 0, (FLOOR + ROOF) / 2, z); box(0.9, 2.0, 0.07, G.frame, 0, FLOOR + 1.0, z - Math.sign(z) * 0.01); }
+  // asientos: cojín, respaldo y reposacabezas, mirando hacia el morro (+z)
+  const n = ROWS.length * 4, cush = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.12, 0.46), G.seat, n), back = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.72, 0.1), G.seat, n), foot = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.4, 0.06), G.seatB, n);
+  const m = new THREE.Matrix4(); let k = 0;
+  for (const z of ROWS) for (const x of [-1.03, -0.55, 0.55, 1.03]) {
+    m.makeTranslation(x, FLOOR + 0.45, z); cush.setMatrixAt(k, m); m.makeTranslation(x, FLOOR + 0.84, z - 0.25); back.setMatrixAt(k, m); m.makeTranslation(x, FLOOR + 0.2, z); foot.setMatrixAt(k, m); k++;
+  }
+  g.add(cush, back, foot); g.visible = false; return g;
+}
 const DEST = { 1: 'Puebla de Sanabria', '-1': 'Zamora' };
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mins = (s) => s < 60 ? 'menos de 1 min' : `${Math.round(s / 60)} min`;
@@ -67,9 +98,11 @@ export class Tren {
     const st = this.stations[i];
     // al coche más cercano al jugador, en un asiento junto a la ventana
     const car = tr.cars.reduce((b, c) => c.position.distanceToSquared(player.pos) < b.position.distanceToSquared(player.pos) ? c : b, tr.cars[0]);
-    this.ride = { tr, car, from: i, km0: tr.s }; this.rail.riding = tr;
+    if (!car.userData.inside) car.add(car.userData.inside = buildInterior());
+    const zs = ROWS[(Math.random() * (ROWS.length - 2) | 0) + 1], xs = Math.random() < 0.5 ? -1.03 : 1.03; // un asiento de ventanilla libre
+    this.ride = { tr, car, from: i, km0: tr.s, seat: [xs, FLOOR + 0.45, zs], yaw0: car.rotation.y }; this.rail.riding = tr;
+    this.camState.yaw = car.rotation.y + 0.9 * Math.sign(xs); this.camState.pitch = 0.2; // mirando por la ventanilla, algo hacia delante
     player.mesh.visible = false; player.speed = 0;
-    this.camState.yaw = car.rotation.y + Math.PI / 2 * (st.side > 0 ? -1 : 1); this.camState.pitch = 0.2;
     this.sound?.('ok'); this.toast(`🚆 Regional a ${DEST[tr.dir]}`, `Billete: ${FARE} €. En cada estación puedes bajarte con ${this.touch?.() ? '🚪' : 'E'}; «Siguiente parada ⏭» adelanta el viaje`);
     this.#panel();
   }
@@ -101,6 +134,7 @@ export class Tren {
     const off = tr.dir > 0 ? 0 : -(4.3 + 6.5) * st.side, x = st.px + Math.sin(st.h) * al - Math.cos(st.h) * off, z = st.pz + Math.cos(st.h) * al + Math.sin(st.h) * off; // al andén de su vía
     p.pos.set(x, this.terrain.height(x, z, st.y + 1), z); p.heading = st.h + Math.PI / 2 * st.side; p.mesh.visible = true; p.speed = 0;
     this.camState.yaw = p.heading + Math.PI;
+    if (r.car.userData.inside) r.car.userData.inside.visible = false;
     this.ride = null; this.rail.riding = null; this.ov?.remove(); this.ov = null;
     const km = Math.abs(r.tr.s - r.km0) / 1000;
     if (this.placeEl) this.placeEl.textContent = st.name;
@@ -111,7 +145,7 @@ export class Tren {
   update() {
     const r = this.ride; if (!r) return;
     const p = this.player, c = r.car, tr = r.tr, nS = this.stations.length;
-    c.updateMatrixWorld(true); p.pos.set(0.7, 1.15, c === r.tr.cars[0] ? -3 : 3); c.localToWorld(p.pos);
+    c.updateMatrixWorld(true); p.pos.set(...r.seat); c.localToWorld(p.pos);
     p.heading = c.rotation.y; p.mesh.visible = false; p.mesh.position.copy(p.pos);
     if (tr.mode === 'turn' || tr.s < 0 || tr.s > this.rail.regT.len) { this.ride = null; this.rail.riding = null; this.ov?.remove(); const st = this.stations[r.from]; p.pos.set(st.px, st.y, st.pz); p.mesh.visible = true; return; } // no debería pasar
     const stop = tr.mode === 'dwell' || tr.mode === 'ready', lastSt = tr.dir > 0 ? tr.node === nS : tr.node === 1;
@@ -127,10 +161,13 @@ export class Tren {
   // cámara en tercera persona: alrededor del coche donde vas, más lejos que andando
   camera(camera, camState, terrain, fp, eye) {
     const c = this.ride?.car; if (!c) return;
-    if (fp) { // desde el asiento, mirando hacia donde mires
-      const cp = Math.cos(camState.pitch), p = this.player.pos;
-      camera.position.set(p.x, p.y + eye * 0.85, p.z); camera.up.set(0, 1, 0);
-      camera.lookAt(p.x - Math.sin(camState.yaw) * cp, p.y + eye * 0.85 - Math.sin(camState.pitch), p.z - Math.cos(camState.yaw) * cp); return;
+    if (c.userData.inside) c.userData.inside.visible = !!fp;
+    if (fp) { // sentado: los ojos a 1,2 m del asiento; la mirada gira con el vagón (como quien va sentado)
+      const r = this.ride; c.updateMatrixWorld(true);
+      camera.position.set(r.seat[0] * 0.98, r.seat[1] + 0.86, r.seat[2] + 0.05); c.localToWorld(camera.position);
+      const Y = Math.PI + (camState.yaw - r.yaw0), P = Math.max(-0.8, Math.min(0.6, camState.pitch - 0.15)), cp = Math.cos(P);
+      const d = new THREE.Vector3(-Math.sin(Y) * cp, -Math.sin(P), -Math.cos(Y) * cp).transformDirection(c.matrixWorld);
+      camera.up.set(0, 1, 0); camera.lookAt(camera.position.x + d.x, camera.position.y + d.y, camera.position.z + d.z); return;
     }
     const cp = Math.cos(camState.pitch), d = 15, tx = c.position.x, ty = c.position.y + 2.6, tz = c.position.z;
     let x = tx + Math.sin(camState.yaw) * cp * d, y = ty + Math.sin(camState.pitch) * d + 1.5, z = tz + Math.cos(camState.yaw) * cp * d;

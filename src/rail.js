@@ -469,8 +469,16 @@ export class Rail {
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= s) lo = m; else hi = m; }
     const p = T.p[lo], q = T.p[hi], u = (s - a[lo]) / ((a[hi] - a[lo]) || 1);
     out.x = p[0] + (q[0] - p[0]) * u; out.z = p[1] + (q[1] - p[1]) * u; out.y = p[2] + (q[2] - p[2]) * u;
-    out.h = Math.atan2(q[0] - p[0], q[1] - p[1]); out.pitch = Math.atan2(q[2] - p[2], a[hi] - a[lo] || 1);
+    // (3.1.14) rumbo y pendiente de la cuerda entre 7 m antes y 7 m después: en las curvas el vagón gira poco a poco, no a golpes en cada punto
+    const A = this.at(T, s - 7, _pa), B = this.at(T, s + 7, _pb), d = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+    out.h = Math.atan2(B[0] - A[0], B[1] - A[1]); out.pitch = Math.atan2(B[2] - A[2], d);
     return out;
+  }
+  at(T, s, out) {
+    const a = T.acc; let lo = 0, hi = a.length - 1; s = Math.max(0, Math.min(T.len, s));
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= s) lo = m; else hi = m; }
+    const p = T.p[lo], q = T.p[hi], u = (s - a[lo]) / ((a[hi] - a[lo]) || 1);
+    out[0] = p[0] + (q[0] - p[0]) * u; out[1] = p[1] + (q[1] - p[1]) * u; out[2] = p[2] + (q[2] - p[2]) * u; return out;
   }
   update(dt, hour, focus, night = 0, cars = null, skip = null) {
     this.carHits = [];
@@ -511,6 +519,7 @@ export class Rail {
     this.near = near; this.approach = -nearV; // >0 si viene hacia ti
   }
 }
+const _pa = [0, 0, 0], _pb = [0, 0, 0];
 function nearestIdx(T, x, z) { let b = 0, bd = Infinity; for (let k = 0; k < T.p.length; k += 4) { const d = (T.p[k][0] - x) ** 2 + (T.p[k][1] - z) ** 2; if (d < bd) { bd = d; b = k; } }
   for (let k = Math.max(0, b - 4); k <= Math.min(T.p.length - 1, b + 4); k++) { const d = (T.p[k][0] - x) ** 2 + (T.p[k][1] - z) ** 2; if (d < bd) { bd = d; b = k; } } return b; }
 function mergeGeos(list) {
