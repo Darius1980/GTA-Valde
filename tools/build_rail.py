@@ -26,7 +26,8 @@ def ground(x, z):
 
 d = json.load(open(f'{D}/outer/rail.json')); els = d['elements']
 nodes = {e['id']: e for e in els if e['type'] == 'node'}
-ways = [e for e in els if e['type'] == 'way' and e['tags'].get('railway') == 'rail']
+ways = [e for e in els if e['type'] == 'way' and e['tags'].get('railway') == 'rail'
+        and e['tags'].get('service') not in ('siding', 'crossover', 'yard', 'spur')]  # (3.1.11) los apartaderos sueltos de OSM, no: cada estación lleva su vía de cruce
 # encadenar las vías por sus nodos extremos (cada vía de la doble es una cadena)
 by_end = {}
 for wy in ways: by_end.setdefault(wy['nodes'][0], []).append(wy); by_end.setdefault(wy['nodes'][-1], []).append(wy)

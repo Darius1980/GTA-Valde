@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1.12', fecha: '04/12/2026', cambios: [
+    '🚆 La vía del regional es de una sola vía, como la de verdad: entre dos estaciones solo circula un tren y se cruzan en las estaciones. Ya no hay choques de frente',
+    '🛤️ Cada estación tiene vía de cruce con su propio andén: los trenes hacia Puebla de Sanabria paran junto al edificio y los que van hacia Zamora en el andén de enfrente (el andén te dice cuál)',
+    '🧹 Quitados los trozos de vía sueltos que había en San Pedro de las Herrerías y Sarracín, y el terreno de las estaciones queda llano para las dos vías',
+    '🛡️ Yendo dentro del tren ya no te puede arrollar otro tren',
+  ] },
   { v: '3.1.11', fecha: '04/12/2026', cambios: [
     '🚗 Arreglado el parón de unos segundos al subir al primer coche de la partida: los faros ya están preparados desde que empieza el juego',
   ] },

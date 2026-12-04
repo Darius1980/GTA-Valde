@@ -2,7 +2,8 @@
 // Sarracín de Aliste, Cabañas de Aliste y San Pedro de las Herrerías. En el andén: E / 🚪 para subir cuando está parado
 // (billete 2 €); si no hay tren, E / 🚪 para esperar al próximo. Dentro: se ve el viaje (la cámara alrededor del tren o,
 // en primera persona, desde el asiento), «Siguiente parada ⏭» adelanta hasta la próxima estación y en cada parada E / 🚪 baja.
-// Los trenes los mueve Rail (rail.js: regState / regNext).
+// Los trenes los mueve Rail (rail.js: regStep / regNext). (3.1.11) Vía única: se cruzan en las estaciones; los que van
+// hacia Zamora paran en la vía de cruce, con su propio andén al otro lado.
 const FARE = 2;
 const DEST = { 1: 'Puebla de Sanabria', '-1': 'Zamora' };
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,28 +18,32 @@ export class Tren {
     for (const [i, st] of this.stations.entries()) {
       const dx = p.x - st.px, dz = p.z - st.pz; if (dx * dx + dz * dz > 70 * 70) continue;
       const al = dx * Math.sin(st.h) + dz * Math.cos(st.h), n = [-Math.cos(st.h), Math.sin(st.h)], lat = (dx * n[0] + dz * n[1]) * st.side + 3.25;
-      if (Math.abs(al) < 56 && lat > -7 && lat < 7.5 && Math.abs(p.y - st.y) < 4) return [i, al, lat];
+      if (Math.abs(al) < 56 && lat > -11.5 && lat < 7.5 && Math.abs(p.y - st.y) < 4) return [i, al, lat];
     }
     return null;
   }
   dirsAt(i) { const n = this.stations.length, d = []; if (i < n - 1) d.push(1); if (i > 0) d.push(-1); return d; } // al final del mapa no se sigue
   // tren parado en la estación i junto al jugador
-  boardable(i, al) {
-    for (const tr of this.rail.regTrains) if (tr.seg?.k === 'w' && tr.seg.st === i && Math.abs(al) < 28) return tr;
-    return null;
+  boardable(i, al, lat) {
+    let best = null, bd = 5.5;
+    for (const tr of this.rail.regTrains) if (this.rail.regAt(tr, i) && Math.abs(al) < 28) { const d = Math.abs(lat - (tr.dir > 0 ? 0 : -4.3)); if (d < bd) { bd = d; best = tr; } }
+    return best;
   }
   // cada fotograma, a pie: el texto de ayuda y el icono del botón
   look(player, busy) {
     this.hint = ''; this.act = ''; this.here = null;
     if (busy || this.ride || !this.rail?.regTrains) return;
     const at = this.stationAt(player.pos); if (!at) return;
-    const [i, al] = at, st = this.stations[i], tr = this.boardable(i, al); this.here = { i, al, tr };
+    const [i, al, lat] = at, st = this.stations[i], tr = this.boardable(i, al, lat); this.here = { i, al, tr };
     if (tr) {
       const ok = this.dirsAt(i).includes(tr.dir);
       this.hint = ok ? `🚆 Regional a ${DEST[tr.dir]} · billete ${FARE} € · (E / 🚪) para subir` : `🚆 Este tren no para más en esta zona: coge el del otro sentido`;
       this.act = ok ? '🚆' : '';
+    } else if (this.rail.regTrains.some(q => this.rail.regAt(q, i) && Math.abs(al) < 40 && this.dirsAt(i).includes(q.dir))) {
+      const q = this.rail.regTrains.find(q => this.rail.regAt(q, i) && this.dirsAt(i).includes(q.dir));
+      this.hint = `🚆 El regional a ${DEST[q.dir]} está parado en el ${q.dir > 0 ? 'andén de la estación' : 'andén de enfrente'}: ponte a su lado para subir`;
     } else {
-      const nx = this.dirsAt(i).map(d => { const w = this.rail.regNext(i, d); return w ? `a ${DEST[d]} en ${mins(w.wait)}` : ''; }).filter(Boolean);
+      const nx = this.dirsAt(i).map(d => { const w = this.rail.regNext(i, d); return w ? `a ${DEST[d]} (${d > 0 ? 'andén de la estación' : 'andén de enfrente'}) en ${mins(w.wait)}` : ''; }).filter(Boolean);
       this.hint = `🚉 ${st.name} · próximo tren ${nx.join(' · ')} · (E / 🚪) para esperarlo`; this.act = '⏳';
     }
   }
@@ -54,7 +59,7 @@ export class Tren {
     // esperar: el próximo de cualquier sentido llega en unos segundos
     let best = null; for (const d of this.dirsAt(h.i)) { const w = this.rail.regNext(h.i, d); if (w && (!best || w.wait < best.wait)) best = w; }
     if (!best) return false;
-    if (best.wait > 28) { this.rail.rt += best.wait - 25; this.toast('⏳ Esperando al tren', `El regional a ${DEST[best.dir]} está entrando en ${st.name}`); }
+    if (best.wait > 28) { this.rail.regAdvance(best.wait - 25); this.rail.regCache = {}; this.toast('⏳ Esperando al tren', `El regional a ${DEST[best.dir]} está entrando en ${st.name}`); }
     else this.toast('🚆 Ya llega', `El regional a ${DEST[best.dir]} entra en la estación`);
     return true;
   }
@@ -82,19 +87,18 @@ export class Tren {
   // adelanta hasta que el tren está parado en la próxima estación
   skipNext() {
     const r = this.ride; if (!r) return;
-    const s = this.rail.regState(r.tr.k), seg = this.rail.regSeg, j = seg.indexOf(s.seg);
-    if (s.seg.k === 'w') { this.toast('🚆 Parado', `Estás en ${this.stations[s.seg.st].name}: bájate o espera a que arranque`); return; }
-    const nx = seg.slice(j + 1).find(g => g.k === 'w'); if (!nx) return;
-    const now = s.seg.t1 - s.left; this.rail.rt += nx.t0 - now + 0.3;
+    const tr = r.tr;
+    if (tr.mode !== 'run') { this.toast('🚆 Parado', `Estás en ${this.stations[tr.node - 1]?.name || 'la estación'}: bájate o espera a que arranque`); return; }
+    const to = tr.target; this.rail.regAdvance(4000, () => tr.node === to && tr.mode !== 'run'); this.rail.regCache = {};
     this.rail.update(0, this.dayNight.hour, this.player.pos); this.update(0);
     this.outer?.prime(this.player.pos, this.dayNight.far);
   }
   alight(auto = false) {
     const r = this.ride; if (!r) return;
-    const s = this.rail.regState(r.tr.k);
-    if (s.seg.k !== 'w') { this.toast('🚆 En marcha', 'Espera a la próxima estación para bajarte (o pulsa «Siguiente parada ⏭»)'); return; }
-    const st = this.stations[s.seg.st], p = this.player, al = Math.max(-45, Math.min(45, (r.car.position.x - st.px) * Math.sin(st.h) + (r.car.position.z - st.pz) * Math.cos(st.h)));
-    const x = st.px + Math.sin(st.h) * al, z = st.pz + Math.cos(st.h) * al;
+    const tr = r.tr, stopped = tr.mode === 'dwell' || tr.mode === 'ready';
+    if (!stopped) { this.toast('🚆 En marcha', 'Espera a la próxima estación para bajarte (o pulsa «Siguiente parada ⏭»)'); return; }
+    const st = this.stations[tr.node - 1], p = this.player, al = Math.max(-45, Math.min(45, (r.car.position.x - st.px) * Math.sin(st.h) + (r.car.position.z - st.pz) * Math.cos(st.h)));
+    const off = tr.dir > 0 ? 0 : -(4.3 + 6.5) * st.side, x = st.px + Math.sin(st.h) * al - Math.cos(st.h) * off, z = st.pz + Math.cos(st.h) * al + Math.sin(st.h) * off; // al andén de su vía
     p.pos.set(x, this.terrain.height(x, z, st.y + 1), z); p.heading = st.h + Math.PI / 2 * st.side; p.mesh.visible = true; p.speed = 0;
     this.camState.yaw = p.heading + Math.PI;
     this.ride = null; this.rail.riding = null; this.ov?.remove(); this.ov = null;
@@ -106,15 +110,17 @@ export class Tren {
   // cada fotograma: con el jugador dentro, lo lleva en su asiento y pone el panel al día
   update() {
     const r = this.ride; if (!r) return;
-    const p = this.player, c = r.car, s = this.rail.regState(r.tr.k);
+    const p = this.player, c = r.car, tr = r.tr, nS = this.stations.length;
     c.updateMatrixWorld(true); p.pos.set(0.7, 1.15, c === r.tr.cars[0] ? -3 : 3); c.localToWorld(p.pos);
     p.heading = c.rotation.y; p.mesh.visible = false; p.mesh.position.copy(p.pos);
-    if (s.seg.k === 'h' || r.tr.s < 0 || r.tr.s > this.rail.regT.len) { this.ride = null; this.rail.riding = null; this.ov?.remove(); const st = this.stations[r.from]; p.pos.set(st.px, st.y, st.pz); p.mesh.visible = true; return; } // no debería pasar
-    if (s.seg.k === 'w' && s.seg.last && s.left < 1.2) { this.alight(true); return; }
+    if (tr.mode === 'turn' || tr.s < 0 || tr.s > this.rail.regT.len) { this.ride = null; this.rail.riding = null; this.ov?.remove(); const st = this.stations[r.from]; p.pos.set(st.px, st.y, st.pz); p.mesh.visible = true; return; } // no debería pasar
+    const stop = tr.mode === 'dwell' || tr.mode === 'ready', lastSt = tr.dir > 0 ? tr.node === nS : tr.node === 1;
+    if (stop && lastSt && (tr.mode === 'ready' || tr.timer < 1.2)) { this.alight(true); return; }
     if (!this.ov) return;
-    const stop = s.seg.k === 'w', nx = stop ? null : this.rail.regSeg.slice(this.rail.regSeg.indexOf(s.seg)).find(g => g.k === 'w');
-    const title = `🚆 Regional a ${DEST[r.tr.dir]} · ${Math.round(Math.abs(s.v) * 3.6)} km/h`;
-    const line = stop ? `Parado en <b>${esc(this.stations[s.seg.st].name)}</b> · sale en ${Math.ceil(s.left)} s` : nx ? `Próxima parada: <b>${esc(this.stations[nx.st].name)}</b> · ${(Math.abs(nx.s0 - r.tr.s) / 1000).toFixed(1).replace('.', ',')} km` : '';
+    const nx = stop ? null : this.stations[tr.target - 1];
+    const title = `🚆 Regional a ${DEST[tr.dir]} · ${Math.round(Math.abs(tr.v) * 3.6)} km/h`;
+    const here = stop ? esc(this.stations[tr.node - 1]?.name || '') : '';
+    const line = tr.mode === 'dwell' ? `Parado en <b>${here}</b> · sale en ${Math.ceil(tr.timer)} s` : tr.mode === 'ready' ? `Parado en <b>${here}</b> · esperando el cruce con el tren de sentido contrario` : nx ? `Próxima parada: <b>${esc(nx.name)}</b> · ${(Math.abs(nx.s - tr.s) / 1000).toFixed(1).replace('.', ',')} km` : '';
     if (this.ov.dataset.t !== title + line) { this.ov.dataset.t = title + line; this.ov.querySelector('b').textContent = title; this.ov.querySelector('.nx').innerHTML = line; }
     this.ov.classList.toggle('stop', stop);
   }
