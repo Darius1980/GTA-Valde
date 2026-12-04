@@ -1,7 +1,7 @@
 // Entorno lejano (radio de 10 km): relieve con ortofoto, carreteras y caminos, pueblos de alrededor y encinas.
 // Todo va por teselas que se construyen al acercarse y se ocultan más allá de la niebla.
 import * as THREE from 'three';
-import { buildBuildings, buildRoads, terrainMaterial, crownFamilies, treeWet, treeSpecies, treeParts, smoothRoads, buildBridges, OUT_C } from './world.js';
+import { buildBuildings, buildRoads, terrainMaterial, crownFamilies, farLeafMaterial, treeWet, treeSpecies, treeParts, smoothRoads, buildBridges, OUT_C } from './world.js';
 import { weatherize } from './weather.js';
 import { waterMaterial, stillFlow } from './water.js';
 
@@ -122,7 +122,7 @@ export class Outer {
     for (const tr of data.trees) if (!treeBlock?.(tr[0], tr[1])) tile(tr[0], tr[1]).trees.push(tr); // (2.8) sin los claros del plano
     // encina: copa ancha y achaparrada, tronco corto
     this.fams = crownFamilies(); this.wet = treeWet(data.water); this.trunk = new THREE.CylinderGeometry(0.13, 0.21, 2, 5); this.trunk.translate(0, 1, 0);
-    this.leafMat = new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x9aa884, roughness: 0.95, flatShading: true });
+    this.leafMat = farLeafMaterial(tex); // (3.1.8) el mismo tono que los árboles de cerca
     this.barkMat = new THREE.MeshStandardMaterial({ map: tex.bark, roughness: 1 });
     this.queue = [];
   }

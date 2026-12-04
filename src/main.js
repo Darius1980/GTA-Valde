@@ -747,6 +747,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else if (fps < 30 && renderer.shadowMap.enabled && prScale <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
       else if (fps < 24 && !renderer.shadowMap.enabled && !lite) setLite(true); // (3.1.7) y si aún va lento, modo ligero
     }
+    input.padYaw = !!flying; // (3.1.8) volando con mando, el stick derecho es del aparato (giro), no de la cámara
     const look = input.consumeLook();
     if (input.wasPressed('KeyY', 'pad:chat')) chat.toggle(); // (1.94) chat: Y, el botón 💬 o la pausa
     chat.update(dt); // con la ventana abierta se queda con los botones del mando (frases rápidas)

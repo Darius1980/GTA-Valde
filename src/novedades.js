@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1.8', fecha: '04/12/2026', cambios: [
+    '🌳 Los árboles de lejos tienen ya el mismo verde que de cerca: antes se veían verde oscuro y se aclaraban de golpe al acercarte',
+    '🌾 Los campos sembrados se ven de lejos como una mancha del color del cultivo (amarillo el cereal maduro, verde el que crece) y al acercarte aparecen las espigas, del mismo tono. Antes salían de golpe',
+    '🎮 Helicóptero con mando: el stick izquierdo lo inclina (adelante y atrás avanza, a los lados se desplaza de lado) y el derecho lo gira sobre el rotor. Avioneta: el stick derecho es el timón (gira el morro sin tumbarse)',
+  ] },
   { v: '3.1.7', fecha: '04/12/2026', cambios: [
     '📱 Calidad «Baja» mucho más ligera para móviles sencillos: se ve algo menos lejos, menos árboles con hojas detalladas, menos coches y peatones por el pueblo y los vehículos lejanos no se dibujan. En la plaza, un tercio menos de trabajo para el móvil (menú de pausa, Calidad → Baja; coches y peatones cambian al volver a abrir el juego)',
     '⚙️ En «Auto», si el juego sigue lento tras bajar resolución y quitar sombras, pasa solo a ese modo ligero',

@@ -107,14 +107,17 @@ export class Heli {
   get altitude() { return this.pos.y - this.world.terrain.height(this.pos.x, this.pos.z, this.pos.y); }
   get ready() { return this.rpm > 0.95; }
   #controls(input) {
-    if (!input) return { x: 0, y: 0, up: 0, down: 0 };
+    if (!input) return { x: 0, yaw: 0, strafe: 0, y: 0, up: 0, down: 0 };
     const k = input.keys, b = input.buttons, p = input.pad;
     const x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + input.move.x + (p?.lx || 0) + (b.right ? 1 : 0) - (b.left ? 1 : 0);
     const y = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) + input.move.y + (p?.ly || 0);
     const up = Math.min(1, (b.gas ? 1 : 0) + (p?.rt || 0) + (k.has('ShiftLeft') || k.has('ShiftRight') ? 1 : 0));
     const down = Math.min(1, (b.rev ? 1 : 0) + (p?.lt || 0) + (k.has('Space') ? 1 : 0) + (p?.brake ? 1 : 0));
     const c = v => Math.max(-1, Math.min(1, v));
-    return { x: c(x), y: c(y), up, down };
+    // (3.1.8, Darío) con mando: stick izquierdo inclina (adelante/atrás avanza, a los lados se desplaza de lado) y el
+    // derecho gira sobre el rotor a izquierda y derecha. Con teclado o pantalla táctil, como antes (los lados giran)
+    if (p) { const kx = x - (p.lx || 0); return { x: c((p.rx || 0) + kx), yaw: c((p.rx || 0) + kx), strafe: c(p.lx || 0), y: c(y), up, down, pad: true }; }
+    return { x: c(x), yaw: c(x), strafe: 0, y: c(y), up, down };
   }
   // puntas del rotor (en cruz), morro, cola y patines en el mundo
   #points() {
@@ -151,7 +154,7 @@ export class Heli {
     if (this.onGround) {
       this.speed *= Math.max(0, 1 - dt * 4); this.side = 0; this.vy = 0;
       this.pitch += (0 - this.pitch) * Math.min(1, dt * 4); this.roll += (0 - this.roll) * Math.min(1, dt * 4);
-      if (this.ready && Math.abs(c.x) > 0.2 && c.up > 0.1) this.heading -= c.x * 0.6 * dt; // ya ligero, gira sobre los patines
+      if (this.ready && Math.abs(c.yaw) > 0.2 && c.up > 0.1) this.heading -= c.yaw * 0.6 * dt; // ya ligero, gira sobre los patines
       this.pos.y = T.height(this.pos.x, this.pos.z);
       if (c.up > 0.2 && input) {
         if (this.ready) { this.onGround = false; this.vy = 1.5; this.airT = 0; toast?.('🚁 ¡Despegando!', this.#help(input)); }
@@ -171,11 +174,11 @@ export class Heli {
       const want = c.y >= 0 ? c.y * MAXV * pw : c.y * 12, acc = THREE.MathUtils.clamp((want - this.speed) * 0.45, -8, 7);
       this.speed += acc * dt;
       // giro: a poca velocidad gira sobre sí mismo; deprisa vira inclinándose
-      this.yawRate += (c.x * (1.15 - Math.min(0.55, Math.abs(this.speed) / 100)) - this.yawRate) * Math.min(1, dt * 3);
+      this.yawRate += (c.yaw * (1.15 - Math.min(0.55, Math.abs(this.speed) / 100)) - this.yawRate) * Math.min(1, dt * 3);
       this.heading -= this.yawRate * dt;
-      this.side += (0 - this.side) * Math.min(1, dt * 1.5); // derrape lateral que se va
+      this.side += ((c.strafe || 0) * 18 * pw - this.side) * Math.min(1, dt * (c.strafe ? 1.2 : 1.5)); // (3.1.8) de lado con el stick izquierdo; si no, el derrape se va
       this.pitch += (-acc / 30 - Math.min(0.1, this.speed / 600) - this.pitch) * k;
-      this.roll += (this.yawRate * Math.min(1, Math.abs(this.speed) / 25) * 0.45 - this.roll) * k;
+      this.roll += (this.yawRate * Math.min(1, Math.abs(this.speed) / 25) * 0.45 + this.side / 18 * 0.3 - this.roll) * k; // se tumba hacia donde va
       const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
       this.pos.x += (fx * this.speed - fz * this.side) * dt; this.pos.z += (fz * this.speed + fx * this.side) * dt; this.pos.y += this.vy * dt;
       const gy = T.height(this.pos.x, this.pos.z, this.pos.y);
@@ -207,7 +210,7 @@ export class Heli {
     this.#pose(dt);
   }
   #help(input) {
-    return input?.pad ? 'Gatillo derecho sube, el izquierdo baja · stick adelante avanza, a los lados gira' : input?.touch ? '▲ sube, ▼ baja · joystick adelante avanza, atrás frena, a los lados gira' : 'Shift sube, Espacio baja · W avanza, S frena · A/D giran';
+    return input?.pad ? 'Gatillo derecho sube, el izquierdo baja · stick izquierdo: adelante avanza, a los lados se desplaza · stick derecho gira' : input?.touch ? '▲ sube, ▼ baja · joystick adelante avanza, atrás frena, a los lados gira' : 'Shift sube, Espacio baja · W avanza, S frena · A/D giran';
   }
   // golpe: si aguanta, se abolla, se aparta del obstáculo y sigue volando; devuelve true si es un accidente fatal
   #knock(h, toast) {

@@ -212,7 +212,8 @@ export function makePlane() {
   return g;
 }
 
-const GEAR = 0.0; // el modelo ya tiene las ruedas debajo de y = 0
+const GEAR = 0.0;
+const c3 = (v) => Math.max(-1, Math.min(1, v)); // el modelo ya tiene las ruedas debajo de y = 0
 export class Plane {
   constructor({ world, f, scale = 0.85 }) {
     this.world = world; this.f = f; this.s = scale;
@@ -240,7 +241,7 @@ export class Plane {
     const up = Math.min(1, (b.gas ? 1 : 0) + (p?.rt || 0) + (k.has('ShiftLeft') || k.has('ShiftRight') ? 1 : 0));
     const down = Math.min(1, (b.rev ? 1 : 0) + (p?.lt || 0) + (k.has('Space') ? 1 : 0) + (p?.brake ? 1 : 0));
     const c = v => Math.max(-1, Math.min(1, v));
-    return { x: c(x), pitch: -c(y), up, down };
+    return { x: c(x), pitch: -c(y), up, down, rudder: c(p?.rx || 0) }; // (3.1.8) stick derecho: timón (gira el morro sin tumbarse)
   }
   // puntas de las alas, morro y cola en el mundo (para los choques)
   #points() {
@@ -284,7 +285,7 @@ export class Plane {
       if (brake && this.speed <= 0.3) this.speed = Math.max(-2.5, this.speed - 1.6 * dt);
       else if (!brake && this.speed < 0) this.speed = Math.min(0, this.speed + 3 * dt);
       this.speed = Math.max(-2.5, this.speed);
-      const turn = c.x * (this.speed < 12 ? 0.7 : 0.25) * Math.min(1, Math.abs(this.speed) / 2 + 0.3);
+      const turn = c3(c.x + (c.rudder || 0)) * (this.speed < 12 ? 0.7 : 0.25) * Math.min(1, Math.abs(this.speed) / 2 + 0.3);
       this.heading -= turn * dt;
       this.pitch += ((this.speed > VR * 0.85 && c.pitch > 0.2 ? 0.16 * c.pitch : 0) - this.pitch) * Math.min(1, dt * 3);
       this.roll *= 0.8;
@@ -302,6 +303,7 @@ export class Plane {
       this.pitch += (tp - this.pitch) * Math.min(1, dt * 1.6);
       this.roll += (c.x * 0.65 - this.roll) * Math.min(1, dt * 2);
       this.heading -= Math.tan(this.roll) * 9.8 / Math.max(15, this.speed) * dt * 1.4;
+      this.heading -= (c.rudder || 0) * 0.32 * dt; // timón
       this.speed += (this.throttle * 9 * pw - 0.0012 * this.speed * this.speed - 9.8 * Math.sin(this.pitch)) * dt;
       this.speed = THREE.MathUtils.clamp(this.speed, 5, MAXV);
       const lift = Math.min(1, this.speed / 30);
@@ -360,7 +362,7 @@ export class Plane {
     this.onHit?.(dmg); return false;
   }
   #help(input) {
-    return input?.pad ? 'Gatillo derecho da gas, el izquierdo lo quita · stick hacia ti sube el morro' : input?.touch ? '▲ da gas, ▼ lo quita · joystick hacia atrás sube el morro, hacia delante lo baja' : 'Shift da gas, Espacio lo quita · S sube el morro, W lo baja · A/D giran';
+    return input?.pad ? 'Gatillo derecho da gas, el izquierdo lo quita · stick izquierdo: hacia ti sube el morro, a los lados se tumba · stick derecho: timón' : input?.touch ? '▲ da gas, ▼ lo quita · joystick hacia atrás sube el morro, hacia delante lo baja' : 'Shift da gas, Espacio lo quita · S sube el morro, W lo baja · A/D giran';
   }
   #crash(toast, why) {
     toast?.('💥 Te has estrellado', why + '. Accidente grave: la avioneta vuelve al aeródromo, reparada.');

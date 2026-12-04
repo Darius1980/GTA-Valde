@@ -15,7 +15,7 @@ export const CULTIVOS = {
 };
 export const CODES = ['centeno', 'trigo', 'cebada', 'patata', 'alfalfa', 'rastrojo', 'barbecho', 'prado'];
 
-const CHUNK = 32;
+const CHUNK = 32, BIG = 256;
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 function hash2(x, z) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 
@@ -102,6 +102,16 @@ export class Campos {
     }
     this.chunks = new Map(); this.group = new THREE.Group(); scene.add(this.group);
     this.R = isMobile ? 120 : 200; this.NEAR = isMobile ? 55 : 85;
+    // (3.1.8, Darío: de lejos los campos aparecían de golpe al acercarse) de lejos, cada campo sembrado es una mancha del
+    // color de su cultivo pegada al suelo; al acercarse se desvanece y quedan las matas (mismo tono)
+    this.farR = isMobile ? 1100 : 1600; this.carpets = new Map(); this.carpetKey = ''; this.carpetDirty = new Set();
+    this.byBig = new Map(); for (const f of this.list) { const k = Math.floor(f.c[0] / BIG) + ',' + Math.floor(f.c[1] / BIG); let a = this.byBig.get(k); if (!a) this.byBig.set(k, a = []); a.push(f); f.big = k; }
+    this.carpetMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    this.carpetMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'varying vec3 vCW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vCW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'varying vec3 vCW;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= 0.72 * smoothstep(45.0, 120.0, distance(vCW, cameraPosition));');
+    };
+    this.carpetMat.customProgramCacheKey = () => 'campoLejos';
     this.override = null; // (granja.js) función f → {crop, stage, mask?} para los campos del jugador
     this.lastKey = ''; this.dirty = new Set();
   }
@@ -113,7 +123,42 @@ export class Campos {
   }
   look(f) { const o = this.override?.(f); return o || { crop: f.crop, stage: f.stage }; }
   // el campo ha cambiado (sembrado, segado...): rehacer sus trozos
-  refresh(f) { for (const [k, ch] of this.chunks) if (ch.fields.includes(f)) this.dirty.add(k); }
+  refresh(f) { for (const [k, ch] of this.chunks) if (ch.fields.includes(f)) this.dirty.add(k); if (f.big) this.carpetDirty.add(f.big); }
+  // mancha de color de los campos de una zona de 256 m: el polígono de cada campo, troceado en triángulos de menos de
+  // 10 m para que siga el terreno
+  #carpet(key) {
+    const fields = this.byBig.get(key) || [], pos = [], colr = [], col = new THREE.Color(), c2 = new THREE.Color(), T = this.terrain;
+    const put = (x, z) => { const v = 0.9 + hash2(x * 0.37, z * 0.41) * 0.2; pos.push(x, T.height(x, z) + 0.12, z); colr.push(col.r * v, col.g * v, col.b * v); }; // algo de variación, como en las matas
+    const tri = (a, b, c, depth) => {
+      const ab = Math.hypot(a[0] - b[0], a[1] - b[1]), bc = Math.hypot(b[0] - c[0], b[1] - c[1]), ca = Math.hypot(c[0] - a[0], c[1] - a[1]), m = Math.max(ab, bc, ca);
+      if (m < 16 || depth > 7) { put(...a); put(...c); put(...b); return; } // en este orden la cara mira hacia arriba
+      const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      if (m === ab) { const d = mid(a, b); tri(a, d, c, depth + 1); tri(d, b, c, depth + 1); }
+      else if (m === bc) { const d = mid(b, c); tri(a, b, d, depth + 1); tri(a, d, c, depth + 1); }
+      else { const d = mid(c, a); tri(a, b, d, depth + 1); tri(d, b, c, depth + 1); }
+    };
+    for (const f of fields) {
+      const L = this.look(f), spec = CULTIVOS[L.crop]; if (!spec || L.mask) continue;
+      const st = Math.max(0, Math.min(1, L.stage)); if (st <= 0.02) continue;
+      col.set(spec.verde).lerp(c2.set(spec.maduro), Math.max(0, (st - 0.6) / 0.4)).multiplyScalar(spec.kind === 'espiga' ? 0.8 : 0.72);
+      const fade = Math.min(1, st / 0.4); if (fade < 1) col.lerp(c2.setRGB(0.5, 0.42, 0.3), 1 - fade); // recién sembrado: aún se ve la tierra
+      let tris; try { tris = THREE.ShapeUtils.triangulateShape(f.p.map(([x, z]) => new THREE.Vector2(x, z)), []); } catch (_) { continue; }
+      for (const [i, j, k] of tris) tri(f.p[i], f.p[j], f.p[k], 0);
+    }
+    if (!pos.length) return null;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, i) => i % 3 === 1 ? 1 : 0), 3)); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, this.carpetMat); m.renderOrder = -1; m.receiveShadow = true; return m;
+  }
+  #carpets(pos) {
+    const bi = Math.floor(pos.x / BIG), bj = Math.floor(pos.z / BIG), key = bi + ',' + bj;
+    if (key === this.carpetKey && !this.carpetDirty.size) return; this.carpetKey = key;
+    const n = Math.ceil(this.farR / BIG), want = new Set();
+    for (let i = bi - n; i <= bi + n; i++) for (let j = bj - n; j <= bj + n; j++) { const k = i + ',' + j; if (this.byBig.has(k) && Math.hypot((i + 0.5) * BIG - pos.x, (j + 0.5) * BIG - pos.z) < this.farR + 200) want.add(k); }
+    for (const [k, m] of [...this.carpets]) if (!want.has(k) || this.carpetDirty.has(k)) { if (m) { this.group.remove(m); m.geometry.dispose(); } this.carpets.delete(k); }
+    let built = 0;
+    for (const k of want) { if (this.carpets.has(k)) continue; if (built++ > 3) { this.carpetKey = ''; break; } const m = this.#carpet(k); this.carpets.set(k, m); if (m) this.group.add(m); this.carpetDirty.delete(k); }
+  }
   #build(key, lod) {
     const fields = this.grid.get(key); const [ci, cj] = key.split(',').map(Number);
     const step = lod ? 1.9 : 0.95, byKind = { espiga: [], mata: [], hierba: [] }, col = new THREE.Color(), c2 = new THREE.Color();
@@ -160,6 +205,7 @@ export class Campos {
   update(dt, pos, wind = 0.5) {
     this.U.time.value += dt; if (Number.isFinite(wind)) this.U.wind.value += (wind - this.U.wind.value) * Math.min(1, dt);
     if (!this.list.length) return;
+    this.#carpets(pos);
     const ci = Math.floor(pos.x / CHUNK), cj = Math.floor(pos.z / CHUNK), key = ci + ',' + cj;
     if (key === this.lastKey && !this.dirty.size) return;
     this.lastKey = key;

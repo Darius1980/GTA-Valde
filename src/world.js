@@ -1136,6 +1136,12 @@ function branchyTrunk() {
   }
   const g = mergeGeometries(parts.map(q => q.index ? q.toNonIndexed() : q)); g.computeVertexNormals(); return g;
 }
+// (3.1.8) material de las copas sencillas (de lejos), con el tono medido para que coincida con las hojas de cerca
+export function farLeafMaterial(tex) {
+  const m = new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x8cf070, roughness: 0.95 });
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = normalize(mix(objectNormal, vec3(0.0, 1.0, 0.0), 0.55));'); };
+  m.customProgramCacheKey = () => 'copaLejos'; return m;
+}
 export class Trees {
   // (1.91, rendimiento) los árboles lejanos van por zonas de 400 m, cada una con su esfera de recorte: solo se dibujan
   // las que caen delante de la cámara y a menos de ~70 % de la niebla. Los troncos, solo cerca; más lejos, copas más sencillas.
@@ -1144,6 +1150,9 @@ export class Trees {
     this.list = data.trees; this.terrain = terrain;
     const leafMat = new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x9aa884, roughness: 0.95, flatShading: true });
     const barkMat = new THREE.MeshStandardMaterial({ map: tex.bark, roughness: 1 });
+    // (3.1.8, Darío: de lejos se veían verde oscuro y al acercarse se aclaraban de golpe) las copas sencillas de lejos
+    // se iluminan como las hojas de cerca (normales hacia arriba y hacia fuera, sin caras negras) y con su mismo tono
+    const farMat = this.farMat = farLeafMaterial(tex);
     const trunkGeo = new THREE.CylinderGeometry(0.12, 0.2, 2, 6); trunkGeo.translate(0, 1, 0);
     const NEAR = this.NEAR = 1000, CELL = 400;
     this.lite = false; // (3.1.7) calidad baja: menos árboles detallados y copas sencillas antes
@@ -1169,7 +1178,7 @@ export class Trees {
       const [ci, cj] = k.split(',').map(Number), trunk = new THREE.InstancedMesh(trunkGeo, barkMat, ids.length), crowns = [];
       for (let f = 0; f < NF; f++) {
         const mine = ids.filter(i => this.fam[i] === f); if (!mine.length) continue;
-        const crown = new THREE.InstancedMesh(this.fams[f][1], leafMat, mine.length);
+        const crown = new THREE.InstancedMesh(this.fams[f][1], farMat, mine.length);
         mine.forEach((i, n) => { crown.setMatrixAt(n, this.mats[i][1]); crown.setColorAt(n, this.colors[i]); this.slot[i] = [crown, null, n]; });
         crown.computeBoundingSphere(); crown.boundingSphere.radius += 10; crowns.push({ mesh: crown, f }); this.group.add(crown);
       }
@@ -1198,7 +1207,7 @@ export class Trees {
     this.near = [];
     // (2.0.2) los más cercanos primero: antes se cogían los 600 primeros de la lista y en los sotos espesos
     // algunos árboles de al lado se quedaban con la copa sencilla hasta que te alejabas
-    const R2 = this.lite ? 60 * 60 : 170 * 170, cand = [], MAX = this.lite ? 120 : this.NEAR;
+    const R2 = (this.hiR ?? (this.lite ? 60 : 170)) ** 2, cand = [], MAX = this.lite ? 120 : this.NEAR;
     for (let i = 0; i < this.list.length; i++) {
       const [x, z] = this.list[i]; const dx = x - pos.x, dz = z - pos.z, d2 = dx * dx + dz * dz;
       if (d2 < R2) cand.push([d2, i]);
