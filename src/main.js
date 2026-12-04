@@ -287,7 +287,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   dayNight.setLamps(lamps);
   const headlight = new THREE.SpotLight(0xfff2d0, 0, 160, 0.42, 0.45, 1); headlight.position.set(0, 0.8, 2.2); headlight.target.position.set(0, -1, 40); // largas
   headlight.add(headlight.target);
-  const nearBeam = new THREE.SpotLight(0xfff2d0, 0, 45, 0.85, 0.6, 1.2); nearBeam.target.position.set(0, -1.5, 9); nearBeam.add(nearBeam.target); headlight.add(nearBeam); // cortas, abiertas delante del coche scene.add(headlight);
+  const nearBeam = new THREE.SpotLight(0xfff2d0, 0, 45, 0.85, 0.6, 1.2); nearBeam.target.position.set(0, -1.5, 9); nearBeam.add(nearBeam.target); headlight.add(nearBeam); scene.add(headlight); // cortas, abiertas delante del coche. (3.1.11) Los faros, en la escena desde el principio (apagados): si entran al subir al coche por primera vez, Three.js recompila todos los shaders y el juego se congela unos segundos
   // misiones de reparto
   const start = data.plaza?.start || [data.spawn[0] + 4, data.spawn[1]];
   const ui = { mission: document.getElementById('mission'), money: document.getElementById('money'), toast: document.getElementById('toast') };
