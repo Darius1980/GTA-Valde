@@ -81,5 +81,66 @@ for seq in chains:
     fl = ''.join(SF[k] for k in range(0, len(S), 2))
     tracks.append({'name': seq[0][0]['tags'].get('name', ''), 'hs': seq[0][0]['tags'].get('highspeed') == 'yes' or 'Alta Velocidad' in seq[0][0]['tags'].get('name', ''), 'p': out, 'f': fl,
                    'gmax': round(max(abs(out[k + 1][2] - out[k][2]) / 10 for k in range(len(out) - 1)) * 100, 2)})
+# la convencional (Zamora – Puebla de Sanabria – Galicia) viene en varios trozos con nombres distintos: se une en una sola
+# vía cuando los extremos casi se tocan, de NE (Zamora) a O (Puebla de Sanabria)
+def join(tracks):
+    while True:
+        conv = [t for t in tracks if not t['hs'] and t['name']]
+        for a in conv:
+            for b in conv:
+                if a is b: continue
+                for ra in (False, True):
+                    for rb in (False, True):
+                        pa = a['p'][::-1] if ra else a['p']; pb = b['p'][::-1] if rb else b['p']
+                        if math.hypot(pa[-1][0] - pb[0][0], pa[-1][1] - pb[0][1]) < 30:
+                            fa = a['f'][::-1] if ra else a['f']; fb = b['f'][::-1] if rb else b['f']
+                            a['p'] = pa + pb; a['f'] = fa + fb; a['gmax'] = max(a['gmax'], b['gmax']); tracks.remove(b); break
+                    else: continue
+                    break
+                else: continue
+                break
+            else: continue
+            break
+        else: return
+join(tracks)
+reg = max((t for t in tracks if not t['hs'] and t['name']), key=lambda t: len(t['p']), default=None)
+if reg:
+    if reg['p'][0][1] < reg['p'][-1][1]: reg['p'].reverse(); reg['f'] = reg['f'][::-1]  # empieza por el lado de Zamora (NE)
+    reg['reg'] = True; reg['name'] = 'Línea Zamora - Puebla de Sanabria - A Coruña'
+    P = reg['p']; acc = [0.0]
+    for k in range(1, len(P)): acc.append(acc[-1] + math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]))
+    # estaciones y apeaderos: los edificios de estación de OSM junto a la vía; sin nombre, el del pueblo más cercano
+    osm = json.load(open(f'{D}/outer/osm.json'))['elements']; on = {e['id']: e for e in osm if e['type'] == 'node'}
+    places = [p for p in o['places'] if p['kind'] in ('village', 'hamlet', 'town')]
+    st = []
+    for e in osm:
+        tg = e.get('tags', {})
+        if e['type'] != 'way' or tg.get('building') != 'train_station': continue
+        ns = [on[i] for i in e['nodes'] if i in on]
+        if not ns: continue
+        x, z = loc(sum(n['lat'] for n in ns) / len(ns), sum(n['lon'] for n in ns) / len(ns))
+        if abs(x) > HALF - 300 or abs(z) > HALF - 300: continue
+        k = min(range(len(P)), key=lambda k: (P[k][0] - x) ** 2 + (P[k][1] - z) ** 2); d = math.hypot(P[k][0] - x, P[k][1] - z)
+        if d > 150: continue
+        k2 = min(k + 1, len(P) - 1); k1 = max(0, k2 - 1); tx, tz = P[k2][0] - P[k1][0], P[k2][1] - P[k1][1]; l = math.hypot(tx, tz) or 1
+        side = 1 if ((x - P[k][0]) * -tz + (z - P[k][1]) * tx) / l > 0 else -1  # +1: a la izquierda del avance (normal (-dz, dx))
+        name = tg.get('name', '').replace('Apeadero de ', '').replace('Estación de ', '')
+        if not name: name = min(places, key=lambda p: math.hypot(p['c'][0] - x, p['c'][1] - z))['name']
+        st.append({'name': name, 's': round(acc[k], 1), 'side': side, 'd': d, 'x': round(x), 'z': round(z)})
+    st.sort(key=lambda a: (a['d'], -len(a['name'])))
+    keep = []
+    for a in st:
+        if any(abs(a['s'] - b['s']) < 400 or a['name'] == b['name'] for b in keep): continue
+        keep.append(a)
+    keep.sort(key=lambda a: a['s'])
+    for a in keep:  # el andén, al lado del edificio salvo que allí haya otra vía (apartadero): entonces al otro lado
+        a.pop('d'); k = min(range(len(P)), key=lambda q: abs(acc[q] - a['s'])); k0, k1 = max(0, k - 1), min(len(P) - 1, k + 1)
+        tx, tz = P[k1][0] - P[k0][0], P[k1][1] - P[k0][1]; l = math.hypot(tx, tz) or 1; n = (-tz / l, tx / l)
+        for t in tracks:
+            if t is reg: continue
+            q = min(t['p'], key=lambda q: (q[0] - P[k][0]) ** 2 + (q[1] - P[k][1]) ** 2); lat = (q[0] - P[k][0]) * n[0] + (q[1] - P[k][1]) * n[1]
+            if math.hypot(q[0] - P[k][0], q[1] - P[k][1]) < 15 and abs(lat) < 7.5 and lat * a['side'] > 0: a['side'] = -a['side']; break
+    reg['stations'] = keep
+    print('estaciones', [(a['name'], a['s'], a['side']) for a in keep], 'longitud', round(acc[-1]))
 for t in tracks: print(t['name'][:40], len(t['p']), 'pendiente max %', t['gmax'], 'puente', t['f'].count('b') * 10, 'm túnel', t['f'].count('t') * 10, 'm')
 json.dump({'tracks': tracks}, open(f'{OUT}/rail.json', 'w'), separators=(',', ':'))

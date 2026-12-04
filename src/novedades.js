@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1.9', fecha: '04/12/2026', cambios: [
+    '🚆 Tren regional por la vía de Zamora a Puebla de Sanabria: para en las estaciones de Abejera, Sarracín de Aliste, Cabañas de Aliste y San Pedro de las Herrerías, cada una con su andén, marquesina y letreros',
+    '🎫 Para cogerlo, ve al andén: cuando el tren está parado, E (o 🚆 / A) para subir; el billete cuesta 2 €. Si no hay tren, el andén te dice cuánto falta y con E lo esperas',
+    '🪟 Dentro ves el viaje desde fuera o desde el asiento (vista 👁), con la próxima parada y la velocidad. «Siguiente parada ⏭» adelanta el viaje y en cada estación E (o 🚪) te bajas',
+    '🛤️ La vía del tren y la del AVE llegan ya hasta el borde del mapa grande (antes se cortaban a 10 km)',
+  ] },
   { v: '3.1.8', fecha: '04/12/2026', cambios: [
     '🌳 Los árboles de lejos tienen ya el mismo verde que de cerca: antes se veían verde oscuro y se aclaraban de golpe al acercarte',
     '🌾 Los campos sembrados se ven de lejos como una mancha del color del cultivo (amarillo el cereal maduro, verde el que crece) y al acercarte aparecen las espigas, del mismo tono. Antes salían de golpe',

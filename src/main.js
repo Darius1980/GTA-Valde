@@ -56,6 +56,7 @@ import { FotoShop, FOTO_SHOP } from './fotoshop.js';
 import { Drone } from './drone.js';
 import { VideoRec } from './video.js';
 import { Trip } from './trip.js';
+import { Tren } from './tren.js';
 import { Campos } from './campos.js';
 import { Fumiga } from './fumiga.js';
 import { Bombero } from './bombero.js';
@@ -660,6 +661,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   for (const ev of ['keydown', 'touchstart', 'mousedown']) addEventListener(ev, () => engine.start(), { once: true });
   const camState = { yaw: player.heading + Math.PI, pitch: 0.25, dist: 4.6, pos: new THREE.Vector3() };
   trip = trip0();
+  const tren = rail?.regT ? new Tren({ rail, player, camState, terrain, outer, dayNight, toast, sound, wallet: missions, placeEl: document.getElementById('place'), touch: () => input.touch }) : null; // (3.1.9) el regional
   camera.position.copy(player.pos).add(new THREE.Vector3(0, 3, -6));
 
   const placeEl = document.getElementById('place'); placeEl.textContent = data.title;
@@ -775,9 +777,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // subir/bajar del coche
     // tareas: al llegar a un círculo se ofrece y hay que aceptarla (E / Intro / botón Sí) o rechazarla (N / Esc / No)
     const tripLock = trip.update(dt);
+    tren?.look(player, !!(driving || flying || drone.active || photo.active || interiors.inside || tripLock));
     photo.droneMode = drone.active;
     const pressE = !locales.top && (!tripLock && input.wasPressed('KeyE', 'KeyF', 'Enter') || (!tripLock && !caza.lock && input.wasPressed('btn:action'))); /* (2.2) en la vista cenital E termina */ // (1.75) con un pez picado, A sirve para clavarlo
-    if (locales.placing && pressE) locales.drop(); // (1.81) dejar la pieza que estás colocando en tu negocio
+    if (tren?.riding && pressE) tren.alight(); // (3.1.9) en el tren: E / 🚪 baja en la estación
+    else if (tren?.here && pressE && !curOffer && tren.use(player)) { /* subir al regional o esperarlo */ }
+    else if (locales.placing && pressE) locales.drop(); // (1.81) dejar la pieza que estás colocando en tu negocio
     else if (curOffer && (offerUI.accept || pressE && !offerUI.declined && !interiors.hint)) { /* (2.9.8) en la barra o el mostrador el botón abre la carta; la oferta de arriba solo con «Sí» */ const o = curOffer; offerUI.declined = true; o.go(); }
     else if (curOffer && (offerUI.reject || input.wasPressed('KeyN', 'Escape'))) offerUI.declined = true;
     else if (pressE) {
@@ -842,6 +847,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (driving && !driving.spec?.ev && input.wasPressed('KeyQ', 'btn:gear')) driving.gear = driving.gear % 3 + 1;
     world.obstacles = driving ? [...cars, ...walkers] : [...cars, ...walkers, player];
     if (tripLock) { /* va en el taxi: lo mueve trip */ }
+    else if (tren?.riding) { /* va en el tren: lo mueve tren.update */ }
     else if (flying) {
       gusts(flying, dt);
       if (flying.update(dt, input, toast) === 'crash') { if (mundo.on) { flying.sharedMoved = false; mundo.push({ op: 'gone', vid: flying.vid }); } flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; sound('fail'); }
@@ -961,7 +967,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       camera.position.copy(tmp); camera.lookAt(flying.pos.x + sf.x * 20, flying.pos.y + 2 + sf.y * 20, flying.pos.z + sf.z * 20);
     }
     if (!flying) camState.fw = null;
-    if (!player.inCar && !trip.hidden) player.mesh.visible = !fp || drone.active; // desde el dron te ves a ti mismo
+    if (!player.inCar && !trip.hidden && !tren?.riding) player.mesh.visible = !fp || drone.active; // desde el dron te ves a ti mismo
     camera.up.set(0, 1, 0);
     if (fp) {
       const veh = flying || driving;
@@ -1080,7 +1086,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (missions.money !== rankMoney) { ranking.earn(missions.money - rankMoney); rankMoney = missions.money; } ranking.update();
     ambient.update(dt, { lis: _lis, animals, cabin: driving || flying ? 1 : 0, day: 1 - dayNight.n, night: dayNight.n, rain: interiors.inside ? 0 : weather.cur.rain, wind: interiors.inside ? 0 : Math.max(weather.cur.snow, weather.cur.fog * 0.5, Math.min(1, Math.max(0, weather.wind.speed - 4) / 14)), siren: police.siren, music: plaza.musicLevel, inside: !!interiors.inside , hour: dayNight.hour, open: !!outer && Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 500 && !(region?.villageAt(target.x, target.z, 450)), edge: Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 250 });
     if (rail) { // el AVE: sale cada dos horas en cada sentido
-      rail.update(dt, dayNight.hour, target, dayNight.n, cars, driving); trainSound.update(rail, driving || flying ? 1 : 0);
+      rail.update(dt, dayNight.hour, target, dayNight.n, cars, driving); tren?.update(); if (tren?.riding) tren.camera(camera, camState, terrain, fp, (player.mesh.userData.eye || 1.75) * player.scale); /* (3.1.9) ya con el tren en su sitio de este fotograma */ trainSound.update(rail, driving || flying || tren?.riding ? 1 : 0);
       railHitCd -= dt;
       for (const c of cars) if (c.trainHit > 0) c.trainHit -= dt;
       for (const { car: c, h, side } of rail.carHits) { // coche vacío arrollado: sale despedido a un lado y queda destrozado
@@ -1182,10 +1188,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     hud.speed.textContent = flying ? `${Math.round(Math.abs(flying.speed) * 3.6)} km/h` : driving ? `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` : '';
     const near = !driving && cars.some(c => !c.police && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5);
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
-    const act = flying ? (flying.onGround && flying.canExit ? '🚪' : bombero.canDrop ? '💧' : '') : driving ? '🚪' : caza.acting ? '✋'
+    const act = tren?.riding ? '🚪' : tren?.act ? tren.act : flying ? (flying.onGround && flying.canExit ? '🚪' : bombero.canDrop ? '💧' : '') : driving ? '🚪' : caza.acting ? '✋'
       : interiors.hint ? (interiors.inside?.kind === 'bar' ? '🍺' : '🛒') : shopHint?.startsWith('Comprar') ? '🛒' : shopHint?.startsWith('🏠 Comprar') || shopHint?.startsWith('🏠 Sacar') ? '🏠' : near || nearPlane() || (!driving && nearBoat()) ? '🚪' : '';
     const hintTxt = police.bustT > 0.3 ? '🚓 ¡Te están deteniendo! Escapa'
-      : (flying ? bombero.hint(input.touch) : '') || interiors.hint || caza.hint || shopHint || jobs.hint
+      : tren?.riding ? '' : (flying ? bombero.hint(input.touch) : '') || interiors.hint || caza.hint || shopHint || jobs.hint
       || (driving && driving.fuel <= 0 ? 'Sin gasolina: bájate y busca otro vehículo' : '')
       || (race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏁 ${race.nearName}` : '')
       || (flying && !flying.heli && flying.canExit && !flying.atJob && !fly.active && !fumiga.active && !bombero.active && flying.f?.job && Math.hypot(flying.pos.x - flying.f.job.x, flying.pos.z - flying.f.job.z) < 250 ? '✈️ Encargos (aros, fumigar, incendios): rueda hasta el círculo amarillo «ENCARGOS» junto al hangar' : '')
@@ -1194,7 +1200,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       || (!driving && !flying && nearPlane() ? (input.touch ? `Pulsa 🚪 para subir ${craftName(nearPlane())}` : `E para subir ${craftName(nearPlane())}`) : '')
       || (!driving && !flying ? (() => { const o = [...planes, ...helis].find(k => k.busyBy && k.pos.distanceTo(player.pos) < 9); return o ? `🔒 ${o.heli ? 'Este helicóptero' : 'Esta avioneta'} lo lleva ahora ${o.busyBy}` : ''; })() : '') /* (2.0.1) */
       || (!driving && nearBoat() ? (input.touch ? 'Pulsa 🚪 para subir a la lancha' : 'E para subir a la lancha') : '')
-      || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
+      || tren?.hint || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
     // (2.9.8) «(E / 🚪)» pasa a ser lo que de verdad hay que pulsar: el icono del botón, la E o la A del mando
     const hintOut = (hintTxt || '').replace('(E / 🚪)', `(${input.pad ? 'A' : input.touch ? act || '🚪' : 'E'})`);
     if (hud.hint.textContent !== hintOut) hud.hint.textContent = hintOut;
@@ -1522,7 +1528,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { tren, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

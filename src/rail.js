@@ -4,8 +4,18 @@
 // Datos: public/world/<mapa>/rail.json (tools/build_rail.py).
 import * as THREE from 'three';
 import { GeoBuilder } from './world.js';
+import { textTex } from './models.js';
 
 const GAUGE = 1.435, SPEED = 75; // ancho internacional; ~270 km/h
+// (3.1.9) el regional de la convencional: 2 coches, hasta 120 km/h, para en cada estación del mapa; 6 composiciones
+// van y vuelven sin parar de un extremo a otro (fuera del mapa dan la vuelta), así que pasa uno cada ~9 minutos por sentido
+export const REG = { V: 33, A: 0.65, DWELL: 40, TURN: 90, N: 6, CAR: 25.1 };
+const prof = (d) => { const V = Math.min(REG.V, Math.sqrt(REG.A * d)), ta = V / REG.A, da = V * V / (2 * REG.A); return { V, ta, da, dur: 2 * ta + (d - 2 * da) / V }; };
+function profAt(p, d, t) { // recorrido y velocidad a los t s de salir de parado para parar a d m
+  if (t < p.ta) return [0.5 * REG.A * t * t, REG.A * t];
+  if (t < p.dur - p.ta) return [p.da + p.V * (t - p.ta), p.V];
+  const r = Math.max(0, p.dur - t); return [d - 0.5 * REG.A * r * r, REG.A * r];
+}
 
 // pasos superiores: donde una carretera cruza por puente sobre la vía, se reparte lo que falta hasta 7,6 m de gálibo
 // (catenaria) entre bajar la vía (desmonte más hondo, en suave a lo largo de 300 m) y subir el puente (un montecito
@@ -102,8 +112,11 @@ export class Rail {
   constructor(rail, { terrain, colliders, scene, roads = [] }) {
     this.group = new THREE.Group(); this.tracks = []; this.trains = []; this.terrain = terrain;
     if (!rail?.tracks?.length) return;
-    const bal = new GeoBuilder(), steel = new GeoBuilder(), conc = new GeoBuilder(), dark = new GeoBuilder();
-    for (const t of rail.tracks) {
+    const conc = new GeoBuilder(), dark = new GeoBuilder();
+    // (3.1.9) la vía en trozos de 1,5 km, cada uno con su esfera: lo lejano no se dibuja (el mundo de 22 km tiene ~90 km de vía)
+    const chunks = new Map(), chunkOf = (ti, a) => { const key = ti + '_' + Math.floor(a / 1500); let c = chunks.get(key); if (!c) chunks.set(key, c = { bal: new GeoBuilder(), steel: new GeoBuilder() }); return c; };
+    let bal, steel;
+    for (const [ti, t] of rail.tracks.entries()) {
       const P = t.p, N = P.length, acc = [0];
       for (let k = 1; k < N; k++) acc.push(acc[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
       const nrm = P.map((_, k) => { const a = P[Math.max(0, k - 1)], b = P[Math.min(N - 1, k + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; });
@@ -111,6 +124,7 @@ export class Rail {
       const at = (k, o, dy = 0) => [P[k][0] + nrm[k][0] * o, P[k][2] + dy, P[k][1] + nrm[k][1] * o];
       for (let k = 0; k < N - 1; k++) {
         if (t.f[k] === 't' && t.f[k + 1] === 't') continue; // dentro del túnel no se ve
+        ({ bal, steel } = chunkOf(ti, acc[k]));
         if (t.f[k] === 'n' && t.f[k + 1] === 'n') terrain.addDeck?.(P[k][0], P[k][1], P[k + 1][0], P[k + 1][1], P[k][2] - 0.22, P[k + 1][2] - 0.22, 2.2); // se pisa el balasto, no el suelo de debajo
         const v0 = acc[k] / 1.2, v1 = acc[k + 1] / 1.2;
         // balasto: plataforma de 3,4 m y sus caídas
@@ -174,8 +188,15 @@ export class Rail {
     }
     const tb = ballastTex();
     const mk = (b, mat, shadow = false) => { if (!b.pos.length) return; const m = new THREE.Mesh(b.build(), mat); m.receiveShadow = true; m.castShadow = shadow; this.group.add(m); };
-    mk(bal, new THREE.MeshStandardMaterial({ map: tb, roughness: 1, side: THREE.DoubleSide }));
-    mk(steel, new THREE.MeshStandardMaterial({ color: 0x9a9894, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide }));
+    const balMat = new THREE.MeshStandardMaterial({ map: tb, roughness: 1, side: THREE.DoubleSide }), steelMat = new THREE.MeshStandardMaterial({ color: 0x9a9894, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide });
+    this.chunks = [];
+    for (const c of chunks.values()) {
+      if (!c.bal.pos.length) continue;
+      const b = new THREE.Mesh(c.bal.build(), balMat), st = new THREE.Mesh(c.steel.build(), steelMat); b.receiveShadow = st.receiveShadow = true;
+      b.geometry.computeBoundingSphere(); const sp = b.geometry.boundingSphere; this.group.add(b, st);
+      this.chunks.push({ b, st, x: sp.center.x, z: sp.center.z, r: sp.radius });
+    }
+    this.buildStations(rail.tracks.findIndex(t => t.reg), colliders);
     mk(conc, new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9, side: THREE.DoubleSide }), true);
     mk(dark, new THREE.MeshBasicMaterial({ color: 0x050505 }));
     this.buildCatenary();
@@ -259,6 +280,148 @@ export class Rail {
     }
     return cars;
   }
+  // ---- (3.1.9) estaciones y tren regional de la vía convencional (Zamora – Puebla de Sanabria)
+  buildStations(ri, colliders) {
+    const T = this.tracks[ri]; if (!T?.stations?.length) return;
+    this.regT = T; this.stations = T.stations.map(st => ({ ...st })); this.rt = 0;
+    const plat = new GeoBuilder(), line = new GeoBuilder(), o = {}, nrm = (h) => [-Math.cos(h), Math.sin(h)];
+    const metal = new THREE.MeshStandardMaterial({ color: 0x5d6670, metalness: 0.5, roughness: 0.5 }), roofM = new THREE.MeshStandardMaterial({ color: 0x8a949c, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x9fb8c8, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.35 }), wood = new THREE.MeshStandardMaterial({ color: 0x7a5434, roughness: 0.8 });
+    for (const st of this.stations) {
+      const sd = st.side, at = (s, off, dy) => { this.pose(T, s, o); const n = nrm(o.h); return [o.x + n[0] * off * sd, o.y + dy, o.z + n[1] * off * sd]; };
+      this.pose(T, st.s, o); st.y = o.y + 0.55; st.h = o.h; const n0 = nrm(o.h); st.px = o.x + n0[0] * 3.25 * sd; st.pz = o.z + n0[1] * 3.25 * sd;
+      // andén de 100 m: borde a 1,75 m del eje de la vía, 3 m de ancho y 55 cm sobre el carril, con su línea blanca
+      for (let s = st.s - 50; s < st.s + 49.9; s += 5) {
+        const A = (off, dy) => at(s, off, dy), B = (off, dy) => at(s + 5, off, dy), v0 = (s - st.s) / 3, v1 = v0 + 5 / 3;
+        plat.quad(A(1.75, 0.55), A(4.75, 0.55), B(4.75, 0.55), B(1.75, 0.55), [0, v0], [1, v0], [1, v1], [0, v1]);
+        plat.quad(A(1.75, -0.9), A(1.75, 0.55), B(1.75, 0.55), B(1.75, -0.9), [0, v0], [0.3, v0], [0.3, v1], [0, v1]);
+        plat.quad(A(4.75, 0.55), A(4.75, -0.9), B(4.75, -0.9), B(4.75, 0.55), [0, v0], [0.3, v0], [0.3, v1], [0, v1]);
+        line.quad(A(1.9, 0.56), A(2.05, 0.56), B(2.05, 0.56), B(1.9, 0.56), [0, 0], [1, 0], [1, 1], [0, 1]);
+        const a = A(3.25, 0.55), b = B(3.25, 0.55); this.terrain.addDeck?.(a[0], a[2], b[0], b[2], a[1], b[1], 1.5); // se sube andando (el escalón lo salva el suelo)
+      }
+      for (const e of [st.s - 50, st.s + 50]) plat.quad(at(e, 1.75, -0.9), at(e, 4.75, -0.9), at(e, 4.75, 0.55), at(e, 1.75, 0.55), [0, 0], [1, 0], [1, 0.3], [0, 0.3]);
+      // marquesina con banco y los letreros con el nombre
+      const g = new THREE.Group(), [cx, cy, cz] = at(st.s, 3.6, 0.55); g.position.set(cx, cy, cz); g.rotation.y = o.h + (sd > 0 ? 0 : Math.PI);
+      // en el grupo: z a lo largo de la vía, x hacia fuera del andén (+x lejos de la vía)
+      const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); return b; };
+      for (const z of [-4, 4]) box(0.12, 3, 0.12, metal, -1.2, 1.5, z), box(0.12, 3, 0.12, metal, 0.9, 1.5, z);
+      box(2.9, 0.08, 9, roofM, -0.15, 3.05, 0).rotation.z = -0.06 * Math.sign(sd || 1);
+      box(0.04, 2.2, 8, glass, 1.0, 1.3, 0);
+      box(0.5, 0.06, 3.2, wood, 0.6, 0.45, 0); box(0.08, 0.45, 3.2, wood, 0.82, 0.7, 0);
+      for (const z of [-1.4, 1.4]) box(0.4, 0.42, 0.06, metal, 0.6, 0.21, z);
+      const tex = textTex(st.name, '#14468c', '#ffffff', 1024, 120), sm = new THREE.MeshBasicMaterial({ map: tex }), side = new THREE.MeshBasicMaterial({ color: 0x14468c });
+      for (const z of [-28, 28]) {
+        box(0.08, 2.6, 0.08, metal, 0.5, 1.3, z - 1.6); box(0.08, 2.6, 0.08, metal, 0.5, 1.3, z + 1.6);
+        const sign = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 3.8), [sm, sm, side, side, side, side]); sign.position.set(0.5, 2.45, z); g.add(sign);
+      }
+      this.group.add(g); st.g = g;
+    }
+    const pt = document.createElement('canvas'); pt.width = 64; pt.height = 64; const q = pt.getContext('2d'); q.fillStyle = '#b9b4ab'; q.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 500; i++) { const v = 160 + Math.random() * 40 | 0; q.fillStyle = `rgb(${v},${v - 3},${v - 9})`; q.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); }
+    q.fillStyle = '#8d887f'; q.fillRect(0, 0, 64, 1); const ptx = new THREE.CanvasTexture(pt); ptx.wrapS = ptx.wrapT = THREE.RepeatWrapping; ptx.colorSpace = THREE.SRGBColorSpace;
+    const pm = new THREE.Mesh(plat.build(), new THREE.MeshStandardMaterial({ map: ptx, roughness: 0.95, side: THREE.DoubleSide })); pm.receiveShadow = true;
+    const lm = new THREE.Mesh(line.build(), new THREE.MeshBasicMaterial({ color: 0xf2f2ee, side: THREE.DoubleSide }));
+    this.group.add(pm, lm);
+    // horario: cada composición va de un extremo a otro y vuelve; los tramos (m: marcha, w: parada, h: vuelta fuera del mapa)
+    const L = T.len, seg = []; let t = 0;
+    for (const dir of [1, -1]) {
+      const ids = this.stations.map((_, i) => i); if (dir < 0) ids.reverse();
+      const pts = [dir > 0 ? -600 : L + 600, ...ids.map(i => this.stations[i].s), dir > 0 ? L + 600 : -600];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const d = Math.abs(pts[i + 1] - pts[i]), p = prof(d);
+        seg.push({ k: 'm', t0: t, t1: t + p.dur, s0: pts[i], d, p, dir }); t += p.dur;
+        if (i + 1 < pts.length - 1) { seg.push({ k: 'w', t0: t, t1: t + REG.DWELL, s0: pts[i + 1], st: ids[i], dir, last: i + 1 === pts.length - 2 }); t += REG.DWELL; }
+      }
+      seg.push({ k: 'h', t0: t, t1: t + REG.TURN, s0: pts.at(-1), dir }); t += REG.TURN;
+    }
+    this.regSeg = seg; this.regC = t;
+    this.regTrains = Array.from({ length: REG.N }, (_, k) => ({ k, cars: null, s: 0, v: 0, dir: 1, seg: null }));
+  }
+  regState(k, tt = this.rt) {
+    const C = this.regC, tau = (((tt + k * C / REG.N) % C) + C) % C;
+    let lo = 0, hi = this.regSeg.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (this.regSeg[m].t0 <= tau) lo = m; else hi = m - 1; }
+    const g = this.regSeg[lo], u = tau - g.t0;
+    if (g.k !== 'm') return { s: g.s0, v: 0, dir: g.dir, seg: g, left: g.t1 - tau };
+    const [x, v] = profAt(g.p, g.d, u); return { s: g.s0 + g.dir * x, v: v * g.dir, dir: g.dir, seg: g, left: g.t1 - tau };
+  }
+  // segundos hasta que una composición está parada en la estación i (en un sentido o en cualquiera); null si no
+  regNext(i, dir = 0) {
+    let best = null;
+    for (let k = 0; k < REG.N; k++) {
+      const off = k * this.regC / REG.N, now = ((this.rt + off) % this.regC + this.regC) % this.regC;
+      for (const g of this.regSeg) if (g.k === 'w' && g.st === i && (!dir || g.dir === dir)) {
+        const w = ((g.t0 - now) % this.regC + this.regC) % this.regC, inside = now >= g.t0 && now < g.t1;
+        const wait = inside ? 0 : w; if (!best || wait < best.wait) best = { k, wait, dir: g.dir, seg: g };
+      }
+    }
+    return best;
+  }
+  makeRegional() {
+    if (!this.regMats) {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d');
+      g.fillStyle = '#f2f3f1'; g.fillRect(0, 0, 1024, 128);
+      g.fillStyle = '#2a3038'; g.fillRect(0, 34, 1024, 34);
+      for (let x = 150; x < 880; x += 62) { g.fillStyle = '#56636f'; g.fillRect(x, 38, 50, 26); }
+      g.fillStyle = '#7a1f5c'; g.fillRect(0, 82, 1024, 10); g.fillStyle = '#b3b3ad'; g.fillRect(0, 112, 1024, 16);
+      for (const x of [70, 900]) { g.fillStyle = '#c9ccce'; g.fillRect(x - 4, 22, 64, 100); g.fillStyle = '#39424c'; g.fillRect(x, 28, 26, 90); g.fillRect(x + 30, 28, 26, 90); g.fillStyle = '#8fd16a'; g.fillRect(x + 22, 72, 12, 5); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      this.regMats = { body: new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, metalness: 0.15 }), front: new THREE.MeshStandardMaterial({ color: 0xf2f3f1, roughness: 0.4, metalness: 0.15 }), glass: new THREE.MeshStandardMaterial({ color: 0x1a2027, roughness: 0.1, metalness: 0.5 }), under: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8 }), light: new THREE.MeshBasicMaterial({ color: 0xfff6d8 }), red: new THREE.MeshBasicMaterial({ color: 0xff2a1a }) };
+      const s = new THREE.Shape(), W = 1.45, H = 3.9, r = 0.5;
+      s.moveTo(-W, 0.55); s.lineTo(W, 0.55); s.lineTo(W, H - r); s.quadraticCurveTo(W, H, W - r, H); s.lineTo(-W + r, H); s.quadraticCurveTo(-W, H, -W, H - r); s.lineTo(-W, 0.55);
+      const body = new THREE.ExtrudeGeometry(s, { depth: 23.2, bevelEnabled: false, curveSegments: 3 }); body.translate(0, 0, -12.1);
+      const p = body.attributes.position, uv = body.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getZ(i) + 12.1) / 23.2, (p.getY(i) - 0.55) / 3.35);
+      // cabina: morro corto e inclinado, con el parabrisas
+      const nose = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2); nose.rotateX(Math.PI / 2); nose.scale(1.45, 1.67, 1.9); nose.translate(0, 2.22, 11.1);
+      const shield = new THREE.BoxGeometry(2.3, 1.1, 0.1); shield.rotateX(-0.5); shield.translate(0, 3.05, 12.55);
+      const bogie = new THREE.BoxGeometry(2.5, 0.75, 3); bogie.translate(0, 0.42, 0);
+      const skirt = new THREE.BoxGeometry(2.7, 0.5, 14); skirt.translate(0, 0.62, 0);
+      this.regGeo = { body, nose, shield, bogie, skirt, lamp: new THREE.SphereGeometry(0.15, 8, 6) };
+    }
+    const G = this.regGeo, M = this.regMats, cars = [];
+    for (let i = 0; i < 2; i++) {
+      const g = new THREE.Group();
+      const b = new THREE.Mesh(G.body, M.body); b.castShadow = true; g.add(b);
+      g.add(new THREE.Mesh(G.skirt, M.under));
+      for (const z of [-8.5, 8.5]) { const bo = new THREE.Mesh(G.bogie, M.under); bo.position.z = z; g.add(bo); }
+      const cab = new THREE.Group(); const nz = new THREE.Mesh(G.nose, M.front); nz.castShadow = true; cab.add(nz, new THREE.Mesh(G.shield, M.glass));
+      for (const x of [-0.9, 0.9]) { const l = new THREE.Mesh(G.lamp, M.light); l.position.set(x, 1.35, 12.9); cab.add(l); const r = new THREE.Mesh(G.lamp, M.red); r.scale.setScalar(0.6); r.position.set(x * 1.15, 1.35, 12.75); cab.add(r); }
+      cab.userData.lamps = cab.children.slice(2);
+      if (i === 1) cab.rotation.y = Math.PI; g.add(cab); g.userData.cab = cab;
+      this.group.add(g); cars.push(g);
+    }
+    return cars;
+  }
+  updateReg(dt, focus, cars, skip) {
+    this.rt += dt; const T = this.regT, o = {}, half = REG.CAR / 2;
+    let near = Infinity, nearV = 0;
+    for (const tr of this.regTrains) {
+      Object.assign(tr, this.regState(tr.k));
+      const far = Math.min(Math.hypot(this.pose(T, tr.s, o).x - focus.x, o.z - focus.z)) > 3500 && tr !== this.riding;
+      if (far || tr.s < -60 || tr.s > T.len + 60) { if (tr.cars) for (const c of tr.cars) c.visible = false; continue; }
+      if (!tr.cars) tr.cars = this.makeRegional();
+      tr.cars.forEach((c, i) => {
+        const s = tr.s + tr.dir * (i === 0 ? half : -half), inside = s < 0 || s > T.len || T.f[Math.min(T.f.length - 1, Math.floor(s / 10))] === 't';
+        c.visible = !inside || tr === this.riding; if (s < 0 || s > T.len) { c.visible = false; return; }
+        this.pose(T, s, o); c.position.set(o.x, o.y, o.z); c.rotation.set(0, 0, 0); c.rotation.y = o.h + (tr.dir < 0 ? Math.PI : 0); c.rotateX(-o.pitch * tr.dir);
+        // luces: blancas delante, rojas detrás
+        const cab = c.userData.cab, front = i === 0; cab.visible = true; for (const [j, l] of cab.userData.lamps.entries()) l.visible = (j % 2 === 0) === front;
+        const d = Math.hypot(o.x - focus.x, o.z - focus.z), sp = Math.abs(tr.v);
+        if (d < near && sp > 1) { near = d; nearV = ((o.x - focus.x) * Math.sin(c.rotation.y) + (o.z - focus.z) * Math.cos(c.rotation.y)) / (d || 1); }
+        if (sp > 2.5 && tr !== this.riding) {
+          const sh = Math.sin(c.rotation.y), ch = Math.cos(c.rotation.y), dx = focus.x - o.x, dz = focus.z - o.z, al = dx * sh + dz * ch, lat = dx * ch - dz * sh;
+          if (Math.abs(al) < half + 0.8 && Math.abs(lat) < 1.9 && Math.abs(o.y - focus.y) < 3) this.hit = { x: o.x, z: o.z, h: c.rotation.y };
+          if (cars && d < 400) for (const car of cars) {
+            if (car === skip || car.trainHit > 0 || !car.mesh.visible) continue;
+            const cx = car.pos.x - o.x, cz = car.pos.z - o.z; if (cx * cx + cz * cz > 400) continue;
+            const along = cx * sh + cz * ch, la = cx * ch - cz * sh;
+            if (Math.abs(along) < half + 0.5 && Math.abs(la) < 1.7 + 1.1 * (car.s || 1) && Math.abs(car.pos.y - o.y) < 3) { car.trainHit = 3; this.carHits.push({ car, h: c.rotation.y, side: Math.sign(la) || 1 }); }
+          }
+        }
+      });
+    }
+    // el regional suena menos que el AVE: se cuenta como si estuviera más lejos
+    if (near * 1.6 < this.near) { this.near = near * 1.6; this.approach = -nearV; }
+  }
   // posición a s metros del principio de la vía
   pose(T, s, out) {
     const a = T.acc; let lo = 0, hi = a.length - 1; s = Math.max(0, Math.min(T.len, s));
@@ -269,8 +432,11 @@ export class Rail {
     return out;
   }
   update(dt, hour, focus, night = 0, cars = null, skip = null) {
-    if (!this.lines) return;
     this.carHits = [];
+    if (this.chunks && (this.fr = (this.fr || 0) + 1) % 8 === 0) for (const c of this.chunks) { const d = Math.hypot(c.x - focus.x, c.z - focus.z) - c.r; c.b.visible = d < 3200; c.st.visible = d < 700; }
+    this.near = Infinity; this.approach = 0; this.hit = null;
+    if (this.regT) this.updateReg(dt, focus, cars, skip);
+    if (!this.lines) return;
     // salidas: vía 0 a las horas pares, vía 1 a las impares (cada dos horas en cada sentido)
     for (const T of this.lines) {
       const slot = Math.floor((hour - T.offset + 24) / 2);
@@ -278,7 +444,7 @@ export class Rail {
       T.lastSlot = slot;
     }
     const o = {}, pos = new THREE.Vector3();
-    let near = Infinity, nearV = 0; this.hit = null;
+    let near = this.near, nearV = -this.approach;
     for (const tr of [...this.trains]) {
       tr.s += tr.T.dir * SPEED * dt;
       const done = tr.T.dir > 0 ? tr.s - 220 > tr.T.len : tr.s + 220 < 0;
