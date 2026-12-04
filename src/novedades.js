@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1.7', fecha: '04/12/2026', cambios: [
+    '📱 Calidad «Baja» mucho más ligera para móviles sencillos: se ve algo menos lejos, menos árboles con hojas detalladas, menos coches y peatones por el pueblo y los vehículos lejanos no se dibujan. En la plaza, un tercio menos de trabajo para el móvil (en Ajustes del menú de pausa, Calidad → Baja; coches y peatones cambian al volver a abrir el juego)',
+    '⚙️ En «Auto», si el juego sigue lento tras bajar resolución y quitar sombras, pasa solo a ese modo ligero',
+  ] },
   { v: '3.1.6', fecha: '03/12/2026', cambios: [
     '🍞 El hambre, la energía y la vida duran el doble: la comida aguanta 2 horas de juego, la energía hora y media, y sin comer o sin descansar la vida baja la mitad de rápido',
   ] },

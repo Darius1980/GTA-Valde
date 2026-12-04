@@ -75,7 +75,10 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPr
 // resolución de dibujo: en móviles y consolas con pantalla grande no se pasa de ~1,4 Mpx (la app a pantalla completa
 // dibujaba a casi 3K y daba tirones); si aun así va lento, se baja sola un poco más
 let quality = 'auto'; try { quality = localStorage.getItem('valde.quality') || 'auto'; } catch (_) {}
-let prScale = { alta: 1, media: 0.75, baja: 0.55 }[quality] || 1;
+let prScale = { alta: 1, media: 0.75, baja: 0.5 }[quality] || 1;
+// (3.1.7, Darío: en móviles flojos va lento incluso en baja) calidad baja = modo ligero: además de menos resolución y
+// sin sombras, se ve menos lejos, menos árboles detallados, menos coches y peatones y los vehículos lejanos no se dibujan
+const lite0 = quality === 'baja'; let lite = false;
 const pixelRatio = () => Math.min(devicePixelRatio, isMobile ? 1.5 : 2, isMobile ? Math.sqrt(1.4e6 / (innerWidth * innerHeight)) : 9) * prScale;
 renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
@@ -257,7 +260,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const isTrunk = r => r.k === 'trunk', isVillage = r => r.k !== 'trunk';
   const aiSpawn = (c) => { if (c.aiRespawn) return c.aiRespawn(); const trunk = c.aiKind === 'trunk'; c.ai = new Driver(net, c, net.randomSpot(trunk ? isTrunk : isVillage), trunk ? 19 : 6.5); };
   const aiColors = [0xd8d8d0, 0x2c4a6e, 0x6e1f1f, 0x3a3f3a, 0xb59a5a, 0x1d1d1d];
-  for (let i = 0; i < (isMobile ? 4 : 6); i++) {
+  for (let i = 0; i < (lite0 ? 2 : isMobile ? 4 : 6); i++) {
     const c = new Car(world, aiColors[i % aiColors.length], i % 3 === 2 ? 'suv' : i % 5 === 1 ? 'van' : 'sedan', data.carScale || 1);
     c.aiKind = i % 2 ? 'trunk' : 'village'; aiSpawn(c); scene.add(c.mesh); cars.push(c);
   }
@@ -269,12 +272,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // red de carreteras de toda la comarca y tráfico en los otros pueblos y carreteras
   const region = outer ? new Region({ roads: data.roads, outerRoads: outer.data.roads, places: outer.places, center: data.plaza?.start || data.spawn, title: data.title }) : null;
   const regionTraffic = region ? new RegionTraffic({
-    region, outerRoads: outer.data.roads, innerRoads: data.roads, inner: 1500, count: isMobile ? 4 : 7, parked: isMobile ? 8 : 14,
+    region, outerRoads: outer.data.roads, innerRoads: data.roads, inner: 1500, count: lite0 ? 2 : isMobile ? 4 : 7, parked: lite0 ? 4 : isMobile ? 8 : 14,
     makeCar: (i) => { const c = new Car(world, aiColors[(i + 2) % aiColors.length], ['sedan', 'pickup', 'camion', 'sedan', 'suv', 'van', 'bus', 'sedan', 'sport'][i % 9], data.carScale || 1); scene.add(c.mesh); cars.push(c); return c; },
   }) : null;
   // vecinos paseando
   const walkers = [];
-  for (let i = 0; i < (isMobile ? 6 : 10); i++) { const w = new Walker(villageNet, world, villageNet.randomSpot(), i); scene.add(w.mesh); walkers.push(w); }
+  for (let i = 0; i < (lite0 ? 3 : isMobile ? 6 : 10); i++) { const w = new Walker(villageNet, world, villageNet.randomSpot(), i); scene.add(w.mesh); walkers.push(w); }
   // gatos y perros por las calles; ciervos al atardecer en la carretera de entrada
   const center = data.plaza?.start || data.spawn;
   const animals = new Animals({ scene, world, net: villageNet, roads: data.roads, center, buildings: data.buildings, half: data.half || 1000, isMobile });
@@ -742,6 +745,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
       if (fps < 40 && prScale > 0.6) { prScale = Math.max(0.6, prScale - 0.15); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); }
       else if (fps < 30 && renderer.shadowMap.enabled && prScale <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+      else if (fps < 24 && !renderer.shadowMap.enabled && !lite) setLite(true); // (3.1.7) y si aún va lento, modo ligero
     }
     const look = input.consumeLook();
     if (input.wasPressed('KeyY', 'pad:chat')) chat.toggle(); // (1.94) chat: Y, el botón 💬 o la pausa
@@ -1207,10 +1211,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // solo se ocultan mientras se pinta, así no cambia nada de lo que el juego mira con mesh.visible
     const zk = photo.active ? Math.max(1, photo.zoom || 1) : 1, cp = camera.position, hid = farHidden; hid.length = 0;
     const cull = (o, D) => { const m = o.mesh; if (m && m.visible && o !== driving && o !== flying && m.position.distanceToSquared(cp) > D * D * zk * zk) { m.visible = false; hid.push(m); } };
-    for (const c of cars) cull(c, isMobile ? 320 : 480);
+    const lk = lite ? 0.55 : 1; for (const c of cars) cull(c, (isMobile ? 320 : 480) * lk);
     for (const b of boats) cull(b, isMobile ? 450 : 650);
-    for (const pl of planes) cull(pl, isMobile ? 700 : 1000);
-    for (const h of helis) cull(h, isMobile ? 700 : 1000);
+    for (const pl of planes) cull(pl, (isMobile ? 700 : 1000) * lk);
+    for (const h of helis) cull(h, (isMobile ? 700 : 1000) * lk);
     for (const o of farStatic) { const m = o.mesh; if (m.visible && o.c.distanceToSquared(cp) > o.D * o.D * zk * zk) { m.visible = false; hid.push(m); } } // pistas, mangas y helipuertos lejanos
     renderer.render(scene, camera);
     for (const m of hid) m.visible = true;
@@ -1342,9 +1346,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); lastTs = 0; }
   };
   // calidad: auto se adapta sola; alta, media y baja fijan la resolución (y baja quita las sombras)
+  const viewFar0 = dayNight.viewFar;
+  const setLite = (on) => { lite = on; trees.lite = on; dayNight.viewFar = on ? Math.min(viewFar0, 1100) : viewFar0; };
   const setQuality = (q) => {
     quality = q; try { localStorage.setItem('valde.quality', q); } catch (_) {}
-    prScale = { alta: 1, media: 0.75, baja: 0.55 }[q] || 1; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
+    prScale = { alta: 1, media: 0.75, baja: 0.5 }[q] || 1; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
+    setLite(q === 'baja');
     const sh = q !== 'baja'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
     for (const b of pauseEl.querySelectorAll('[data-q]')) b.classList.toggle('on', b.dataset.q === q);
     renderer.render(scene, camera);

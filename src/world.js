@@ -1146,6 +1146,7 @@ export class Trees {
     const barkMat = new THREE.MeshStandardMaterial({ map: tex.bark, roughness: 1 });
     const trunkGeo = new THREE.CylinderGeometry(0.12, 0.2, 2, 6); trunkGeo.translate(0, 1, 0);
     const NEAR = this.NEAR = 1000, CELL = 400;
+    this.lite = false; // (3.1.7) calidad baja: menos árboles detallados y copas sencillas antes
     this.fams = crownFamilies(); const NF = this.fams.length;
     this.hiTrunk = new THREE.InstancedMesh(branchyTrunk(), barkMat, NEAR); this.hiTrunk.castShadow = true;
     const lt = leafTexture(), leafCard = new THREE.MeshStandardMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0xc4d0a8 });
@@ -1184,25 +1185,25 @@ export class Trees {
   update(pos, far = 2800) {
     if (!this.lastVis || Math.hypot(pos.x - this.lastVis.x, pos.z - this.lastVis.z) > 15 || Math.abs(far - this.lastVis.far) > 60) {
       this.lastVis = { x: pos.x, z: pos.z, far };
-      const R = Math.max(500, far * 0.7) + 200, T = 450 + 200, F = 900 + 200; // +200: medio lado de la zona
+      const L = this.lite, R = Math.max(L ? 350 : 500, far * 0.7) + 200, T = (L ? 150 : 450) + 200, F = (L ? 300 : 900) + 200; // +200: medio lado de la zona
       for (const c of this.cells) {
         const d = Math.hypot(c.x - pos.x, c.z - pos.z); c.trunk.visible = d < T;
         for (const o of c.crowns) { o.mesh.visible = d < R; const g = this.fams[o.f][d < F ? 1 : 2]; if (o.mesh.geometry !== g) o.mesh.geometry = g; }
       }
     }
-    if (this.last && Math.hypot(pos.x - this.last.x, pos.z - this.last.z) < 15) return;
-    this.last = { x: pos.x, z: pos.z };
+    if (this.last && Math.hypot(pos.x - this.last.x, pos.z - this.last.z) < 15 && this.last.lite === this.lite) return;
+    this.last = { x: pos.x, z: pos.z, lite: this.lite };
     const touched = new Set();
     for (const i of this.near) { const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.mats[i][0]); cr.setMatrixAt(n, this.mats[i][1]); touched.add(cr); touched.add(tr); }
     this.near = [];
     // (2.0.2) los más cercanos primero: antes se cogían los 600 primeros de la lista y en los sotos espesos
     // algunos árboles de al lado se quedaban con la copa sencilla hasta que te alejabas
-    const R2 = 170 * 170, cand = [];
+    const R2 = this.lite ? 60 * 60 : 170 * 170, cand = [], MAX = this.lite ? 120 : this.NEAR;
     for (let i = 0; i < this.list.length; i++) {
       const [x, z] = this.list[i]; const dx = x - pos.x, dz = z - pos.z, d2 = dx * dx + dz * dz;
       if (d2 < R2) cand.push([d2, i]);
     }
-    if (cand.length > this.NEAR) { cand.sort((a, b) => a[0] - b[0]); cand.length = this.NEAR; }
+    if (cand.length > MAX) { cand.sort((a, b) => a[0] - b[0]); cand.length = MAX; }
     for (const c of cand) this.near.push(c[1]);
     const cnt = this.hiCrown.map(() => 0);
     this.near.forEach((i, k) => {
