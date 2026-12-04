@@ -3,7 +3,7 @@
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
   { v: '3.1.7', fecha: '04/12/2026', cambios: [
-    '📱 Calidad «Baja» mucho más ligera para móviles sencillos: se ve algo menos lejos, menos árboles con hojas detalladas, menos coches y peatones por el pueblo y los vehículos lejanos no se dibujan. En la plaza, un tercio menos de trabajo para el móvil (en Ajustes del menú de pausa, Calidad → Baja; coches y peatones cambian al volver a abrir el juego)',
+    '📱 Calidad «Baja» mucho más ligera para móviles sencillos: se ve algo menos lejos, menos árboles con hojas detalladas, menos coches y peatones por el pueblo y los vehículos lejanos no se dibujan. En la plaza, un tercio menos de trabajo para el móvil (menú de pausa, Calidad → Baja; coches y peatones cambian al volver a abrir el juego)',
     '⚙️ En «Auto», si el juego sigue lento tras bajar resolución y quitar sombras, pasa solo a ese modo ligero',
   ] },
   { v: '3.1.6', fecha: '03/12/2026', cambios: [
