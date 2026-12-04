@@ -110,20 +110,20 @@ const loading = document.getElementById('loading'), bar = document.getElementByI
 const progress = (f, msg) => { bar.style.width = `${Math.round(f * 100)}%`; if (msg) document.getElementById('lmsg').textContent = msg; };
 
 async function load(map) {
-  const base = import.meta.env.BASE_URL + 'world/' + map + '/';
+  const base = import.meta.env.BASE_URL + 'world/' + map + '/', WV = '?v=' + VERSION; // (3.1.10) con la versión: el navegador no reutiliza datos del mapa de una versión vieja
   progress(0.05, 'Cargando mapa…');
   const pullP = Ranking.pull(); // con cuenta: la partida más nueva del servidor (por si se jugó en otro dispositivo)
-  const [, data, hbuf, plano] = await Promise.all([pullP, fetch(base + 'world.json').then(r => r.json()), fetch(base + 'terrain.json').then(r => r.json()),
-    fetch(base + 'plano.json').then(r => r.ok ? r.json() : null).catch(() => null)]); // lo que Darío dibujó en el plano
+  const [, data, hbuf, plano] = await Promise.all([pullP, fetch(base + 'world.json' + WV).then(r => r.json()), fetch(base + 'terrain.json' + WV).then(r => r.json()),
+    fetch(base + 'plano.json' + WV).then(r => r.ok ? r.json() : null).catch(() => null)]); // lo que Darío dibujó en el plano
   if (plano) applyPlano(data, plano);
   progress(0.3, 'Cargando ortofoto…');
   const tl = new THREE.TextureLoader();
   const loadTex = (f) => new Promise(res => tl.load(base + f, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); res(t); }));
   // entorno lejano (radio de 10 km), si el mapa lo tiene
-  const railP = fetch(base + 'rail.json').then(r => r.ok ? r.json() : null).catch(() => null); // vía del AVE
-  const camposP = fetch(base + 'campos.json').then(r => r.ok ? r.json() : []).catch(() => []); // (1.47) campos de cultivo
-  const fieldsP = fetch(base + 'aerodromos.json').then(r => r.ok ? r.json() : []).catch(() => []); // pistas junto a los otros pueblos
-  const outerP = Promise.all([fetch(base + 'outer.json').then(r => r.ok ? r.json() : null), fetch(base + 'terrain_outer.json').then(r => r.ok ? r.json() : null)]).catch(() => [null, null]);
+  const railP = fetch(base + 'rail.json' + WV).then(r => r.ok ? r.json() : null).catch(() => null); // vía del AVE
+  const camposP = fetch(base + 'campos.json' + WV).then(r => r.ok ? r.json() : []).catch(() => []); // (1.47) campos de cultivo
+  const fieldsP = fetch(base + 'aerodromos.json' + WV).then(r => r.ok ? r.json() : []).catch(() => []); // pistas junto a los otros pueblos
+  const outerP = Promise.all([fetch(base + 'outer.json' + WV).then(r => r.ok ? r.json() : null), fetch(base + 'terrain_outer.json' + WV).then(r => r.ok ? r.json() : null)]).catch(() => [null, null]);
   const [oFull, oCenter] = await Promise.all([loadTex(data.ortho.full.file), loadTex(data.ortho.center.file)]);
   // mapa de suelo (tierra/hierba/monte/bosque) sacado de la ortofoto con tools/landcover.py; son datos, no color
   const loadData = (f) => new Promise(res => tl.load(base + f, t => { t.anisotropy = 4; res(t); }, undefined, () => res(null)));

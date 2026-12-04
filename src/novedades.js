@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1.10', fecha: '04/12/2026', cambios: [
+    '🛤️ Arreglado: a algunos la vía del tren les seguía cortada (y sin estaciones) porque el navegador guardaba los datos viejos del mapa. Ahora con cada versión nueva se descargan de nuevo',
+  ] },
   { v: '3.1.9', fecha: '04/12/2026', cambios: [
     '🚆 Tren regional por la vía de Zamora a Puebla de Sanabria: para en las estaciones de Abejera, Sarracín de Aliste, Cabañas de Aliste y San Pedro de las Herrerías, cada una con su andén, marquesina y letreros',
     '🎫 Para cogerlo, ve al andén: cuando el tren está parado, E (o 🚆 / A) para subir; el billete cuesta 2 €. Si no hay tren, el andén te dice cuánto falta y con E lo esperas',
