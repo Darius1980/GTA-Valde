@@ -25,6 +25,7 @@ export class Terrain {
   outerStep(i, j) {
     const o = this.o, n = o.n, ci = i - (i % OUT_C), cj = j - (j % OUT_C), cw = Math.min(OUT_C, n - 1 - ci), cd = Math.min(OUT_C, n - 1 - cj);
     const far = Math.max(Math.abs(o.ox + (ci + cw / 2) * o.cell), Math.abs(o.oz + (cj + cd / 2) * o.cell)) > OUT_FAR;
+    if (this.railChunks?.has(ci * 100003 + cj)) return 1; // (3.1.13) por donde pasa el tren, malla fina: con la de 80 m la vía quedaba enterrada o en el aire
     return far && cw % 2 === 0 && cd % 2 === 0 ? 2 : 1;
   }
   // tableros de los puentes: el suelo transitable pasa por encima del cauce
