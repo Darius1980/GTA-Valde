@@ -2,8 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
-  { v: '3.1.13', fecha: '04/12/2026', cambios: [
+  { v: '3.1.14', fecha: '04/12/2026', cambios: [
     '🔊 Arreglado: a veces no se oía nada (motor, pájaros, campanas...) hasta poner la radio. Ahora el sonido arranca con el primer toque, clic o tecla, también jugando con mando, y en iPhone aunque esté en silencio',
+  ] },
+  { v: '3.1.13', fecha: '04/12/2026', cambios: [
+    '🛤️ Las vías lejanas (más allá de 11 km de Valde, como en San Pedro de las Herrerías) ya van sobre el terreno, con su explanada y sus taludes: antes el suelo de lejos era más basto y las vías quedaban enterradas o flotando',
   ] },
   { v: '3.1.12', fecha: '04/12/2026', cambios: [
     '🚆 La vía del regional es de una sola vía, como la de verdad: entre dos estaciones solo circula un tren y se cruzan en las estaciones. Ya no hay choques de frente',

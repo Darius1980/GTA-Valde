@@ -3,7 +3,7 @@
 // convencional Zamora–A Coruña. Los trenes de alta velocidad pasan cada dos horas (de juego) en cada sentido.
 // Datos: public/world/<mapa>/rail.json (tools/build_rail.py).
 import * as THREE from 'three';
-import { GeoBuilder } from './world.js';
+import { GeoBuilder, OUT_C } from './world.js';
 import { textTex } from './models.js';
 
 const GAUGE = 1.435, SPEED = 75; // ancho internacional; ~270 km/h
@@ -61,6 +61,11 @@ export function applyRail(terrain, rail, mounds = []) {
   if (!rail?.tracks?.length) return;
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz, inner: true }];
   if (terrain.o) grids.push({ h: terrain.o.h, n: terrain.o.n, cell: terrain.o.cell, ox: terrain.o.ox, oz: terrain.o.oz });
+  // (3.1.13) los trozos de la malla lejana que tocan la vía (con su explanada y taludes) se dibujan con todos los puntos
+  if (terrain.o) { const o = terrain.o, R = 7 + o.cell * 1.15 + 4.5 + 30, set = terrain.railChunks = new Set();
+    for (const t of rail.tracks) for (const [x, z] of t.p) for (const dx of [-R, 0, R]) for (const dz of [-R, 0, R]) {
+      const i = Math.floor((x + dx - o.ox) / o.cell), j = Math.floor((z + dz - o.oz) / o.cell); if (i < 0 || j < 0 || i >= o.n - 1 || j >= o.n - 1) continue;
+      set.add((i - i % OUT_C) * 100003 + (j - j % OUT_C)); } }
   for (const G of grids) {
     const best = new Map(), core0 = 7 + (G.inner ? 0 : G.cell * 1.15);
     for (const t of rail.tracks) {
