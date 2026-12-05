@@ -1,0 +1,46 @@
+# (3.1.18) «Generar el juego» del plano en la web de Darío (valdesantamaria.com/gta-valde/plano/): plano.php lanza esta
+# acción. Descarga lo dibujado, rehace plano.json en la rama del juego más nueva, sube la versión y publica (Pages + FTP).
+name: Generar el juego desde el plano
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/plano.yml] # solo para que GitHub la conozca en esta rama; en un push no hace nada
+permissions:
+  contents: write
+concurrency: { group: plano, cancel-in-progress: false }
+jobs:
+  plano:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.go.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: go
+        env:
+          PLANO_URL: ${{ vars.PLANO_URL || 'https://valdesantamaria.com/gta-valde/plano/plano.php' }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"; git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin '+refs/heads/claude/*:refs/remotes/origin/claude/*'
+          B=$(python3 tools/plano/newest_branch.py); echo "Rama: $B"
+          git checkout -q -B "$B" "origin/$B"
+          curl -fsS --retry 3 -A 'plano-valde-action' "$PLANO_URL?op=export" -o /tmp/export.json
+          python3 tools/plano/export_to_data.py /tmp/export.json
+          cp public/world/valde/plano.json /tmp/old_plano.json
+          python3 tools/build_plano.py valde
+          if git diff --quiet -- public/world/valde/plano.json; then echo "El plano no ha cambiado: no hay nada que publicar"; echo "ref=" >> "$GITHUB_OUTPUT"; exit 0; fi
+          python3 tools/plano/bump.py /tmp/old_plano.json
+          V=$(grep -o "v: '[0-9.]*'" src/novedades.js | head -1 | grep -o "[0-9.]*")
+          git add data/valde/plano public/world/valde/plano.json src/novedades.js
+          git commit -qm "$V: plano de Darío pasado al juego (desde la web)"
+          for i in 1 2 3; do git push -q origin "HEAD:$B" && break; sleep 5; git pull -q --rebase origin "$B"; done
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  deploy:
+    needs: plano
+    if: needs.plano.outputs.ref != ''
+    uses: ./.github/workflows/pages.yml
+    with:
+      ref: ${{ needs.plano.outputs.ref }}
+    secrets: inherit

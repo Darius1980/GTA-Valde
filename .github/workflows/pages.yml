@@ -3,6 +3,9 @@ on:
   push:
     paths-ignore: [data/**, tools/fetch_data.py]
   workflow_dispatch:
+  workflow_call: # (3.1.18) la usa plano.yml para publicar lo que acaba de generar
+    inputs:
+      ref: { type: string, required: false }
 permissions:
   contents: write
 jobs:
@@ -13,6 +16,7 @@ jobs:
       FTP_SERVER: ${{ secrets.FTP_SERVER }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.ref }}" }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci --ignore-scripts
@@ -48,4 +52,6 @@ jobs:
             chat_data.php
             reportes_data.php
             colabora_data.php
+            plano/plano_data*
+            plano/plano_config*
             reportes/**

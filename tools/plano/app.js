@@ -1,6 +1,6 @@
 const B = 300; // la foto cubre de -300 a 300 m en x y en z (norte arriba)
 const cv = document.getElementById('cv'), g = cv.getContext('2d'), map = document.getElementById('map');
-const img = new Image(); img.src = 'ortho_center.jpg'; img.onload = draw;
+const img = new Image(); img.src = (window.PLANO_TILES || '') + 'ortho_center.jpg'; img.onload = draw;
 // fotos de alrededor (más bastas) para poner molinos en los montes: 3,6 km y 20 km de lado
 const FAR = 22000, PLANO = 4000, MID = 1800, EDIT = 4000, imgMid = new Image(), imgFar = new Image(), imgPlano = new Image(); imgMid.src = 'ortho_mid.jpg'; imgFar.src = 'ortho_far.jpg'; imgPlano.src = 'ortho_plano.jpg'; imgMid.onload = imgFar.onload = imgPlano.onload = () => draw();
 const ROTOR = 86; // palas de 86 m, buje a 150 m
@@ -46,7 +46,7 @@ function drawMidTiles() {
   for (let i = Math.max(0, Math.floor((vx0 + FAR) / MT)); i <= Math.min(2 * FAR / MT - 1, Math.floor((vx1 + FAR) / MT)); i++)
     for (let j = Math.max(0, Math.floor((vz0 + FAR) / MT)); j <= Math.min(2 * FAR / MT - 1, Math.floor((vz1 + FAR) / MT)); j++) {
       const x0 = -FAR + i * MT, z0 = -FAR + j * MT; if (x0 >= -PLANO && x0 + MT <= PLANO && z0 >= -PLANO && z0 + MT <= PLANO) continue; // ya la cubre la del plano
-      const k = i + '_' + j; let im = midTiles.get(k); if (!im) { im = new Image(); im.onload = draw; im.src = 'ortho_m_' + k + '.jpg'; midTiles.set(k, im); }
+      const k = i + '_' + j; let im = midTiles.get(k); if (!im) { im = new Image(); im.onload = draw; im.src = (window.PLANO_TILES || '') + 'ortho_m_' + k + '.jpg'; midTiles.set(k, im); }
       if (im.complete && im.naturalWidth) { const [a, b] = toS(x0, z0); g.drawImage(im, a, b, MT * view.s + 1, MT * view.s + 1); }
     }
 }
@@ -62,7 +62,7 @@ function draw() {
   if (view.s > 0.25) for (const v of DATA.v || []) {
     const [x0, z0, x1, z1] = v.b, vx0 = view.cx - W() / 2 / view.s, vx1 = view.cx + W() / 2 / view.s, vz0 = view.cz - H() / 2 / view.s, vz1 = view.cz + H() / 2 / view.s;
     if (x1 < vx0 || x0 > vx1 || Math.max(z0, z1) < vz0 || Math.min(z0, z1) > vz1) continue;
-    if (!v.im) { v.im = new Image(); v.im.onload = draw; v.im.src = v.f; }
+    if (!v.im) { v.im = new Image(); v.im.onload = draw; v.im.src = (window.PLANO_TILES || '') + v.f; }
     if (v.im.complete && v.im.naturalWidth) { const [a, b] = toS(x0, Math.min(z0, z1)); g.drawImage(v.im, a, b, (x1 - x0) * view.s, Math.abs(z1 - z0) * view.s); }
   }
   if (img.complete && img.naturalWidth) { const [a, b] = toS(off[0], off[1]); g.save(); g.translate(a, b); g.rotate(frot * Math.PI / 180); const L = B * fz * view.s; g.drawImage(img, -L, -L, 2 * L, 2 * L); g.restore(); }
@@ -530,6 +530,25 @@ addEventListener('resize', resize); resize();
   const b = $('bGen'), why = { writers_only: 'Solo quien edita el plano puede pedirlo', no_session: 'Claude no está atento ahora: pídelo en el chat', off: '' };
   const check = async () => { let st = 'off'; try { st = await cm.canSendToClaude(); } catch {} b.hidden = st === 'off' || !['owner', 'editor', 'free'].includes(role); b.disabled = st !== 'available'; $('genTxt').textContent = st === 'available' ? '' : (why[st] || ''); return st; };
   await check(); setInterval(check, 30000);
+  if (cm.web) { // (3.1.18) en la web de Darío: lanza la acción de GitHub directamente, sin Claude
+    const say = t => { $('genTxt').textContent = t; };
+    const seguir = async (n = 0) => {
+      let e = null; try { e = await cm.estado(); } catch { return; }
+      if (e.estado && e.estado !== 'completed') { say('Generando el juego… (' + (e.estado === 'queued' ? 'en cola' : 'en marcha') + ')'); b.disabled = true; if (n < 120) setTimeout(() => seguir(n + 1), 15000); return; }
+      b.disabled = false; if (n) say(e.resultado === 'success' ? 'Juego generado y publicado ✔ (los jugadores lo ven al refrescar)' : 'La generación ha fallado: avisa a Claude en el chat');
+    };
+    b.onclick = async () => {
+      if (await check() !== 'available') return; b.disabled = true; say('Lanzando…');
+      try { await cm.generar(); say('Generando el juego: tarda unos 5 minutos'); setTimeout(() => seguir(1), 8000); }
+      catch (e) {
+        b.disabled = false;
+        if (e.code === 'gh') { const t = (window.prompt ? prompt('Pega el token de GitHub (solo hace falta una vez):') : '') || ''; if (t.trim()) { try { await cm.gh(t.trim()); say('Token guardado: pulsa otra vez Generar el juego'); } catch (er) { say('No se ha podido guardar el token (' + er.message + ')'); } } else say('Falta el token de GitHub'); }
+        else say(e.message);
+      }
+    };
+    setTimeout(() => { if (!b.hidden) seguir(1); }, 1500);
+    return;
+  }
   b.onclick = async () => {
     if (await check() !== 'available') return;
     b.disabled = true; $('genTxt').textContent = 'Avisando a Claude…';
@@ -632,7 +651,7 @@ function colabUI() {
   const B = boss(), n = sols.size + avisos.size;
   $('bColab').hidden = !B; $('bColab').textContent = 'Colaboradores' + (n ? ' (' + n + ')' : '');
   $('bAviso').hidden = role !== 'colab'; $('pide').hidden = role !== 'visit' || !myId;
-  $('bPide').disabled = pedida; $('bPide').textContent = pedida ? 'Zona pedida: Darío te la dará' : 'Pedir una zona'; $('pidePueblo').hidden = pedida; $('pideTxt').hidden = pedida || $('pidePueblo').value !== 'otra';
+  $('bPide').disabled = pedida; $('bPide').textContent = pedida ? 'Zona pedida: Darío te la dará' : 'Pedir una zona'; $('pidePueblo').hidden = pedida; if ($('pideName') && window.PLANO_WEB) $('pideName').hidden = pedida; $('pideTxt').hidden = pedida || $('pidePueblo').value !== 'otra';
   const lim = !B && role !== 'free'; $('bReset').hidden = $('bPhoto').hidden = lim; $('noAuto').disabled = lim;
   if (lim) $('bGen').hidden = true;
   if (role === 'colab' && !colabUI.shown) { colabUI.shown = true; status('Tienes ' + (zonaName ? 'la zona de ' + zonaName : 'una zona del plano') + ' (en verde): puedes cambiar lo que hay dentro. Cuando termines, pulsa «Avisar a Darío»'); fitZona(zona); }
@@ -640,18 +659,19 @@ function colabUI() {
 }
 function panel() {
   const el = $('colab'); if (el.hidden) return; const h = [];
-  h.push('<div class="ch"><b>Colaboradores</b><button id="colabX" aria-label="Cerrar">✕</button></div><p class="mut">Comparte el plano con la persona (con permiso para participar). Cuando te pida una zona, dásela aquí: solo podrá cambiar lo que hay dentro, y cuando termine te avisa para que generes el juego.</p>');
+  h.push('<div class="ch"><b>Colaboradores</b><button id="colabX" aria-label="Cerrar">✕</button></div><p class="mut">' + (window.PLANO_WEB ? 'Pásale la dirección del plano: elige su pueblo, escribe su nombre y te pide la zona.' : 'Comparte el plano con la persona (con permiso para participar).') + ' Cuando te pida una zona, dásela aquí: solo podrá cambiar lo que hay dentro, y cuando termine te avisa para que generes el juego.</p>');
   if (avisos.size) { h.push('<div class="cs">Avisos</div>'); for (const [id, v] of [...avisos].sort((a, b) => b[1].at - a[1].at)) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b> ha terminado cambios en su zona · ${hace(v.at)}</span><button data-ver="${esc(id)}">Ver</button><button data-visto="${esc(id)}">Visto</button></div>`); }
   if (sols.size) { h.push('<div class="cs">Piden zona</div>'); for (const [id, v] of sols) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b>${v.pueblo ? ': ' + esc(String(v.pueblo)) : ''}${v.txt ? (v.pueblo ? ' · ' : ': ') + '«' + esc(String(v.txt).slice(0, 120)) + '»' : ''} · ${hace(v.at)}</span><button class="go" data-dar="${esc(id)}">Darle zona</button><button data-no="${esc(id)}">No</button></div>`); }
   h.push('<div class="cs">Con zona</div>');
   if (!zonas.size) h.push('<p class="mut">Nadie todavía.</p>');
-  for (const [id, z] of zonas) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b>${z.pueblo ? ' · ' + esc(String(z.pueblo)) : ''}</span><button data-ver="${esc(id)}">Ver</button><button data-dar="${esc(id)}">Cambiar zona</button><button data-quitar="${esc(id)}">Quitar</button></div>`);
+  for (const [id, z] of zonas) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b>${z.pueblo ? ' · ' + esc(String(z.pueblo)) : ''}</span><button data-ver="${esc(id)}">Ver</button><button data-dar="${esc(id)}">Cambiar zona</button>${window.PLANO_WEB ? `<button data-link="${esc(id)}" title="Enlace para abrir el plano con su zona en otro móvil u ordenador">Enlace</button>` : ''}<button data-quitar="${esc(id)}">Quitar</button></div>`);
   el.innerHTML = h.join(''); el.querySelectorAll('[data-n]').forEach(s => { s.textContent = who(s.dataset.n); });
 }
 $('colab').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !db) return; const d = b.dataset;
   if (b.id === 'colabX') { $('colab').hidden = true; return; }
   if (d.ver) fitZona(zonas.get(d.ver)?.p);
+  if (d.link) window.planoWeb.link(d.link).then(r => { const u = location.origin + location.pathname + '?k=' + r.k; (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => status('Enlace de ' + who(d.link) + ' copiado: es personal, no lo compartas con nadie más'), () => { window.prompt?.('Enlace personal de ' + who(d.link) + ':', u); }); }, er => status('No se ha podido sacar el enlace (' + er.message + ')'));
   if (d.visto) db.collection('avisos').doc(d.visto).delete().catch(er => status('No se ha podido borrar el aviso (' + (er.message || er.code) + ')'));
   if (d.no) db.collection('solicitudes').doc(d.no).delete().catch(() => {});
   if (d.quitar) { if (b.dataset.sure) db.collection('delegados').doc(d.quitar).delete().then(() => status('Zona quitada: ' + who(d.quitar) + ' ya solo puede mirar'), er => status('No se ha podido quitar (' + (er.message || er.code) + ')')); else { b.dataset.sure = 1; b.textContent = '¿Seguro?'; } }
@@ -667,8 +687,10 @@ $('bColab').onclick = () => { $('colab').hidden = !$('colab').hidden; panel(); }
 $('bPide').onclick = async () => {
   if (!db || !myId) return; $('bPide').disabled = true;
   const pu = $('pidePueblo').value, txt = pu === 'otra' ? $('pideTxt').value.trim().slice(0, 200) : '';
+  const nombre = ($('pideName')?.value || '').trim().slice(0, 40);
+  if (window.PLANO_WEB && !nombre) { $('bPide').disabled = false; status('Escribe tu nombre para que Darío sepa quién eres'); $('pideName').focus(); return; }
   if (!pu || (pu === 'otra' && !txt)) { $('bPide').disabled = false; status(pu ? 'Escribe qué zona quieres ajustar' : 'Elige primero el pueblo que quieres ajustar'); (pu ? $('pideTxt') : $('pidePueblo')).focus(); return; }
-  try { await db.collection('solicitudes').doc(myId).set({ ...(pu !== 'otra' ? { pueblo: pu } : {}), txt, at: Date.now() }); pedida = true; status('Petición enviada: cuando Darío te dé una zona, aquí la verás en verde'); }
+  try { await db.collection('solicitudes').doc(myId).set({ ...(pu !== 'otra' ? { pueblo: pu } : {}), txt, ...(nombre ? { nombre } : {}), at: Date.now() }); pedida = true; status('Petición enviada: cuando Darío te dé una zona, aquí la verás en verde'); }
   catch (e) { $('bPide').disabled = false; status('No se ha podido pedir (' + (e.message || e.code) + '): pídele a Darío que te deje participar en el plano'); }
   colabUI();
 };
