@@ -18,15 +18,11 @@ TOOLS = [
                  ('bUntree', 'Quitar árboles', 'Dibuja una zona y el juego quita los árboles que hay dentro.', '')]),
     ('Terreno', [('bPaint', 'Pincel de suelo', 'Pinta tierra, hierba, monte, bosque o grava arrastrando el dedo. Elige el tamaño del pincel.', ''),
                  ('bNivel', 'Desnivel y talud', 'Dibuja una zona y di cuántos metros sube o baja (0 = aplanar) y cómo de suave es el talud.', ''),
-                 ('bMolino', 'Molino eólico', 'Un toque pone un aerogenerador.', D),
                  ('bPuente', 'Puente', 'Dibuja el puente de orilla a orilla, o toca uno del juego para cambiar su altura.', ''),
-                 ('bNegocio', 'Negocio', 'Escribe el nombre, elige el tipo y toca la puerta. Si es nuevo, el Admin lo revisa.', ''),
-                 ('bVenta', 'En venta', 'Pone casas, locales o garajes a la venta con su precio.', D)]),
-    ('Revisar', [('bDel', 'Editar lo mío', 'Toca algo que hayas dibujado para cambiarlo o borrarlo. El Admin también mueve y gira aquí los edificios del juego.', ''),
-                 ('bUnwall', 'Quitar tapia del juego', 'Toca una tapia de las que pone el juego (blancas discontinuas) para quitarla.', ''),
-                 ('bPhoto', 'Mover foto', 'Ajusta la foto aérea para que encaje con las casas.', D)]),
-    ('Historial', [('bUndo', 'Deshacer', 'Deshace lo último (también Ctrl + Z).', ''), ('bRedo', 'Rehacer', 'Vuelve a hacer lo deshecho (Ctrl + Y).', ''),
-                   ('bReset', 'Empezar de cero', 'Borra todo lo dibujado.', D)]),
+                 ('bNegocio', 'Negocio', 'Escribe el nombre, elige el tipo y toca la puerta. Si es nuevo, el Admin lo revisa.', ''),]),
+    ('Revisar', [('bDel', 'Editar lo mío', 'Toca algo que hayas dibujado para cambiarlo o borrarlo.', ''),
+                 ('bUnwall', 'Quitar tapia del juego', 'Toca una tapia de las que pone el juego (blancas discontinuas) para quitarla.', ''),]),
+    ('Historial', [('bUndo', 'Deshacer', 'Deshace lo último (también Ctrl + Z).', ''), ('bRedo', 'Rehacer', 'Vuelve a hacer lo deshecho (Ctrl + Y).', ''),])
 ]
 rows = []
 for grp, ts in TOOLS:
@@ -69,10 +65,10 @@ kbd {{ border:1px solid var(--line); border-bottom-width:2px; border-radius:4px;
 </style></head><body>
 <header><div class="in"><h1>Guía del plano de Val de Santa María</h1><p>Cómo ayudar a que el juego GTA Valde se parezca a tu pueblo: tapias, casas, árboles, negocios… sin instalar nada y sin cuenta.</p>
 <a class="btn" href="./">Abrir el plano →</a></div></header>
-<nav><div class="in"><a href="#que">Qué es</a><a href="#mover">Moverse</a><a href="#zona">Pedir zona</a><a href="#dibujar">Dibujar</a><a href="#herr">Herramientas</a><a href="#negocios">Negocios</a><a href="#editar">Corregir</a><a href="#movil">En el móvil</a><a href="#dario">Para el Admin</a></div></nav>
+<nav><div class="in"><a href="#que">Qué es</a><a href="#mover">Moverse</a><a href="#zona">Pedir zona</a><a href="#dibujar">Dibujar</a><a href="#herr">Herramientas</a><a href="#negocios">Negocios</a><a href="#editar">Corregir</a><a href="#movil">En el móvil</a></div></nav>
 <main>
 <section id="que"><h2><span class="n">1</span>Qué es el plano</h2>
-<p>Es la foto aérea de la comarca con las casas del Catastro, las calles y todo lo que pone el juego. Lo que dibujas aquí (una tapia, una casa que falta, un bar…) pasa al juego cuando el Admin pulsa <b>«Generar el juego»</b>. Al volver a entrar en el juego, los jugadores lo ven.</p>
+<p>Es la foto aérea de la comarca con las casas del Catastro, las calles y todo lo que pone el juego. Lo que dibujas aquí (una tapia, una casa que falta, un bar…) pasa al juego cuando el Admin lo revisa y lo publica. Al volver a entrar en el juego, los jugadores lo ven.</p>
 <p>Cualquiera puede mirar el plano. Para cambiar algo hay que <b>pedir una zona</b>, normalmente tu pueblo. Dentro de tu zona puedes dibujar; fuera, no.</p>
 {fig('2-leyenda', 'La leyenda (arriba a la derecha) explica cada color. Desde ahí también se ocultan las carreteras o los edificios del juego.')}
 </section>
@@ -99,7 +95,7 @@ kbd {{ border:1px solid var(--line); border-bottom-width:2px; border-radius:4px;
 <div class="ok">Todo se guarda solo y lo ven los demás al momento. Si te equivocas, <b>Deshacer</b> o <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</div>
 </section>
 <section id="herr"><h2><span class="n">5</span>Las herramientas</h2>
-<p>Están en la barra de abajo, por grupos. Las marcadas <span class="tag">solo Admin</span> no aparecen a los colaboradores.</p>
+<p>Están en la barra de abajo, por grupos.</p>
 <table>{''.join(rows)}</table>
 </section>
 <section id="negocios"><h2><span class="n">6</span>Proponer un negocio</h2>
@@ -114,15 +110,6 @@ kbd {{ border:1px solid var(--line); border-bottom-width:2px; border-radius:4px;
 <section id="movil"><h2><span class="n">8</span>En el móvil</h2>
 <div class="two"><div><p>Funciona igual: un dedo mueve el mapa y dos dedos acercan. La barra de herramientas se desliza hacia los lados. Para dibujar con precisión, acerca mucho el mapa antes de tocar.</p>
 <p>La leyenda se pliega tocando «Leyenda».</p></div>{fig('10-movil', 'El plano en un móvil.')}</div>
-</section>
-<section id="dario"><h2><span class="n">9</span>Para el Admin</h2>
-<h3>Entrar</h3><p>Pulsa <b>«Entrar»</b> y escribe la contraseña del panel de administración.</p>
-{fig('9-cabecera', 'Ya dentro: «Generar el juego», «Colaboradores» y «Salir».')}
-<h3>Dar zonas y enlaces</h3><p>En <b>Colaboradores</b> ves quién pide zona y para qué pueblo. «Darle zona» dibuja la zona del pueblo solo; la puedes retocar antes de guardar. «Enlace» copia el enlace personal de cada uno para que entre desde otro aparato. En «Avisos» ves quién ha terminado.</p>
-{fig('8-colaboradores', 'El panel de colaboradores.')}
-<h3>Mover y girar los edificios del juego</h3><p>En <b>Editar lo mío</b>, toca una gasolinera, el concesionario, el depósito, Agro Valde, la Cooperativa o el taller. Arrástralo con el dedo o el ratón, gíralo con el <b>asa azul ↻</b> (se queda fijo cada 15°) o con la barra de giro, y pulsa <b>Guardar</b>. «Volver a su sitio» lo devuelve a donde lo pone el juego.</p>
-{fig('7-mover', 'El concesionario cogido para moverlo: la flecha amarilla sale de su sitio original y el asa azul sirve para girarlo.')}
-<h3>Generar el juego</h3><p><b>«Generar el juego»</b> pasa todo lo del plano al juego y lo publica en unos minutos (en GitHub, sin gastar nada de Claude). La primera vez te pide el código de GitHub.</p>
 </section>
 </main></body></html>
 '''
