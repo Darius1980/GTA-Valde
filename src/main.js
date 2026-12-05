@@ -171,9 +171,10 @@ async function load(map) {
   // casas de los otros pueblos quitadas o retocadas en el plano (van con id 'o' y su centro)
   if (odata && plano) {
     const cen = (p) => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]), near = (c, q) => Math.hypot(c[0] - q.c[0], c[1] - q.c[1]) < 1.5;
-    const qs = (plano.quitar || []).filter(q => q.id === 'o'), fs = (plano.formas || []).filter(q => q.id === 'o');
-    if (qs.length || fs.length) for (const g of odata.groups) {
+    const qs = (plano.quitar || []).filter(q => q.id === 'o'), fs = (plano.formas || []).filter(q => q.id === 'o'), es = (plano.estilos || []).filter(q => q.id === 'o');
+    if (qs.length || fs.length || es.length) for (const g of odata.groups) {
       g.b = g.b.filter(b => { const c = cen(b.p); return !qs.some(q => near(c, q)); });
+      for (const e of es) { const b = g.b.find(b => near(cen(b.p), e)); if (b) b.style = e.estilo; } // (3.1.17) estilo de las casas de los otros pueblos
       for (const fm of fs) { const b = g.b.find(b => near(cen(b.p), fm)); if (b) { const p = []; for (let i = 0; i + 1 < fm.xy.length; i += 2) p.push([fm.xy[i], fm.xy[i + 1]]); if (p.length >= 3) b.p = p; } }
     }
   }

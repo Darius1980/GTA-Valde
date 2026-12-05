@@ -9,7 +9,7 @@ let view = { cx: -10, cz: 10, s: 2 }; // centro (m) y píxeles por metro
 let styles = new Map(), colStyle = null; const STYLE_COL = { piedra: 'rgba(158,158,158,0.45)', adobe: 'rgba(200,149,90,0.5)', ladrillo: 'rgba(192,80,58,0.5)', bloque: 'rgba(176,184,192,0.5)' };
 let shaped = new Map(), colShape = null, wallGone = new Map(), noAuto = false, colWallGone = null, trees = [], treeGone = new Map(), colTree = null, colTreeGone = null, off = [0, 0], offSaved = [0, 0], fz = 1, frot = 0, mode = 'wall', cur = [], items = [], gone = new Map(), sel = null, showGame = true, db = null, col = null, colGone = null;
 // (2.9, Darío) colaboradores: role owner | editor (todo, como siempre) | colab (solo su zona) | visit (solo mirar) | free (sin identidad: como antes)
-let role = 'free', zona = null, myId = null, zonas = new Map(), sols = new Map(), avisos = new Map(), names = {}, ucap = null, zonaFor = null, pedida = false;
+let zonaName = null, role = 'free', zona = null, myId = null, zonas = new Map(), sols = new Map(), avisos = new Map(), names = {}, ucap = null, zonaFor = null, pedida = false;
 const hist = []; // pasos para deshacer: { undo(): void|Promise, alive?(): bool }
 const redoSt = []; // lo deshecho, para rehacer (Ctrl+Y)
 const push = (undo, alive, redo) => { hist.push({ undo, alive, redo }); if (hist.length > 200) hist.shift(); redoSt.length = 0; };
@@ -189,7 +189,7 @@ function draw() {
 }
 function setMode(m) { pendEnt = null;
   mode = m; for (const [id, k] of [['bWall', 'wall'], ['bRuin', 'ruin'], ['bBld', 'bld'], ['bGone', 'gone'], ['bDel', 'del'], ['bPhoto', 'photo'], ['bTree', 'tree'], ['bUntree', 'untree'], ['bUnwall', 'unwall'], ['bRock', 'rock'], ['bShape', 'shape'], ['bPaint', 'paint'], ['bNivel', 'nivel'], ['bMolino', 'molino'], ['bNegocio', 'negocio'], ['bPuente', 'puente'], ['bVenta', 'venta']]) $(id).setAttribute('aria-pressed', String(k === m));
-  $('nudge').hidden = m !== 'photo'; $('paintBar').hidden = m !== 'paint'; if (m === 'paint' && !showSuelo) { showSuelo = $('showSuelo').checked = true; } $('nivelBar').hidden = m !== 'nivel'; $('negBar').hidden = m !== 'negocio'; $('ventaBar').hidden = m !== 'venta'; $('puenteBar').hidden = m !== 'puente'; $('toolName').textContent = TOOL[m]; status(HINT[m]); cv.style.cursor = m === 'paint' ? 'none' : 'crosshair';
+  $('nudge').hidden = m !== 'photo'; $('paintBar').hidden = m !== 'paint'; if (m === 'paint' && !showSuelo) { showSuelo = $('showSuelo').checked = true; } $('nivelBar').hidden = m !== 'nivel'; $('negBar').hidden = m !== 'negocio'; $('ventaBar').hidden = m !== 'venta'; $('puenteBar').hidden = m !== 'puente'; $('zonaBar').hidden = m !== 'zona'; $('toolName').textContent = TOOL[m]; status(HINT[m]); cv.style.cursor = m === 'paint' ? 'none' : 'crosshair';
   $('floors').hidden = $('bstyle').hidden = m !== 'bld'; $('wmat').hidden = m !== 'wall'; $('whigh').hidden = !['wall', 'ruin', 'rock'].includes(m);
   if (!drawing()) cur = []; sel = null; $('confirm').hidden = true; $('edit').hidden = true; $('shapeBar').hidden = true; draw();
 }
@@ -489,7 +489,7 @@ function tap(px, py) {
     }
     if (best) { cur = best.p.map(q => q.slice()); push(() => { cur = []; }, null, () => { cur = best.p.map(q => q.slice()); }); draw(); status('Puente cogido: arrastra sus puntos si hace falta, elige la altura y pulsa Guardar'); return; }
   }
-  const far = ['puente', 'tree', 'untree', 'rock'].includes(mode), lim = far ? FAR : EDIT; // (2.8) árboles y rocas en toda la comarca
+  const far = ['puente', 'tree', 'untree', 'rock', 'zona', 'wall', 'ruin', 'bld'].includes(mode), lim = far ? FAR : EDIT; // (2.8) árboles y rocas en toda la comarca; (3.1.17) zonas, tapias y edificios también, para los pueblos de alrededor
   if (Math.abs(x) > lim || Math.abs(z) > lim) { status(far ? 'Fuera del mapa: tiene que estar a menos de 22 km del pueblo' : 'Fuera del plano: se puede dibujar hasta 4 km del pueblo'); return; }
   const arr = cur, pt = [x, z]; cur.push(pt); push(() => { arr.pop(); }, () => cur === arr && arr.length > 0, () => { arr.push(pt); }); draw();
 }
@@ -578,35 +578,74 @@ function drawZonas() {
   for (const [id, z] of list) {
     const p = z.p; if (p.length < 3) continue;
     path(p, true); g.save(); g.fillStyle = 'rgba(0,230,118,0.07)'; g.fill(); g.setLineDash([10, 6]); g.lineWidth = 3; g.strokeStyle = '#00e676'; g.stroke(); g.restore();
-    if (boss()) { const c = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]), [a, b] = toS(c[0], c[1]), t = 'Zona de ' + who(id); g.font = '700 13px system-ui'; const w = g.measureText(t).width; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.8)'; g.strokeText(t, a - w / 2, b); g.fillStyle = '#b9f6ca'; g.fillText(t, a - w / 2, b); }
+    if (boss()) { const c = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]), [a, b] = toS(c[0], c[1]), t = 'Zona de ' + who(id) + (z.pueblo ? ' · ' + z.pueblo : ''); g.font = '700 13px system-ui'; const w = g.measureText(t).width; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.8)'; g.strokeText(t, a - w / 2, b); g.fillStyle = '#b9f6ca'; g.fillText(t, a - w / 2, b); }
   }
 }
 function fitZona(p) { if (!p?.length) return; const xs = p.map(q => q[0]), zs = p.map(q => q[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...zs) - Math.min(...zs); view.cx = (Math.max(...xs) + Math.min(...xs)) / 2; view.cz = (Math.max(...zs) + Math.min(...zs)) / 2; view.s = Math.min(12, Math.max(0.025, 0.8 * Math.min(W() / (w || 50), H() / (h || 50)))); draw(); }
 async function saveZona() {
-  if (!zonaFor || !db) return; const id = zonaFor, doc = { xy: cur.flatMap(q => [Math.round(q[0]), Math.round(q[1])]), at: Date.now() };
+  if (!zonaFor || !db || cur.length < 3) return; const id = zonaFor;
+  // (3.1.17) que no pise la zona de otra persona (si es a propósito, se pulsa otra vez y se guarda igual)
+  const pisa = [...zonas].filter(([o, z]) => o !== id && overlaps(cur, z.p)).map(([o]) => who(o));
+  if (pisa.length && saveZona.warned !== JSON.stringify(cur)) { saveZona.warned = JSON.stringify(cur); status('Esta zona pisa la de ' + pisa.join(' y ') + ': mueve sus puntos o pulsa otra vez «Guardar zona» para guardarla igual'); return; }
+  const doc = { xy: cur.flatMap(q => [Math.round(q[0]), Math.round(q[1])]), at: Date.now() }, pu = zonaPueblo || sols.get(id)?.pueblo || zonas.get(id)?.pueblo; if (pu) doc.pueblo = pu;
   status('Guardando…');
-  try { await db.collection('delegados').doc(id).set(doc); cur = []; zonaFor = null; setMode('wall'); status('Zona de ' + who(id) + ' guardada: ya puede cambiar el plano dentro de ella'); db.collection('solicitudes').doc(id).delete().catch(() => {}); }
+  try { await db.collection('delegados').doc(id).set(doc); cur = []; zonaFor = null; zonaPueblo = null; saveZona.warned = null; setMode('wall'); status('Zona de ' + who(id) + (pu ? ' (' + pu + ')' : '') + ' guardada: ya puede cambiar el plano dentro de ella'); db.collection('solicitudes').doc(id).delete().catch(() => {}); }
   catch (e) { status('No se ha podido guardar la zona (' + (e.message || e.code) + ')'); }
 }
+// (3.1.17) pueblos de la comarca (DATA.pu: [nombre, x, z]) para pedir y repartir zonas: la zona de un pueblo es su trozo
+// de mapa más cerca de él que de ningún otro (Voronoi), como mucho a 1,5 km, así las de dos pueblos no se pisan
+const PUEBLOS = (DATA.pu || []).slice().sort((a, b) => (b[0].startsWith('Val de Santa') - a[0].startsWith('Val de Santa')) || a[0].localeCompare(b[0], 'es'));
+const CASAS_KM = 10.5; // hasta ahí el plano tiene las casas del Catastro (ajustar, quitar, estilo)
+let zonaPueblo = null;
+function puebloOpts(sel, first) {
+  const near = PUEBLOS.filter(p => Math.max(Math.abs(p[1]), Math.abs(p[2])) <= CASAS_KM * 1000), far = PUEBLOS.filter(p => !near.includes(p));
+  const o = p => `<option value="${esc(p[0])}">${esc(p[0])}</option>`;
+  sel.innerHTML = first + `<optgroup label="Con sus casas en el plano">${near.map(o).join('')}</optgroup>` + (far.length ? `<optgroup label="Más lejos (suelo, árboles, negocios)">${far.map(o).join('')}</optgroup>` : '');
+}
+function cellOf(name) {
+  const p = PUEBLOS.find(q => q[0] === name); if (!p) return null; const [, cx, cz] = p, R = 1500;
+  let poly = Array.from({ length: 24 }, (_, i) => [cx + R * Math.cos(i * Math.PI / 12), cz + R * Math.sin(i * Math.PI / 12)]);
+  for (const q of PUEBLOS) {
+    if (q === p || Math.hypot(q[1] - cx, q[2] - cz) > 2 * R) continue;
+    const nx = q[1] - cx, nz = q[2] - cz, mx = (q[1] + cx) / 2, mz = (q[2] + cz) / 2, L = Math.hypot(nx, nz), f = v => ((v[0] - mx) * nx + (v[1] - mz) * nz) / L + 3; // f <= 0: lado de p (3 m de holgura para que dos vecinas no se toquen)
+    const out = []; for (let i = 0; i < poly.length; i++) { const A = poly[i], B = poly[(i + 1) % poly.length], fa = f(A), fb = f(B); if (fa <= 0) out.push(A); if ((fa <= 0) !== (fb <= 0)) { const t = fa / (fa - fb); out.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]); } }
+    poly = out;
+  }
+  return poly.map(v => [Math.round(v[0]), Math.round(v[1])]);
+}
+function overlaps(A, B) {
+  if (A.length < 3 || B.length < 3) return false; if (A.some(q => inside(q, B)) || B.some(q => inside(q, A))) return true;
+  const X = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) { const a = A[i], b = A[(i + 1) % A.length], c = B[j], d = B[(j + 1) % B.length]; if (X(a, b, c) * X(a, b, d) < 0 && X(c, d, a) * X(c, d, b) < 0) return true; }
+  return false;
+}
+function zonaDe(name) { // rellena la zona con la del pueblo (luego se pueden arrastrar sus puntos)
+  const c = cellOf(name); if (!c) return; const prev = cur; cur = c; zonaPueblo = name; $('zonaPueblo').value = name;
+  push(() => { cur = prev; }, null, () => { cur = c; }); fitZona(c);
+  status('Zona de ' + name + (zonaFor ? ' para ' + who(zonaFor) : '') + ': arrastra sus puntos si quieres cambiarla y pulsa Guardar zona');
+}
+puebloOpts($('zonaPueblo'), '<option value="">Zona de un pueblo…</option>'); $('zonaPueblo').onchange = e => { if (e.target.value) zonaDe(e.target.value); };
+puebloOpts($('pidePueblo'), '<option value="">¿Qué pueblo quieres ajustar?</option>'); $('pidePueblo').insertAdjacentHTML('beforeend', '<option value="otra">Otra zona (escríbela)</option>');
+$('pidePueblo').onchange = e => { $('pideTxt').hidden = e.target.value !== 'otra'; if (e.target.value === 'otra') $('pideTxt').focus(); else if (e.target.value) fitZona(cellOf(e.target.value)); };
 function hace(t) { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? 'hace ' + Math.max(1, m) + ' min' : m < 1440 ? 'hace ' + Math.round(m / 60) + ' h' : 'hace ' + Math.round(m / 1440) + ' días'; }
 function colabUI() {
   const B = boss(), n = sols.size + avisos.size;
   $('bColab').hidden = !B; $('bColab').textContent = 'Colaboradores' + (n ? ' (' + n + ')' : '');
   $('bAviso').hidden = role !== 'colab'; $('pide').hidden = role !== 'visit' || !myId;
-  $('bPide').disabled = pedida; $('bPide').textContent = pedida ? 'Zona pedida: Darío te la dará' : 'Pedir una zona'; $('pideTxt').hidden = pedida;
+  $('bPide').disabled = pedida; $('bPide').textContent = pedida ? 'Zona pedida: Darío te la dará' : 'Pedir una zona'; $('pidePueblo').hidden = pedida; $('pideTxt').hidden = pedida || $('pidePueblo').value !== 'otra';
   const lim = !B && role !== 'free'; $('bReset').hidden = $('bPhoto').hidden = lim; $('noAuto').disabled = lim;
   if (lim) $('bGen').hidden = true;
-  if (role === 'colab' && !colabUI.shown) { colabUI.shown = true; status('Tienes una zona del plano (en verde): puedes cambiar lo que hay dentro. Cuando termines, pulsa «Avisar a Darío»'); fitZona(zona); }
+  if (role === 'colab' && !colabUI.shown) { colabUI.shown = true; status('Tienes ' + (zonaName ? 'la zona de ' + zonaName : 'una zona del plano') + ' (en verde): puedes cambiar lo que hay dentro. Cuando termines, pulsa «Avisar a Darío»'); fitZona(zona); }
   panel();
 }
 function panel() {
   const el = $('colab'); if (el.hidden) return; const h = [];
   h.push('<div class="ch"><b>Colaboradores</b><button id="colabX" aria-label="Cerrar">✕</button></div><p class="mut">Comparte el plano con la persona (con permiso para participar). Cuando te pida una zona, dásela aquí: solo podrá cambiar lo que hay dentro, y cuando termine te avisa para que generes el juego.</p>');
   if (avisos.size) { h.push('<div class="cs">Avisos</div>'); for (const [id, v] of [...avisos].sort((a, b) => b[1].at - a[1].at)) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b> ha terminado cambios en su zona · ${hace(v.at)}</span><button data-ver="${esc(id)}">Ver</button><button data-visto="${esc(id)}">Visto</button></div>`); }
-  if (sols.size) { h.push('<div class="cs">Piden zona</div>'); for (const [id, v] of sols) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b>${v.txt ? ': «' + esc(String(v.txt).slice(0, 120)) + '»' : ''} · ${hace(v.at)}</span><button class="go" data-dar="${esc(id)}">Darle zona</button><button data-no="${esc(id)}">No</button></div>`); }
+  if (sols.size) { h.push('<div class="cs">Piden zona</div>'); for (const [id, v] of sols) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b>${v.pueblo ? ': ' + esc(String(v.pueblo)) : ''}${v.txt ? (v.pueblo ? ' · ' : ': ') + '«' + esc(String(v.txt).slice(0, 120)) + '»' : ''} · ${hace(v.at)}</span><button class="go" data-dar="${esc(id)}">Darle zona</button><button data-no="${esc(id)}">No</button></div>`); }
   h.push('<div class="cs">Con zona</div>');
   if (!zonas.size) h.push('<p class="mut">Nadie todavía.</p>');
-  for (const [id] of zonas) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b></span><button data-ver="${esc(id)}">Ver</button><button data-dar="${esc(id)}">Cambiar zona</button><button data-quitar="${esc(id)}">Quitar</button></div>`);
+  for (const [id, z] of zonas) h.push(`<div class="cr"><span><b data-n="${esc(id)}"></b>${z.pueblo ? ' · ' + esc(String(z.pueblo)) : ''}</span><button data-ver="${esc(id)}">Ver</button><button data-dar="${esc(id)}">Cambiar zona</button><button data-quitar="${esc(id)}">Quitar</button></div>`);
   el.innerHTML = h.join(''); el.querySelectorAll('[data-n]').forEach(s => { s.textContent = who(s.dataset.n); });
 }
 $('colab').addEventListener('click', e => {
@@ -616,12 +655,20 @@ $('colab').addEventListener('click', e => {
   if (d.visto) db.collection('avisos').doc(d.visto).delete().catch(er => status('No se ha podido borrar el aviso (' + (er.message || er.code) + ')'));
   if (d.no) db.collection('solicitudes').doc(d.no).delete().catch(() => {});
   if (d.quitar) { if (b.dataset.sure) db.collection('delegados').doc(d.quitar).delete().then(() => status('Zona quitada: ' + who(d.quitar) + ' ya solo puede mirar'), er => status('No se ha podido quitar (' + (er.message || er.code) + ')')); else { b.dataset.sure = 1; b.textContent = '¿Seguro?'; } }
-  if (d.dar) { zonaFor = d.dar; $('colab').hidden = true; setMode('zona'); cur = []; status('Zona para ' + who(d.dar) + ': toca sus esquinas (puede ser grande, un pueblo entero) y pulsa Guardar zona'); draw(); }
+  if (d.dar) {
+    zonaFor = d.dar; zonaPueblo = null; $('colab').hidden = true; setMode('zona'); cur = []; $('zonaPueblo').value = '';
+    const pu = sols.get(d.dar)?.pueblo, ya = zonas.get(d.dar);
+    if (ya?.p?.length >= 3) { cur = ya.p.map(q => q.slice()); zonaPueblo = ya.pueblo || null; if (ya.pueblo) $('zonaPueblo').value = ya.pueblo; fitZona(cur); status('Zona de ' + who(d.dar) + ': arrastra sus puntos, elige otro pueblo arriba o pulsa Guardar zona'); }
+    else if (pu && cellOf(pu)) zonaDe(pu);
+    else { status('Zona para ' + who(d.dar) + ': elige un pueblo arriba o toca sus esquinas, y pulsa Guardar zona'); draw(); }
+  }
 });
 $('bColab').onclick = () => { $('colab').hidden = !$('colab').hidden; panel(); };
 $('bPide').onclick = async () => {
   if (!db || !myId) return; $('bPide').disabled = true;
-  try { await db.collection('solicitudes').doc(myId).set({ txt: $('pideTxt').value.trim().slice(0, 200), at: Date.now() }); pedida = true; status('Petición enviada: cuando Darío te dé una zona, aquí la verás en verde'); }
+  const pu = $('pidePueblo').value, txt = pu === 'otra' ? $('pideTxt').value.trim().slice(0, 200) : '';
+  if (!pu || (pu === 'otra' && !txt)) { $('bPide').disabled = false; status(pu ? 'Escribe qué zona quieres ajustar' : 'Elige primero el pueblo que quieres ajustar'); (pu ? $('pideTxt') : $('pidePueblo')).focus(); return; }
+  try { await db.collection('solicitudes').doc(myId).set({ ...(pu !== 'otra' ? { pueblo: pu } : {}), txt, at: Date.now() }); pedida = true; status('Petición enviada: cuando Darío te dé una zona, aquí la verás en verde'); }
   catch (e) { $('bPide').disabled = false; status('No se ha podido pedir (' + (e.message || e.code) + '): pídele a Darío que te deje participar en el plano'); }
   colabUI();
 };
@@ -644,8 +691,8 @@ async function refreshNames() {
   const [own, ed] = await Promise.all([ucap.isOwner(), ucap.canEdit()]); myId = await ucap.id();
   role = own ? 'owner' : ed ? 'editor' : 'visit'; colabUI();
   d.collection('delegados').onSnapshot(snap => {
-    zonas = new Map(snap.docs.map(x => [x.id, { p: toP(x.data().xy), at: x.data().at || 0 }]));
-    if (!boss()) { const z = myId && zonas.get(myId); role = z ? 'colab' : 'visit'; zona = z ? z.p : null; if (!z) colabUI.shown = false; }
+    zonas = new Map(snap.docs.map(x => [x.id, { p: toP(x.data().xy), at: x.data().at || 0, pueblo: x.data().pueblo || null }]));
+    if (!boss()) { const z = myId && zonas.get(myId); role = z ? 'colab' : 'visit'; zona = z ? z.p : null; zonaName = z?.pueblo || null; if (!z) colabUI.shown = false; }
     colabUI(); refreshNames(); draw();
   }, () => {});
   if (boss()) {
