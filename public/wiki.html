@@ -34,7 +34,7 @@ h1,h2,h3{margin:0}
 
 /* portada */
 .hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
-.hero .bg{position:absolute;inset:0;background:url(portada.jpg) center/cover no-repeat,radial-gradient(ellipse at 30% 20%,#3a2450,#0d0b12 70%);filter:brightness(.32) saturate(1.15) blur(3px);transform:scale(1.04)}
+.hero .bg{position:absolute;inset:0;background:url(wiki/hero.jpg) center/cover no-repeat,radial-gradient(ellipse at 30% 20%,#3a2450,#0d0b12 70%);filter:brightness(.55) saturate(1.15)}
 .hero .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--bg),rgba(13,11,18,.2) 60%)}
 .hero .wrap{position:relative;padding:84px 22px 64px}
 .kick{display:flex;align-items:center;gap:14px;font-weight:600;font-size:13px;letter-spacing:.32em;text-transform:uppercase}
@@ -79,6 +79,20 @@ mark{background:rgba(245,197,66,.35);color:inherit;border-radius:3px}
 footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:28px 0 50px;text-align:center}
 .totop{position:fixed;right:18px;bottom:18px;width:46px;height:46px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);font-size:20px;display:grid;place-items:center;text-decoration:none;opacity:.9}
 
+
+.layout>main,.layout>*{min-width:0}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:4px 0 20px}
+.shots figure{margin:0;position:relative;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line);cursor:zoom-in;aspect-ratio:16/9}
+.shots figure.big{grid-column:span 2;grid-row:span 2}
+.shots.two{grid-template-columns:1fr 1fr}.shots figure{min-width:0}
+.shots.one{grid-template-columns:1fr}.shots.one figure{aspect-ratio:auto;max-height:520px}
+.shots img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
+.shots figure:hover img{transform:scale(1.04)}
+.shots figcaption{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 9px;font-size:13px;font-weight:600;color:#fff;background:linear-gradient(0deg,rgba(0,0,0,.8),rgba(0,0,0,0))}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(5,4,8,.92);display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px;cursor:zoom-out}
+.lb.on{display:flex}.lb img{max-width:100%;max-height:86vh;border-radius:12px;box-shadow:0 30px 90px rgba(0,0,0,.6)}.lb p{color:#fff;font-weight:600;margin:14px 0 0;text-align:center}
+@media (max-width:900px){.shots{grid-template-columns:1fr 1fr}.shots figure.big{grid-column:span 2;grid-row:auto}}
+@media (max-width:560px){.shots.two{grid-template-columns:1fr}.shots figcaption{font-size:12px}}
 @media (max-width:900px){
   .layout{grid-template-columns:1fr;gap:0}
   nav.toc{position:fixed;top:64px;left:0;right:0;max-height:70vh;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px 16px;z-index:19;display:none;columns:2;column-gap:8px}
@@ -117,6 +131,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="empezar" data-ico="🚀">
   <div class="sh"><span class="ico">🚀</span><h2>Para empezar</h2></div>
   <p class="intro">No hace falta instalar nada ni crear una cuenta para jugar. Abre el juego, ponte un nombre y elige en qué pueblo quieres aparecer.</p>
+  <div class="shots one"><figure><img src="wiki/pausa-mapa.jpg" alt="El menú de pausa con el mapa grande: cada punto de color es algo que hacer" loading="lazy"><figcaption>El menú de pausa con el mapa grande: cada punto de color es algo que hacer</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>▶ Dónde se juega</h3><ul>
       <li>En la web: <a href="https://valdesantamaria.com/gta-valde/">valdesantamaria.com/gta-valde</a>.</li>
@@ -165,6 +180,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="mundo" data-ico="🗺️">
   <div class="sh"><span class="ico">🗺️</span><h2>El mundo</h2></div>
   <p class="intro">Val de Santa María está recreado casa a casa, y alrededor se extiende la comarca: 22 km en cada dirección, con sus pueblos, carreteras, ríos, embalses y montes.</p>
+  <div class="shots"><figure class=big><img src="wiki/aereo.jpg" alt="Val de Santa María desde el aire, con los molinos al fondo" loading="lazy"><figcaption>Val de Santa María desde el aire, con los molinos al fondo</figcaption></figure><figure><img src="wiki/presa.jpg" alt="La presa de Agavanzal" loading="lazy"><figcaption>La presa de Agavanzal</figcaption></figure><figure><img src="wiki/ave.jpg" alt="El viaducto del AVE sobre el embalse" loading="lazy"><figcaption>El viaducto del AVE sobre el embalse</figcaption></figure><figure><img src="wiki/tormenta.jpg" alt="Tormenta de noche, con rayos" loading="lazy"><figcaption>Tormenta de noche, con rayos</figcaption></figure><figure><img src="wiki/nieve.jpg" alt="La plaza nevada en invierno" loading="lazy"><figcaption>La plaza nevada en invierno</figcaption></figure><figure><img src="wiki/arcoiris.jpg" alt="Arco iris al escampar" loading="lazy"><figcaption>Arco iris al escampar</figcaption></figure><figure><img src="wiki/bolido.jpg" alt="Un bólido cruzando el cielo de noche" loading="lazy"><figcaption>Un bólido cruzando el cielo de noche</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🏘️ Pueblos de verdad</h3><p>Valde, Otero de Bodas, Ferreras de Arriba, Villardeciervos, Rionegro del Puente, Villanueva de Valrojo, Camarzana de Tera, Tábara, Santibáñez de Vidriales, Calzada de Tera, San Vitero… Más de cien pueblos, con fotos aéreas detalladas. Puedes entrar en sus bares, restaurantes, tiendas y en la iglesia.</p></div>
     <div class="card"><h3>☀️ Tiempo real y estaciones</h3><ul>
@@ -186,6 +202,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="moverse" data-ico="🚗">
   <div class="sh"><span class="ico">🚗</span><h2>Moverse: por tierra, agua y aire</h2></div>
   <p class="intro">Todo lo que ves se puede recorrer: andando, en coche, en moto, en tractor, en camión, en lancha, en tren, en avioneta o en helicóptero.</p>
+  <div class="shots"><figure class=big><img src="wiki/coche.jpg" alt="Por las calles de Valde" loading="lazy"><figcaption>Por las calles de Valde</figcaption></figure><figure><img src="wiki/avioneta.jpg" alt="La avioneta sobre el pueblo" loading="lazy"><figcaption>La avioneta sobre el pueblo</figcaption></figure><figure><img src="wiki/heli.jpg" alt="En helicóptero sobre la comarca" loading="lazy"><figcaption>En helicóptero sobre la comarca</figcaption></figure><figure><img src="wiki/tren-anden.jpg" alt="Esperando el regional en San Pedro de las Herrerías" loading="lazy"><figcaption>Esperando el regional en San Pedro de las Herrerías</figcaption></figure><figure><img src="wiki/tren-dentro.jpg" alt="Dentro del tren, junto a la ventanilla" loading="lazy"><figcaption>Dentro del tren, junto a la ventanilla</figcaption></figure><figure><img src="wiki/lancha.jpg" alt="En lancha por el embalse" loading="lazy"><figcaption>En lancha por el embalse</figcaption></figure><figure><img src="wiki/heli-h.jpg" alt="El helicóptero en su H del aeródromo" loading="lazy"><figcaption>El helicóptero en su H del aeródromo</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🚶 A pie</h3><p>Puedes correr, saltar tapias bajas y rocas pequeñas, y agacharte para que los animales tarden mucho más en verte. Sin energía no puedes correr.</p></div>
     <div class="card"><h3>🚙 Coches y más</h3><p>Turismo, todoterreno, 4x4, tractor, moto, furgoneta, pickup, deportivo, coche eléctrico, camión y autobús.</p><ul>
@@ -222,6 +239,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="coches" data-ico="🔑">
   <div class="sh"><span class="ico">🔑</span><h2>Tus coches: compra, venta y garaje</h2></div>
   <p class="intro">Puedes coger casi cualquier coche que veas, pero solo son tuyos los que compras o los que cambias en el taller.</p>
+  <div class="shots"><figure class=big><img src="wiki/concesionario.jpg" alt="El Concesionario Valde, con los precios en cada coche" loading="lazy"><figcaption>El Concesionario Valde, con los precios en cada coche</figcaption></figure><figure><img src="wiki/electrico.jpg" alt="El coche eléctrico" loading="lazy"><figcaption>El coche eléctrico</figcaption></figure><figure><img src="wiki/vehiculos.jpg" alt="Algunos de los vehículos del juego" loading="lazy"><figcaption>Algunos de los vehículos del juego</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🏬 Concesionario Valde</h3><p>Coches a la venta, siempre los mismos expuestos:</p>
       <div class="tbl" style="padding:0;border:0;background:none"><table>
@@ -252,6 +270,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="taller" data-ico="🔧">
   <div class="sh"><span class="ico">🔧</span><h2>Taller y tuning</h2></div>
   <p class="intro">El taller de Otero de Bodas, en la carretera principal y con bandera cian en el mapa. Entra con el coche por la rampa.</p>
+  <div class="shots two"><figure><img src="wiki/taller.jpg" alt="El menú del taller de Otero" loading="lazy"><figcaption>El menú del taller de Otero</figcaption></figure><figure><img src="wiki/marcas.jpg" alt="Coches con marcas: franjas, llamas, rayo…" loading="lazy"><figcaption>Coches con marcas: franjas, llamas, rayo…</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🛠️ Reparar</h3><p>Deja el coche como nuevo por <span class="price">3,50 € por cada 1 % de daño</span>.</p></div>
     <div class="card"><h3>⚙️ Potencia</h3><p>Tres etapas que suben la aceleración y la velocidad punta: <span class="price">250 €</span> (+12 %), <span class="price">550 €</span> (+25 %) y <span class="price">1.000 €</span> (+40 %). La mejora va con el coche, también guardado en el garaje.</p></div>
@@ -265,6 +284,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="trabajos" data-ico="💼">
   <div class="sh"><span class="ico">💼</span><h2>Trabajos, carreras y retos</h2></div>
   <p class="intro">Los círculos de colores del mapa son encargos. Al llegar te pregunta si quieres hacerlo: <kbd>E</kbd> para aceptar y <kbd>N</kbd> para no.</p>
+  <div class="shots one"><figure><img src="wiki/retos.jpg" alt="En la pausa, «Retos»: radares y botijos" loading="lazy"><figcaption>En la pausa, «Retos»: radares y botijos</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🥛 La leche <small style="color:var(--mut)">(círculo blanco)</small></h3><p>Recoges la leche en la granja de las afueras y la llevas a tiempo a la cooperativa de la plaza.</p></div>
     <div class="card"><h3>✉️ El correo <small style="color:var(--mut)">(naranja)</small></h3><p>Reparte cartas por las casas del pueblo.</p></div>
@@ -273,7 +293,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
     <div class="card"><h3>🏁 Carreras <small style="color:var(--mut)">(rojo)</small></h3><p>Catorce carreras entre pueblos contra tres rivales. Son duros: aceleran bien, te cierran el paso si vas pegado y aprietan si te escapas.</p></div>
     <div class="card"><h3>⏱️ Contrarreloj <small style="color:var(--mut)">(morado)</small></h3><p>Llega antes de que se acabe el tiempo y bate tu récord. Los récords salen en el ranking.</p></div>
     <div class="card"><h3>📸 Radares</h3><p>Nueve radares en las carreteras de la comarca: pasa más rápido que su límite para cobrar y guardar tu récord. Ojo, no confundirlos con los controles de la Guardia Civil.</p></div>
-    <div class="card"><h3>🏺 Botijos escondidos</h3><p>Hay 40 escondidos por los pueblos y el monte. Pagan <span class="price">25 €</span> cada uno y <span class="price">1.000 €</span> si los encuentras todos. En la pausa, «Retos» te dice cómo vas.</p></div>
+    <div class="card"><h3>🏺 Botijos escondidos</h3><p>Hay 205 botijos de barro: dos en cada pueblo, junto a alguna casa, y el resto por el monte. No salen en el mapa, pero de cerca brillan. Pagan <span class="price">25 €</span> cada uno y <span class="price">1.000 €</span> si los encuentras todos. En la pausa, «Retos» te dice cómo vas.</p></div>
     <div class="card"><h3>✈️ Encargos del aeródromo</h3><p>En el círculo amarillo «ENCARGOS» de cada aeródromo:</p><ul>
       <li><b>Prueba de vuelo:</b> pasa por todos los aros en orden y aterriza antes de que se acabe el tiempo.</li>
       <li><b>Fumigar:</b> vuela bajo (menos de 45 m) sobre el campo marcado hasta cubrir el 70 %.</li>
@@ -286,6 +306,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="caza" data-ico="🎯">
   <div class="sh"><span class="ico">🎯</span><h2>Caza</h2></div>
   <p class="intro">Con escopeta y licencia puedes cazar en el monte, siempre a más de 300 m de los pueblos y respetando las temporadas, que siguen la fecha de verdad.</p>
+  <div class="shots"><figure class=big><img src="wiki/caza.jpg" alt="De caza: la escopeta con visor y una piara de jabalíes" loading="lazy"><figcaption>De caza: la escopeta con visor y una piara de jabalíes</figcaption></figure><figure><img src="wiki/visor.jpg" alt="Por el visor 8x con telémetro: cada animal con su distancia" loading="lazy"><figcaption>Por el visor 8x con telémetro: cada animal con su distancia</figcaption></figure><figure><img src="wiki/armeria.jpg" alt="La Armería El Tera" loading="lazy"><figcaption>La Armería El Tera</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🏪 Armería El Tera</h3><p>Está junto a la plaza de Valde.</p>
       <table><tr><td>Escopeta con visor</td><td class="price">450 €</td></tr><tr><td>Caja de 25 cartuchos</td><td class="price">12 €</td></tr>
@@ -316,6 +337,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="pesca" data-ico="🎣">
   <div class="sh"><span class="ico">🎣</span><h2>Pesca</h2></div>
   <p class="intro">Con caña y licencia de pesca, en la orilla de los embalses y de los ríos, o parado en la lancha.</p>
+  <div class="shots two"><figure><img src="wiki/pesca.jpg" alt="Pescando en el embalse de Agavanzal, junto al embarcadero" loading="lazy"><figcaption>Pescando en el embalse de Agavanzal, junto al embarcadero</figcaption></figure><figure><img src="wiki/pesca-pelea.jpg" alt="¡Pica! Recoge sin pasarte de la zona roja" loading="lazy"><figcaption>¡Pica! Recoge sin pasarte de la zona roja</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🎒 Lo que necesitas</h3><p>Caña de pescar por <span class="price">40 €</span> y licencia de pesca por <span class="price">15 €</span>, en la Armería El Tera (la licencia también en la pausa).</p></div>
     <div class="card"><h3>🎣 Cómo se pesca</h3><ol style="padding-left:18px;margin:0;color:#d6d0df;font-size:15px">
@@ -338,6 +360,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="foto" data-ico="📸">
   <div class="sh"><span class="ico">📸</span><h2>Fotografía, álbum y dron</h2></div>
   <p class="intro">El modo foto sirve para sacar fotos bonitas del pueblo y para completar el álbum de animales, que da dinero.</p>
+  <div class="shots one"><figure><img src="wiki/album.jpg" alt="El álbum de animales: 17 especies por fotografiar" loading="lazy"><figcaption>El álbum de animales: 17 especies por fotografiar</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>📷 Modo foto</h3><p>Entra con <kbd>C</kbd>, <kbd>📷</kbd> o cruceta ▲. Tienes zoom, giro, formatos (16:9, 9:16…), filtros, exposición, cuadrícula y nivel. Puedes andar mientras encuadras. La foto se guarda en alta calidad (4096 px) en tu dispositivo, sin marcas en pantalla.</p></div>
     <div class="card"><h3>📒 Álbum de animales</h3><p>La primera buena foto de cada especie (cerca, grande y sin nada delante) la añade al álbum y te paga, de 20 € por una gallina a <span class="price">250 €</span> por el gato montés. Por ejemplo: águila real 180 €, tejón 140 €, venado 130 €, buitre 120 € y lobo 200 €.</p></div>
@@ -359,6 +382,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="casas" data-ico="🏠">
   <div class="sh"><span class="ico">🏠</span><h2>Casas y garajes</h2></div>
   <p class="intro">Busca los carteles rojos de «SE VENDE» en las fachadas. Hay casas y garajes en venta en Valde y en todos los pueblos de la comarca.</p>
+  <div class="shots one"><figure><img src="wiki/casa.jpg" alt="Tu casa por dentro, amueblada a tu gusto" loading="lazy"><figcaption>Tu casa por dentro, amueblada a tu gusto</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🏷️ Comprar</h3><p>Acércate a la puerta y pulsa <kbd>E</kbd>. Cada casa o garaje se vende una sola vez para todos: el primero que la compra se la queda, y los demás ven «VENDIDA» con el nombre del dueño. En el mapa sale con un candado azul.</p></div>
     <div class="card"><h3>🛋️ Vive en tu casa</h3><p>Dentro tienes un piso para amueblar a tu gusto, con el color de paredes y suelo que quieras:</p><ul>
@@ -377,6 +401,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="negocios" data-ico="🏪">
   <div class="sh"><span class="ico">🏪</span><h2>Negocios</h2></div>
   <p class="intro">Monta tu propio bar, restaurante o tienda: cómpralo, refórmalo, decóralo y gana dinero cada día. Los demás jugadores lo ven tal como lo dejas.</p>
+  <div class="shots"><figure class=big><img src="wiki/reformado.jpg" alt="Un local reformado y abierto" loading="lazy"><figcaption>Un local reformado y abierto</figcaption></figure><figure><img src="wiki/traspasa.jpg" alt="Bar con el cartel «SE TRASPASA»" loading="lazy"><figcaption>Bar con el cartel «SE TRASPASA»</figcaption></figure><figure><img src="wiki/local-vacio.jpg" alt="Panel de un local vacío: eliges qué abres y la reforma" loading="lazy"><figcaption>Panel de un local vacío: eliges qué abres y la reforma</figcaption></figure><figure><img src="wiki/colores.jpg" alt="Colores gratis para paredes, barra y muebles" loading="lazy"><figcaption>Colores gratis para paredes, barra y muebles</figcaption></figure><figure><img src="wiki/mover.jpg" alt="Moviendo la barra a otro sitio" loading="lazy"><figcaption>Moviendo la barra a otro sitio</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🔑 Comprar un negocio</h3><p>Hay dos formas:</p><ul>
       <li>Los bares, restaurantes y tiendas con el cartel «SE TRASPASA» se compran en «Adquirir el local», al final de la carta de la barra.</li>
@@ -396,12 +421,14 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="granja" data-ico="🌾">
   <div class="sh"><span class="ico">🌾</span><h2>Granja y campo</h2></div>
   <p class="intro">Compra una finca, siémbrala y vende la cosecha. El cultivo crece aunque cierres el juego.</p>
+  <div class="shots two"><figure><img src="wiki/agro.jpg" alt="Agro Valde: semillas y maquinaria" loading="lazy"><figcaption>Agro Valde: semillas y maquinaria</figcaption></figure><figure><img src="wiki/campos.jpg" alt="Campos sembrados de la comarca" loading="lazy"><figcaption>Campos sembrados de la comarca</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🏷️ Fincas en venta</h3><p>Junto a los pueblos, con cartel rojo «SE VENDE» y marcadas en el mapa.</p></div>
-    <div class="card"><h3>🚜 Agro Valde</h3><p>La tienda agrícola de Valde vende semillas, tractor, arado, sembradora, cabezal de cosecha y dron agrícola.</p><ul>
+    <div class="card"><h3>🚜 Agro Valde</h3><p>La tienda agrícola de Valde vende semillas, tractor (300 €), arado (250 €), sembradora (400 €), cabezal de cosecha y dron agrícola.</p><ul>
       <li>Ara antes de sembrar: da un 25 % más de cosecha.</li>
       <li>Siembra y cosecha pasando con el tractor.</li>
       <li>Con el dron agrícola te dan encargos de fumigar campos cercanos.</li></ul></div>
+    <div class="card"><h3>🌾 Semillas (por hectárea)</h3><table><tr><td>Trigo</td><td class="price">120 €</td><td>40 min</td></tr><tr><td>Centeno</td><td class="price">80 €</td><td>45 min</td></tr><tr><td>Cebada</td><td class="price">100 €</td><td>35 min</td></tr><tr><td>Patatas</td><td class="price">300 €</td><td>55 min</td></tr><tr><td>Alfalfa</td><td class="price">60 €</td><td>25 min</td></tr></table><p style="margin-top:8px">El tiempo es lo que tarda en madurar.</p></div>
     <div class="card"><h3>🏭 Cooperativa del Tera</h3><p>Está en Rionegro del Puente y te compra la cosecha: centeno, trigo, cebada, patatas o alfalfa.</p></div>
   </div>
 </section>
@@ -421,6 +448,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="ley" data-ico="🚓">
   <div class="sh"><span class="ico">🚓</span><h2>La Guardia Civil</h2></div>
   <p class="intro">Conduce con cabeza: hay controles de velocidad y patrullas por toda la comarca.</p>
+  <div class="shots one"><figure><img src="wiki/radar.jpg" alt="Control de velocidad de la Guardia Civil en la nacional" loading="lazy"><figcaption>Control de velocidad de la Guardia Civil en la nacional</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>📡 Controles de velocidad</h3><p>Aparecen al azar en la A-52 (120 km/h) y en la N-525 y N-631 (90 km/h): una patrulla mide con el radar y otra espera 500-900 m más adelante. Si pasas rápido, sale detrás de ti con la sirena.</p></div>
     <div class="card"><h3>🏘️ En los pueblos</h3><p>Correr demasiado dentro de un pueblo también puede acabar en persecución.</p></div>
@@ -435,6 +463,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="online" data-ico="👥">
   <div class="sh"><span class="ico">👥</span><h2>Jugar con los demás</h2></div>
   <p class="intro">Todos los que juegan comparten el mismo pueblo, la misma hora y el mismo tiempo.</p>
+  <div class="shots two"><figure><img src="wiki/chat.jpg" alt="El chat con los jugadores conectados" loading="lazy"><figcaption>El chat con los jugadores conectados</figcaption></figure><figure><img src="wiki/mapa.jpg" alt="En el mapa, cada punto dice qué es y a qué distancia está" loading="lazy"><figcaption>En el mapa, cada punto dice qué es y a qué distancia está</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🧍 Te ves con los demás</h3><p>Ves a los demás jugadores moverse en el juego y en el mapa, con 🚗 o ✈️ si van en coche o volando. Sus avionetas se oyen al pasar. En la pausa ves quién está jugando ahora y quién estuvo hace poco.</p></div>
     <div class="card"><h3>👥 El mismo pueblo para todos <span class="tag">NUEVO</span></h3><p>Si estáis a menos de 500 m, veis los mismos vecinos por la calle y los mismos coches del tráfico. Si alguien coge uno o atropella a alguien, lo veis todos.</p></div>
@@ -452,6 +481,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 <section id="plano" data-ico="✏️">
   <div class="sh"><span class="ico">✏️</span><h2>Ayuda a dibujar tu pueblo</h2></div>
   <p class="intro">El juego se construye entre todos. En el plano colaborativo los vecinos dibujan lo que la foto aérea no cuenta, y en cada actualización pasa al juego.</p>
+  <div class="shots one"><figure><img src="wiki/plano.jpg" alt="El plano colaborativo donde se dibuja el pueblo" loading="lazy"><figcaption>El plano colaborativo donde se dibuja el pueblo</figcaption></figure></div>
   <div class="grid">
     <div class="card"><h3>🗺️ Qué se dibuja</h3><p>Calles, tapias de piedra, casas (de piedra, adobe, ladrillo o bloque, de una o dos plantas), comercios, árboles, rocas, desniveles y casas en venta.</p></div>
     <div class="card"><h3>🙋 Cómo colaborar</h3><p>En la pausa (o en el aviso que sale al rato de jugar) deja tu correo y te contamos cómo. Cada colaborador tiene su zona del plano.</p></div>
@@ -481,6 +511,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
 </div>
 
 <footer><div class="wrap">GTA Valde · Val de Santa María (Zamora) · Juego en desarrollo continuo: esta guía recoge lo que hay hasta la versión 3.2 (diciembre de 2026).<br>© Todos los derechos reservados · <a href="./">Jugar ahora</a> · <a href="https://valdesantamaria.com/juegos.php">Más juegos de Valde</a></div></footer>
+<div class="lb" id="lb"><img alt=""><p></p></div>
 <a class="totop" href="#inicio" aria-label="Arriba">↑</a>
 
 <script>
@@ -511,6 +542,10 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:
     nores.style.display = any || !words.length ? 'none' : 'block';
     if (words.length) window.scrollTo({ top: document.getElementById('main').offsetTop - 80 });
   });
+  // ampliar las capturas al tocarlas
+  const lb = document.getElementById('lb');
+  document.querySelectorAll('.shots figure').forEach(f => f.addEventListener('click', () => { lb.querySelector('img').src = f.querySelector('img').src; lb.querySelector('p').textContent = f.querySelector('figcaption').textContent; lb.classList.add('on'); }));
+  lb.onclick = () => lb.classList.remove('on'); addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('on'); });
   addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
 })();
 </script>
