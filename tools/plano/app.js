@@ -85,6 +85,7 @@ function draw() {
       g.beginPath(); for (let i = 0; i < xy.length; i += 2) { const [a, b] = toS(xy[i], xy[i + 1]); i ? g.lineTo(a, b) : g.moveTo(a, b); }
       g.globalAlpha = al; g.setLineDash(k === 3 ? [6, 4] : k === 4 ? [2, 4] : []); g.lineWidth = Math.max(k === 1 ? 2.5 : 1.5, w * view.s) + 2; g.strokeStyle = 'rgba(0,0,0,0.45)'; g.stroke();
       g.lineWidth = Math.max(k === 1 ? 2 : 1, w * view.s); g.strokeStyle = col; g.stroke(); g.globalAlpha = 1; g.setLineDash([]); } }
+  farLoad();
   // casas del Catastro (las que se quitan, en rojo y tachadas)
   const vx0 = view.cx - W() / 2 / view.s - 30, vx1 = view.cx + W() / 2 / view.s + 30, vz0 = view.cz - H() / 2 / view.s - 30, vz1 = view.cz + H() / 2 / view.s + 30, tiny = view.s < 0.12;
   for (const b of DATA.b) {
@@ -152,14 +153,22 @@ function draw() {
   }
   // (3.1.18, Darío) edificios que pone el propio juego: gasolineras, concesionario, depósito, nave de grano, aeródromos...
   if (showEd && DATA.ed) { const vxe0 = view.cx - W() / 2 / view.s - 400, vxe1 = view.cx + W() / 2 / view.s + 400, vze0 = view.cz - H() / 2 / view.s - 400, vze1 = view.cz + H() / 2 / view.s + 400;
-    const vis = DATA.ed.map(edAt).filter(e => (e.x > vxe0 && e.x < vxe1 && e.z > vze0 && e.z < vze1) || (e.o && e.o.x > vxe0 && e.o.x < vxe1 && e.o.z > vze0 && e.o.z < vze1));
-    for (const e of vis) { if (e.r) { path(e.r, true); g.fillStyle = 'rgba(60,64,68,0.75)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke(); }
+    const negs = items.filter(i => i.kind === 'negocio'); // los bares y tiendas que ya son negocios del plano no se repiten
+    const vis = DATA.ed.map(edAt).filter(e => !((e.k === 'bar' || e.k === 'tienda') && negs.some(n => Math.hypot(n.p[0][0] - e.x, n.p[0][1] - e.z) < 30))).filter(e => (e.x > vxe0 && e.x < vxe1 && e.z > vze0 && e.z < vze1) || (e.o && e.o.x > vxe0 && e.o.x < vxe1 && e.o.z > vze0 && e.o.z < vze1));
+    for (const e of vis) { if (mv && e.ref === mv.e.ref && e.p) { path(e.p, true); g.lineWidth = 6; g.strokeStyle = 'rgba(79,195,247,0.8)'; g.stroke(); }
+      if (e.r) { path(e.r, true); g.fillStyle = 'rgba(60,64,68,0.75)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke(); }
       if (e.o) { if (e.o.p) { path(e.o.p, true); g.setLineDash([4, 4]); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.8)'; g.stroke(); g.setLineDash([]); } // dónde lo ponía el juego, y una flecha al sitio nuevo
         const [a0, b0] = toS(e.o.x, e.o.z), [a1, b1] = toS(e.x, e.z); g.beginPath(); g.moveTo(a0, b0); g.lineTo(a1, b1); g.setLineDash([6, 4]); g.lineWidth = 2; g.strokeStyle = '#ffd54f'; g.stroke(); g.setLineDash([]); }
       if (e.p) { path(e.p, true); g.fillStyle = (ED[e.k] || ED.otro)[2]; g.globalAlpha = 0.55; g.fill(); g.globalAlpha = 1; g.lineWidth = 2; g.strokeStyle = e.o ? '#ffd54f' : '#fff'; g.stroke(); } }
-    for (const e of vis) { const [ic, imp] = ED[e.k] || ED.otro, hi = pendSit && pendSit.ref === e.ref && e.ref, sh = hi || e.o || view.s > [0, 0.03, 0.1, 0.5][imp]; if (!sh) continue;
+    for (const e of vis) { const [ic, imp] = ED[e.k] || ED.otro, hi = mv && mv.e.ref === e.ref && e.ref, sh = hi || e.o || view.s > [0, 0.03, 0.1, 0.5][imp]; if (!sh) continue;
       const [a, b] = toS(e.x, e.z); g.font = '14px system-ui'; g.textAlign = 'center'; g.fillStyle = 'rgba(20,20,20,0.8)'; g.beginPath(); g.arc(a, b, hi ? 14 : 11, 0, 7); g.fill(); g.lineWidth = hi ? 4 : 1.5; g.strokeStyle = hi ? '#4fc3f7' : e.o ? '#ffd54f' : (ED[e.k] || ED.otro)[2]; g.stroke(); g.fillStyle = '#fff'; g.fillText(ic, a, b + 5); g.textAlign = 'start';
       if (hi || view.s > [0, 0.12, 0.6, 1.2][imp]) { const t = e.n + (e.o ? ' · movido' : ''); g.font = '600 11px system-ui'; const w = g.measureText(t).width; g.fillStyle = 'rgba(20,20,20,0.7)'; g.fillRect(a + 13, b - 8, w + 8, 16); g.fillStyle = '#fff'; g.fillText(t, a + 17, b + 4); } } }
+  if (view.s < 0.9 && DATA.pu) { // (3.1.19, Darío) el nombre de cada pueblo de la comarca
+    g.textAlign = 'center'; for (const [n, x, z] of DATA.pu) { if (x < vxe0g() || x > vxe1g() || z < vze0g() || z > vze1g()) continue; const [a, b] = toS(x, z), big = x === 0 && z === 0;
+      g.font = (big ? '800 16px' : '700 13px') + ' system-ui'; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.strokeText(n, a, b - 6); g.fillStyle = big ? '#ffd54f' : '#fff'; g.fillText(n, a, b - 6); }
+    g.textAlign = 'start'; }
+  if (mv) { const hd = mvHandle(), [a0, b0] = toS(mv.x, mv.z), [a1, b1] = toS(hd[0], hd[1]); g.beginPath(); g.moveTo(a0, b0); g.lineTo(a1, b1); g.lineWidth = 2; g.strokeStyle = '#4fc3f7'; g.stroke();
+    g.beginPath(); g.arc(a1, b1, 14, 0, 7); g.fillStyle = '#4fc3f7'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.font = '700 16px system-ui'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('↻', a1, b1 + 6); g.textAlign = 'start'; }
   for (const it of items) if (it.kind === 'negocio') { // chincheta con el nombre
     const hi = sel && sel.item === it, [a, b] = toS(it.p[0][0], it.p[0][1]);
     g.beginPath(); g.moveTo(a, b); g.lineTo(a - 7, b - 13); g.arc(a, b - 17, 8, 2.62, 0.52); g.closePath(); g.fillStyle = hi ? '#4fc3f7' : C('--shop'); g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
@@ -198,7 +207,7 @@ function draw() {
   $('bUndo').disabled = !hist.some(h => !h.alive || h.alive()); $('bRedo').disabled = !redoSt.length; $('bSave').disabled = !col || cur.length < (area() ? 3 : 2);
   $('bSave').textContent = mode === 'bld' ? 'Guardar edificio' : area() ? 'Guardar zona' : 'Guardar línea'; $('bSave').hidden = !drawing();
 }
-function setMode(m) { pendEnt = null; pendSit = null;
+function setMode(m) { pendEnt = null; if (mv) { mv = null; $('sitBar').hidden = true; }
   mode = m; for (const [id, k] of [['bWall', 'wall'], ['bRuin', 'ruin'], ['bBld', 'bld'], ['bGone', 'gone'], ['bDel', 'del'], ['bPhoto', 'photo'], ['bTree', 'tree'], ['bUntree', 'untree'], ['bUnwall', 'unwall'], ['bRock', 'rock'], ['bShape', 'shape'], ['bPaint', 'paint'], ['bNivel', 'nivel'], ['bMolino', 'molino'], ['bNegocio', 'negocio'], ['bPuente', 'puente'], ['bVenta', 'venta']]) $(id).setAttribute('aria-pressed', String(k === m));
   $('nudge').hidden = m !== 'photo'; $('paintBar').hidden = m !== 'paint'; if (m === 'paint' && !showSuelo) { showSuelo = $('showSuelo').checked = true; } $('nivelBar').hidden = m !== 'nivel'; $('negBar').hidden = m !== 'negocio'; $('ventaBar').hidden = m !== 'venta'; $('puenteBar').hidden = m !== 'puente'; $('zonaBar').hidden = m !== 'zona'; $('toolName').textContent = TOOL[m]; status(HINT[m]); cv.style.cursor = m === 'paint' ? 'none' : 'crosshair';
   $('floors').hidden = $('bstyle').hidden = m !== 'bld'; $('wmat').hidden = m !== 'wall'; $('whigh').hidden = !['wall', 'ruin', 'rock'].includes(m);
@@ -263,29 +272,61 @@ let showRoads = true; $('showRoads').onchange = e => { showRoads = e.target.chec
 let showEd = true; $('showEd').onchange = e => { showEd = e.target.checked; draw(); };
 // icono, importancia (1 se ve siempre, 3 solo de cerca) y color de cada edificio del juego
 const ED = { concesionario: ['🚗', 1, '#42a5f5'], deposito: ['🚛', 1, '#ef5350'], agro: ['🌱', 1, '#66bb6a'], cooperativa: ['🌾', 1, '#ffb300'], taller: ['🔧', 1, '#90a4ae'], aerodromo: ['✈️', 1, '#26c6da'], estacion: ['🚉', 1, '#ab47bc'], gasolinera: ['⛽', 2, '#ff8c1a'], iglesia: ['⛪', 2, '#bcaaa4'], bar: ['🍺', 2, '#ff7043'], tienda: ['🛒', 2, '#ec407a'], granja: ['🐄', 2, '#8d6e63'], correo: ['✉️', 2, '#fbc02d'], local: ['🏪', 3, '#9e9e9e'], otro: ['📍', 2, '#9e9e9e'] };
-// (3.1.18, Darío) los que se pueden mover (con ref): en Editar lo mío se tocan y luego se toca el sitio nuevo; queda un trazo 'sitio' {ref, xy}
-let pendSit = null;
+// (3.1.18, Darío) los que se pueden mover (con ref y s = origen y giro en el juego): en Editar lo mío se tocan, se arrastran
+// y se giran (asa ↻ o la barra); queda un trazo 'sitio' {ref, xy: origen nuevo, h: giro en radianes}. Solo Darío y editores
+const vxe0g = () => view.cx - W() / 2 / view.s - 200, vxe1g = () => view.cx + W() / 2 / view.s + 200, vze0g = () => view.cz - H() / 2 / view.s - 200, vze1g = () => view.cz + H() / 2 / view.s + 200;
+// (3.1.19, Darío) casas de los pueblos más lejanos (casas_lejos.json, tools/plano/build_far.py): se cargan al mirar lejos
+let farState = 0;
+function farLoad() {
+  if (farState || !window.PLANO_WEB) return;
+  if (Math.max(Math.abs(vxe0g()), Math.abs(vxe1g()), Math.abs(vze0g()), Math.abs(vze1g())) < 9000) return;
+  farState = 1; status('Cargando las casas de los pueblos lejanos…');
+  fetch('casas_lejos.json').then(r => r.json()).then(L => { for (const a of L) { const p = []; for (let i = 1; i + 1 < a.length; i += 2) p.push([a[i], a[i + 1]]); const c = [Math.round(p.reduce((s, q) => s + q[0], 0) / p.length * 10) / 10, Math.round(p.reduce((s, q) => s + q[1], 0) / p.length * 10) / 10]; DATA.b.push({ id: 'o', c, p, f: a[0] }); }
+    farState = 2; status(L.length.toLocaleString('es-ES') + ' casas más de los pueblos lejanos'); draw(); }, () => { farState = 0; });
+}
+let mv = null; // el que se está moviendo: { e, x, z, h }
 const sitOf = (ref) => ref && items.find(i => i.kind === 'sitio' && i.raw.ref === ref);
-function edAt(e) { const m = sitOf(e.ref); if (!m) return e; const dx = m.p[0][0] - e.x, dz = m.p[0][1] - e.z, mv = q => q.map(([x, z]) => [x + dx, z + dz]);
-  return { ...e, x: m.p[0][0], z: m.p[0][1], p: e.p && mv(e.p), r: e.r && mv(e.r), o: e }; }
-function sitioTap(x, z) { // true si el toque era para mover un edificio del juego
-  if (pendSit) {
-    const e = pendSit; pendSit = null; if (!col) { status('Sin conexión: no se ha guardado'); draw(); return true; }
-    const m = sitOf(e.ref), prev = m?.raw || null, id = m ? m.id : newId();
-    if (Math.hypot(x - e.x, z - e.z) < Math.max(15, 20 / view.s)) { // de vuelta a donde lo pone el juego
-      if (!m) { status(e.n + ' se queda donde está'); draw(); return true; }
-      status('Guardando…'); col.doc(id).delete().then(() => { push(() => col.doc(id).set(prev), null, () => col.doc(id).delete()); status(e.n + ' vuelve a su sitio'); }, er => status('No se ha podido guardar (' + (er.message || er.code) + ')'));
-      draw(); return true; }
-    if (Math.abs(x) > FAR || Math.abs(z) > FAR) { status('Fuera del mapa: tiene que estar a menos de 22 km del pueblo'); draw(); return true; }
-    const doc = { kind: 'sitio', ref: e.ref, name: e.n, xy: [Math.round(x * 10) / 10, Math.round(z * 10) / 10], at: Date.now() };
-    status('Guardando…'); col.doc(id).set(doc).then(() => { push(() => prev ? col.doc(id).set(prev) : col.doc(id).delete(), null, () => col.doc(id).set(doc)); status(e.n + ' movido. En el juego se apartará de la carretera si la pisa'); }, er => status('No se ha podido guardar (' + (er.message || er.code) + ')'));
-    draw(); return true;
-  }
-  if (!showEd) return false;
+function poseOf(e) {
+  if (mv && mv.e === e) return mv;
+  const m = sitOf(e.ref); if (!m || !e.s) return null;
+  if (typeof m.raw.h === 'number') return { x: m.p[0][0], z: m.p[0][1], h: m.raw.h };
+  return { x: e.s[0] + m.p[0][0] - e.x, z: e.s[1] + m.p[0][1] - e.z, h: e.s[2] }; // movido antes de poder girarlo (solo sitio)
+}
+function edAt(e) { const P = e.ref && e.s && poseOf(e); if (!P) return e;
+  const [sx, sz, sh] = e.s, a = P.h - sh, c = Math.cos(a), sn = Math.sin(a), T = ([x, z]) => { const dx = x - sx, dz = z - sz; return [P.x + dx * c + dz * sn, P.z - dx * sn + dz * c]; };
+  const moved = Math.hypot(P.x - sx, P.z - sz) > 0.05 || Math.abs(a) > 0.002, [x, z] = T([e.x, e.z]);
+  return { ...e, x, z, p: e.p && e.p.map(T), r: e.r && e.r.map(T), o: moved ? e : null, P }; }
+const canMove = () => role === 'owner' || role === 'editor' || role === 'free';
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+function mvHandle() { if (!mv) return null; const E = edAt(mv.e), R = Math.max(E.p ? Math.max(...E.p.map(q => Math.hypot(q[0] - mv.x, q[1] - mv.z))) + 6 : 12, 45 / view.s); return [mv.x + Math.sin(mv.h) * R, mv.z + Math.cos(mv.h) * R]; }
+function mvGrab(px, py) { // ¿se coge el asa de girar o el edificio?
+  if (!mv) return null; const hd = mvHandle(), [ha, hb] = toS(hd[0], hd[1]); if (Math.hypot(ha - px, hb - py) < 20) return 'rot';
+  const E = edAt(mv.e), w = toW(px, py), [ia, ib] = toS(E.x, E.z); if ((E.p && inside(w, E.p)) || Math.hypot(ia - px, ib - py) < 22) return 'move'; return null;
+}
+function mvBar() {
+  $('sitBar').hidden = !mv; if (!mv) return; const a = Math.round(wrapA(mv.h - mv.e.s[2]) * 180 / Math.PI);
+  $('sitName').textContent = (ED[mv.e.k] || ED.otro)[0] + ' ' + mv.e.n; $('sitRot').value = String(a); $('sitDeg').textContent = (a > 0 ? '+' : '') + a + '°'; $('sitBack').disabled = !sitOf(mv.e.ref);
+}
+function mvSet(a) { if (!mv) return; mv.h = mv.e.s[2] + a * Math.PI / 180; mv.dirty = true; mvBar(); draw(); }
+$('sitRot').oninput = e => mvSet(+e.target.value);
+$('sitL').onclick = () => mvSet(Math.round((+$('sitRot').value - 15) / 15) * 15 < -180 ? 180 : Math.round((+$('sitRot').value - 15) / 15) * 15);
+$('sitR').onclick = () => mvSet(Math.round((+$('sitRot').value + 15) / 15) * 15 > 180 ? -180 : Math.round((+$('sitRot').value + 15) / 15) * 15);
+$('sitCancel').onclick = () => { mv = null; mvBar(); status('Sin cambios'); draw(); };
+$('sitSave').onclick = () => { if (!mv) return; const e = mv.e, m = sitOf(e.ref), prev = m?.raw || null, id = m ? m.id : newId();
+  if (!col) { status('Sin conexión: no se ha guardado'); return; }
+  if (Math.abs(mv.x) > FAR || Math.abs(mv.z) > FAR) { status('Fuera del mapa: tiene que estar a menos de 22 km del pueblo'); return; }
+  const doc = { kind: 'sitio', ref: e.ref, name: e.n, xy: [Math.round(mv.x * 10) / 10, Math.round(mv.z * 10) / 10], h: Math.round(wrapA(mv.h) * 1e4) / 1e4, at: Date.now() };
+  mv = null; mvBar(); status('Guardando…');
+  col.doc(id).set(doc).then(() => { push(() => prev ? col.doc(id).set(prev) : col.doc(id).delete(), null, () => col.doc(id).set(doc)); status(e.n + ' guardado en su sitio nuevo. Saldrá así en el juego al generarlo'); }, er => status('No se ha podido guardar (' + (er.message || er.code) + ')')); draw(); };
+$('sitBack').onclick = () => { if (!mv) return; const e = mv.e, m = sitOf(e.ref); mv = null; mvBar(); if (!m || !col) { draw(); return; } const prev = m.raw, id = m.id;
+  col.doc(id).delete().then(() => { push(() => col.doc(id).set(prev), null, () => col.doc(id).delete()); status(e.n + ' vuelve a donde lo pone el juego'); }, er => status('No se ha podido guardar (' + (er.message || er.code) + ')')); draw(); };
+function sitioTap(x, z) { // true si el toque era para coger un edificio del juego
+  if (!showEd || !canMove()) return false;
   let best = null, bd = 18 / view.s;
-  for (const e0 of DATA.ed || []) { if (!e0.ref) continue; const e = edAt(e0), d = Math.hypot(x - e.x, z - e.z); if (d < bd || (e.p && inside([x, z], e.p))) { bd = Math.min(bd, d); best = e0; } }
-  if (!best) return false;
-  pendSit = best; $('edit').hidden = true; sel = null; status((ED[best.k] || ED.otro)[0] + ' ' + best.n + ': toca dónde lo quieres (o en su sitio de antes para devolverlo). El juego lo pone mirando a la carretera más cercana'); draw(); return true;
+  for (const e0 of DATA.ed || []) { if (!e0.ref || !e0.s) continue; const e = edAt(e0), d = Math.hypot(x - e.x, z - e.z); if (d < bd || (e.p && inside([x, z], e.p))) { bd = Math.min(bd, d); best = e0; } }
+  if (!best) { if (mv && !mv.dirty) { mv = null; mvBar(); draw(); } return !!mv; }
+  const P = poseOf(best) || { x: best.s[0], z: best.s[1], h: best.s[2] }; mv = { e: best, x: P.x, z: P.z, h: P.h };
+  $('edit').hidden = true; sel = null; mvBar(); status('Arrástralo con el dedo o el ratón y gíralo con el asa ↻ (o la barra). Luego pulsa Guardar'); draw(); return true;
 }
 $('showSuelo').onchange = e => { showSuelo = e.target.checked; draw(); };
 $('bSave').onclick = async () => {
@@ -412,6 +453,7 @@ cv.addEventListener('pointerdown', e => {
   if (ptrs.size === 1 && mode === 'paint' && e.button === 0 && canTouch(toW(e.offsetX, e.offsetY))) { const p = toW(e.offsetX, e.offsetY); stroke = { kind: 'suelo', mat: paintMat, r: +$('brush').value, p: [p] }; drag = null; draw(); return; }
   if (ptrs.size === 1) {
     drag = { x: e.offsetX, y: e.offsetY, cx: view.cx, cz: view.cz, ox: off[0], oz: off[1], moved: false, pan: e.button === 1 || e.button === 2 };
+    const gm = e.button === 0 && mvGrab(e.offsetX, e.offsetY); if (gm) { const w = toW(e.offsetX, e.offsetY); drag.sit = { kind: gm, w0: w, x0: mv.x, z0: mv.z }; return; } // (3.1.19) edificio del juego: arrastrar o girar
     // ¿se ha cogido un punto? (del trazo que se dibuja o de lo que se edita)
     const arrs = [cur, editPts() ? sel.item.p : null].filter(Boolean);
     for (const arr of arrs) arr.forEach((q, i) => { const [a, b] = toS(q[0], q[1]); if (!drag.pt && Math.hypot(a - e.offsetX, b - e.offsetY) < 16) drag.pt = { arr, i, orig: q.slice() }; });
@@ -429,6 +471,10 @@ cv.addEventListener('pointermove', e => {
     view.s = Math.min(12, Math.max(0.025, pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d));
     const w1 = toW(...mid); view.cx += pinch.w[0] - w1[0]; view.cz += pinch.w[1] - w1[1]; draw(); return;
   }
+  if (drag?.sit && mv) { if (Math.hypot(e.offsetX - drag.x, e.offsetY - drag.y) > 3) drag.moved = true; if (!drag.moved) return; const w = toW(e.offsetX, e.offsetY);
+    if (drag.sit.kind === 'rot') { let h = Math.atan2(w[0] - mv.x, w[1] - mv.z); const a = wrapA(h - mv.e.s[2]) * 180 / Math.PI, r = Math.round(a / 15) * 15; if (Math.abs(a - r) < 3) h = mv.e.s[2] + r * Math.PI / 180; mv.h = h; } // se queda pegado cada 15°
+    else { mv.x = drag.sit.x0 + w[0] - drag.sit.w0[0]; mv.z = drag.sit.z0 + w[1] - drag.sit.w0[1]; }
+    mv.dirty = true; mvBar(); draw(); return; }
   if (drag) { const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.hypot(dx, dy) > 7) drag.moved = true; if (drag.moved) { if (drag.whole) { const w = toW(e.offsetX, e.offsetY), dx = w[0] - drag.whole.w0[0], dz = w[1] - drag.whole.w0[1]; drag.whole.orig.forEach((q, i) => { drag.whole.arr[i] = [q[0] + dx, q[1] + dz]; }); } else if (drag.pt) { drag.pt.arr[drag.pt.i] = toW(e.offsetX, e.offsetY); } else if (mode === 'photo' && !drag.pan) { off = [drag.ox + dx / view.s, drag.oz + dy / view.s]; showOff(); } else { view.cx = drag.cx - dx / view.s; view.cz = drag.cz - dy / view.s; } draw(); } }
 });
 cv.addEventListener('pointerup', e => { const d = drag; ptrs.delete(e.pointerId); if (stroke && !ptrs.size) { const st = stroke; saveStroke(st); return; } if (ptrs.size < 2) pinch = null; if (d?.whole && d.moved) { const { arr, orig } = d.whole, now = arr.map(q => q.slice()); push(() => { orig.forEach((q, i) => { arr[i] = q.slice(); }); }, () => sel?.item && arr === sel.item.p, () => { now.forEach((q, i) => { arr[i] = q.slice(); }); }); draw(); }
@@ -555,7 +601,7 @@ function hoverInfo(px, py) {
   const near = (p, r) => Math.hypot(x - p[0], z - p[1]) < r / view.s;
   const it = items.find(i => (i.kind === 'negocio' || i.kind === 'molino') && near(i.p[0], 16)) || items.find(i => ['building', 'rocks', 'grove', 'clear', 'nivel'].includes(i.kind) && inside([x, z], i.p));
   const ed = showEd && DATA.ed && !it && DATA.ed.map(edAt).find(e => (e.p && inside([x, z], e.p)) || (e.r && inside([x, z], e.r)) || (view.s > [0, 0.03, 0.1, 0.5][(ED[e.k] || ED.otro)[1]] && near([e.x, e.z], 12)));
-  if (ed) t = `<b>${(ED[ed.k] || ED.otro)[0]} ${esc(ed.n)}</b><br>Lo pone el propio juego${ed.ref ? (sitOf(ed.ref) ? ' · <b>movido en el plano</b>' : '') + '<br>Para moverlo: ✏️ Editar lo mío, tócalo y luego toca el sitio nuevo' : ' (no se mueve desde el plano)'}`;
+  if (ed) t = `<b>${(ED[ed.k] || ED.otro)[0]} ${esc(ed.n)}</b><br>Lo pone el propio juego${ed.ref ? (sitOf(ed.ref) ? ' · <b>movido en el plano</b>' : '') + '<br>Para moverlo o girarlo: ✏️ Editar lo mío, tócalo, arrástralo y gíralo con el asa ↻' : ' (no se mueve desde el plano)'}`;
   else if (it) t = `<b>${KINDS[it.kind]}${it.raw?.name ? ': ' + esc(it.raw.name) : ''}</b> (dibujado en el plano)<br>${it.raw?.revisar ? '<b style="color:#ff9800">Por confirmar:</b> ' + esc(it.raw.revisar) + '<br>Si está bien, Editar lo mío, tócalo y Guardar cambios; si no, arrastra su chincheta a su sitio y guarda.<br>' : ''}Para cambiarlo o borrarlo: ✏️ Editar lo mío y tócalo. Dentro de un edificio, arrastra ✥ para moverlo entero`;
   else { const b = DATA.b.find(b => b.c[0] > x - 60 && b.c[0] < x + 60 && b.c[1] > z - 60 && b.c[1] < z + 60 && inside([x, z], shaped.get(docId(keyOf(b)))?.p || b.p));
     if (b) t = `<b>Casa del Catastro</b> · ${b.f} planta${b.f > 1 ? 's' : ''}${styles.get(docId(keyOf(b)))?.estilo ? ' · ' + ({ piedra: 'piedra', adobe: 'adobe', ladrillo: 'ladrillo', bloque: 'bloque' })[styles.get(docId(keyOf(b))).estilo] : ''}${gone.has(docId(keyOf(b))) ? ' · quitada' : shaped.has(docId(keyOf(b))) ? ' · forma cambiada' : ''}<br>Si no encaja con la foto: «Ajustar casa» y arrastra sus esquinas, o pincha dentro y muévela entera. Si ya no existe: «Quitar casa»`;
@@ -693,7 +739,7 @@ function colabUI() {
   $('bColab').hidden = !B; $('bColab').textContent = 'Colaboradores' + (n ? ' (' + n + ')' : '');
   $('bAviso').hidden = role !== 'colab'; $('pide').hidden = role !== 'visit' || !myId;
   $('bPide').disabled = pedida; $('bPide').textContent = pedida ? 'Zona pedida: Darío te la dará' : 'Pedir una zona'; $('pidePueblo').hidden = pedida; if ($('pideName') && window.PLANO_WEB) $('pideName').hidden = pedida; $('pideTxt').hidden = pedida || $('pidePueblo').value !== 'otra';
-  const lim = !B && role !== 'free'; $('bReset').hidden = $('bPhoto').hidden = lim; $('noAuto').disabled = lim;
+  const lim = !B && role !== 'free'; $('bReset').hidden = $('bPhoto').hidden = $('bMolino').hidden = $('bVenta').hidden = lim; if (lim && ['photo', 'molino', 'venta'].includes(mode)) setMode('del'); // (3.1.19, Darío) los colaboradores proponen negocios, pero no casas en venta ni molinos, ni mueven la foto $('noAuto').disabled = lim;
   if (lim) $('bGen').hidden = true;
   if (role === 'colab' && !colabUI.shown) { colabUI.shown = true; status('Tienes ' + (zonaName ? 'la zona de ' + zonaName : 'una zona del plano') + ' (en verde): puedes cambiar lo que hay dentro. Cuando termines, pulsa «Avisar a Darío»'); fitZona(zona); }
   panel();

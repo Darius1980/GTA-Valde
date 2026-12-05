@@ -26,10 +26,11 @@ const { chromium } = require('playwright'); const fs = require('fs'), path = req
     };
     const rect = (x, z, h, w, d) => { const c = Math.cos(h), s = Math.sin(h); return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => [R(x + a * c + b * s), R(z - a * s + b * c)]); };
     const ed = [], add = (k, n, x, z, p) => ed.push(p ? { k, n, x: R(x), z: R(z), p } : { k, n, x: R(x), z: R(z) });
-    for (const f of G.shops.flags) { const g = near(f[0], f[1], f[2] === 'shop' ? 8 : 6, f[2] === 'shop' ? 3 : 5); add(f[2] === 'shop' ? 'concesionario' : 'gasolinera', f[2] === 'shop' ? 'Concesionario' : f[3], f[0], f[1], g && fp(g)); }
-    const ds = G.deposito.site; if (ds) add('deposito', 'Depósito municipal', ds.x, ds.z, rect(ds.x, ds.z, ds.h, 14, 18));
-    for (const f of G.taller.flags) { const g = near(f[0], f[1], 4, 5); add('taller', 'Taller de Otero', f[0], f[1], g && fp(g)); }
-    for (const [o, k, n] of [[G.granja.shop, 'agro', 'Agro Valde (semillas)'], [G.granja.coop, 'cooperativa', 'Cooperativa del Tera (almacén de grano)']]) if (o) { const s = o.site, g = near(s.x, s.z, 3, 5); add(k, n, s.x, s.z, g && fp(g)); }
+    const S = (o) => o && [R(o.x ?? o.position.x), R(o.z ?? o.position.z), Math.round((o.h ?? o.rotation.y) * 1000) / 1000]; // origen y giro del edificio en el juego (para moverlo y girarlo en el plano)
+    for (const f of G.shops.flags) { const g = near(f[0], f[1], f[2] === 'shop' ? 8 : 6, f[2] === 'shop' ? 3 : 5); add(f[2] === 'shop' ? 'concesionario' : 'gasolinera', f[2] === 'shop' ? 'Concesionario' : f[3], f[0], f[1], g && fp(g)); ed[ed.length - 1].s = f[2] === 'shop' ? S(G.shops.yard) : S(g); }
+    const ds = G.deposito.site; if (ds) { add('deposito', 'Depósito municipal', ds.x, ds.z, rect(ds.x, ds.z, ds.h, 14, 18)); ed[ed.length - 1].s = S(ds); }
+    for (const f of G.taller.flags) { const g = near(f[0], f[1], 4, 5); add('taller', 'Taller de Otero', f[0], f[1], g && fp(g)); ed[ed.length - 1].s = S(G.taller.site); }
+    for (const [o, k, n] of [[G.granja.shop, 'agro', 'Agro Valde (semillas)'], [G.granja.coop, 'cooperativa', 'Cooperativa del Tera (almacén de grano)']]) if (o) { const s = o.site, g = near(s.x, s.z, 3, 5); add(k, n, s.x, s.z, g && fp(g)); ed[ed.length - 1].s = S(s); }
     for (const pl of G.planes || []) { const f = pl.f, hx = f.ax + f.ux * 85 + f.nx * (f.w / 2 + 44), hz = f.az + f.uz * 85 + f.nz * (f.w / 2 + 44), h = Math.atan2(f.ux, f.uz);
       const P = (u, v) => [R(f.ax + f.ux * u + f.nx * v), R(f.az + f.uz * u + f.nz * v)];
       add('aerodromo', 'Aeródromo' + (f.name ? ' de ' + f.name : ' de Valde'), hx, hz, rect(hx, hz, h, 19, 23)); ed[ed.length - 1].r = [P(0, -f.w / 2), P(f.L, -f.w / 2), P(f.L, f.w / 2), P(0, f.w / 2)]; }

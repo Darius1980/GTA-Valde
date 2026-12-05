@@ -223,7 +223,8 @@ export class Shops {
 // gasolineras en los pueblos grandes de la comarca: junto a la carretera principal más cercana al centro, sin pisar casas
 // (3.1.18, Darío) sitio movido en el plano (plano.json 'sitios'): el edificio va donde se tocó, apartado de la carretera
 // más cercana lo que haga falta para no pisarla, y alineado con ella (face: con la puerta mirándola, como el taller)
-export function siteAt([x, z], roads, offOf, face = false) {
+export function siteAt([x, z, h0], roads, offOf, face = false) {
+  if (typeof h0 === 'number') return { x, z, h: h0, nx: Math.sin(h0), nz: Math.cos(h0), ux: Math.cos(h0), uz: -Math.sin(h0) }; // (3.1.19) girado a mano en el plano: tal cual
   let best = null, bd = Infinity;
   for (const r of roads) { if (r.k === 'path' || r.bridge) continue; const p0 = r.p[0]; if (Math.abs(p0[0] - x) > 4000 || Math.abs(p0[1] - z) > 4000) continue;
     for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz; if (L2 < 1) continue;

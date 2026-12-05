@@ -78,3 +78,6 @@ window.PLANO_WEB = true;
     }
   });
 }
+// (3.1.19, Darío) enlace a la guía con capturas
+{ const guia = () => { const h = document.querySelector('#howto'); if (h && !document.getElementById('guiaLink')) h.insertAdjacentHTML('afterend', '<a id="guiaLink" href="guia.html" target="_blank" rel="noopener" style="font-weight:600;color:inherit;margin-left:10px;white-space:nowrap">📖 Guía</a>'); };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', guia); else guia(); }

@@ -12,6 +12,7 @@ define('GUARD', "<?php http_response_code(404); exit; ?>\n");
 const DATA = __DIR__ . '/plano_data.php', CONF = __DIR__ . '/plano_config.php', SEED = __DIR__ . '/plano_seed.json';
 const ADMIN_CONF = __DIR__ . '/../admin_config.php';
 const MAPA = ['trazos', 'quitar', 'forma', 'estilo', 'quitar_tapia', 'ajuste'];
+const NO_COLAB = ['venta', 'molino', 'sitio'];
 const GENTE = ['delegados', 'solicitudes', 'avisos'];
 const DOC_MAX = 200000, TOTAL_MAX = 30000000, FAILS = 5, LOCK = 900;
 const REPO = 'Darius1980/GTA-Valde';
@@ -119,6 +120,8 @@ if ($op === 'set' || $op === 'del') {
   if (in_array($col, MAPA, true)) {
     if ($role === 'owner') $ok = true;
     elseif ($role === 'colab' && $col !== 'ajuste') $ok = ($old === null || inZona($col, $old, $zona)) && ($op === 'del' || inZona($col, $doc, $zona));
+    // (3.1.19, Darío) los colaboradores proponen negocios, pero no ponen casas en venta ni molinos ni mueven edificios del juego
+    if ($ok && $role === 'colab' && $col === 'trazos' && (in_array($old['kind'] ?? '', NO_COLAB, true) || ($op === 'set' && in_array($doc['kind'] ?? '', NO_COLAB, true)))) { done($h); out(403, ['error' => 'Eso solo lo puede poner Darío']); }
     if (!$ok) { done($h); out(403, ['error' => $role === 'colab' ? 'Eso queda fuera de tu zona' : 'Para cambiar el plano, pide una zona a Darío']); }
   } elseif ($col === 'delegados') {
     if ($role !== 'owner') { done($h); out(403, ['error' => 'Solo Darío da zonas']); }
