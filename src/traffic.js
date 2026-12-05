@@ -84,6 +84,15 @@ class Follower {
 
 const tmp2 = new THREE.Vector2();
 
+// (3.2) el punto de la red más cercano a (x, z), en el sentido que más se parece a h: para que un coche siga solo desde donde está
+export function nearestSpot(net, x, z, h) {
+  let best = null, bd = Infinity;
+  net.roads.forEach((r, ri) => r.p.forEach((p, i) => { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < bd && i + 1 < r.p.length) { bd = d; best = { ri, i }; } }));
+  if (!best) return null;
+  const P = net.roads[best.ri].p, a = P[best.i], b = P[best.i + 1], fwd = Math.sin(h) * (b[0] - a[0]) + Math.cos(h) * (b[1] - a[1]) >= 0;
+  return fwd ? { ri: best.ri, i: best.i, dir: 1, d: Math.sqrt(bd) } : { ri: best.ri, i: best.i + 1, dir: -1, d: Math.sqrt(bd) };
+}
+
 // Conductor automático para un Car: sigue la calle, frena ante obstáculos y respeta su velocidad.
 export class Driver {
   constructor(net, car, spot, cruise) {
@@ -129,9 +138,10 @@ const HAIR = [0x2a1e16, 0x8a8a8a, 0xcfcfcf, 0x4a3020, 0x1a1a1a];
 const SKIN = [0xc89a7a, 0xd8ae8e, 0xb98564, 0xe2bc9e];
 export class Walker {
   constructor(net, world, spot, i) {
-    const pick = (a) => a[(i * 7 + Math.floor(Math.random() * 100)) % a.length];
-    this.mesh = makeCharacter({ shirt: pick(SHIRTS), pants: pick(PANTS), hair: pick(HAIR), skin: pick(SKIN) });
-    this.scale = world.personScale * (0.94 + Math.random() * 0.1); this.mesh.scale.setScalar(this.scale);
+    // (3.2) el aspecto sale solo del número del vecino: así el vecino 3 es igual en el juego de todos (npcsync.js)
+    const pick = (a, k) => a[(i * 7 + i * i * k + k * 3) % a.length];
+    this.i = i; this.mesh = makeCharacter({ shirt: pick(SHIRTS, 1), pants: pick(PANTS, 2), hair: pick(HAIR, 5), skin: pick(SKIN, 3) });
+    this.scale = world.personScale * (0.94 + ((i * 37) % 11) / 100); this.mesh.scale.setScalar(this.scale);
     const r = net.roads[spot.ri], side = Math.random() < 0.5 ? 1 : -1;
     this.f = new Follower(net, spot, side * (r.w / 2 + 0.5), 1.6);
     this.world = world; this.pos = new THREE.Vector3(r.p[spot.i][0], 0, r.p[spot.i][1]);
@@ -156,6 +166,29 @@ export class Walker {
       }
       this.lastBump = performance.now(); f.carrot.set(this.pos.x, this.pos.z); this.pause = 0;
     }
+  }
+  // atropello: solo si de verdad le toca la carrocería. Sale despedido (fly) y se avisa a quien conducía
+  hitBy(c) {
+    const v = Math.abs(c.speed); if (v <= 2.5 || this.fly) return false;
+    const ox = this.pos.x - c.pos.x, oz = this.pos.z - c.pos.z, d = Math.hypot(ox, oz);
+    for (const [cx, cz] of c.circles()) {
+      if (Math.hypot(this.pos.x - cx, this.pos.z - cz) < c.R + 0.25) {
+        const sgn = Math.sign(c.speed), fx = Math.sin(c.heading) * sgn, fz = Math.cos(c.heading) * sgn;
+        this.fling(fx * v * 0.75 + ox / (d || 1) * 1.5, fz * v * 0.75 + oz / (d || 1) * 1.5, 1.5 + v * 0.18);
+        this.world.onHit?.(this, c); return true;
+      }
+    }
+    return false;
+  }
+  fling(vx, vz, vy) { if (this.fly) return; this.fly = { vx, vz, vy, rot: 0, spin: -(3 + Math.hypot(vx, vz) * 0.3), ground: 0 }; this.pause = 0; this.getUp = 0; }
+  // (3.2) vuelve a andar solo desde donde está (al dejar de copiar los vecinos de otro jugador): a la calle más cercana
+  resume() {
+    const net = this.f.net; let best = null, bd = Infinity;
+    net.roads.forEach((r, ri) => r.p.forEach((p, i) => { const d = (p[0] - this.pos.x) ** 2 + (p[1] - this.pos.z) ** 2; if (d < bd) { bd = d; best = { ri, i, dir: i + 1 < r.p.length ? 1 : -1 }; } }));
+    if (!best) return;
+    const r = net.roads[best.ri], side = Math.sign(this.f.lane) || 1;
+    this.f = new Follower(net, best, side * (r.w / 2 + 0.5), 1.6); this.f.carrot.set(this.pos.x, this.pos.z);
+    this.fly = null; this.getUp = 0; this.pause = 0;
   }
   update(dt, cars, player, focus) {
     const far = (this.pos.x - focus.x) ** 2 + (this.pos.z - focus.z) ** 2 > 200 * 200;
@@ -191,14 +224,8 @@ export class Walker {
     let target = this.pause > 0 ? 0 : this.cruise, dodge = null;
     for (const c of cars) {
       const ox = this.pos.x - c.pos.x, oz = this.pos.z - c.pos.z, d = Math.hypot(ox, oz), v = Math.abs(c.speed);
-      // atropello: solo si de verdad le toca la carrocería
-      if (v > 2.5) for (const [cx, cz] of c.circles()) {
-        if (Math.hypot(this.pos.x - cx, this.pos.z - cz) < c.R + 0.25) {
-          const sgn = Math.sign(c.speed), fx = Math.sin(c.heading) * sgn, fz = Math.cos(c.heading) * sgn;
-          this.fly = { vx: fx * v * 0.75 + ox / (d || 1) * 1.5, vz: fz * v * 0.75 + oz / (d || 1) * 1.5, vy: 1.5 + v * 0.18, rot: 0, spin: -(3 + v * 0.3), ground: 0 };
-          this.pause = 0; this.world.onHit?.(this, c); return;
-        }
-      }
+      // atropello: solo si de verdad le toca la carrocería (el coche de otro jugador no atropella aquí: lo avisa su juego)
+      if (!c.remote && this.hitBy(c)) return;
       // un coche se acerca hacia él: se aparta hacia un lado de su trayectoria
       if (d < 4 + v * 1.1 && v > 1) {
         const sgn = Math.sign(c.speed), fx = Math.sin(c.heading) * sgn, fz = Math.cos(c.heading) * sgn;

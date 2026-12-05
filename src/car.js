@@ -113,6 +113,11 @@ export class Car {
     const col = this.world.colliders; if (col) for (let i = 0; i < 4 && this.#walls(col); i++);
     this.pos.y = this.world.terrain.height(this.pos.x, this.pos.z); this.#orient(1);
   }
+  // (3.2) coche del tráfico que mueve otro jugador (npcsync.js): se pone donde dice él, pegado al suelo y con las ruedas girando
+  pose(x, y, z, h, v, dt) {
+    this.pos.set(x, y, z); this.heading = h; this.speed = v; this.steer = 0; if (this.health < 100) this.health = 100;
+    this.#orient(Math.max(dt, 0.001)); this.#spin(dt);
+  }
   circles() {
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     return this.spec.circ.map(o => [this.pos.x + fx * o * this.s, this.pos.z + fz * o * this.s]);

@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2', fecha: '05/12/2026', cambios: [
+    '👥 Jugando juntos, todos veis los mismos vecinos por la calle y los mismos coches del tráfico: si estáis a menos de 500 m, el juego de uno los mueve y los demás ven lo mismo (antes cada uno veía gente distinta)',
+    '🚗 Si coges uno de esos coches o atropellas a alguien, los demás también lo ven',
+    '🧑‍🤝‍🧑 De copiloto: acércate al coche de otro jugador parado y pulsa E (o 🚪) para subirte con él; caben hasta 4 (1 en el deportivo). Para bajarte, E cuando pare',
+  ] },
   { v: '3.1.19', fecha: '05/12/2026', cambios: [
     '🚁 ¿Tirado en medio del campo, lejos de todo? En la pausa, «Llamar al 112»: el helicóptero de rescate viene a por ti y te deja en el pueblo que elijas (40 € más 3 € por km; si no te llega, pagas lo que tengas)',
     '🚕 Si el taxi no puede llegar porque no hay carretera cerca, te ofrece llamar al 112',

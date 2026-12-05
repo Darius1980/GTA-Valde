@@ -22,6 +22,18 @@ export class Online {
     if (this.url) addEventListener('pagehide', () => { try { navigator.sendBeacon?.(this.url, JSON.stringify({ ...ranking.cred, bye: 1 })); } catch (_) {} });
   }
   get on() { return !!this.url && !!this.ranking.cred; }
+  get myId() { return String(this.ranking.cred?.id || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  // (3.2) coche de otro jugador al que te puedes subir de copiloto: parado o casi, a menos de 4,5 m y con sitio
+  rideOffer(at) {
+    let best = null, bd = 4.5;
+    for (const r of this.remotes.values()) {
+      if (r.m !== 'coche' || r.v > 4 || /^(moto|tractor)$/.test(r.k || '')) continue;
+      const d = Math.hypot(r.pos.x - at.x, r.pos.z - at.z) - 1; if (d >= bd) continue;
+      const seats = r.k === 'sport' ? 1 : 4, used = [...this.remotes.values()].filter(o => o.m === 'pasajero' && o.k === r.id).length;
+      if (used < seats) { best = r; bd = d; }
+    }
+    return best;
+  }
   get count() { return this.remotes.size; }
   // lista para los mapas: [x, z, nombre]
   get dots() { const out = []; for (const r of this.remotes.values()) out.push([r.pos.x, r.pos.z, r.name, r.m]); return out; }
@@ -38,9 +50,14 @@ export class Online {
       const k = Math.min(1, dt * 10);
       r.pos.lerp(r.goal, k); r.mesh.position.copy(r.pos);
       r.mesh.quaternion.slerp(r.qGoal, k);
-      if (r.m === 'pie') animateCharacter(r.mesh, r.v / this.ps, dt, false);
+      if (r.m === 'pie' || r.m === 'pasajero') animateCharacter(r.mesh, r.v / this.ps, dt, false);
       else if (r.m === 'heli') { const u = r.mesh.userData; u.rotor.visible = false; u.tail.visible = false; u.disc.material.opacity = 0.18; u.tdisc.material.opacity = 0.25; } // en el aire o en tierra, con el rotor girando
       r.label.position.set(r.pos.x, r.pos.y + (r.m === 'pie' ? 2.1 : r.m === 'avion' || r.m === 'heli' ? 5 : 2.6), r.pos.z);
+      if (r.m === 'pasajero') { // (3.2) va dentro del coche de otro (o del tuyo): su nombre encima del coche, debajo del conductor
+        const dr = r.k === this.myId ? me.obj : this.remotes.get(r.k)?.mesh;
+        r.mesh.visible = false;
+        if (dr) { const seat = [...this.remotes.values()].filter(o => o.m === 'pasajero' && o.k === r.k && o.id < r.id).length; r.pos.copy(dr.position); r.label.position.set(dr.position.x, dr.position.y + 2.05 - seat * 0.55 + (r.k === this.myId ? 0.55 : 0), dr.position.z); }
+      }
       if (r.say) { r.say.position.copy(r.label.position).y += 0.75; if (now > r.sayUntil) this.#unsay(r); }
       if (now - r.seenAt > 25) this.#drop(r.id);
     }
@@ -64,7 +81,7 @@ export class Online {
     this.busy = true;
     const o = me.obj, q = o.quaternion;
     const body = { ...this.ranking.cred, name: this.ranking.name, x: +o.position.x.toFixed(2), y: +o.position.y.toFixed(2), z: +o.position.z.toFixed(2),
-      q: [q.x, q.y, q.z, q.w].map(v => +v.toFixed(3)), v: +Math.abs(me.speed || 0).toFixed(1), m: me.mode, k: me.kind || '', c: me.color || 0 };
+      q: [q.x, q.y, q.z, q.w].map(v => +v.toFixed(3)), v: +Math.abs(me.speed || 0).toFixed(1), m: me.mode, k: me.kind || '', c: me.color || 0, ...(this.extra?.() || {}) };
     const askLast = this.wantLast || !this.lastAt || performance.now() - this.lastAt > 20000; if (askLast) { body.last = 1; this.wantLast = false; }
     try {
       const r = await fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -96,13 +113,13 @@ export class Online {
   #drawPanel(at) {
     const n = this.remotes.size;
     if (!n) { if (!this.panel.hidden) this.panel.hidden = true; return; }
-    const icon = { pie: '🚶', coche: '🚗', avion: '✈️', heli: '🚁' };
+    const icon = { pie: '🚶', coche: '🚗', avion: '✈️', heli: '🚁', pasajero: '🚗' };
     const rows = [...this.remotes.values()].map(r => ({ r, d: Math.hypot(r.pos.x - at.x, r.pos.z - at.z) })).sort((a, b) => a.d - b.d);
     const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     // pueblo más cercano, entre paréntesis
     const near = (x, z) => { const v = this.region?.villageAt(x, z, Infinity); return v ? ` <i>(${esc(v.short || v.name)})</i>` : ''; };
     const html = `<b>👥 Conectados · ${n + 1}</b><div class="me">🙂 ${esc(this.ranking.name)}${near(at.x, at.z)} <small>tú</small></div>` +
-      rows.map(({ r, d }) => `<div>${icon[r.m] || '🚶'} ${esc(r.name)}${near(r.pos.x, r.pos.z)} <small>${d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'}</small></div>`).join('');
+      rows.map(({ r, d }) => `<div>${icon[r.m] || '🚶'} ${esc(r.name)}${r.m === 'pasajero' ? ` <i>(${r.k === this.myId ? 'contigo' : 'con ' + esc(this.remotes.get(r.k)?.name || '…')})</i>` : near(r.pos.x, r.pos.z)} <small>${d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'}</small></div>`).join('');
     if (this.panel.innerHTML !== html) this.panel.innerHTML = html;
     if (this.panel.hidden) this.panel.hidden = false;
   }
@@ -111,8 +128,8 @@ export class Online {
     const look = `${p.m}:${p.k}:${p.c}`;
     if (r && r.look !== look) { this.#drop(p.id, true); r = null; }
     if (!r) {
-      const mesh = p.m === 'pie' ? makeCharacter({ shirt: 0x2e9e4f, long: false }) : p.m === 'avion' ? makePlane() : p.m === 'heli' ? makeHeli() : makeVehicle(p.k || 'sedan', p.c || 0x2e9e4f);
-      mesh.scale.setScalar(p.m === 'pie' ? this.ps : p.m === 'avion' || p.m === 'heli' ? 0.85 : this.cs);
+      const mesh = p.m === 'pie' || p.m === 'pasajero' ? makeCharacter({ shirt: 0x2e9e4f, long: false }) : p.m === 'avion' ? makePlane() : p.m === 'heli' ? makeHeli() : makeVehicle(p.k || 'sedan', p.c || 0x2e9e4f);
+      mesh.scale.setScalar(p.m === 'pie' || p.m === 'pasajero' ? this.ps : p.m === 'avion' || p.m === 'heli' ? 0.85 : this.cs);
       mesh.traverse(o => { if (o.isMesh) o.castShadow = false; });
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(p.name, 'rgba(20,90,45,0.85)', '#ffffff', 384, 72), depthTest: false, transparent: true, fog: false }));
       label.scale.set(2.6, 0.5, 1); label.renderOrder = 5;
@@ -123,6 +140,11 @@ export class Online {
     }
     const now = performance.now() / 1000, L = r.last, t = now - (p.age || 0); // cuándo mandó el otro esa posición
     r.seenAt = now; r.name = p.name;
+    // (3.2) vecinos y tráfico que mueve él (npcsync.js), coches que ha cogido, atropellos, y con quién va de copiloto
+    r.hq = p.hq ?? 1; r.tk = p.tk; r.hw = p.hw; r.n = p.n || null; if (p.n) r.nAt = t;
+    const rideK = p.m === 'pasajero' ? p.k : null;
+    if (rideK !== r.rideK) { if (rideK === this.myId) this.toast?.(`🚗 ${p.name} se ha subido contigo`, 'Va de copiloto en tu coche'); else if (r.rideK === this.myId && r.rideK) this.toast?.(`🚪 ${p.name} se ha bajado`, 'Ya no va en tu coche'); r.rideK = rideK; }
+    r.k = p.k;
     if (L && Math.abs(t - L.t) < 0.08) return; // el mismo aviso otra vez: sigue con lo que tenía
     // velocidad con los dos últimos avisos; un salto grande (teletransporte, cambio de pueblo) se pone de golpe
     const T = L ? t - L.t : 0;

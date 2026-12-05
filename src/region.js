@@ -133,11 +133,11 @@ export class RegionTraffic {
     Object.assign(this, { region, roads: [...outerRoads, ...extra], inner, makeCar });
     this.cars = []; this.area = null; this.nets = new Map();
     for (let i = 0; i < count; i++) {
-      const c = makeCar(i); c.aiKind = 'region'; c.aiRespawn = () => this.spawn(c, this.focus || c.pos); this.sleep(c); this.cars.push(c);
+      const c = makeCar(i); c.aiKind = 'region'; c.npcId = 'r' + i; c.aiRespawn = () => this.spawn(c, this.focus || c.pos); this.sleep(c); this.cars.push(c);
     }
     // coches aparcados en los otros pueblos: al acercarte a uno se colocan junto a la acera de sus calles
     this.parked = [];
-    for (let i = 0; i < parked; i++) { const c = makeCar(count + i); c.aiKind = 'parked'; c.aiRespawn = () => this.repark(c); this.sleep(c); this.parked.push(c); }
+    for (let i = 0; i < parked; i++) { const c = makeCar(i, true); c.aiKind = 'parked'; c.npcId = 'p' + i; c.aiRespawn = () => this.repark(c); this.sleep(c); this.parked.push(c); }
   }
   // sitios de aparcamiento de un pueblo: cada 11 m a lo largo de sus calles, a un lado u otro, junto al bordillo
   parkSpots(area) {
@@ -167,7 +167,7 @@ export class RegionTraffic {
     const key = this.area && this.area[3] ? this.area.join(',') : null;
     let spots = null, used = [];
     for (const c of this.parked) {
-      if (c === driving || c.driver) continue;
+      if (c === driving || c.driver || c.puppet) continue; // (3.2) puppet: lo mueve el juego de otro jugador (npcsync.js)
       const d = Math.hypot(c.pos.x - focus.x, c.pos.z - focus.z);
       if (!key) { if (!c.asleep && d > 700) this.sleep(c); continue; }
       if (c.parkedIn === key && !c.asleep) { used.push([c.pos.x, c.pos.z]); continue; }
@@ -216,7 +216,7 @@ export class RegionTraffic {
     if (!same) this.area = a;
     if (!same || (this._t % 300) === 0) this.updateParked(focus, driving);
     for (const c of this.cars) {
-      if (c === driving || c.driver) continue;
+      if (c === driving || c.driver || c.puppet) continue;
       if (!c.ai && !c.asleep) continue; // el jugador lo ha dejado aparcado: se queda donde está
       const d = Math.hypot(c.pos.x - focus.x, c.pos.z - focus.z);
       if (!this.area) { if (!c.asleep && d > 250) this.sleep(c); continue; }
