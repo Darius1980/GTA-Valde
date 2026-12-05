@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1.16', fecha: '05/12/2026', cambios: [
+    '⏸️ Pausar ya no para el mundo: la hora y el tiempo siguen corriendo, igual que para los demás jugadores',
+    '🚆 Si pausas yendo en el tren, el tren sigue su ruta y para en sus estaciones; al volver estás donde iría',
+    '✈️ En la avioneta la pausa no la congela: sigue con la velocidad y el rumbo que llevaba (el helicóptero se queda flotando)',
+    '🚗 Los coches que tienes cerca y el taxi siguen moviéndose mientras miras el mapa',
+  ] },
   { v: '3.1.15', fecha: '04/12/2026', cambios: [
     '💺 Dentro del tren con la vista 👁 vas sentado junto a la ventanilla: se ven las filas de asientos, el pasillo, las luces del techo y el paisaje por las ventanas. La mirada gira con el vagón, como cuando vas sentado',
     '🛤️ En las curvas los vagones giran suave, poco a poco, en vez de a golpes',

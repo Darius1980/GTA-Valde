@@ -1484,7 +1484,16 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const pb = document.getElementById('pausebtn');
   pb.addEventListener('click', () => setPause(!paused));
   pb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setPause(!paused); }, { passive: false });
-  addEventListener('visibilitychange', () => { if (document.hidden) { if (!paused) setPause(true); else radio.setPaused(true, true); } }); // al cambiar de pestaña o de app
+  // (3.1.16) con la pestaña o la app en segundo plano el navegador no da fotogramas: al volver, el reloj se pone al día
+  // (en línea ya lo hace el servidor) y el tren en el que vas avanza lo que habría avanzado (hasta 10 min)
+  let hiddenAt = 0;
+  addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = performance.now(); if (!paused) setPause(true); else radio.setPaused(true, true); return; } // al cambiar de pestaña o de app
+    const away = hiddenAt ? (performance.now() - hiddenAt) / 1000 : 0; hiddenAt = 0; if (away < 2) return;
+    try { if (!dayNight.shared) for (let t = away; t > 0; t -= 1) dayNight.tick(Math.min(1, t)); weather.tick(away, dayNight);
+      if (rail && tren?.riding) for (let t = Math.min(away, 600); t > 0; t -= 0.5) { rail.update(Math.min(0.5, t), dayNight.hour, player.pos, dayNight.n, null, driving); tren.update(); if (!tren.riding) break; }
+    } catch (e) { console.error(e); }
+  });
   // contador de FPS (se activa en el menú de pausa): fotogramas por segundo, el peor salto y lo que tarda el juego en cada uno
   const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; document.body.appendChild(fpsEl);
   const fpsStat = { n: 0, t: 0, worst: 0, js: 0 };
@@ -1498,7 +1507,14 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const meState = () => ({ obj: flying ? flying.mesh : driving ? driving.mesh : player.mesh, speed: flying ? flying.speed : driving ? driving.speed : player.speed, mode: flying?.heli ? 'heli' : flying ? 'avion' : driving ? 'coche' : 'pie', kind: driving?.kind, color: driving?.color });
   // en pausa el coche sigue rodando hasta pararse y la avioneta sigue volando con el gas que llevaba,
   // y los demás jugadores te siguen viendo moverte (no te quedas parado en el aire)
+  // (3.1.16) pausar no para el mundo: la hora, el tiempo, los trenes (y el tuyo si vas dentro), el taxi y el tráfico de cerca siguen
   const pausedStep = (dt) => {
+    dayNight.tick(dt); weather.tick(dt, dayNight);
+    const tripLock = trip?.update(dt);
+    const at = flying ? flying.pos : driving ? driving.pos : player.pos;
+    if (rail) { rail.update(dt, dayNight.hour, at, dayNight.n, null, driving); tren?.update(); }
+    for (const c of cars) if (c.ai && c !== driving && !c.police && !c.racer && c.pos.distanceToSquared(at) < 1.6e5) c.update(dt, c.auto || null); // a menos de 400 m
+    if (tripLock || tren?.riding) { /* te lleva el taxi o el tren */ } else
     if (flying) {
       if (flying.update(dt, null, null) === 'crash') { if (mundo.on) { flying.sharedMoved = false; mundo.push({ op: 'gone', vid: flying.vid }); } flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; }
       else player.pos.copy(flying.pos);

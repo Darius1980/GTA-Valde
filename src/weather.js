@@ -171,6 +171,12 @@ export class Weather {
     return { title: `${i.icon} ${i.name} · ${tt} °C`, sub: `Viento ${w} km/h${extra}${this.shared ? '' : ` · Luego: ${KINDS[this.nextKind]?.name.toLowerCase() || '—'}`}` };
   }
   get label() { return `${KINDS[this.kind].icon} ${Math.round(this.temp)}°`; }
+  // (3.1.16) en pausa el tiempo sigue cambiando (sin dibujar nada): cuenta atrás del cambio y nubes/lluvia que entran
+  tick(dt, dayNight) {
+    if (!this.shared) { this.timer -= dt; if (this.timer <= 0) this.pick(dayNight.hour); }
+    const T = KINDS[this.kind], k = Math.min(1, dt / 12);
+    for (const key of ['cloud', 'fog', 'rain', 'snow', 'storm']) this.cur[key] += (T[key] - this.cur[key]) * k;
+  }
   update(dt, focus, dayNight, sun, hemi, sky) {
     if (!this.shared) { this.timer -= dt; if (this.timer <= 0) this.pick(dayNight.hour); } // en línea lo decide el servidor
     const T = KINDS[this.kind], k = Math.min(1, dt / 12);

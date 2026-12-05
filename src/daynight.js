@@ -138,12 +138,16 @@ export class DayNight {
   get clock() { const h = Math.floor(this.hour), m = Math.floor((this.hour - h) * 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
   get isDusk() { return this.hour > 18.5 && this.hour < 22.5; }
 
-  update(dt, focus) {
+  // (3.1.16) solo el reloj: también corre con el juego en pausa (el mundo no se para por pausar)
+  tick(dt) {
     // con hora común (jugando en línea) la noche rápida va por horas, igual que en el servidor
     const fast = this.shared ? (this.hour >= 23 || this.hour < 5) : this.n > 0.97;
     // el atardecer y el amanecer pasan a mitad de velocidad para que el cambio de luz se note poco a poco
     const slow = this.shared ? 1 : 0.5 + 0.5 * smooth(8, 16, Math.abs(this._elev ?? 90));
     this.advance(dt / 60 / this.minutesPerHour * (fast ? 2 : slow));
+  }
+  update(dt, focus) {
+    this.tick(dt);
     const s = arc(this.hour); dirFrom(this.sunDir, s);
     const elev = s.elev; this._elev = elev;
     // luna: sale unas 24·fase horas más tarde que el sol
