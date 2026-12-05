@@ -150,6 +150,14 @@ function draw() {
     g.fillStyle = hi ? '#4fc3f7' : it.raw.tipo === 'no' ? '#757575' : '#e53935'; g.fillRect(a - 6, b - 6, 12, 12); g.lineWidth = 2; g.strokeStyle = '#fff'; g.strokeRect(a - 6, b - 6, 12, 12);
     if (view.s > 0.25 || hi) { g.font = '700 12px system-ui'; const w = g.measureText(t).width; g.fillStyle = 'rgba(180,20,20,0.85)'; g.fillRect(a + 9, b - 9, w + 8, 17); g.fillStyle = '#fff'; g.fillText(t, a + 13, b + 4); }
   }
+  // (3.1.18, Darío) edificios que pone el propio juego: gasolineras, concesionario, depósito, nave de grano, aeródromos...
+  if (showEd && DATA.ed) { const vxe0 = view.cx - W() / 2 / view.s - 400, vxe1 = view.cx + W() / 2 / view.s + 400, vze0 = view.cz - H() / 2 / view.s - 400, vze1 = view.cz + H() / 2 / view.s + 400;
+    const vis = DATA.ed.filter(e => e.x > vxe0 && e.x < vxe1 && e.z > vze0 && e.z < vze1);
+    for (const e of vis) { if (e.r) { path(e.r, true); g.fillStyle = 'rgba(60,64,68,0.75)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke(); }
+      if (e.p) { path(e.p, true); g.fillStyle = (ED[e.k] || ED.otro)[2]; g.globalAlpha = 0.55; g.fill(); g.globalAlpha = 1; g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); } }
+    for (const e of vis) { const [ic, imp] = ED[e.k] || ED.otro, sh = view.s > [0, 0.03, 0.1, 0.5][imp]; if (!sh) continue;
+      const [a, b] = toS(e.x, e.z); g.font = '14px system-ui'; g.textAlign = 'center'; g.fillStyle = 'rgba(20,20,20,0.8)'; g.beginPath(); g.arc(a, b, 11, 0, 7); g.fill(); g.lineWidth = 1.5; g.strokeStyle = (ED[e.k] || ED.otro)[2]; g.stroke(); g.fillStyle = '#fff'; g.fillText(ic, a, b + 5); g.textAlign = 'start';
+      if (view.s > [0, 0.12, 0.6, 1.2][imp]) { g.font = '600 11px system-ui'; const w = g.measureText(e.n).width; g.fillStyle = 'rgba(20,20,20,0.7)'; g.fillRect(a + 13, b - 8, w + 8, 16); g.fillStyle = '#fff'; g.fillText(e.n, a + 17, b + 4); } } }
   for (const it of items) if (it.kind === 'negocio') { // chincheta con el nombre
     const hi = sel && sel.item === it, [a, b] = toS(it.p[0][0], it.p[0][1]);
     g.beginPath(); g.moveTo(a, b); g.lineTo(a - 7, b - 13); g.arc(a, b - 17, 8, 2.62, 0.52); g.closePath(); g.fillStyle = hi ? '#4fc3f7' : C('--shop'); g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
@@ -249,6 +257,9 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerleave', () => { hover = null; if (mode === 'paint') draw(); });
 $('showGame').onchange = e => { showGame = e.target.checked; draw(); };
 let showRoads = true; $('showRoads').onchange = e => { showRoads = e.target.checked; draw(); };
+let showEd = true; $('showEd').onchange = e => { showEd = e.target.checked; draw(); };
+// icono, importancia (1 se ve siempre, 3 solo de cerca) y color de cada edificio del juego
+const ED = { concesionario: ['🚗', 1, '#42a5f5'], deposito: ['🚛', 1, '#ef5350'], agro: ['🌱', 1, '#66bb6a'], cooperativa: ['🌾', 1, '#ffb300'], taller: ['🔧', 1, '#90a4ae'], aerodromo: ['✈️', 1, '#26c6da'], estacion: ['🚉', 1, '#ab47bc'], gasolinera: ['⛽', 2, '#ff8c1a'], iglesia: ['⛪', 2, '#bcaaa4'], bar: ['🍺', 2, '#ff7043'], tienda: ['🛒', 2, '#ec407a'], granja: ['🐄', 2, '#8d6e63'], correo: ['✉️', 2, '#fbc02d'], local: ['🏪', 3, '#9e9e9e'], otro: ['📍', 2, '#9e9e9e'] };
 $('showSuelo').onchange = e => { showSuelo = e.target.checked; draw(); };
 $('bSave').onclick = async () => {
   if (!col || cur.length < (area() ? 3 : 2)) return;
@@ -515,7 +526,9 @@ function hoverInfo(px, py) {
   const [x, z] = toW(px, py), tip = $('tip'); let t = '';
   const near = (p, r) => Math.hypot(x - p[0], z - p[1]) < r / view.s;
   const it = items.find(i => (i.kind === 'negocio' || i.kind === 'molino') && near(i.p[0], 16)) || items.find(i => ['building', 'rocks', 'grove', 'clear', 'nivel'].includes(i.kind) && inside([x, z], i.p));
-  if (it) t = `<b>${KINDS[it.kind]}${it.raw?.name ? ': ' + esc(it.raw.name) : ''}</b> (dibujado en el plano)<br>${it.raw?.revisar ? '<b style="color:#ff9800">Por confirmar:</b> ' + esc(it.raw.revisar) + '<br>Si está bien, Editar lo mío, tócalo y Guardar cambios; si no, arrastra su chincheta a su sitio y guarda.<br>' : ''}Para cambiarlo o borrarlo: ✏️ Editar lo mío y tócalo. Dentro de un edificio, arrastra ✥ para moverlo entero`;
+  const ed = showEd && DATA.ed && !it && DATA.ed.find(e => (e.p && inside([x, z], e.p)) || (e.r && inside([x, z], e.r)) || (view.s > [0, 0.03, 0.1, 0.5][(ED[e.k] || ED.otro)[1]] && near([e.x, e.z], 12)));
+  if (ed) t = `<b>${(ED[ed.k] || ED.otro)[0]} ${esc(ed.n)}</b><br>Lo pone el propio juego (no se cambia desde el plano)`;
+  else if (it) t = `<b>${KINDS[it.kind]}${it.raw?.name ? ': ' + esc(it.raw.name) : ''}</b> (dibujado en el plano)<br>${it.raw?.revisar ? '<b style="color:#ff9800">Por confirmar:</b> ' + esc(it.raw.revisar) + '<br>Si está bien, Editar lo mío, tócalo y Guardar cambios; si no, arrastra su chincheta a su sitio y guarda.<br>' : ''}Para cambiarlo o borrarlo: ✏️ Editar lo mío y tócalo. Dentro de un edificio, arrastra ✥ para moverlo entero`;
   else { const b = DATA.b.find(b => b.c[0] > x - 60 && b.c[0] < x + 60 && b.c[1] > z - 60 && b.c[1] < z + 60 && inside([x, z], shaped.get(docId(keyOf(b)))?.p || b.p));
     if (b) t = `<b>Casa del Catastro</b> · ${b.f} planta${b.f > 1 ? 's' : ''}${styles.get(docId(keyOf(b)))?.estilo ? ' · ' + ({ piedra: 'piedra', adobe: 'adobe', ladrillo: 'ladrillo', bloque: 'bloque' })[styles.get(docId(keyOf(b))).estilo] : ''}${gone.has(docId(keyOf(b))) ? ' · quitada' : shaped.has(docId(keyOf(b))) ? ' · forma cambiada' : ''}<br>Si no encaja con la foto: «Ajustar casa» y arrastra sus esquinas, o pincha dentro y muévela entera. Si ya no existe: «Quitar casa»`;
     else if (showRoads && DATA.rd) { for (const [k, w, ...xy] of DATA.rd) { for (let i = 0; i + 3 < xy.length; i += 2) { const ax = xy[i], az = xy[i + 1], dx = xy[i + 2] - ax, dz = xy[i + 3] - az, L = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); if (Math.hypot(x - ax - dx * u, z - az - dz * u) < Math.max(w / 2, 6 / view.s)) { t = `<b>${['', 'Carretera', 'Calle', 'Camino', 'Senda'][k]} del juego</b> · ${w} m de ancho<br>Las casas deben quedar fuera de ella; si una la pisa, ajústala`; break; } } if (t) break; } } }

@@ -9,6 +9,8 @@ raw = open(src, encoding='utf-8').read()
 if src.endswith('.json'): data = json.loads(raw)
 else:
     i = raw.index('const DATA = ') + len('const DATA = '); j = raw.index(';\n', i); data = json.loads(raw[i:j])
+edp = os.path.join(root, 'data', 'valde', 'plano_ed.json')  # edificios del juego (tools/plano/dump_ed.cjs)
+if os.path.exists(edp): data['ed'] = json.load(open(edp, encoding='utf-8'))
 rd = lambda n: open(os.path.join(here, n), encoding='utf-8').read()
 html = ('<!doctype html>\n<html lang="es"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">\n'

@@ -20,7 +20,7 @@ button.gen { display: inline-flex; gap: 6px; align-items: center; order: 3; marg
 header p { margin: 0; color: var(--muted); font-size: 13.5px; min-width: 0; }
 #map { flex: 1; position: relative; min-height: 0; background: #444; touch-action: none; }
 canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
-#hud { position: absolute; top: 10px; right: max(10px, env(safe-area-inset-right, 0px)); background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 13px; font-variant-numeric: tabular-nums; display: grid; gap: 3px; }
+#hud { position: absolute; top: 10px; right: max(10px, env(safe-area-inset-right, 0px)); background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 13px; font-variant-numeric: tabular-nums; display: grid; gap: 3px; max-width: min(460px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow: auto; }
 #hud summary, #howto summary { cursor: pointer; font-weight: 600; } .hudin { display: grid; gap: 3px; margin-top: 4px; } #howto p { margin: 4px 0 0; }
 @media (max-width: 600px) { #hud { font-size: 12px; width: max-content; max-width: min(430px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow: auto; } }
 #hud label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
@@ -76,6 +76,7 @@ button:disabled { opacity: 0.45; cursor: default; }
     <span><span class="key" style="background:repeating-linear-gradient(90deg,#29b6f6 0 5px,transparent 5px 8px)"></span>Puente del juego · <span class="key" style="background:#0288d1"></span>puente tuyo</span>
     <span><span class="key" style="background:var(--tree)"></span>Zona de árboles nueva · <span style="color:#6fbf5a">●</span> árbol del juego</span>
     <label><input type="checkbox" id="showRoads" checked> <span class="key" style="background:linear-gradient(90deg,#ffd54f 0 50%,#fff 50%)"></span>Carreteras y calles del juego (caminos en marrón)</label>
+    <label><input type="checkbox" id="showEd" checked> <span class="key" style="background:#ff8c1a"></span>Edificios del juego (gasolineras, concesionario, depósito, nave de grano, aeródromos, bares...)</label>
     <label><input type="checkbox" id="showGame" checked> <span class="key" style="background:repeating-linear-gradient(90deg,#fff 0 4px,transparent 4px 7px)"></span>Tapias que pone el juego ahora</label>
     <label><input type="checkbox" id="noAuto"> Quitar todas las tapias del juego</label>
     <span id="count">Nada dibujado aún</span>
