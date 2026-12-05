@@ -1335,7 +1335,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     <button data-p="go">▶ Seguir</button><div class="lastp" hidden></div><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
-    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="chat">💬 Chat con los conectados</button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="colab">🏘️ Ayuda a mejorar tu pueblo</button><button data-p="help">Controles</button><button data-p="stuck">🆘 Estoy atascado: sácame a la calle</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
+    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="chat">💬 Chat con los conectados</button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="colab">🏘️ Ayuda a mejorar tu pueblo</button><button data-p="help">Controles</button><button data-p="stuck">🆘 Estoy atascado: sácame a la calle</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="sos">🚁 Llamar al 112: rescate en helicóptero</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}<span class="padhint"><br>🎮 Stick: mover el mapa · RT/LT: acercar/alejar · A: marcar destino<br>🎮 Cruceta: moverte por el menú · A: elegir · B: seguir jugando</span></small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
@@ -1414,6 +1414,14 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (driving || flying) toast('🆘 Atascado', 'Bájate del vehículo primero');
       else if (interiors.inside || interiors.inRoom(player.pos.x, player.pos.z)) doorReq = interiors.rescue();
       else { world.colliders.expel?.(player.pos, 0.35); player.pos.y = terrain.height(player.pos.x, player.pos.z); toast('🆘 Atascado', 'Te hemos movido al sitio libre más cercano'); }
+    }
+    else if (a === 'sos') { // (3.1.19, Darío) tirado lejos de todo: el helicóptero de rescate te lleva a un pueblo
+      if (driving || flying) toast('🚁 112', 'Bájate del vehículo para que te recoja el helicóptero');
+      else if (drone.active || drone.parked) toast('🚁 112', 'Recoge antes el dron: tráelo hasta ti o espera a que vuelva solo');
+      else if (interiors.inside) toast('🚁 112', 'Sal a la calle para que te recoja el helicóptero');
+      else if (trip.lock) toast('🚁 112', 'Ya vas de camino');
+      else if (!region) toast('🚁 112', 'En este mapa no hay otros pueblos');
+      else { setPause(false); trip.rescue(); }
     }
     else if (a === 'trip') {
       if (driving || flying) toast('🚕 Taxi', 'Bájate del vehículo para llamar a un taxi');

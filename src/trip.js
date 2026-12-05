@@ -4,8 +4,12 @@
 // «Saltar viaje» lleva directamente al final.
 import * as THREE from 'three';
 import { makeCar, textTex } from './models.js';
+import { makeHeli } from './heli.js';
 
 export const tripFare = (m) => Math.round((3.5 + 2.2 * m / 1000) * 10) / 10;
+// (3.1.19, Darío) rescate del 112 cuando te quedas tirado lejos de todo: 40 € + 3 €/km en línea recta; si no te llega, pagas lo que tengas
+export const rescueFare = (m) => Math.round(40 + 3 * m / 1000);
+const H = { arrive: 5, board: 6.6, up: 9.4, ride: 16, land: 20, drop: 21, end: 26 }; // el helicóptero de rescate
 const T = { arrive: 2.6, board: 3.4, leave: 5.4, ride: 12.4, drop: 13.4, end: 17 }; // segundos desde que se pide el taxi
 const ease = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,14 +25,80 @@ export class Trip {
     const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox';
     const m = this.money;
     box.innerHTML = `<div class="rk"><div class="rkh"><b>🚕 Taxi</b><button data-r="x">✕</button></div>
-      <p>¿A qué pueblo vas? Se paga como una carrera de taxi: 3,50 € más 2,20 € por kilómetro. Tienes <b>${m} €</b>.</p>
+      ${list.length ? `<p>¿A qué pueblo vas? Se paga como una carrera de taxi: 3,50 € más 2,20 € por kilómetro. Tienes <b>${m} €</b>.</p>` : '<p><b>Aquí no llega el taxi:</b> no hay ninguna carretera cerca. Llama al 112 y te recoge el helicóptero de rescate.</p>'}
+      <p><button data-r="sos" class="sos">🚁 Llamar al 112: rescate en helicóptero</button></p>
       <div class="it" style="overflow-y:auto">${list.map(([v, , L], i) => { const f = tripFare(L);
         return `<div class="ii"><i>${v.main ? '⛪' : v.big ? '🏘️' : '🏠'}</i><div><b>${esc(v.name)}</b><small>${(L / 1000).toFixed(1).replace('.', ',')} km por carretera</small></div><button data-go="${i}" ${m < f ? 'disabled' : ''}>${String(f).replace('.', ',')} €</button></div>`; }).join('') || '<p>No hay pueblos a los que ir desde aquí.</p>'}</div></div>`;
     box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
     for (const b of box.querySelectorAll('[data-go]')) b.addEventListener('click', () => { const [v, pts, L] = list[+b.dataset.go]; box.remove(); this.start(v, pts, L); });
+    box.querySelector('[data-r=sos]').addEventListener('click', () => { box.remove(); this.rescue(); });
     for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
     for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     document.body.appendChild(box);
+  }
+  // (3.1.19) 112: el helicóptero de rescate te recoge donde estés y te deja en el pueblo que elijas
+  rescue() {
+    const p = this.player.pos, here = this.region.villageAt(p.x, p.z, 650), m = this.money;
+    const list = this.region.villages.filter(v => v !== here).map(v => [v, Math.hypot(v.c[0] - p.x, v.c[1] - p.z)]).sort((a, b) => a[1] - b[1]).slice(0, 40);
+    document.getElementById('rankbox')?.remove();
+    const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox';
+    box.innerHTML = `<div class="rk"><div class="rkh"><b>🚁 112 · Rescate</b><button data-r="x">✕</button></div>
+      <p>El helicóptero de rescate viene a por ti y te deja en el pueblo que digas. Cuesta 40 € más 3 € por kilómetro; si no te llega, pagas lo que tengas. Tienes <b>${m} €</b>.</p>
+      <div class="it" style="overflow-y:auto">${list.map(([v, L], i) => { const f = rescueFare(L);
+        return `<div class="ii"><i>${v.main ? '⛪' : v.big ? '🏘️' : '🏠'}</i><div><b>${esc(v.name)}</b><small>${(L / 1000).toFixed(1).replace('.', ',')} km en línea recta</small></div><button data-go="${i}">${f} €${m < f ? ' (pagas ' + Math.max(0, Math.floor(m)) + ' €)' : ''}</button></div>`; }).join('')}</div></div>`;
+    box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
+    for (const b of box.querySelectorAll('[data-go]')) b.addEventListener('click', () => { const [v, L] = list[+b.dataset.go]; box.remove(); this.startHeli(v, L); });
+    for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
+    for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    document.body.appendChild(box);
+  }
+  #heli() {
+    if (this.heliM) return this.heliM;
+    const g = makeHeli(); g.traverse(o => { if (o.isMesh && o.material?.color?.getHex() === 0x1d4f91) o.material.color.setHex(0xd42a2a); }); // rojo de salvamento
+    g.scale.setScalar(0.95); return (this.heliM = g);
+  }
+  #putH(x, y, z, h, pitch = 0) { const g = this.heliM; g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.rotation.set(pitch, h, 0); }
+  startHeli(v, L) {
+    const fare = Math.min(rescueFare(L), Math.max(0, Math.floor(this.money))); this.wallet.money -= fare;
+    const p = this.player.pos, T = this.terrain, n = this.region.villages.includes(v) ? v.node : -1;
+    const D = n >= 0 ? [this.region.X[n], this.region.Z[n]] : v.c.slice();
+    // se posa a 9 m de ti, hacia donde mira la cámara, y llega desde el pueblo de destino
+    const cy = this.camState.yaw, lx = p.x - Math.sin(cy) * 9, lz = p.z - Math.cos(cy) * 9, dx = D[0] - p.x, dz = D[1] - p.z, l = Math.hypot(dx, dz) || 1, u = [dx / l, dz / l];
+    const hIn = Math.atan2(-u[0], -u[1]), hOut = Math.atan2(u[0], u[1]);
+    this.job = { kind: 'heli', v, L, fare, Lp: [lx, lz], u, hIn, hOut, D, moved: false, pts: [[p.x, p.z], D] };
+    this.scene.add(this.#heli()); this.#putH(lx + u[0] * 300, T.height(lx, lz) + 120, lz + u[1] * 300, hIn);
+    this.t = 0; this.lock = true; this.sound?.('ok'); this.toast('🚁 112', `El helicóptero de rescate está en camino${fare ? ' · ' + fare + ' €' : ''}`);
+    this.#overlay(); this.ov.querySelector('.tb > b').textContent = '🚁 Rescate a ' + v.name;
+  }
+  #spin(dt, on = 1) { const u = this.heliM.userData; u.rotor.rotation.y += 38 * on * dt; u.tail.rotation.x += 190 * on * dt; u.rotor.visible = on < 0.6; u.disc.material.opacity = on > 0.3 ? 0.22 : 0; u.tail.visible = on < 0.5; u.tdisc.material.opacity = on > 0.3 ? 0.25 : 0; u.beacon.visible = (this.t % 1) < 0.15; }
+  #heliStep(dt) {
+    const j = this.job, t = this.t, pl = this.player, T = this.terrain, ov = this.ov, [lx, lz] = j.Lp, gy = T.height(lx, lz);
+    if (t < H.arrive) { const k = ease(t / H.arrive), x = lx + j.u[0] * 300 * (1 - k), z = lz + j.u[1] * 300 * (1 - k); this.#putH(x, gy + 120 * (1 - k) * (1 - k) + 0.05, z, j.hIn, 0.18 * (1 - k)); this.#spin(dt); }
+    else if (t < H.board) { // corre hasta él y se sube
+      this.#spin(dt); const k = (t - H.arrive) / (H.board - H.arrive);
+      if (k < 0.75) { pl.heading = Math.atan2(lx - pl.pos.x, lz - pl.pos.z); pl.pos.x += (lx - pl.pos.x) * Math.min(1, dt * 2.2); pl.pos.z += (lz - pl.pos.z) * Math.min(1, dt * 2.2); pl.pos.y = T.height(pl.pos.x, pl.pos.z); }
+      else { this.hidden = true; pl.mesh.visible = false; }
+    } else if (t < H.up) { // despega
+      this.#spin(dt); const k = (t - H.board) / (H.up - H.board), y = gy + 60 * k * k, f = 40 * k * k * k, x = lx + j.u[0] * f, z = lz + j.u[1] * f;
+      this.heliM.rotation.y += (j.hOut - this.heliM.rotation.y) * Math.min(1, dt * 1.5); this.#putH(x, y, z, this.heliM.rotation.y, -0.15 * k);
+      pl.pos.set(x, y, z); ov.style.opacity = ease((k - 0.5) / 0.5);
+    } else if (t < H.ride) { this.#arriveH(); ov.style.opacity = 1; this.#drawMap(ease((t - H.up) / (H.ride - H.up))); this.#spin(dt); }
+    else if (t < H.land) { // baja en el pueblo
+      this.#arriveH(); this.#drawMap(1); this.#spin(dt); const k = ease((t - H.ride) / (H.land - H.ride)), [x, z] = j.D, y = T.height(x, z) + 70 * (1 - k) + 0.05;
+      this.#putH(x - j.u[0] * 40 * (1 - k), y, z - j.u[1] * 40 * (1 - k), j.hOut, -0.12 * (1 - k)); pl.pos.set(x, y, z); ov.style.opacity = 1 - ease(Math.min(1, (t - H.ride) * 1.5));
+    } else if (t < H.drop) { this.#spin(dt, 0.6); if (this.hidden) { const [x, z] = j.P; this.hidden = false; pl.mesh.visible = true; pl.pos.set(x, T.height(x, z), z); pl.heading = j.hOut + Math.PI / 2; this.placeEl.textContent = j.v.name; } }
+    else { // se va
+      if (this.lock) { this.lock = false; ov.remove(); pl.mesh.visible = true; this.toast(`🚁 ${j.v.name}`, `Rescate terminado${j.fare ? `: ${j.fare} €` : ' (no tenías dinero: gratis)'}`); this.onArrive?.(j.v); }
+      this.#spin(dt); const k = (t - H.drop) / (H.end - H.drop), [x, z] = j.D; this.#putH(x + j.u[0] * 200 * k * k, T.height(x, z) + 90 * k, z + j.u[1] * 200 * k * k, j.hOut, -0.2);
+      if (t >= H.end) { this.scene.remove(this.heliM); this.t = -1; }
+    }
+  }
+  #arriveH() { // durante el vuelo el jugador pasa al pueblo de destino
+    const j = this.job; if (j.moved) return; j.moved = true;
+    const [x, z] = j.D, sx = Math.cos(j.hOut) * 5, sz = -Math.sin(j.hOut) * 5; j.P = [x + sx, z + sz];
+    this.player.pos.set(x, this.terrain.height(x, z) + 70, z); this.outer?.prime(this.player.pos, this.dayNight.far);
+    this.#putH(x - this.job.u[0] * 40, this.terrain.height(x, z) + 70, z - this.job.u[1] * 40, j.hOut);
+    this.camState.yaw = j.hOut + Math.PI; const cy = this.camState.yaw; this.camera?.position.set(x + Math.sin(cy) * 8, this.player.pos.y + 3, z + Math.cos(cy) * 8);
   }
   #taxi() {
     if (this.taxi) return this.taxi;
@@ -45,7 +115,7 @@ export class Trip {
     const p = this.player.pos, a = pts[Math.min(pts.length - 1, 3)], dx = a[0] - p.x, dz = a[1] - p.z, l = Math.hypot(dx, dz) || 1;
     const u = [dx / l, dz / l], side = [u[1], -u[0]], S = [p.x + side[0] * 2.4, p.z + side[1] * 2.4], h = Math.atan2(u[0], u[1]);
     const e = pts[pts.length - 1], f = pts[Math.max(0, pts.length - 4)], ex = e[0] - f[0], ez = e[1] - f[1], el = Math.hypot(ex, ez) || 1, u2 = [ex / el, ez / el], s2 = [u2[1], -u2[0]];
-    this.job = { v, pts, L, fare, u, side, S, h, D: e, u2, s2, h2: Math.atan2(u2[0], u2[1]), moved: false };
+    this.job = { kind: 'taxi', v, pts, L, fare, u, side, S, h, D: e, u2, s2, h2: Math.atan2(u2[0], u2[1]), moved: false };
     this.scene.add(this.#taxi()); this.#put(S[0] - u[0] * 40, S[1] - u[1] * 40, h);
     this.camState.yaw = h + Math.PI * 0.75; this.player.heading = Math.atan2(side[0], side[1]);
     this.t = 0; this.lock = true; this.sound?.('ok');
@@ -58,7 +128,7 @@ export class Trip {
     el.querySelector('button').addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); this.skip(); }, { passive: false });
     document.body.appendChild(el);
   }
-  skip() { if (this.t >= 0 && this.t < T.ride) { this.#arrive(); this.t = T.ride; } }
+  skip() { if (this.job?.kind === 'heli') { if (this.t >= 0 && this.t < H.ride) { this.#arriveH(); this.t = H.ride; } return; } if (this.t >= 0 && this.t < T.ride) { this.#arrive(); this.t = T.ride; } }
   // al empezar el viaje (o al saltarlo) el jugador pasa al pueblo de destino, ya montado en el taxi
   #arrive() {
     const j = this.job; if (j.moved) return; j.moved = true;
@@ -81,14 +151,15 @@ export class Trip {
     for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (acc + d >= want) { const f = (want - acc) / (d || 1); tx = P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f; tz = P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f; g.lineTo(X(tx), Z(tz)); break; } acc += d; tx = P[i][0]; tz = P[i][1]; g.lineTo(X(tx), Z(tz)); }
     g.stroke();
     const end = P[P.length - 1]; g.fillStyle = '#e84a5f'; g.beginPath(); g.arc(X(end[0]), Z(end[1]), 8, 0, 7); g.fill();
-    g.font = '26px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🚕', X(tx), Z(tz));
+    g.font = '26px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(this.job.kind === 'heli' ? '🚁' : '🚕', X(tx), Z(tz));
     this.ov.querySelector('.km').textContent = `${(k * this.job.L / 1000).toFixed(1).replace('.', ',')} km`;
-    this.ov.querySelector('.fare').textContent = `🧾 ${(k < 1 ? 3.5 + (this.job.fare - 3.5) * k : this.job.fare).toFixed(2).replace('.', ',')} €`;
+    this.ov.querySelector('.fare').textContent = this.job.kind === 'heli' ? `🧾 ${this.job.fare} €` : `🧾 ${(k < 1 ? 3.5 + (this.job.fare - 3.5) * k : this.job.fare).toFixed(2).replace('.', ',')} €`;
   }
   // devuelve true mientras el jugador no controla nada (va en el taxi)
   update(dt) {
     if (this.t < 0) return false;
     const j = this.job, t = (this.t += dt), pl = this.player, ov = this.ov;
+    if (j.kind === 'heli') { this.#heliStep(dt); if (this.lock) { pl.mesh.position.copy(pl.pos); pl.mesh.rotation.y = pl.heading; } return this.lock; }
     if (t < T.arrive) { const k = ease(t / T.arrive); this.#put(j.S[0] - j.u[0] * 40 * (1 - k), j.S[1] - j.u[1] * 40 * (1 - k), j.h); }
     else if (t < T.board) { // se acerca y se sube
       const k = (t - T.arrive) / (T.board - T.arrive);

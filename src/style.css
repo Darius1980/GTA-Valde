@@ -432,3 +432,4 @@ body.topedit #stick, body.topedit #btns, body.topedit #pedals, body.topedit #hin
 #trenov button[data-a=out] { opacity: .45; }
 #trenov.stop button[data-a=out] { opacity: 1; background: #2f9e57; }
 #trenov.stop button[data-a=skip] { opacity: .45; }
+#rankbox button.sos { background: #d42a2a; color: #fff; width: 100%; padding: 11px; border: 0; border-radius: 10px; font: 800 15px system-ui; cursor: pointer; }

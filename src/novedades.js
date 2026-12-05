@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.1.19', fecha: '05/12/2026', cambios: [
+    '🚁 ¿Tirado en medio del campo, lejos de todo? En la pausa, «Llamar al 112»: el helicóptero de rescate viene a por ti y te deja en el pueblo que elijas (40 € más 3 € por km; si no te llega, pagas lo que tengas)',
+    '🚕 Si el taxi no puede llegar porque no hay carretera cerca, te ofrece llamar al 112',
+  ] },
   { v: '3.1.18', fecha: '05/12/2026', cambios: [
     '🗺️ Mapa actualizado desde el plano: 2 edificios nuevos menos, 1 casa quitada menos',
   ] },
