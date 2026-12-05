@@ -24,7 +24,7 @@ import { Ambient, PlaneSound, HeliSound } from './sound.js';
 import { Radio } from './radio.js';
 import { makeCabin } from './models.js';
 import { loadSave, writeSave } from './save.js';
-import { Shops, findShopSites, findVillageGas } from './shops.js';
+import { Shops, findShopSites, findVillageGas, siteAt } from './shops.js';
 import { Jobs } from './jobs.js';
 import { Ranking } from './ranking.js';
 import { Online } from './online.js';
@@ -160,6 +160,9 @@ async function load(map) {
   const roads = buildRoads(data, terrain, tex, colliders); scene.add(roads);
   // la gasolinera y el concesionario necesitan el terreno libre de árboles
   const sites = findShopSites(data, data.plaza?.start || data.spawn, colliders);
+  // (3.1.18, Darío) gasolinera, concesionario, depósito, taller... movidos en el plano
+  const SIT = plano?.sitios || {}, sitRoads = [...data.roads, ...(odata?.roads || [])];
+  for (const [ref, add] of [['gas', 8], ['shop', 11], ['dep', 10.5]]) if (Array.isArray(SIT[ref])) sites[ref] = siteAt(SIT[ref], sitRoads, w => w / 2 + add);
   if (plano) data.walls = planoWalls(plano); // las tapias y ruinas reales sustituyen a las automáticas
   else if (data.style !== 'urban' && !data.walls.length) data.walls = yardWalls(data, colliders, [sites.gas, sites.shop, sites.dep, sites.taller?.b].filter(Boolean));
   scene.add(buildWalls(data, terrain, tex, colliders));
@@ -332,11 +335,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const deposito = new Deposito({ scene, world, site: sites.dep, spawnVehicle, wallet: missions, toast, sound, saved: saved?.deposito });
   const jobs = new Jobs({ scene, world, data, center, drops: deliveryPoints(data), ui, toast, sound, wallet: missions, personScale: world.personScale });
   // gasolineras en los pueblos de alrededor para poder repostar en ruta
-  if (outer) for (const b of findVillageGas(outer.places.filter(p => p.kind === 'village' || p.kind === 'town' || p.kind === 'hamlet'), outer.data.roads, outer.data.groups, shops.gasAt ? [shops.gasAt] : [])) shops.addGas(b, b.name);
+  const SIT = plano?.sitios || {}, sitRoads = [...data.roads, ...(outer?.data.roads || [])]; // (3.1.18) movidos en el plano
+  if (outer) for (const b of findVillageGas(outer.places.filter(p => p.kind === 'village' || p.kind === 'town' || p.kind === 'hamlet'), outer.data.roads, outer.data.groups, shops.gasAt ? [shops.gasAt] : []).map(b => Array.isArray(SIT['gas:' + b.name]) ? { ...siteAt(SIT['gas:' + b.name], sitRoads, w => w / 2 + 8), name: b.name } : b)) shops.addGas(b, b.name);
   jobs.extraDest = [shops.gasAt, jobs.farm].filter(Boolean); jobs.region = region;
   // casas y garajes en venta, y el taller de Otero de Bodas (1.39)
   const casas = new Casas({ scene, world, data, outer, plano, saved: saved?.casas, toast, sound, wallet: missions });
-  const taller = new Taller({ scene, world, site: outer ? findTaller(outer.places, outer.data.roads, outer.data.groups, shops.places.filter(p => p.kind === 'gas').map(p => [p.x, p.z])) : null, toast, sound, wallet: missions });
+  const taller = new Taller({ scene, world, site: Array.isArray(SIT.taller) ? siteAt(SIT.taller, sitRoads, w => w / 2 + 7.5, true) : outer ? findTaller(outer.places, outer.data.roads, outer.data.groups, shops.places.filter(p => p.kind === 'gas').map(p => [p.x, p.z])) : null, toast, sound, wallet: missions });
   // un coche deja de estar en la calle (guardado o llevado por la grúa): si era de los del pueblo o del tráfico, vuelve
   // nuevo a su sitio; si era tuyo (comprado o sacado del garaje), se quita
   const releaseCar = (c) => {

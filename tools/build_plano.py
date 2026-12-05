@@ -27,6 +27,7 @@ out = {
     'puentes': [{'xy': d['xy'], 'alto': d.get('alto', 'auto')} for d in tr if d['kind'] == 'puente' and len(d.get('xy', [])) >= 4],
     'entradas': [{'ref': str(d['ref']), 'xy': d['xy'][:2]} for d in tr if d['kind'] == 'entrada' and d.get('ref') and len(d.get('xy', [])) >= 2],
     'venta': [{'xy': d['xy'][:2], 'tipo': d.get('tipo') if d.get('tipo') in ('casa', 'local', 'garaje', 'no') else 'casa', 'precio': max(50, min(100000, int(d.get('precio') or 2500))), **({'ref': str(d['ref'])} if d.get('ref') else {})} for d in tr if d['kind'] == 'venta' and len(d.get('xy', [])) >= 2],
+    'sitios': {str(d['ref']): d['xy'][:2] for d in sorted((d for d in tr if d['kind'] == 'sitio' and d.get('ref') and len(d.get('xy', [])) >= 2), key=lambda d: d.get('at', 0))},  # (3.1.18) edificios del juego movidos
     'negocios': [{'xy': d['xy'][:2], 'name': str(d.get('name', 'Negocio'))[:40], 'tipo': d.get('tipo', 'otro')} for d in tr if d['kind'] == 'negocio' and len(d.get('xy', [])) >= 2],
 }
 prev = json.load(open(f'public/world/{m}/plano.json')) if os.path.exists(f'public/world/{m}/plano.json') else {}

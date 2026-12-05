@@ -221,6 +221,21 @@ export class Shops {
 }
 
 // gasolineras en los pueblos grandes de la comarca: junto a la carretera principal más cercana al centro, sin pisar casas
+// (3.1.18, Darío) sitio movido en el plano (plano.json 'sitios'): el edificio va donde se tocó, apartado de la carretera
+// más cercana lo que haga falta para no pisarla, y alineado con ella (face: con la puerta mirándola, como el taller)
+export function siteAt([x, z], roads, offOf, face = false) {
+  let best = null, bd = Infinity;
+  for (const r of roads) { if (r.k === 'path' || r.bridge) continue; const p0 = r.p[0]; if (Math.abs(p0[0] - x) > 4000 || Math.abs(p0[1] - z) > 4000) continue;
+    for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz; if (L2 < 1) continue;
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2)), px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(x - px, z - pz);
+      if (d < bd) { bd = d; best = { px, pz, dx, dz, w: r.w || 6 }; } } }
+  if (!best) return { x, z, h: 0, nx: 1, nz: 0, ux: 0, uz: 1 };
+  const L = Math.hypot(best.dx, best.dz), ux = best.dx / L, uz = best.dz / L;
+  let nx = -uz, nz = ux; if ((x - best.px) * nx + (z - best.pz) * nz < 0) { nx = -nx; nz = -nz; }
+  const off = offOf(best.w); if (bd < off && bd < 60) { x = best.px + nx * off; z = best.pz + nz * off; }
+  return { x, z, h: face ? Math.atan2(-nx, -nz) : Math.atan2(ux, uz), nx, nz, ux, uz };
+}
+
 export function findVillageGas(places, roads, groups, avoid = []) {
   const MAIN = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified'], out = [];
   const houses = []; for (const g of groups || []) for (const b of g.b || []) { const c = b.p[0]; houses.push(c); }

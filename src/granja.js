@@ -105,7 +105,7 @@ export class Granja {
     // tienda agrícola en Valde y cooperativa en Rionegro del Puente
     const rion = villages.find(v => v.name === 'Rionegro del Puente') || villages[1];
     // (1.73, Darío) se pueden poner en el plano como negocio de tipo «agro» o «cooperativa»: la nave va donde se marcó, con la puerta hacia el camino más cercano
-    const marked = (tipo) => { const n = (plano?.negocios || []).find(q => q.tipo === tipo && Array.isArray(q.xy)); if (!n) return null;
+    const marked = (tipo) => { const sx = plano?.sitios?.[tipo], n = Array.isArray(sx) ? { xy: sx } : (plano?.negocios || []).find(q => q.tipo === tipo && Array.isArray(q.xy)); if (!n) return null; // (3.1.18) o movida en el plano
       const [x, z] = n.xy; let best = null, bd = Infinity;
       for (const r of roads) { if (Math.abs(r.p[0][0] - x) > 3000 || Math.abs(r.p[0][1] - z) > 3000) continue;
         for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));

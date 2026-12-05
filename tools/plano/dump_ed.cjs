@@ -38,6 +38,7 @@ const { chromium } = require('playwright'); const fs = require('fs'), path = req
     for (const st of G.rail?.stations || []) { const x = st.x ?? st.c?.[0] ?? st.p?.[0], z = st.z ?? st.c?.[1] ?? st.p?.[1]; if (x != null) add('estacion', 'Estación' + (st.name ? ' de ' + st.name : ''), x, z); }
     if (G.jobs.farm) add('granja', 'Granja (trabajo de la leche)', ...G.jobs.farm.slice ? G.jobs.farm : [G.jobs.farm.x, G.jobs.farm.z]);
     if (G.jobs.post) add('correo', 'Correos', ...(G.jobs.post.slice ? G.jobs.post : [G.jobs.post.x, G.jobs.post.z]));
+    const RF = { concesionario: 'shop', deposito: 'dep', taller: 'taller', agro: 'agro', cooperativa: 'cooperativa' }; for (const e of ed) { if (e.k === 'gasolinera') e.ref = e.n === 'Gasolinera' ? 'gas' : 'gas:' + e.n; else if (RF[e.k]) e.ref = RF[e.k]; } // los que se pueden mover (plano.json 'sitios')
     return { ed, st0: G.rail?.stations?.[0] && Object.keys(G.rail.stations[0]), farm: G.jobs.farm, post: G.jobs.post };
   });
   fs.writeFileSync(path.join(__dirname, '../../data/valde/plano_ed.json'), JSON.stringify(out.ed)); console.log(out.ed.length, 'edificios');
