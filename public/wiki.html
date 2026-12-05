@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA Valde · Guía del jugador</title>
+<meta name="description" content="Todo lo que se puede hacer en GTA Valde: el mundo, los vehículos, casas, negocios, caza, pesca, fotografía, taller, granja, trabajos y juego online.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;800&family=Playfair+Display:ital,wght@1,500&display=swap">
+<style>
+:root{
+  --bg:#0d0b12; --panel:#16131d; --panel2:#1d1926; --line:rgba(255,255,255,.09);
+  --txt:#ece8f1; --mut:#a9a2b6; --gold:#f5c542; --orange:#ff8a3d; --green:#5fd38a; --blue:#58b6ff;
+  --r:16px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--gold)}
+h1,h2,h3{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 22px}
+
+/* cabecera fija */
+.top{position:sticky;top:0;z-index:20;background:rgba(13,11,18,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:16px;height:64px}
+.brand{font-family:Anton,Impact,sans-serif;font-size:26px;letter-spacing:.02em;text-transform:uppercase;text-decoration:none;background:linear-gradient(180deg,#fff1b8,var(--gold) 50%,var(--orange));-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
+.brand small{font-family:Inter,sans-serif;font-size:12px;letter-spacing:.3em;color:var(--mut);-webkit-text-fill-color:var(--mut);margin-left:10px;font-weight:600}
+.search{flex:1;max-width:440px;margin-left:auto;position:relative}
+.search input{width:100%;height:42px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--txt);padding:0 16px 0 40px;font:inherit;font-size:15px;outline:none}
+.search input:focus{border-color:var(--gold)}
+.search::before{content:"🔎";position:absolute;left:14px;top:10px;font-size:15px;opacity:.7}
+.play{flex:none;background:linear-gradient(180deg,var(--gold),var(--orange));color:#1a1206;font-weight:800;text-decoration:none;padding:10px 18px;border-radius:999px;font-size:14px;white-space:nowrap}
+.menubtn{display:none;flex:none;background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:10px;height:40px;width:44px;font-size:20px}
+
+/* portada */
+.hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.hero .bg{position:absolute;inset:0;background:url(portada.jpg) center/cover no-repeat,radial-gradient(ellipse at 30% 20%,#3a2450,#0d0b12 70%);filter:brightness(.32) saturate(1.15) blur(3px);transform:scale(1.04)}
+.hero .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--bg),rgba(13,11,18,.2) 60%)}
+.hero .wrap{position:relative;padding:84px 22px 64px}
+.kick{display:flex;align-items:center;gap:14px;font-weight:600;font-size:13px;letter-spacing:.32em;text-transform:uppercase}
+.kick::before{content:"";width:56px;height:3px;background:var(--gold)}
+.hero h1{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:clamp(56px,9vw,120px);line-height:.95;text-transform:uppercase;margin:16px 0 8px;background:linear-gradient(180deg,#fff6d6,var(--gold) 55%,var(--orange));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 8px 30px rgba(0,0,0,.5))}
+.hero .serif{font-family:"Playfair Display",Georgia,serif;font-style:italic;font-size:clamp(22px,3vw,32px)}
+.hero p.lead{max-width:760px;color:#d9d3e2;font-size:17px}
+.pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.pill{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600}
+
+/* cuerpo */
+.layout{display:grid;grid-template-columns:250px 1fr;gap:40px;padding-top:36px;padding-bottom:80px}
+nav.toc{position:sticky;top:84px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;padding-right:6px}
+nav.toc a{display:flex;gap:10px;align-items:center;padding:7px 12px;border-radius:10px;color:var(--mut);text-decoration:none;font-size:14.5px;font-weight:500}
+nav.toc a:hover{background:var(--panel);color:var(--txt)}
+nav.toc a.on{background:var(--panel2);color:var(--gold)}
+nav.toc .ico{width:22px;text-align:center}
+section{padding:8px 0 34px;border-bottom:1px solid var(--line);margin-bottom:34px}
+section:last-of-type{border-bottom:0}
+.sh{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.sh .ico{font-size:30px;width:52px;height:52px;display:grid;place-items:center;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+section h2{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:38px;letter-spacing:.01em;text-transform:uppercase;line-height:1.05}
+section > p.intro{color:var(--mut);margin:6px 0 18px;max-width:800px;font-size:16.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px}
+.card h3{font-size:17px;font-weight:800;margin-bottom:6px;display:flex;gap:8px;align-items:baseline}
+.card p{margin:0 0 8px;color:#d6d0df;font-size:15px}
+.card ul{margin:4px 0 0;padding-left:18px;color:#d6d0df;font-size:15px}
+.card li{margin:3px 0}
+.card.wide{grid-column:1/-1}
+.tip{border-left:3px solid var(--gold);background:rgba(245,197,66,.07);padding:12px 16px;border-radius:0 12px 12px 0;margin-top:16px;font-size:15px;color:#e9e1c9}
+kbd{display:inline-block;min-width:24px;text-align:center;padding:1px 7px;border-radius:6px;border:1px solid rgba(255,255,255,.25);border-bottom-width:2px;background:#221e2c;font:600 13px/1.5 Inter,sans-serif;color:#fff;white-space:nowrap}
+.price{color:var(--gold);font-weight:700;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.tbl{overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:6px 10px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.06em;padding:2px 8px;border-radius:999px;background:rgba(95,211,138,.14);color:var(--green);margin-left:6px;vertical-align:2px}
+.hide{display:none!important}
+.nores{display:none;padding:40px;text-align:center;color:var(--mut)}
+mark{background:rgba(245,197,66,.35);color:inherit;border-radius:3px}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding:28px 0 50px;text-align:center}
+.totop{position:fixed;right:18px;bottom:18px;width:46px;height:46px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);font-size:20px;display:grid;place-items:center;text-decoration:none;opacity:.9}
+
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr;gap:0}
+  nav.toc{position:fixed;top:64px;left:0;right:0;max-height:70vh;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px 16px;z-index:19;display:none;columns:2;column-gap:8px}
+  nav.toc.open{display:block}
+  nav.toc a{break-inside:avoid}
+  .menubtn{display:block}
+  .brand small,.play{display:none}
+  section h2{font-size:31px}
+  .hero .wrap{padding:56px 22px 44px}
+}
+@media print{.top,nav.toc,.totop{display:none}.layout{display:block}body{background:#fff;color:#000}.card,.tbl{border-color:#ccc;background:#fff}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <button class="menubtn" id="menubtn" aria-label="Índice">☰</button>
+  <a class="brand" href="#inicio">GTA Valde<small>GUÍA</small></a>
+  <label class="search"><input id="q" type="search" placeholder="Busca: pesca, garaje, helicóptero, multa…" autocomplete="off"></label>
+  <a class="play" href="./">▶ Jugar</a>
+</div></header>
+
+<div class="hero" id="inicio"><div class="bg"></div><div class="wrap">
+  <div class="kick">Val de Santa María · Zamora</div>
+  <h1>Guía de GTA Valde</h1>
+  <div class="serif">Todo lo que puedes hacer en tu pueblo.</div>
+  <p class="lead">GTA Valde es un mundo abierto en 3D hecho con los datos reales de Val de Santa María y su comarca: el Catastro, la foto aérea, el relieve y las calles de verdad. Se juega gratis en el navegador del móvil, la tablet o el ordenador, y también con mando. Aquí tienes, explicado paso a paso, todo lo que se puede hacer.</p>
+  <div class="pills"><span class="pill">🗺️ 44 × 44 km de comarca</span><span class="pill">🏘️ Más de 100 pueblos</span><span class="pill">👥 Online con tus vecinos</span><span class="pill">🔄 Se actualiza cada semana</span></div>
+</div></div>
+
+<div class="wrap layout">
+<nav class="toc" id="toc"></nav>
+<main id="main">
+
+<!-- ============ EMPEZAR ============ -->
+<section id="empezar" data-ico="🚀">
+  <div class="sh"><span class="ico">🚀</span><h2>Para empezar</h2></div>
+  <p class="intro">No hace falta instalar nada ni crear una cuenta para jugar. Abre el juego, ponte un nombre y elige en qué pueblo quieres aparecer.</p>
+  <div class="grid">
+    <div class="card"><h3>▶ Dónde se juega</h3><ul>
+      <li>En la web: <a href="https://valdesantamaria.com/gta-valde/">valdesantamaria.com/gta-valde</a>.</li>
+      <li>Se puede <b>instalar como app</b> desde el navegador («Añadir a pantalla de inicio») y hay <b>app para Android</b>.</li>
+      <li>Funciona en móvil, tablet y ordenador, con teclado y ratón, con el dedo o con mando.</li></ul></div>
+    <div class="card"><h3>👤 Tu nombre y tu cuenta</h3><p>Al entrar pones tu nombre, que es el que ven los demás y el que sale en el ranking.</p><ul>
+      <li>Si le pones un <b>PIN</b>, tu partida y tus puntos se guardan en el servidor.</li>
+      <li>Así puedes seguir en otro móvil u ordenador, o aunque se borre el navegador.</li>
+      <li>Se cambia en la pausa, en el botón «Jugador».</li></ul></div>
+    <div class="card"><h3>📍 Elige dónde empezar</h3><p>En la pantalla de carga eliges en qué pueblo aparecer. Si el móvil cierra el juego en segundo plano, al volver sigues donde estabas, incluso dentro de tu coche.</p></div>
+    <div class="card"><h3>📋 Novedades al entrar</h3><p>El juego está en desarrollo continuo. Al abrirlo te cuenta qué ha cambiado desde la última vez que jugaste. Si se publica una versión nueva mientras juegas, sale un aviso para actualizar y sigues en el mismo sitio.</p></div>
+    <div class="card"><h3>⏸️ El menú de pausa</h3><p>Desde la pausa (<kbd>P</kbd>, tocando el minimapa o <kbd>Start</kbd>) tienes el mapa grande, el ranking, el álbum, los retos, la caza y pesca, el taxi a otro pueblo, el 112, el chat, la calidad gráfica y la ayuda. Pausar no para el mundo: la hora y el tiempo siguen corriendo, igual que para los demás.</p></div>
+    <div class="card"><h3>💶 El dinero</h3><p>Empiezas con poco y vas ganando con trabajos, carreras, retos, fotos, caza, pesca, la granja y tus negocios. Lo gastas en coches, casas, locales, el taller, el equipo y la comida.</p></div>
+  </div>
+</section>
+
+<!-- ============ CONTROLES ============ -->
+<section id="controles" data-ico="🎮">
+  <div class="sh"><span class="ico">🎮</span><h2>Controles</h2></div>
+  <p class="intro">El juego enseña los controles del aparato que estés usando. En todos los avisos sale el botón que hay que pulsar.</p>
+  <div class="tbl"><table>
+    <tr><th>Acción</th><th>Ordenador</th><th>Móvil</th><th>Mando</th></tr>
+    <tr><td>Moverse / conducir</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> o flechas</td><td>Joystick</td><td>Stick izquierdo</td></tr>
+    <tr><td>Mirar alrededor</td><td>Ratón (clic para capturarlo)</td><td>Arrastrar la pantalla</td><td>Stick derecho</td></tr>
+    <tr><td>Correr</td><td><kbd>Shift</kbd></td><td>Joystick hasta el borde</td><td><kbd>LB</kbd></td></tr>
+    <tr><td>Saltar / freno de mano</td><td><kbd>Espacio</kbd></td><td><kbd>⤒</kbd></td><td><kbd>B</kbd></td></tr>
+    <tr><td>Agacharse</td><td><kbd>Ctrl</kbd></td><td><kbd>🧎</kbd></td><td>Clic del stick izquierdo</td></tr>
+    <tr><td>Subir o bajar, entrar, comprar, aceptar</td><td><kbd>E</kbd> / <kbd>Intro</kbd></td><td><kbd>🚪</kbd> <kbd>🛒</kbd> <kbd>🍺</kbd></td><td><kbd>A</kbd></td></tr>
+    <tr><td>Rechazar una oferta</td><td><kbd>N</kbd></td><td>«No»</td><td><kbd>Select</kbd></td></tr>
+    <tr><td>Acelerar / frenar y marcha atrás</td><td><kbd>W</kbd> / <kbd>S</kbd></td><td><kbd>▲</kbd> / <kbd>▼</kbd></td><td><kbd>RT</kbd> / <kbd>LT</kbd></td></tr>
+    <tr><td>Cambiar de marcha (1ª, 2ª, 3ª)</td><td><kbd>Q</kbd></td><td><kbd>C</kbd></td><td><kbd>X</kbd></td></tr>
+    <tr><td>Radio</td><td><kbd>R</kbd></td><td><kbd>📻</kbd></td><td><kbd>Y</kbd></td></tr>
+    <tr><td>Primera o tercera persona</td><td><kbd>V</kbd></td><td><kbd>👁</kbd></td><td>Clic del stick derecho</td></tr>
+    <tr><td>Modo foto</td><td><kbd>C</kbd></td><td><kbd>📷</kbd></td><td>Cruceta ▲</td></tr>
+    <tr><td>Escopeta</td><td><kbd>H</kbd></td><td><kbd>🎯</kbd></td><td>Cruceta ◀</td></tr>
+    <tr><td>Caña de pescar</td><td><kbd>T</kbd></td><td><kbd>🎣</kbd></td><td>Cruceta ▶</td></tr>
+    <tr><td>Llamar a tu coche eléctrico</td><td><kbd>L</kbd></td><td><kbd>📲</kbd></td><td>Cruceta ▼</td></tr>
+    <tr><td>Dron</td><td><kbd>B</kbd>; sube y baja con <kbd>Espacio</kbd>/<kbd>Shift</kbd></td><td><kbd>🛸</kbd>, <kbd>▲</kbd> <kbd>▼</kbd></td><td><kbd>RT</kbd> sube, <kbd>LT</kbd> baja</td></tr>
+    <tr><td>Chat</td><td><kbd>Y</kbd></td><td><kbd>💬</kbd></td><td>Mantener <kbd>Select</kbd> (frases rápidas)</td></tr>
+    <tr><td>Pausa y mapa</td><td><kbd>P</kbd></td><td>Tocar el minimapa</td><td><kbd>Start</kbd></td></tr>
+  </table></div>
+  <div class="tip">🎮 <b>Con mando</b> todos los menús se usan sin ratón: la cruceta mueve el recuadro amarillo, <kbd>A</kbd> elige, <kbd>B</kbd> cierra y el stick derecho baja por las listas. Los botones se pueden cambiar en la pausa. El mando y el móvil (en Android) vibran con los choques y las explosiones.</div>
+</section>
+
+<!-- ============ EL MUNDO ============ -->
+<section id="mundo" data-ico="🗺️">
+  <div class="sh"><span class="ico">🗺️</span><h2>El mundo</h2></div>
+  <p class="intro">Val de Santa María está recreado casa a casa, y alrededor se extiende la comarca: 22 km en cada dirección, con sus pueblos, carreteras, ríos, embalses y montes.</p>
+  <div class="grid">
+    <div class="card"><h3>🏘️ Pueblos de verdad</h3><p>Valde, Otero de Bodas, Ferreras de Arriba, Villardeciervos, Rionegro del Puente, Villanueva de Valrojo, Camarzana de Tera, Tábara, Santibáñez de Vidriales, Calzada de Tera, San Vitero… Más de cien pueblos, con fotos aéreas detalladas. Puedes entrar en sus bares, restaurantes, tiendas y en la iglesia.</p></div>
+    <div class="card"><h3>☀️ Tiempo real y estaciones</h3><ul>
+      <li>La hora y el tiempo son los mismos para todos los jugadores.</li>
+      <li>El tiempo sigue la estación del año de verdad: nieve en invierno, nieblas por la mañana en otoño e invierno y tormentas de verano por la tarde.</li>
+      <li>Hay rayos, truenos que llegan con retraso, viento, lluvia inclinada, heladas con escarcha, arco iris al escampar y niebla sobre los embalses al amanecer.</li>
+      <li>Toca el icono del tiempo para ver la temperatura, el viento y lo que viene después.</li></ul></div>
+    <div class="card"><h3>🌙 Día y noche</h3><p>Amaneceres y anocheceres suaves. Farolas y faros se encienden de 19:00 a 8:00. De noche verás la luna con su fase real y, si está despejado, estrellas fugaces y bólidos con su estela.</p></div>
+    <div class="card"><h3>🌊 Embalses y presas</h3><p>El embalse de Agavanzal, con el viaducto del AVE, y el de Valparaíso. Las dos presas tienen compuertas, central al pie y carretera por la coronación.</p></div>
+    <div class="card"><h3>🌳 Campo y monte</h3><p>Encinas, robles, pinares, castaños, y chopos y fresnos en las riberas. Hay berrocales y fincas sembradas de centeno, trigo, cebada, patatas o alfalfa que se mueven con el viento.</p></div>
+    <div class="card"><h3>🦊 Fauna salvaje</h3><p>Lobos, zorros, jabalíes, corzos, ciervos, conejos, liebres, perdices, tejones, buitres, el escaso gato montés y el águila real. Cada uno sale a sus horas y huye si te acercas. En el pueblo hay perros, gatos, gallinas, ovejas y su pastor.</p></div>
+    <div class="card"><h3>🔭 Miradores</h3><p>Junto a Valde hay un mirador de fauna con escalera y caseta: desde arriba los animales no te ven y se acercan más. También hay miradores en el monte de otros pueblos.</p></div>
+    <div class="card"><h3>🌬️ Los molinos</h3><p>Los aerogeneradores del proyecto eólico, de 150 m, giran según el viento y de noche llevan la baliza roja. Junto a ellos hay un cartel: «¡¡¡NO AL PROYECTO EÓLICO!!!».</p></div>
+    <div class="card"><h3>🧭 Mapa, minimapa y GPS</h3><p>En el mapa grande pasa el dedo o el ratón por un punto para ver qué es y a qué distancia está. Tócalo para marcarlo como destino. El GPS te lleva por carretera (en línea recta si vuelas) y bajo el minimapa ves la distancia y el tiempo que te queda.</p></div>
+  </div>
+</section>
+
+<!-- ============ MOVERSE ============ -->
+<section id="moverse" data-ico="🚗">
+  <div class="sh"><span class="ico">🚗</span><h2>Moverse: por tierra, agua y aire</h2></div>
+  <p class="intro">Todo lo que ves se puede recorrer: andando, en coche, en moto, en tractor, en camión, en lancha, en tren, en avioneta o en helicóptero.</p>
+  <div class="grid">
+    <div class="card"><h3>🚶 A pie</h3><p>Puedes correr, saltar tapias bajas y rocas pequeñas, y agacharte para que los animales tarden mucho más en verte. Sin energía no puedes correr.</p></div>
+    <div class="card"><h3>🚙 Coches y más</h3><p>Turismo, todoterreno, 4x4, tractor, moto, furgoneta, pickup, deportivo, coche eléctrico, camión y autobús.</p><ul>
+      <li>Tienen tres marchas; al frenar bajan solas.</li>
+      <li>Los choques dependen del peso: un tractor destroza un coche, y una moto sale peor parada.</li>
+      <li>Fuera del asfalto se frena un poco (el 4x4 y el tractor casi no lo notan).</li>
+      <li>Con nieve o hielo se patina, y con charcos a más de 90 km/h hay aquaplaning.</li></ul></div>
+    <div class="card"><h3>⛽ Gasolina</h3><p>Cada vehículo gasta y se reposta en las gasolineras de los pueblos. Las garrafas cuestan <span class="price">20 €</span> y puedes llevar hasta 3. Echas una si te quedas a medias o te acercas a pie a un coche sin gasolina. El eléctrico se carga en el poste de cualquier gasolinera.</p></div>
+    <div class="card"><h3>📻 Radio</h3><p>Emisoras reales en directo: generalistas, musicales, de Castilla y León y de todo el mundo por estilo (rock, pop, años 80, jazz, flamenco, clásica…). Cada vehículo se queda con su emisora, y si te bajas se sigue oyendo flojito.</p></div>
+    <div class="card"><h3>🚤 Lanchas</h3><p>Hay cuatro, amarradas en embarcaderos de Agavanzal y Valparaíso (azules en el mapa). Para bajarte, arrímate a la orilla. Si la dejas por ahí, vuelve sola a su sitio.</p></div>
+    <div class="card"><h3>🚆 Tren regional <span class="tag">NUEVO</span></h3><p>Va de Zamora a Puebla de Sanabria y para en Abejera, Sarracín de Aliste, Cabañas de Aliste y San Pedro de las Herrerías. El billete cuesta <span class="price">2 €</span>.</p><ul>
+      <li>Ve al andén y pulsa <kbd>E</kbd> cuando el tren esté parado.</li>
+      <li>Si no hay tren, el andén te dice cuánto falta.</li>
+      <li>Dentro puedes ir sentado junto a la ventanilla (vista 👁) y adelantar el viaje con «Siguiente parada ⏭».</li>
+      <li>¡Cuidado con las vías! El AVE pasa a 270 km/h por el viaducto.</li></ul></div>
+    <div class="card"><h3>✈️ Avioneta</h3><p>Hay una en cada aeródromo: Otero de Bodas, Rionegro, Ferreras de Arriba, Villardeciervos y Vega de Tera. Llega a 300 km/h.</p><ul>
+      <li>Puede pasar bajo los puentes, entre las pilas.</li>
+      <li>Aguanta golpes pequeños y se repara parándola junto a un hangar.</li>
+      <li>Parada, si mantienes el freno va marcha atrás.</li>
+      <li>Con viento fuerte o tormenta, las rachas la mueven y hay que corregir.</li></ul></div>
+    <div class="card"><h3>🚁 Helicóptero</h3><p>Está aparcado sobre la H de cada aeródromo. Al subir espera a que el rotor coja vueltas.</p><ul>
+      <li><kbd>Shift</kbd>/<kbd>▲</kbd>/<kbd>RT</kbd> sube y <kbd>Espacio</kbd>/<kbd>▼</kbd>/<kbd>LT</kbd> baja.</li>
+      <li>Con el joystick lo inclinas para avanzar.</li>
+      <li>Si no tocas nada, se queda flotando.</li>
+      <li>Se repara posándolo junto a su H.</li></ul></div>
+    <div class="card"><h3>🚕 Taxi a otro pueblo</h3><p>Desde la pausa, «Desplazarme a otro pueblo»: viene un taxi, te subes y te lleva. Cuesta <span class="price">3,50 € + 2,20 €/km</span> y el viaje se puede saltar.</p></div>
+    <div class="card"><h3>🚁 Llamar al 112 <span class="tag">NUEVO</span></h3><p>¿Tirado en medio del campo? En la pausa, «Llamar al 112»: el helicóptero de rescate te recoge y te deja en el pueblo que elijas. Cuesta <span class="price">40 € + 3 €/km</span> (si no te llega, pagas lo que tengas).</p></div>
+    <div class="card"><h3>🧑‍🤝‍🧑 De copiloto <span class="tag">NUEVO</span></h3><p>Acércate al coche parado de otro jugador y pulsa <kbd>E</kbd> para subirte con él. Caben hasta 4 (1 en el deportivo). Para bajarte, <kbd>E</kbd> cuando pare.</p></div>
+    <div class="card"><h3>🆘 ¿Atascado?</h3><p>Si te quedas encerrado en un local o metido en un edificio, en la pausa tienes «Estoy atascado: sácame a la calle».</p></div>
+  </div>
+</section>
+
+<!-- ============ COCHES ============ -->
+<section id="coches" data-ico="🔑">
+  <div class="sh"><span class="ico">🔑</span><h2>Tus coches: compra, venta y garaje</h2></div>
+  <p class="intro">Puedes coger casi cualquier coche que veas, pero solo son tuyos los que compras o los que cambias en el taller.</p>
+  <div class="grid">
+    <div class="card"><h3>🏬 Concesionario Valde</h3><p>Coches a la venta, siempre los mismos expuestos:</p>
+      <div class="tbl" style="padding:0;border:0;background:none"><table>
+        <tr><td>🚜 Tractor</td><td class="price">300 €</td></tr><tr><td>🏍️ Moto</td><td class="price">450 €</td></tr>
+        <tr><td>🚙 4x4</td><td class="price">650 €</td></tr><tr><td>🚐 Furgoneta</td><td class="price">800 €</td></tr>
+        <tr><td>🛻 Pickup</td><td class="price">900 €</td></tr><tr><td>🏎️ Deportivo</td><td class="price">1.500 €</td></tr>
+        <tr><td>⚡ Eléctrico</td><td class="price">2.500 €</td></tr></table></div>
+      <p style="margin-top:8px">Lo que compras es tuyo para siempre.</p></div>
+    <div class="card"><h3>💰 Vender tu coche</h3><p>Para en la plaza amarilla «COMPRAMOS TU COCHE» del concesionario. Pagan según el modelo, los daños y la potencia que le hayas puesto.</p><p>También compran coches robados, pero pagan mucho menos, solo uno cada 4 minutos y nunca si te busca la Guardia Civil.</p></div>
+    <div class="card"><h3>⚡ El coche eléctrico</h3><p>No tiene marchas: da un tirón fuerte desde parado y casi no hace ruido. Lo mejor es que <b>viene solo a buscarte</b>.</p><ul>
+      <li>Llámalo con <kbd>L</kbd>, <kbd>📲</kbd> o la cruceta ▼.</li>
+      <li>Va sin conductor por calles y carreteras y frena ante coches y gente.</li>
+      <li>Para a tu lado; si estás en el campo, te espera en el camino más cercano.</li></ul></div>
+    <div class="card"><h3>🚨 Coches de la calle</h3><p>Los coches aparcados que no son tuyos pueden tener alarma: si coges uno, pita y le parpadean las luces durante unos 25 segundos. Si hay una patrulla cerca, irá a por ti (<span class="price">150 €</span> de multa). Los coches que coges y dejas sin daños vuelven solos a su sitio a los 10 minutos.</p></div>
+    <div class="card"><h3>🏠 Garaje</h3><p>Si tienes garaje (o casa), para en su plaza verde:</p><ul>
+      <li>El coche se guarda y pasa a ser tuyo.</li>
+      <li>Ves los que tienes (modelo, color, gasolina y daños) y sacas el que quieras.</li>
+      <li>Si está dañado, te ofrece repararlo allí mismo.</li>
+      <li>Un coche robado no se puede guardar tal cual: antes hay que cambiarlo en el taller.</li></ul></div>
+    <div class="card"><h3>🚛 Grúa y depósito</h3><ul>
+      <li>Si otro jugador destroza un coche tuyo, la grúa lleva los restos a tu garaje.</li>
+      <li>Si no tienes garaje y dejas un coche tuyo abandonado en la carretera o el monte, a los 20 minutos se lo lleva al <b>depósito municipal</b>.</li>
+      <li>Recogerlo cuesta <span class="price">60 € + 30 € por día</span>.</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ TALLER / TUNING ============ -->
+<section id="taller" data-ico="🔧">
+  <div class="sh"><span class="ico">🔧</span><h2>Taller y tuning</h2></div>
+  <p class="intro">El taller de Otero de Bodas, en la carretera principal y con bandera cian en el mapa. Entra con el coche por la rampa.</p>
+  <div class="grid">
+    <div class="card"><h3>🛠️ Reparar</h3><p>Deja el coche como nuevo por <span class="price">3,50 € por cada 1 % de daño</span>.</p></div>
+    <div class="card"><h3>⚙️ Potencia</h3><p>Tres etapas que suben la aceleración y la velocidad punta: <span class="price">250 €</span> (+12 %), <span class="price">550 €</span> (+25 %) y <span class="price">1.000 €</span> (+40 %). La mejora va con el coche, también guardado en el garaje.</p></div>
+    <div class="card"><h3>🎨 Pintura</h3><p>Píntalo del color que quieras por <span class="price">60 €</span>. La pintura no arregla las abolladuras.</p></div>
+    <div class="card"><h3>🔥 Marcas</h3><p>Franjas de carreras, franja lateral, calavera, llamas, rayo, estrella o dorsal con número, en el color que elijas, por <span class="price">40 €</span>.</p></div>
+  </div>
+  <div class="tip">🔑 Un coche que tuneas (potencia, pintura o marcas) <b>pasa a ser tuyo</b>, aunque fuera robado. Pero no tiene factura: si lo vendes, te pagan menos. Los jugadores con un negocio de tipo taller pueden reparar, pintar y mejorar tu coche en el suyo.</div>
+</section>
+
+<!-- ============ TRABAJOS ============ -->
+<section id="trabajos" data-ico="💼">
+  <div class="sh"><span class="ico">💼</span><h2>Trabajos, carreras y retos</h2></div>
+  <p class="intro">Los círculos de colores del mapa son encargos. Al llegar te pregunta si quieres hacerlo: <kbd>E</kbd> para aceptar y <kbd>N</kbd> para no.</p>
+  <div class="grid">
+    <div class="card"><h3>🥛 La leche <small style="color:var(--mut)">(círculo blanco)</small></h3><p>Recoges la leche en la granja de las afueras y la llevas a tiempo a la cooperativa de la plaza.</p></div>
+    <div class="card"><h3>✉️ El correo <small style="color:var(--mut)">(naranja)</small></h3><p>Reparte cartas por las casas del pueblo.</p></div>
+    <div class="card"><h3>🚕 Taxi <small style="color:var(--mut)">(azul)</small></h3><p>Recoge al vecino que espera y llévalo a su destino, que puede estar en otro pueblo. Cobras por kilómetro y un extra si llegas rápido. Cada golpe te quita un 15 %.</p></div>
+    <div class="card"><h3>📦 Repartos <small style="color:var(--mut)">(amarillo)</small></h3><p>Los bares, tiendas y negocios de la comarca piden repartos. Llévalo como quieras: a pie, en coche, en moto o en helicóptero aterrizando junto a la marca. Si se rompe el vehículo, sigue en otro. Lo que cuenta es llegar a tiempo.</p></div>
+    <div class="card"><h3>🏁 Carreras <small style="color:var(--mut)">(rojo)</small></h3><p>Catorce carreras entre pueblos contra tres rivales. Son duros: aceleran bien, te cierran el paso si vas pegado y aprietan si te escapas.</p></div>
+    <div class="card"><h3>⏱️ Contrarreloj <small style="color:var(--mut)">(morado)</small></h3><p>Llega antes de que se acabe el tiempo y bate tu récord. Los récords salen en el ranking.</p></div>
+    <div class="card"><h3>📸 Radares</h3><p>Nueve radares en las carreteras de la comarca: pasa más rápido que su límite para cobrar y guardar tu récord. Ojo, no confundirlos con los controles de la Guardia Civil.</p></div>
+    <div class="card"><h3>🏺 Botijos escondidos</h3><p>Hay 40 escondidos por los pueblos y el monte. Pagan <span class="price">25 €</span> cada uno y <span class="price">1.000 €</span> si los encuentras todos. En la pausa, «Retos» te dice cómo vas.</p></div>
+    <div class="card"><h3>✈️ Encargos del aeródromo</h3><p>En el círculo amarillo «ENCARGOS» de cada aeródromo:</p><ul>
+      <li><b>Prueba de vuelo:</b> pasa por todos los aros en orden y aterriza antes de que se acabe el tiempo.</li>
+      <li><b>Fumigar:</b> vuela bajo (menos de 45 m) sobre el campo marcado hasta cubrir el 70 %.</li>
+      <li><b>Bomberos:</b> carga agua rozando un embalse, a más de 90 km/h y con las alas rectas. Luego suéltala sobre las llamas con <kbd>E</kbd>/<kbd>💧</kbd>; el aro del suelo se pone verde cuando vas a acertar.</li></ul></div>
+    <div class="card"><h3>🚁 Helicóptero apagafuegos</h3><p>También con helibalde: coge el encargo de incendio, carga el cubo quieto a poca altura sobre un embalse y suéltalo encima. El fuego corre más con calor y viento, y menos con lluvia.</p></div>
+  </div>
+</section>
+
+<!-- ============ CAZA ============ -->
+<section id="caza" data-ico="🎯">
+  <div class="sh"><span class="ico">🎯</span><h2>Caza</h2></div>
+  <p class="intro">Con escopeta y licencia puedes cazar en el monte, siempre a más de 300 m de los pueblos y respetando las temporadas, que siguen la fecha de verdad.</p>
+  <div class="grid">
+    <div class="card"><h3>🏪 Armería El Tera</h3><p>Está junto a la plaza de Valde.</p>
+      <table><tr><td>Escopeta con visor</td><td class="price">450 €</td></tr><tr><td>Caja de 25 cartuchos</td><td class="price">12 €</td></tr>
+      <tr><td>Licencia de caza</td><td class="price">60 €</td></tr><tr><td>Mira con telémetro</td><td class="price">650 €</td></tr><tr><td>Mira de visión nocturna</td><td class="price">900 €</td></tr></table>
+      <p style="margin-top:8px">La licencia también se saca en la pausa, en «Caza y pesca».</p></div>
+    <div class="card"><h3>🔫 Cómo se caza</h3><ul>
+      <li><kbd>H</kbd>/<kbd>🎯</kbd>/cruceta ◀ saca la escopeta y pasa a primera persona.</li>
+      <li>El visor tiene 2x, 4x y 8x: rueda del ratón, <kbd>🔍</kbd> o <kbd>RB</kbd>.</li>
+      <li>Agáchate para acercarte sin que te vean.</li>
+      <li>Recoge la pieza con <kbd>E</kbd>/<kbd>✋</kbd>; se queda en el suelo un cuarto de hora.</li>
+      <li>La mira con telémetro marca los animales y su distancia, en verde si se pueden cazar.</li>
+      <li>La de visión nocturna sirve para el aguardo del jabalí.</li></ul></div>
+    <div class="card"><h3>📅 Temporadas</h3><table>
+      <tr><td>🐗 Jabalí</td><td>Todo el año, también de noche</td></tr>
+      <tr><td>🦌 Corzo</td><td>1 abr – 1 ago y 1 sep – 12 oct</td></tr>
+      <tr><td>🐇 Conejo y 🦊 zorro</td><td>12 oct – 31 ene y 15 ago – 15 sep</td></tr>
+      <tr><td>🦌 Venado, liebre y perdiz</td><td>También se cazan y se venden</td></tr></table></div>
+    <div class="card"><h3>⚠️ Multas del guarda</h3><ul>
+      <li><b>Lobo:</b> está protegido. Matarlo cuesta <span class="price">1.500 €</span>.</li>
+      <li><b>Fuera de temporada:</b> <span class="price">500 €</span>.</li>
+      <li><b>De noche</b> (salvo el jabalí): <span class="price">300 €</span>.</li></ul></div>
+    <div class="card"><h3>🥩 Vender la caza</h3><p>Va a tu despensa (en la pausa, «Caza y pesca»). Se vende al peso en la carnicería y en los restaurantes. Por kilo: jabalí 3,5 €, corzo 8 €, venado 7 €, conejo 6 €, liebre 7 € y perdiz 22 €. El zorro no se vende.</p></div>
+    <div class="card"><h3>🚗 Atropellos</h3><p>Si atropellas un jabalí, un corzo o un conejo, se queda en la cuneta. Recógelo con <kbd>E</kbd> y véndelo, sin licencia ni temporada. Eso sí, un jabalí te abolla el coche.</p></div>
+  </div>
+</section>
+
+<!-- ============ PESCA ============ -->
+<section id="pesca" data-ico="🎣">
+  <div class="sh"><span class="ico">🎣</span><h2>Pesca</h2></div>
+  <p class="intro">Con caña y licencia de pesca, en la orilla de los embalses y de los ríos, o parado en la lancha.</p>
+  <div class="grid">
+    <div class="card"><h3>🎒 Lo que necesitas</h3><p>Caña de pescar por <span class="price">40 €</span> y licencia de pesca por <span class="price">15 €</span>, en la Armería El Tera (la licencia también en la pausa).</p></div>
+    <div class="card"><h3>🎣 Cómo se pesca</h3><ol style="padding-left:18px;margin:0;color:#d6d0df;font-size:15px">
+      <li>En la orilla, pulsa <kbd>T</kbd>/<kbd>🎣</kbd>/cruceta ▶ para lanzar.</li>
+      <li>Cuando se hunde el corcho, engancha rápido (tienes 1,4 segundos).</li>
+      <li>Recoge manteniendo <kbd>Espacio</kbd>, clic, <kbd>🎣</kbd> o <kbd>RT</kbd>.</li>
+      <li>Cuando el pez tire fuerte, suelta o se rompe el sedal.</li>
+      <li>Si pasas más de 4,5 s sin recoger, se escapa.</li></ol>
+      <p style="margin-top:8px">Con mando, gira el stick izquierdo como un carrete: a derechas recoges y a izquierdas sueltas.</p></div>
+    <div class="card"><h3>🐟 Especies (precio por kilo)</h3><table>
+      <tr><td>Trucha</td><td class="price">11 €</td><td>Tenca</td><td class="price">7 €</td></tr>
+      <tr><td>Black bass</td><td class="price">6 €</td><td>Lucio</td><td class="price">5 €</td></tr>
+      <tr><td>Boga</td><td class="price">4 €</td><td>Barbo</td><td class="price">3 €</td></tr>
+      <tr><td>Carpa</td><td class="price">2,5 €</td><td></td><td></td></tr></table>
+      <p style="margin-top:8px">Se vende en restaurantes, pescaderías y tiendas. Una carpa puede pasar de 9 kg y un lucio de 8.</p></div>
+  </div>
+</section>
+
+<!-- ============ FOTOGRAFIA ============ -->
+<section id="foto" data-ico="📸">
+  <div class="sh"><span class="ico">📸</span><h2>Fotografía, álbum y dron</h2></div>
+  <p class="intro">El modo foto sirve para sacar fotos bonitas del pueblo y para completar el álbum de animales, que da dinero.</p>
+  <div class="grid">
+    <div class="card"><h3>📷 Modo foto</h3><p>Entra con <kbd>C</kbd>, <kbd>📷</kbd> o cruceta ▲. Tienes zoom, giro, formatos (16:9, 9:16…), filtros, exposición, cuadrícula y nivel. Puedes andar mientras encuadras. La foto se guarda en alta calidad (4096 px) en tu dispositivo, sin marcas en pantalla.</p></div>
+    <div class="card"><h3>📒 Álbum de animales</h3><p>La primera buena foto de cada especie (cerca, grande y sin nada delante) la añade al álbum y te paga, de 20 € por una gallina a <span class="price">250 €</span> por el gato montés. Por ejemplo: águila real 180 €, tejón 140 €, venado 130 €, buitre 120 € y lobo 200 €.</p></div>
+    <div class="card"><h3>📰 Encargos del periódico</h3><p>El periódico te pide la foto de un animal concreto y te la paga.</p></div>
+    <div class="card"><h3>🏪 Foto Ciervo (Villardeciervos)</h3><table>
+      <tr><td>Teleobjetivo 10×</td><td class="price">150 €</td></tr><tr><td>Teleobjetivo 20×</td><td class="price">400 €</td></tr>
+      <tr><td>Flash (de noche, a 25 m)</td><td class="price">80 €</td></tr><tr><td>Visor nocturno</td><td class="price">350 €</td></tr>
+      <tr><td>Dron (300 m)</td><td class="price">600 €</td></tr><tr><td>Dron de largo alcance (5 km, 2 h)</td><td class="price">2.500 €</td></tr></table>
+      <p style="margin-top:8px">La cámara de serie llega a 2×. De noche, sin flash ni visor, los animales no salen. También te compran las fotos del carrete.</p></div>
+    <div class="card"><h3>🛸 Dron</h3><ul>
+      <li>Despega con <kbd>B</kbd>/<kbd>🛸</kbd> y saca fotos desde el aire sin que los animales te vean.</li>
+      <li>Pulsa otra vez para dejarlo quieto en el aire y seguir a pie.</li>
+      <li>Si lo dejas solo, vuelve contigo.</li>
+      <li>Con el dron en el aire, <kbd>G</kbd>/<kbd>🔴</kbd> graba vídeo de hasta 3 minutos.</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ CASAS ============ -->
+<section id="casas" data-ico="🏠">
+  <div class="sh"><span class="ico">🏠</span><h2>Casas y garajes</h2></div>
+  <p class="intro">Busca los carteles rojos de «SE VENDE» en las fachadas. Hay casas y garajes en venta en Valde y en todos los pueblos de la comarca.</p>
+  <div class="grid">
+    <div class="card"><h3>🏷️ Comprar</h3><p>Acércate a la puerta y pulsa <kbd>E</kbd>. Cada casa o garaje se vende una sola vez para todos: el primero que la compra se la queda, y los demás ven «VENDIDA» con el nombre del dueño. En el mapa sale con un candado azul.</p></div>
+    <div class="card"><h3>🛋️ Vive en tu casa</h3><p>Dentro tienes un piso para amueblar a tu gusto, con el color de paredes y suelo que quieras:</p><ul>
+      <li>Cama, cocina, comedor, sofá y tele.</li>
+      <li>Tocadiscos, librería y chimenea.</li>
+      <li>Decoración.</li></ul></div>
+    <div class="card"><h3>😴 Descansar y comer</h3><ul>
+      <li>En la <b>cama</b> duermes hasta la mañana con toda la energía.</li>
+      <li>En la <b>cocina</b> te haces de comer.</li>
+      <li>En el <b>sofá</b> descansas un rato viendo la tele.</li></ul></div>
+    <div class="card"><h3>🚗 Guardar coches</h3><p>Una casa guarda 2 coches y un garaje, 1. Allí acaban tus coches cuando los dejas.</p></div>
+  </div>
+</section>
+
+<!-- ============ NEGOCIOS ============ -->
+<section id="negocios" data-ico="🏪">
+  <div class="sh"><span class="ico">🏪</span><h2>Negocios</h2></div>
+  <p class="intro">Monta tu propio bar, restaurante o tienda: cómpralo, refórmalo, decóralo y gana dinero cada día. Los demás jugadores lo ven tal como lo dejas.</p>
+  <div class="grid">
+    <div class="card"><h3>🔑 Comprar un negocio</h3><p>Hay dos formas:</p><ul>
+      <li>Los bares, restaurantes y tiendas con el cartel «SE TRASPASA» se compran en «Adquirir el local», al final de la carta de la barra.</li>
+      <li>En Valde y en cada pueblo hay locales vacíos en venta. Tú eliges qué abres y le pones nombre.</li></ul></div>
+    <div class="card"><h3>🧱 Reforma</h3><p>Suelo, paredes, barra o mostrador, mesas o estanterías, luz y decoración. Cada parte tiene varios acabados y su precio, y lo ves cambiar al momento.</p></div>
+    <div class="card"><h3>📐 Coloca los muebles</h3><p>Lleva cada pieza andando a su sitio, gírala con <kbd>Q</kbd> y déjala con <kbd>E</kbd>. También puedes colocarlos desde arriba, viendo el local en planta y arrastrando con el ratón o el dedo.</p><p>Los colores son gratis: paredes, barra, muebles, asientos, alfombra y neón.</p></div>
+    <div class="card"><h3>🎵 Música y nombre</h3><p>Junto al tocadiscos o la máquina de discos eliges un estilo y una emisora, y la oye todo el que entre. Ponle a tu negocio el nombre que quieras: sale en el letrero, en el mapa y dentro, para todos.</p></div>
+    <div class="card"><h3>🧰 Equipo y servicios</h3><p>Compra el equipo poco a poco: cafetera, grifo de cerveza, cocina, horno, vitrina de escopetas, elevador, cabina de pintura, banco de potencia… Cada pieza da servicios a los demás jugadores y sube lo que ganas al día.</p></div>
+    <div class="card"><h3>🔁 Tipos de negocio</h3><p>Bar, restaurante, tienda, panadería, carnicería, farmacia, pescadería, armería, ferretería y taller de coches. Cambiar de tipo cuesta <span class="price">400 €</span> (licencia), y el equipo que compraste se guarda.</p></div>
+    <div class="card"><h3>💼 Ganancias</h3><p>Tu negocio da dinero cada día del juego: cuanto mejor reformado, más clientes. Lo que otros jugadores pagan en él (un café, un menú, una reparación) lo cobras al conectarte, con un aviso de quién pagó y qué.</p></div>
+    <div class="card"><h3>💰 Vender tu negocio</h3><p>El banco te da al momento el 60 % de lo que te costó. También puedes ponerlo en venta al precio que quieras con el cartel «SE VENDE»: quien lo compre se lo queda con todo, y el dinero te llega a ti.</p></div>
+    <div class="card"><h3>🍺 En los bares del pueblo</h3><p>En la barra o el mostrador sale la carta: eliges qué tomar, comer o comprar. Cada cosa dice cuánta hambre, energía o vida te da. En el negocio de otro jugador pides sus servicios y le vendes tu caza o pescado.</p></div>
+  </div>
+</section>
+
+<!-- ============ GRANJA ============ -->
+<section id="granja" data-ico="🌾">
+  <div class="sh"><span class="ico">🌾</span><h2>Granja y campo</h2></div>
+  <p class="intro">Compra una finca, siémbrala y vende la cosecha. El cultivo crece aunque cierres el juego.</p>
+  <div class="grid">
+    <div class="card"><h3>🏷️ Fincas en venta</h3><p>Junto a los pueblos, con cartel rojo «SE VENDE» y marcadas en el mapa.</p></div>
+    <div class="card"><h3>🚜 Agro Valde</h3><p>La tienda agrícola de Valde vende semillas, tractor, arado, sembradora, cabezal de cosecha y dron agrícola.</p><ul>
+      <li>Ara antes de sembrar: da un 25 % más de cosecha.</li>
+      <li>Siembra y cosecha pasando con el tractor.</li>
+      <li>Con el dron agrícola te dan encargos de fumigar campos cercanos.</li></ul></div>
+    <div class="card"><h3>🏭 Cooperativa del Tera</h3><p>Está en Rionegro del Puente y te compra la cosecha: centeno, trigo, cebada, patatas o alfalfa.</p></div>
+  </div>
+</section>
+
+<!-- ============ NECESIDADES ============ -->
+<section id="necesidades" data-ico="🍞">
+  <div class="sh"><span class="ico">🍞</span><h2>Hambre, energía y vida</h2></div>
+  <p class="intro">Tres barritas bajo el dinero que van bajando poco a poco.</p>
+  <div class="grid">
+    <div class="card"><h3>🍞 Hambre</h3><p>La comida aguanta unas 2 horas de juego. Come en bares, restaurantes, panaderías, tiendas o en la cocina de tu casa.</p></div>
+    <div class="card"><h3>⚡ Energía</h3><p>Dura hora y media de juego. La recuperas con un café, en el sofá o durmiendo en tu cama. Sin energía no puedes correr.</p></div>
+    <div class="card"><h3>❤️ Vida</h3><p>Baja si no comes o no descansas. Si llega a cero te desmayas, te llevan al centro de salud y pagas <span class="price">50 €</span>.</p></div>
+  </div>
+</section>
+
+<!-- ============ LEY ============ -->
+<section id="ley" data-ico="🚓">
+  <div class="sh"><span class="ico">🚓</span><h2>La Guardia Civil</h2></div>
+  <p class="intro">Conduce con cabeza: hay controles de velocidad y patrullas por toda la comarca.</p>
+  <div class="grid">
+    <div class="card"><h3>📡 Controles de velocidad</h3><p>Aparecen al azar en la A-52 (120 km/h) y en la N-525 y N-631 (90 km/h): una patrulla mide con el radar y otra espera 500-900 m más adelante. Si pasas rápido, sale detrás de ti con la sirena.</p></div>
+    <div class="card"><h3>🏘️ En los pueblos</h3><p>Correr demasiado dentro de un pueblo también puede acabar en persecución.</p></div>
+    <div class="card"><h3>💸 Multas</h3><ul>
+      <li>Por exceso de velocidad, de <span class="price">100 a 600 €</span>, como las de la DGT.</li>
+      <li>Por robar un coche con alarma, <span class="price">150 €</span>.</li>
+      <li>Si les das esquinazo, te libras.</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ ONLINE ============ -->
+<section id="online" data-ico="👥">
+  <div class="sh"><span class="ico">👥</span><h2>Jugar con los demás</h2></div>
+  <p class="intro">Todos los que juegan comparten el mismo pueblo, la misma hora y el mismo tiempo.</p>
+  <div class="grid">
+    <div class="card"><h3>🧍 Te ves con los demás</h3><p>Ves a los demás jugadores moverse en el juego y en el mapa, con 🚗 o ✈️ si van en coche o volando. Sus avionetas se oyen al pasar. En la pausa ves quién está jugando ahora y quién estuvo hace poco.</p></div>
+    <div class="card"><h3>👥 El mismo pueblo para todos <span class="tag">NUEVO</span></h3><p>Si estáis a menos de 500 m, veis los mismos vecinos por la calle y los mismos coches del tráfico. Si alguien coge uno o atropella a alguien, lo veis todos.</p></div>
+    <div class="card"><h3>💬 Chat</h3><p>Pulsa <kbd>Y</kbd> o <kbd>💬</kbd>. Hay frases rápidas («¿Echamos una carrera?», «¿Dónde estás?», «Voy para allá»…). Los mensajes salen en un bocadillo encima de tu muñeco.</p></div>
+    <div class="card"><h3>🏠 Todo se comparte</h3><ul>
+      <li>Las casas, garajes y negocios se venden una vez para todos.</li>
+      <li>Los coches que dejas aparcados los ven los demás, y pueden cogerlos aunque siguen siendo tuyos.</li>
+      <li>Las reformas de tu bar las ve todo el que entra.</li>
+      <li>Puedes comprar el negocio que otro jugador pone en venta.</li></ul></div>
+    <div class="card"><h3>🏆 Ranking</h3><p>Dinero ganado, carreras y récords de todos los jugadores, en la web, la app y el navegador. Con cuenta y PIN tus puntos no se pierden.</p></div>
+  </div>
+</section>
+
+<!-- ============ PLANO ============ -->
+<section id="plano" data-ico="✏️">
+  <div class="sh"><span class="ico">✏️</span><h2>Ayuda a dibujar tu pueblo</h2></div>
+  <p class="intro">El juego se construye entre todos. En el plano colaborativo los vecinos dibujan lo que la foto aérea no cuenta, y en cada actualización pasa al juego.</p>
+  <div class="grid">
+    <div class="card"><h3>🗺️ Qué se dibuja</h3><p>Calles, tapias de piedra, casas (de piedra, adobe, ladrillo o bloque, de una o dos plantas), comercios, árboles, rocas, desniveles y casas en venta.</p></div>
+    <div class="card"><h3>🙋 Cómo colaborar</h3><p>En la pausa (o en el aviso que sale al rato de jugar) deja tu correo y te contamos cómo. Cada colaborador tiene su zona del plano.</p></div>
+  </div>
+</section>
+
+<!-- ============ AYUDA ============ -->
+<section id="ayuda" data-ico="🛟">
+  <div class="sh"><span class="ico">🛟</span><h2>Ayuda y trucos</h2></div>
+  <div class="grid">
+    <div class="card"><h3>🐞 Reportar un fallo</h3><p>Con el botón 🐞 de arriba o en la pausa. Cuenta qué pasa y se envía con el sitio exacto donde estás y una captura.</p></div>
+    <div class="card"><h3>📱 ¿Va lento?</h3><p>En la pausa, Calidad → <b>Baja</b>: se ve algo menos lejos, con menos árboles detallados, coches y peatones, y va mucho más ligero en móviles sencillos. En «Auto» lo ajusta solo.</p></div>
+    <div class="card"><h3>🔊 ¿No se oye nada?</h3><p>El sonido arranca con el primer toque, clic o tecla. En iPhone suena aunque esté en silencio.</p></div>
+    <div class="card"><h3>🔄 Actualizar</h3><p>«Buscar versión nueva» en la pausa comprueba si hay una más reciente. Si ya la tienes, te dice que estás al día.</p></div>
+    <div class="card wide"><h3>💡 Trucos rápidos</h3><ul>
+      <li>¿Sin dinero para empezar? Haz repartos y taxis en Valde, busca botijos y fotografía animales nuevos para el álbum.</li>
+      <li>Para cazar o fotografiar, agáchate y acércate despacio: los animales tardan mucho más en verte.</li>
+      <li>Desde el mirador de fauna los animales no te ven.</li>
+      <li>Con un garaje no pierdes tus coches, y si los dañan, la grúa te los trae.</li>
+      <li>Con el coche eléctrico nunca te quedas tirado: llámalo y viene solo.</li>
+      <li>Un negocio bien reformado y con equipo da dinero cada día del juego.</li></ul></div>
+  </div>
+</section>
+
+<div class="nores" id="nores">No hay nada que coincida con la búsqueda. Prueba otra palabra.</div>
+</main>
+</div>
+
+<footer><div class="wrap">GTA Valde · Val de Santa María (Zamora) · Juego en desarrollo continuo: esta guía recoge lo que hay hasta la versión 3.2 (diciembre de 2026).<br>© Todos los derechos reservados · <a href="./">Jugar ahora</a> · <a href="https://valdesantamaria.com/juegos.php">Más juegos de Valde</a></div></footer>
+<a class="totop" href="#inicio" aria-label="Arriba">↑</a>
+
+<script>
+(() => {
+  const secs = [...document.querySelectorAll('main section')];
+  const toc = document.getElementById('toc');
+  toc.innerHTML = secs.map(s => `<a href="#${s.id}"><span class="ico">${s.dataset.ico}</span>${s.querySelector('h2').textContent}</a>`).join('');
+  const links = [...toc.querySelectorAll('a')];
+  document.getElementById('menubtn').onclick = () => toc.classList.toggle('open');
+  links.forEach(a => a.addEventListener('click', () => toc.classList.remove('open')));
+  // resaltar la sección visible
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.hash === '#' + e.target.id)); }), { rootMargin: '-30% 0px -65% 0px' });
+  secs.forEach(s => io.observe(s));
+  // buscador: filtra tarjetas y secciones, sin tildes ni mayúsculas
+  const norm = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const q = document.getElementById('q'), nores = document.getElementById('nores');
+  const units = secs.map(s => ({ s, items: [...s.querySelectorAll('.card, .tbl > table tr, .tip')] }));
+  units.forEach(u => u.items.forEach(el => el._t = norm(el.textContent)));
+  units.forEach(u => u._h = norm(u.s.querySelector('.sh').textContent + ' ' + (u.s.querySelector('.intro')?.textContent || '')));
+  q.addEventListener('input', () => {
+    const words = norm(q.value.trim()).split(/\s+/).filter(Boolean); let any = false;
+    units.forEach(u => {
+      const secHit = words.length && words.every(w => u._h.includes(w));
+      let n = 0;
+      u.items.forEach(el => { const hit = !words.length || secHit || words.every(w => el._t.includes(w)); el.classList.toggle('hide', !hit && !el.querySelector('th')); if (hit) n++; });
+      u.s.classList.toggle('hide', !!words.length && !n); if (n) any = true;
+    });
+    nores.style.display = any || !words.length ? 'none' : 'block';
+    if (words.length) window.scrollTo({ top: document.getElementById('main').offsetTop - 80 });
+  });
+  addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
+})();
+</script>
+</body>
+</html>

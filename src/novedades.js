@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.1', fecha: '05/12/2026', cambios: [
+    '📖 Guía del juego: en el menú de pausa, «Guía: todo lo que se puede hacer» abre una página con todo explicado (controles, vehículos, casas, negocios, caza, pesca, fotos, taller, granja, trabajos y juego online), con buscador',
+  ] },
   { v: '3.2', fecha: '05/12/2026', cambios: [
     '👥 Jugando juntos, todos veis los mismos vecinos por la calle y los mismos coches del tráfico: si estáis a menos de 500 m, el juego de uno los mueve y los demás ven lo mismo (antes cada uno veía gente distinta)',
     '🚗 Si coges uno de esos coches o atropellas a alguien, los demás también lo ven',
