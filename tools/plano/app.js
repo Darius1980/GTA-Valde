@@ -667,7 +667,7 @@ addEventListener('resize', resize); resize();
 })();
 
 // (2.9, Darío) colaboradores: Darío da a cada persona una zona del plano. Dentro de ella puede dibujar y guardar como
-// siempre, pero no generar el juego: con «Avisar a Darío» le deja el aviso (aquí y como comentario) y él lo genera.
+// siempre, pero no generar el juego: con «Avisar al Admin» le deja el aviso (aquí y como comentario) y él lo genera.
 // Quien no tiene zona solo mira el plano y puede pedir una.
 function canTouch(p) {
   if (role === 'visit') { status('Puedes mirar el plano. Para cambiar algo, pide una zona a Darío con «Pedir una zona»'); return false; }
@@ -741,7 +741,7 @@ function colabUI() {
   $('bPide').disabled = pedida; $('bPide').textContent = pedida ? 'Zona pedida: Darío te la dará' : 'Pedir una zona'; $('pidePueblo').hidden = pedida; if ($('pideName') && window.PLANO_WEB) $('pideName').hidden = pedida; $('pideTxt').hidden = pedida || $('pidePueblo').value !== 'otra';
   const lim = !B && role !== 'free'; $('bReset').hidden = $('bPhoto').hidden = $('bMolino').hidden = $('bVenta').hidden = lim; if (lim && ['photo', 'molino', 'venta'].includes(mode)) setMode('del'); // (3.1.19, Darío) los colaboradores proponen negocios, pero no casas en venta ni molinos, ni mueven la foto $('noAuto').disabled = lim;
   if (lim) $('bGen').hidden = true;
-  if (role === 'colab' && !colabUI.shown) { colabUI.shown = true; status('Tienes ' + (zonaName ? 'la zona de ' + zonaName : 'una zona del plano') + ' (en verde): puedes cambiar lo que hay dentro. Cuando termines, pulsa «Avisar a Darío»'); fitZona(zona); }
+  if (role === 'colab' && !colabUI.shown) { colabUI.shown = true; status('Tienes ' + (zonaName ? 'la zona de ' + zonaName : 'una zona del plano') + ' (en verde): puedes cambiar lo que hay dentro. Cuando termines, pulsa «Avisar al Admin»'); fitZona(zona); }
   panel();
 }
 function panel() {

@@ -78,6 +78,6 @@ window.PLANO_WEB = true;
     }
   });
 }
-// (3.1.19, Darío) enlace a la guía con capturas
-{ const guia = () => { const h = document.querySelector('#howto'); if (h && !document.getElementById('guiaLink')) h.insertAdjacentHTML('afterend', '<a id="guiaLink" href="guia.html" target="_blank" rel="noopener" style="font-weight:600;color:inherit;margin-left:10px;white-space:nowrap">📖 Guía</a>'); };
+// (3.1.19, Darío) «Cómo se usa» abre la guía con capturas (guia.html) en otra pestaña
+{ const guia = () => { const sm = document.querySelector('#howto summary'); if (sm) sm.addEventListener('click', e => { e.preventDefault(); window.open('guia.html', '_blank', 'noopener'); }); }; // «Cómo se usa» abre la guía
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', guia); else guia(); }
