@@ -1,6 +1,7 @@
 // Negocios que Darío pone en el plano: letrero en la puerta y destino de misiones (taxi y repartos).
 import * as THREE from 'three';
 import { facadeDoor } from './interiors.js';
+import { storefront } from './fachada.js';
 
 export const NEG_ICON = { bar: '🍺', tienda: '🛒', panaderia: '🥖', carniceria: '🥩', taller: '🔧', granja: '🐄', farmacia: '💊', restaurante: '🍽️', foto: '📷', armeria: '🎯', pescaderia: '🐟', ferreteria: '🔧', otro: '🏪' };
 const COL = { bar: '#7a3b1e', tienda: '#1f5f8b', panaderia: '#a8682a', carniceria: '#8b1f2a', taller: '#3a4a55', granja: '#4a6b2a', farmacia: '#1f7a4a', restaurante: '#6b2a5a', foto: '#2a2a40', armeria: '#3d4a2a', pescaderia: '#1f5a7a', ferreteria: '#6a4a1a', otro: '#4a4a4a' };
@@ -49,7 +50,8 @@ export class Negocios {
         const [dx, dz, h] = fd, wx = dx - Math.sin(h) * 0.54, wz = dz - Math.cos(h) * 0.54;
         mat.side = THREE.FrontSide; mat.emissive = new THREE.Color(0xffffff); mat.emissiveMap = mat.map; mat.emissiveIntensity = 0.08; mat.polygonOffset = true; mat.polygonOffsetFactor = -2;
         const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.69), mat); board.position.set(wx, Math.max(terrain.height(wx, wz), terrain.height(dx, dz)) + 2.85, wz); board.rotation.y = h;
-        this.group.add(board); it.sign = board; it.facade = fd; continue;
+        this.group.add(board); it.sign = board; it.facade = fd;
+        it.shopfront = storefront(tipo, fd, fd.wall, terrain, 0.6); this.group.add(it.shopfront); continue;
       }
       const board = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.75), mat); board.position.y = 2.55; s.add(board);
       for (const k of [-1, 1]) { const p = new THREE.Mesh(postG, post); p.position.set(k * 1.05, 1.5, -0.02); s.add(p); }

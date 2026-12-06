@@ -7,6 +7,7 @@ import { saleHtml, bindSale } from './carta.js';
 import * as THREE from 'three';
 import { makeCharacter, animateCharacter, textTex } from './models.js';
 import { signTex } from './negocios.js';
+import { storefront } from './fachada.js';
 import { GENRES, stationsByTag } from './radio.js';
 
 const KEY = 'valde.locales';
@@ -451,8 +452,8 @@ export class Locales {
     if (it.src === 'local') { // en la fachada, junto a la puerta, como el «SE VENDE» de las casas
       const wx = x - Math.sin(h) * 0.77, wz = z - Math.cos(h) * 0.77; s.position.set(wx + Math.cos(h) * 1.1, Math.max(T.height(wx, wz), T.height(x, z)) + 0.85, wz - Math.sin(h) * 1.1); /* (3.2.12) antes quedaba metido en el muro */ board.position.z = 0.035; const fr = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.03), new THREE.MeshStandardMaterial({ color: 0x1f5f8b, roughness: 0.6 })); fr.position.y = 1.25; s.add(fr);
     } else if (this.#wallSpot(it)) { // (3.2.17, Darío) «SE TRASPASA» en la pared, a un lado de la puerta, si hay sitio
-      const [px, pz] = this.#wallSpot(it); s.position.set(px, Math.max(T.height(px, pz), T.height(x, z)) + 0.45, pz); board.position.z = 0.035;
-      const fr = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.03), new THREE.MeshStandardMaterial({ color: 0x1f5f8b, roughness: 0.6 })); fr.position.y = 1.25; s.add(fr);
+      const [px, pz] = this.#wallSpot(it); s.position.set(px, Math.max(T.height(px, pz), T.height(x, z)) + 0.45, pz); board.position.z = 0.11; /* delante del escaparate */
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.03), new THREE.MeshStandardMaterial({ color: 0x1f5f8b, roughness: 0.6 })); fr.position.set(0, 1.25, 0.09); s.add(fr);
     } else { // caballete en la acera, a un lado de la puerta
       const leg = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.9 });
       for (const k of [-0.45, 0.45]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.05), leg); l.position.set(k, 0.75, -0.08); l.rotation.x = 0.12; s.add(l); }
@@ -496,10 +497,11 @@ export class Locales {
   }
   // letrero del local ya abierto (con su nombre), sobre la puerta
   #frontSign(it) {
-    const b = this.biz(it); if (it.front) { this.scene.remove(it.front); it.front.traverse(m => m.material?.map?.dispose()); it.front = null; } this.#origSign(it); if (!b.tipo) return;
-    const T = this.world.terrain, [x, z, h] = it.door, wx = x - Math.sin(h) * 0.55, wz = z - Math.cos(h) * 0.55; /* (2.9.4) la puerta ya va pegada a la fachada */
+    const b = this.biz(it); if (it.front) { this.scene.remove(it.front); it.front.material?.map?.dispose(); it.front = null; } this.#origSign(it); if (!b.tipo) return;
+    const T = this.world.terrain, [x, z, h] = it.door, off = it.src === 'local' ? 0.8 : 0.6, wx = x - Math.sin(h) * (off - 0.05), wz = z - Math.cos(h) * (off - 0.05); /* (3.2.20) el local vacío tiene la puerta a 0,8 m de la pared */
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.75), new THREE.MeshStandardMaterial({ map: signTex(b.name, b.tipo), roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0.08, polygonOffset: true, polygonOffsetFactor: -2 }));
     m.material.emissiveMap = m.material.map; m.position.set(wx, Math.max(T.height(wx, wz), T.height(x, z)) + 2.9, wz); m.rotation.y = h; this.scene.add(m); it.front = m; this.#origSign(it);
+    if (it.src === 'local') { const sf = storefront(b.tipo, it.door, it.door.wall, T, off); sf.position.sub(m.position); sf.rotation.y = 0; sf.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), -h); m.add(sf); } // (3.2.20) parece un negocio
   }
   #roomName(v) { const t = this.In.name.material.map; this.In.name.material.map = textTex(v.toUpperCase(), this.In.bg, this.In.fg, 1024, 110); t.dispose(); }
   enter(r) { const it = r.own || r.other; if (!it) return; if (this.placing) { this.placing = null; document.getElementById('placebar')?.remove(); } this.cur = it; this.#furnish(it); }

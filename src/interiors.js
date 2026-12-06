@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { beam } from './missions.js';
 import { makeCharacter, animateCharacter, textTex } from './models.js';
+import { storefront } from './fachada.js';
 
 const BAR_ID = '1199301QG3419N'; // el bar de Val, donde lo situó Darío (21/11/2026)
 const std = (c, r = 0.85, m = 0, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: c, emissiveIntensity: e });
@@ -151,7 +152,7 @@ export class Interiors {
       // rótulo en la fachada de fuera
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.5), new THREE.MeshStandardMaterial({ map: textTex('BAR LA PLAZA', '#1e4a32', '#f5c542', 512, 98), emissive: 0xffffff, emissiveIntensity: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }));
       // (3.2.17) la puerta está a DOOR_OFF de la pared: el rótulo, a 1,25 m hacia dentro, quedaba metido en el muro
-      const [dx, dz, dr] = bDoor; sign.position.set(dx - Math.sin(dr) * (DOOR_OFF - 0.05), world.terrain.height(dx, dz) + 2.9, dz - Math.cos(dr) * (DOOR_OFF - 0.05)); sign.rotation.y = dr; scene.add(sign);
+      const [dx, dz, dr] = bDoor; sign.position.set(dx - Math.sin(dr) * (DOOR_OFF - 0.05), world.terrain.height(dx, dz) + 2.9, dz - Math.cos(dr) * (DOOR_OFF - 0.05)); sign.rotation.y = dr; scene.add(sign); scene.add(storefront('bar', bDoor, bDoor.wall, world.terrain, DOOR_OFF)); /* (3.2.20) frente de bar */
       this.#addRoom('Bar La Plaza', '🍷', bDoor, this.barIn.spawn, this.barIn.box, 'bar', this.barIn);
     }
     // --- tienda (para las tiendas, panaderías, carnicerías y farmacias de los otros pueblos): estanterías y mostrador

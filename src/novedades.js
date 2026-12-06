@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.20', fecha: '06/12/2026', cambios: [
+    '🏪 Los negocios ya no parecen casas: la planta baja lleva frente de tienda, con escaparates iluminados, puerta de cristal y un toldo de rayas del color del negocio (la farmacia, con su cruz verde)',
+    '🛠️ Un taller lleva portón metálico de persiana, y una granja un portalón de madera',
+    '🔑 También cambia la fachada del local vacío que compras en cuanto abres en él tu negocio',
+  ] },
   { v: '3.2.19', fecha: '06/12/2026', cambios: [
     '🗺️ Mapa actualizado desde el plano (retoques de casas, tapias y zonas)',
   ] },

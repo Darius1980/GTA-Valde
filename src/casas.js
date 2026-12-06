@@ -29,7 +29,7 @@ function doorOf(p, roads) {
   for (let i = 0; i < p.length; i++) {
     const [ax, az] = p[i], [bx, bz] = p[(i + 1) % p.length], ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1;
     const t = Math.max(0.2, Math.min(0.8, ((best[0] - ax) * ex + (best[1] - az) * ez) / L2)), x = ax + ex * t, z = az + ez * t, d = Math.hypot(best[0] - x, best[1] - z);
-    if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((x - cx) * nx + (z - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [x, z, nx, nz]; }
+    if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((x - cx) * nx + (z - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [x, z, nx, nz]; q.wall = [ax, az, bx, bz]; }
   }
   if (!q || qd > 12) return null; // la casa tiene que dar a la calle
   const [x, z, nx, nz] = q, L = Math.hypot(seg[0], seg[1]) || 1, ux = seg[0] / L, uz = seg[1] / L;
@@ -41,7 +41,8 @@ function doorOf(p, roads) {
   // (2.10, Darío: «pegadas a la fachada, incluso dentro, para que no entorpezcan el paso») la marca verde va a 0,4 m de la
   // pared; el coche que sale del garaje se deja donde quepa (out): a 2 m de la fachada, o en el carril si está más cerca
   const out = near ? [x + nx * 2, z + nz * 2, Math.atan2(nz, -nx)] : [sx, sz, Math.atan2(ux, uz)];
-  return { door: [x + nx * 0.8, z + nz * 0.8, Math.atan2(nx, nz)], spot: [x + nx * 0.4, z + nz * 0.4, out[2]], out };
+  const door = [x + nx * 0.8, z + nz * 0.8, Math.atan2(nx, nz)]; door.wall = q.wall; /* (3.2.20) para el frente de negocio */
+  return { door, spot: [x + nx * 0.4, z + nz * 0.4, out[2]], out };
 }
 
 export class Casas {
