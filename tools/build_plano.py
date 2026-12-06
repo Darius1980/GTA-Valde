@@ -21,6 +21,9 @@ out = {
     'edificios': [{'xy': d['xy'], 'f': d.get('floors') or 1, **({'estilo': d['estilo']} if d.get('estilo') in ('piedra', 'adobe', 'ladrillo', 'bloque') else {})} for d in tr if d['kind'] == 'building'],
     'arboledas': [d['xy'] for d in tr if d['kind'] == 'grove'],
     'claros': [d['xy'] for d in tr if d['kind'] == 'clear'],
+    'setos': [{'xy': d['xy'], 'alto': d.get('alto', 'media')} for d in tr if d['kind'] == 'seto' and len(d.get('xy', [])) >= 4],  # (3.2.21) muro de arbustos recortados
+    'vallas': [{'xy': d['xy'], 'alto': d.get('alto', 'media')} for d in tr if d['kind'] == 'valla' and len(d.get('xy', [])) >= 4],  # malla de alambre trenzado
+    'arbustos': [{'xy': d['xy'], 'alto': d.get('alto', 'media')} for d in tr if d['kind'] == 'arbustos' and len(d.get('xy', [])) >= 6],
     'suelo': [{'mat': d.get('mat', 'tierra'), 'r': d.get('r', 2), 'xy': d['xy']} for d in tr if d['kind'] == 'suelo'],
     'niveles': [{'xy': d['xy'], 'dh': d.get('dh', 0), 'talud': d.get('talud', 'medio')} for d in tr if d['kind'] == 'nivel'],
     'molinos': [d['xy'][:2] for d in tr if d['kind'] == 'molino' and len(d.get('xy', [])) >= 2],

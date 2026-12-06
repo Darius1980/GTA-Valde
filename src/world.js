@@ -1704,7 +1704,7 @@ export function applyPlano(data, plano) {
   const nuevos = (plano.edificios || []).map((e, i) => ({ p: pairs(e.xy), f: e.f || 1, id: 'plano' + i, style: e.estilo || undefined })).filter(b => b.p.length >= 3);
   data.buildings.push(...nuevos);
   // árboles: fuera de los claros, de las casas nuevas y de las tapias dibujadas
-  const lines = (plano.lineas || []).map(l => pairs(l.xy)), claros = [...(plano.claros || []), ...(plano.rocas || []).map(r => r.xy)].map(pairs);
+  const lines = [...(plano.lineas || []), ...(plano.setos || []), ...(plano.vallas || [])].map(l => pairs(l.xy)), claros = [...(plano.claros || []), ...(plano.rocas || []).map(r => r.xy)].map(pairs);
   const blocked = (x, z) => claros.some(P => ptInPoly(x, z, P)) || nuevos.some(b => ptInPoly(x, z, b.p)) || lines.some(P => P.some((a, i) => i && segDist(x, z, P[i - 1], a) < 1.2));
   data.trees = data.trees.filter(([x, z]) => !blocked(x, z));
   // arboledas: se rellenan con encinas cada 5 m, sin pisar casas ni calles

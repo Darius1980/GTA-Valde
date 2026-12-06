@@ -6,7 +6,7 @@ old = json.load(open(sys.argv[1])) if len(sys.argv) > 1 else {}
 new = json.load(open('public/world/valde/plano.json'))
 N = {'edificios': ('edificio nuevo', 'edificios nuevos'), 'formas': ('casa retocada', 'casas retocadas'), 'quitar': ('casa quitada', 'casas quitadas'),
      'estilos': ('casa con su estilo', 'casas con su estilo'), 'lineas': ('tapia o ruina', 'tapias y ruinas'), 'rocas': ('zona de rocas', 'zonas de rocas'),
-     'arboledas': ('zona de árboles', 'zonas de árboles'), 'suelo': ('trazo de suelo', 'trazos de suelo'), 'niveles': ('desnivel', 'desniveles'),
+     'arboledas': ('zona de árboles', 'zonas de árboles'), 'setos': ('seto', 'setos'), 'vallas': ('valla de alambre', 'vallas de alambre'), 'arbustos': ('zona de arbustos', 'zonas de arbustos'), 'suelo': ('trazo de suelo', 'trazos de suelo'), 'niveles': ('desnivel', 'desniveles'),
      'molinos': ('molino', 'molinos'), 'puentes': ('puente', 'puentes'), 'negocios': ('negocio', 'negocios'), 'venta': ('casa o local en venta', 'casas y locales en venta')}
 partes = []
 for k, (s, p) in N.items():

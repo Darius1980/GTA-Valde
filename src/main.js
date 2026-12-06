@@ -53,6 +53,7 @@ import { Rodadas } from './rodadas.js';
 import { buildPresas, presaPuentes } from './presas.js';
 import { Molinos } from './molinos.js';
 import { Negocios } from './negocios.js';
+import { buildSetos } from './setos.js';
 import { FotoShop, FOTO_SHOP } from './fotoshop.js';
 import { Drone } from './drone.js';
 import { VideoRec } from './video.js';
@@ -171,7 +172,7 @@ async function load(map) {
   const molinos = new Molinos(plano?.molinos, terrain, colliders); scene.add(molinos.group); // molinos eólicos del plano
   const clearR = [[sites.gas, 13], [sites.shop, 15], [sites.dep, 13]].filter(([s]) => s);
   data.trees = data.trees.filter(([x, z]) => !clearR.some(([s, r]) => Math.hypot(x - s.x, z - s.z) < r) && !(airfield && onAirfield(airfield, x, z, 14)));
-  const trees = new Trees(data, terrain, tex, colliders, treeWet(odata?.water)); scene.add(trees.group); trees.rocks = rocks;
+  const trees = new Trees(data, terrain, tex, colliders, treeWet(odata?.water)); scene.add(trees.group); trees.rocks = rocks; trees.setos = plano ? buildSetos(plano, terrain, colliders, data) : null; if (trees.setos) scene.add(trees.setos); // (3.2.21) setos, vallas y arbustos del plano
   // casas de los otros pueblos quitadas o retocadas en el plano (van con id 'o' y su centro)
   if (odata && plano) {
     const cen = (p) => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]), near = (c, q) => Math.hypot(c[0] - q.c[0], c[1] - q.c[1]) < 1.5;
@@ -1069,7 +1070,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     const fc = window.__game?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.look); }
     sky.position.copy(camera.position); // el cielo va con la cámara (el mapa mide 20 km)
 
-    trees.update(target, dayNight.far); trees.rocks?.userData.update?.(target, dayNight.far); // (1.91) solo las zonas cercanas
+    trees.update(target, dayNight.far); trees.rocks?.userData.update?.(target, dayNight.far); trees.setos?.userData.update?.(target, dayNight.far); // (1.91) solo las zonas cercanas
     if (outer) {
       outer.update(target, dayNight.far);
       // borde del mundo: 10 km desde el pueblo
