@@ -29,7 +29,7 @@ function npc(opts, scale, sitting = false) {
 // (2.9.4) entradas pegadas a la fachada (antes 1,3 m fuera; Darío: «casi dentro», que no estorben en la calle)
 const DOOR_OFF = 0.6;
 // punto de la fachada por donde sale hacia la calle (de xy a f) el edificio que hay en xy (o el más cercano a menos de 12 m)
-function facadeDoor(blds, x, z, fx, fz) {
+export function facadeDoor(blds, x, z, fx, fz) {
   const dx = fx - x, dz = fz - z, D = Math.hypot(dx, dz); if (D < 0.5) return null;
   const ux = dx / D, uz = dz / D; let best = null, bt = -Infinity;
   for (const b of blds) {
@@ -38,7 +38,7 @@ function facadeDoor(blds, x, z, fx, fz) {
       const [ax, az] = P[i], [bx, bz] = P[(i + 1) % P.length], ex = bx - ax, ez = bz - az, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue;
       const t = ((ax - x) * ez - (az - z) * ex) / den, u = ((ax - x) * dz - (az - z) * dx) / den; // t: a lo largo de xy→f; u: en la pared
       if (t < -12 / D || t > 1 || u < 0 || u > 1) continue;
-      if (t > bt) { bt = t; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if (nx * ux + nz * uz < 0) { nx = -nx; nz = -nz; } best = [x + dx * t + nx * DOOR_OFF, z + dz * t + nz * DOOR_OFF, Math.atan2(nx, nz)]; }
+      if (t > bt) { bt = t; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if (nx * ux + nz * uz < 0) { nx = -nx; nz = -nz; } best = [x + dx * t + nx * DOOR_OFF, z + dz * t + nz * DOOR_OFF, Math.atan2(nx, nz)]; best.wall = [ax, az, bx, bz]; /* (3.2.17) tramo de pared, para los carteles */ }
     }
   }
   return best;
@@ -62,10 +62,10 @@ export class Interiors {
       for (let i = 0; i < b.p.length; i++) {
         const [ax, az] = b.p[i], [bx, bz] = b.p[(i + 1) % b.p.length], ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1;
         const t = Math.max(0.15, Math.min(0.85, ((best[0] - ax) * ex + (best[1] - az) * ez) / L2)), x = ax + ex * t, z = az + ez * t, d = Math.hypot(best[0] - x, best[1] - z);
-        if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((x - cx) * nx + (z - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [x, z, nx, nz]; }
+        if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((x - cx) * nx + (z - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [x, z, nx, nz]; q.wall = [ax, az, bx, bz]; }
       }
       if (!q) return null;
-      const [x, z, nx, nz] = q, r = [x + nx * DOOR_OFF, z + nz * DOOR_OFF, Math.atan2(nx, nz)]; r.old = [x + nx * 1.3, z + nz * 1.3]; return r;
+      const [x, z, nx, nz] = q, r = [x + nx * DOOR_OFF, z + nz * DOOR_OFF, Math.atan2(nx, nz)]; r.old = [x + nx * 1.3, z + nz * 1.3]; r.wall = q.wall; return r;
     };
     // (1.44) entrada marcada por Darío en el plano: el punto de la fachada más cercano al toque, mirando hacia fuera
     const ent = new Map((plano?.entradas || []).filter(e => Array.isArray(e.xy)).map(e => [e.ref, e.xy]));
@@ -76,7 +76,7 @@ export class Interiors {
       for (let i = 0; i < b.p.length; i++) {
         const [ax, az] = b.p[i], [bx, bz] = b.p[(i + 1) % b.p.length], ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1;
         const t = Math.max(0.05, Math.min(0.95, ((x - ax) * ex + (z - az) * ez) / L2)), px = ax + ex * t, pz = az + ez * t, d = Math.hypot(x - px, z - pz);
-        if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((px - cx) * nx + (pz - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [px + nx * DOOR_OFF, pz + nz * DOOR_OFF, Math.atan2(nx, nz)]; q.old = [px + nx * 1.3, pz + nz * 1.3]; }
+        if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((px - cx) * nx + (pz - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [px + nx * DOOR_OFF, pz + nz * DOOR_OFF, Math.atan2(nx, nz)]; q.old = [px + nx * 1.3, pz + nz * 1.3]; q.wall = [ax, az, bx, bz]; }
       }
       return q;
     };
@@ -149,8 +149,9 @@ export class Interiors {
       for (const [x, z, r] of [[ox - 3.25, oz + 1.5, Math.PI / 2], [ox + 1.75, oz + 4.2, Math.PI / 2], [ox + 3.25, oz + 4.2, -Math.PI / 2]]) { const m = npc({ shirt: [0x6a2e2e, 0x2f4f6f, 0x4a6a3a][Math.random() * 3 | 0], hair: 0x8a8a8a }, S, 0.405); m.position.set(x, 0.02, z); m.rotation.y = r; g.add(m); }
       this.counter = [ox, oz - D / 2 + 3.1];
       // rótulo en la fachada de fuera
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.45), new THREE.MeshStandardMaterial({ map: textTex('BAR', '#1e4a32', '#f5c542', 256, 52), emissive: 0xffffff, emissiveIntensity: 0.1 }));
-      const [dx, dz, dr] = bDoor; sign.position.set(dx - Math.sin(dr) * 1.25, world.terrain.height(dx, dz) + 3.1, dz - Math.cos(dr) * 1.25); sign.rotation.y = dr; scene.add(sign);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.5), new THREE.MeshStandardMaterial({ map: textTex('BAR LA PLAZA', '#1e4a32', '#f5c542', 512, 98), emissive: 0xffffff, emissiveIntensity: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }));
+      // (3.2.17) la puerta está a DOOR_OFF de la pared: el rótulo, a 1,25 m hacia dentro, quedaba metido en el muro
+      const [dx, dz, dr] = bDoor; sign.position.set(dx - Math.sin(dr) * (DOOR_OFF - 0.05), world.terrain.height(dx, dz) + 2.9, dz - Math.cos(dr) * (DOOR_OFF - 0.05)); sign.rotation.y = dr; scene.add(sign);
       this.#addRoom('Bar La Plaza', '🍷', bDoor, this.barIn.spawn, this.barIn.box, 'bar', this.barIn);
     }
     // --- tienda (para las tiendas, panaderías, carnicerías y farmacias de los otros pueblos): estanterías y mostrador

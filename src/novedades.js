@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.17', fecha: '06/12/2026', cambios: [
+    '🪧 Los letreros con el nombre de bares, tiendas y demás negocios van ahora en alto, pegados a la fachada encima de la puerta (antes estaban sobre dos postes en la acera). El del Bar La Plaza dice su nombre y ya no queda metido en la pared',
+    '🏪 El cartel de «SE TRASPASA» va colgado en la pared, al lado de la puerta, siempre que haya sitio; si la fachada es muy estrecha sigue en el caballete',
+  ] },
   { v: '3.2.16', fecha: '06/12/2026', cambios: [
     '🗺️ Mapa actualizado desde el plano: 1 edificio nuevo más, 4 casas retocadas más, 1 casa quitada más, 3 tapias y ruinas más',
   ] },

@@ -89,7 +89,8 @@ const LIGHT_E = [0.42, 0.6, 0.66, 0.78]; // cuánto brillan las cosas con cada i
 const LIGHT_TINT = [0xffe2b0, 0xeef4ff, 0xffd8a0, 0xfff4e4];
 
 export class Locales {
-  constructor({ scene, world, data, interiors, casas, saved, toast, sound, wallet, playerName, extra }) {
+  constructor({ scene, world, data, interiors, casas, saved, toast, sound, wallet, playerName, extra, negocios }) {
+    this.negocios = negocios;
     Object.assign(this, { scene, world, interiors, casas, toast, sound, wallet, playerName, extra });
     this.state = { own: [], biz: {}, day: null };
     try { const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.own)) this.state = { own: s.own, biz: s.biz || {}, day: s.day ?? null }; } catch (_) {}
@@ -134,8 +135,11 @@ export class Locales {
       if (this.own(it) && r && r.o === me && !r.l && !it.lookSent) { it.lookSent = true; this.pushLook(it); } // el servidor aún no tiene cómo es por dentro
       const other = !this.own(it) && this.remoteLook(it);
       if (other) this.#openOther(it); else if (it.room?.other === it) this.#closeOther(it);
+      this.#origSign(it);
     }
   }
+  // (3.2.17) el letrero de fachada del plano se esconde mientras el local lleva otro nombre encima de la puerta
+  #origSign(it) { if (it.src !== 'neg') return; const n = it.orig ??= this.negocios?.list.find(n => n.name === it.name && n.sign) || 0; if (n) n.sign.visible = !it.front; }
   // (2.1, Darío: «entro en un bar que reformó otro y lo veo como estaba») el negocio de otro jugador se ve con su reforma,
   // la que guarda el servidor (mundo.php, op 'look'); se arregla para que no falte nada aunque venga de una versión vieja
   remoteLook(it) {
@@ -446,6 +450,9 @@ export class Locales {
     const s = new THREE.Group(), board = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.64), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: -2 })); board.position.y = 1.25; s.add(board);
     if (it.src === 'local') { // en la fachada, junto a la puerta, como el «SE VENDE» de las casas
       const wx = x - Math.sin(h) * 0.77, wz = z - Math.cos(h) * 0.77; s.position.set(wx + Math.cos(h) * 1.1, Math.max(T.height(wx, wz), T.height(x, z)) + 0.85, wz - Math.sin(h) * 1.1); /* (3.2.12) antes quedaba metido en el muro */ board.position.z = 0.035; const fr = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.03), new THREE.MeshStandardMaterial({ color: 0x1f5f8b, roughness: 0.6 })); fr.position.y = 1.25; s.add(fr);
+    } else if (this.#wallSpot(it)) { // (3.2.17, Darío) «SE TRASPASA» en la pared, a un lado de la puerta, si hay sitio
+      const [px, pz] = this.#wallSpot(it); s.position.set(px, Math.max(T.height(px, pz), T.height(x, z)) + 0.45, pz); board.position.z = 0.035;
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.03), new THREE.MeshStandardMaterial({ color: 0x1f5f8b, roughness: 0.6 })); fr.position.y = 1.25; s.add(fr);
     } else { // caballete en la acera, a un lado de la puerta
       const leg = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.9 });
       for (const k of [-0.45, 0.45]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.05), leg); l.position.set(k, 0.75, -0.08); l.rotation.x = 0.12; s.add(l); }
@@ -478,12 +485,21 @@ export class Locales {
       this.#frontSign(it);
     }
   }
+  // sitio en la pared junto a la puerta (a 1,5 m del centro) por el lado del tramo de fachada que tenga más pared
+  #wallSpot(it) {
+    if (it.wspot !== undefined) return it.wspot; it.wspot = null;
+    const d = it.door, w = d.wall; if (!w) return null;
+    const [x, z, h] = d, nx = Math.sin(h), nz = Math.cos(h), cx = x - nx * 0.55, cz = z - nz * 0.55, tx = Math.cos(h), tz = -Math.sin(h);
+    const a = (w[0] - cx) * tx + (w[1] - cz) * tz, b = (w[2] - cx) * tx + (w[3] - cz) * tz, hi = Math.max(a, b), lo = Math.min(a, b);
+    const k = hi >= -lo ? (hi >= 2.2 ? 1.5 : null) : (-lo >= 2.2 ? -1.5 : null); if (k === null) return null;
+    return it.wspot = [cx + tx * k, cz + tz * k];
+  }
   // letrero del local ya abierto (con su nombre), sobre la puerta
   #frontSign(it) {
-    const b = this.biz(it); if (it.front) { this.scene.remove(it.front); it.front.traverse(m => m.material?.map?.dispose()); it.front = null; } if (!b.tipo) return;
+    const b = this.biz(it); if (it.front) { this.scene.remove(it.front); it.front.traverse(m => m.material?.map?.dispose()); it.front = null; } this.#origSign(it); if (!b.tipo) return;
     const T = this.world.terrain, [x, z, h] = it.door, wx = x - Math.sin(h) * 0.55, wz = z - Math.cos(h) * 0.55; /* (2.9.4) la puerta ya va pegada a la fachada */
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.75), new THREE.MeshStandardMaterial({ map: signTex(b.name, b.tipo), roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0.08, polygonOffset: true, polygonOffsetFactor: -2 }));
-    m.material.emissiveMap = m.material.map; m.position.set(wx, Math.max(T.height(wx, wz), T.height(x, z)) + 2.9, wz); m.rotation.y = h; this.scene.add(m); it.front = m;
+    m.material.emissiveMap = m.material.map; m.position.set(wx, Math.max(T.height(wx, wz), T.height(x, z)) + 2.9, wz); m.rotation.y = h; this.scene.add(m); it.front = m; this.#origSign(it);
   }
   #roomName(v) { const t = this.In.name.material.map; this.In.name.material.map = textTex(v.toUpperCase(), this.In.bg, this.In.fg, 1024, 110); t.dispose(); }
   enter(r) { const it = r.own || r.other; if (!it) return; if (this.placing) { this.placing = null; document.getElementById('placebar')?.remove(); } this.cur = it; this.#furnish(it); }

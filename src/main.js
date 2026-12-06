@@ -570,7 +570,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     releaseCar(c); toast('🚛 La grúa', why === 'boom' ? `Ha llevado los restos de tu coche al garaje (${p.name}). Arréglalo en el taller de Otero` : `Tu coche estaba abandonado: está en tu garaje (${p.name})`);
     return true;
   };
-  const negocios = new Negocios([...(plano?.negocios || []).filter(n => n.tipo !== 'agro' && n.tipo !== 'cooperativa'), FOTO_SHOP, ARMERIA], { terrain, roads: data.roads.filter(r => r.k !== 'path'), region }); scene.add(negocios.group); jobs.addNegocios(negocios.list); // negocios del plano: letrero y misiones
+  const negocios = new Negocios([...(plano?.negocios || []).filter(n => n.tipo !== 'agro' && n.tipo !== 'cooperativa'), FOTO_SHOP, ARMERIA], { terrain, roads: data.roads.filter(r => r.k !== 'path'), region, blds: [...data.buildings, ...(outer?.data?.groups || []).flatMap(g => g.b || [])] }); scene.add(negocios.group); jobs.addNegocios(negocios.list); // negocios del plano: letrero y misiones
   const police = new Police({ scene, world, net, cars, scale: data.carScale || 1, isMobile, ui: { wanted: document.getElementById('wanted') }, toast, sound, wallet: missions });
   shops.police = police;
   world.onHit = (w, c) => { if (c === driving) police.report('atropello'); };
@@ -650,7 +650,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
   const interiors = new Interiors({ scene, world, data, center, tex, bellTower, plano }); interiors.addNegocios(negocios.list, [...data.buildings, ...(outer?.data?.groups || []).flatMap(g => g.b)]);
   // (1.80) bares, tiendas y locales que se compran y se reforman por dentro
-  const locales = new Locales({ scene, world, data, interiors, casas, saved: saved?.locales, toast, sound, wallet: missions, playerName: () => ranking.s.name,
+  const locales = new Locales({ scene, world, data, interiors, casas, negocios, saved: saved?.locales, toast, sound, wallet: missions, playerName: () => ranking.s.name,
     extra: (r) => ['carniceria', 'restaurante', 'tienda'].includes(r.own?.room?.tipo || r.tipo) ? { label: '🦌 Vender caza y pesca', go: () => caza.shop(r, null) } : null });
   // (2.5, Darío) comer y descansar, y vivir en tus casas amuebladas
   const needs = new Necesidades({ saved: saved?.needs, toast, sound });
