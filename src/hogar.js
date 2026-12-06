@@ -53,7 +53,21 @@ export class Hogar {
     this.In = { spawn: [ox, oz + D / 2 - 1.2, Math.PI], box: [ox - W / 2, oz - D / 2, ox + W / 2, oz + D / 2], counter: [1e6, 1e6], name: new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ map: textTex(' ', '#000', '#000') })), bg: '#3a2a1c', fg: '#f5c542' };
     this.interiors.boxes.push(this.In.box);
     // sitios donde se hace cada cosa (coordenadas locales)
-    this.spots = { cama: [-W / 2 + 1.25, -D / 2 + 1.6], cocina: [W / 2 - 1.3, -D / 2 + 1.8], sofa: [-W / 2 + 1.6, 1.6], panel: [0.9, D / 2 - 1.6] };
+    this.spots = { cama: [-W / 2 + 1.25, -D / 2 + 1.6], cocina: [W / 2 - 1.3, -D / 2 + 1.8], sofa: [-W / 2 + 1.6, 1.6], panel: [2.2, D / 2 - 1.45] };
+    // (3.2.4, Darío) mesita junto a la puerta con el plano del piso: ahí se amuebla (antes no había nada que lo indicara)
+    { const tx = ox + 2.2, tz = oz + D / 2 - 0.45, wood = std(0x7a5634, 0.7, 0, 0.3), mt = new THREE.Group(); mt.position.set(tx, 0, tz);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 0.6), wood); top.position.y = 0.78; mt.add(top);
+      for (const [lx, lz] of [[-0.52, -0.24], [0.52, -0.24], [-0.52, 0.24], [0.52, 0.24]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.76, 0.05), wood); l.position.set(lx, 0.38, lz); mt.add(l); }
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 300; const c = cv.getContext('2d');
+      c.fillStyle = '#1f4f8f'; c.fillRect(0, 0, 512, 300); c.strokeStyle = '#ffffffcc'; c.lineWidth = 6; c.strokeRect(40, 40, 432, 220);
+      c.lineWidth = 3; c.beginPath(); c.moveTo(250, 40); c.lineTo(250, 170); c.moveTo(40, 170); c.lineTo(200, 170); c.moveTo(300, 170); c.lineTo(472, 170); c.moveTo(360, 170); c.lineTo(360, 260); c.stroke();
+      c.strokeStyle = '#ffffff88'; c.lineWidth = 2; for (const [x, y, w, h] of [[70, 70, 120, 70], [290, 70, 60, 40], [390, 200, 60, 40], [80, 200, 110, 35]]) c.strokeRect(x, y, w, h);
+      c.fillStyle = '#ffffff'; c.font = 'bold 30px system-ui'; c.textAlign = 'center'; c.fillText('AMUEBLAR', 256, 230);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.5), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35 }));
+      sheet.rotation.x = -Math.PI / 2; sheet.position.set(0, 0.81, 0); mt.add(sheet);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.26), new THREE.MeshBasicMaterial({ map: textTex('📐 AMUEBLAR EL PISO', '#1f4f8f', '#ffffff', 512, 120) })); sign.position.set(0, 1.55, 0.27); sign.rotation.y = Math.PI; mt.add(sign);
+      g.add(mt); col.addSegment(tx - 0.58, tz - 0.3, tx + 0.58, tz - 0.3, 'wall'); }
   }
   // las casas tuyas tienen puerta a su piso
   #sync() {
@@ -155,10 +169,10 @@ export class Hogar {
   show() {
     const id = this.cur; if (!id) return;
     document.getElementById('rankbox')?.remove();
-    const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox localbox';
+    const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox localbox hogarbox';
     const draw = () => {
       const h = this.home(id), m = this.wallet.money;
-      let html = `<div class="rk"><div class="rkh"><b>🏠 Amueblar tu casa</b><button data-r="x">✕</button></div><p>Tienes <b>${m} €</b>. Lo que compras se queda en esta casa; cambiar a algo que ya tuviste es gratis.</p>`;
+      let html = `<div class="rk"><div class="rkh"><b>📐 Amueblar el piso</b><button data-r="x">✕</button></div><p>Tienes <b>${m} €</b>. Lo que compras se queda en esta casa; cambiar a algo que ya tuviste es gratis.</p>`;
       for (const p of MUEBLES) { const cur = h.lv[p.id] || 0, got = h.got[p.id] || 1;
         html += `<h4>${p.icon} ${p.name}</h4><div class="lo">${p.opts.map(([n, c], i) => { const has = i === 0 || got & (1 << i);
           return `<button data-p="${p.id}" data-i="${i}" class="${i === cur ? 'on' : ''}" ${i === cur || (!has && m < c) ? 'disabled' : ''}><b>${esc(n)}</b><small>${i === cur ? '✔ Puesto' : has ? 'Ya lo tienes' : c + ' €'}</small></button>`; }).join('')}</div>`; }
@@ -185,7 +199,7 @@ export class Hogar {
     if (this.winM && dayNight) this.winM.color.setHSL(0.58, 0.6, 0.15 + 0.7 * (1 - dayNight.n));
     const r = this.interiors.inside; if (!r?.home || r.home !== this.cur) return;
     const h = this.home(this.cur), P = player.pos, L = (k) => { const [x, z] = this.spots[k]; return Math.hypot(P.x - this.ox - x, P.z - this.oz - z); };
-    if (L('panel') < 1.6) this.offers.push({ id: 'hogar', text: '🏠 Amueblar tu casa', go: () => this.show() });
+    if (L('panel') < 1.6) this.offers.push({ id: 'hogar', text: '📐 Amueblar el piso', go: () => this.show() });
     if ((h.lv.cama || 0) && L('cama') < 1.9) this.offers.push({ id: 'dormir', text: '😴 Dormir en tu cama', go: () => this.#sleep() });
     if ((h.lv.cocina || 0) && L('cocina') < 2.0) this.offers.push({ id: 'cocinar', text: '🍳 Cocinar algo (4 € de compra)', go: () => {
       if (this.wallet.money < 4) { this.toast('🍳 Cocina', 'No te llega para la compra'); return; }

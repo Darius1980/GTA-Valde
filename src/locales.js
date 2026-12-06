@@ -534,7 +534,7 @@ export class Locales {
       }
     }
     // (2.1, Darío) al salir del local se cierra el panel de la reforma
-    { const bx = document.querySelector('#rankbox.localbox'); if (bx && (bx.classList.contains('cartabox') ? !this.interiors.inside : !this.interiors.inside?.own)) bx.remove(); /* (3.1.3) la carta de la barra (de cualquier local) se queda abierta mientras sigas dentro */ if (this.placing && !this.interiors.inside?.own) this.cancel(); }
+    { const bx = document.querySelector('#rankbox.localbox'); if (bx && (bx.classList.contains('cartabox') ? !this.interiors.inside : bx.classList.contains('hogarbox') ? !this.interiors.inside?.home : !this.interiors.inside?.own)) bx.remove(); /* (3.2.4) el de amueblar tu casa se cerraba nada más abrirse */ /* (3.1.3) la carta de la barra (de cualquier local) se queda abierta mientras sigas dentro */ if (this.placing && !this.interiors.inside?.own) this.cancel(); }
     if (driving) return;
     const P = player.pos, inside = this.interiors.inside;
     for (const it of this.list) {
