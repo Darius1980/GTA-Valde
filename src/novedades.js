@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.23', fecha: '06/12/2026', cambios: [
+    '🗺️ Mapa actualizado desde el plano: 13 casas retocadas más, 1 seto más, 3 vallas de alambre más',
+  ] },
   { v: '3.2.22', fecha: '06/12/2026', cambios: [
     '🗺️ Mapa actualizado desde el plano: 9 casas retocadas más, 3 casas quitadas más, 10 tapias y ruinas más, 2 setos más, 1 valla de alambre más, 1 zona de arbustos más',
   ] },
