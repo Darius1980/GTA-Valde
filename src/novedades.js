@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.31', fecha: '06/12/2026', cambios: [
+    '🗺️ Mapa actualizado desde el plano: 1 tapia o ruina más, 1 zona de arbustos más',
+  ] },
   { v: '3.2.30', fecha: '06/12/2026', cambios: [
     '📱 En iPhone y iPad el juego gasta bastante menos memoria (las fotos aéreas grandes van a la mitad y, en calidad «auto», empieza en modo ligero), porque el navegador lo cerraba de golpe con «No se puede abrir esta página». Si quieres más detalle, elige «Media» o «Alta» en el menú de pausa',
   ] },
