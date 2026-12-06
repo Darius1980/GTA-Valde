@@ -801,6 +801,7 @@ cv.addEventListener('pointermove', e => { showCoord(e.offsetX, e.offsetY); if (e
 // (2.6, Darío) al pasar por encima de algo: qué es y cómo se cambia (para quien ayude con el plano)
 function hoverInfo(px, py) {
   const [x, z] = toW(px, py), tip = $('tip'); let t = '';
+  if (sel || mv || cur.length || drag) { tip.hidden = true; return; } // (Darío) mientras editas o dibujas, sin carteles que tapen los puntos
   const near = (p, r) => Math.hypot(x - p[0], z - p[1]) < r / view.s;
   const it = items.find(i => (i.kind === 'negocio' || i.kind === 'molino') && near(i.p[0], 16)) || items.find(i => ['building', 'rocks', 'grove', 'clear', 'nivel', 'arbustos'].includes(i.kind) && inside([x, z], i.p));
   const ed = showEd && DATA.ed && !it && DATA.ed.map(edAt).find(e => (e.p && inside([x, z], e.p)) || (e.r && inside([x, z], e.r)) || (view.s > [0, 0.03, 0.1, 0.5][(ED[e.k] || ED.otro)[1]] && near([e.x, e.z], 12)));
