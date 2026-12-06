@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.13', fecha: '06/12/2026', cambios: [
+    '🗺️ Mapa actualizado desde el plano (retoques de casas, tapias y zonas)',
+  ] },
   { v: '3.2.12', fecha: '06/12/2026', cambios: [
     '🏷️ Los carteles de «SE VENDE» de casas, garajes y locales ahora se ven bien en la fachada, junto a la puerta: antes quedaban metidos dentro de la pared. Llevan marco y se leen también al atardecer',
   ] },
