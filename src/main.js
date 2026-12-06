@@ -71,6 +71,9 @@ import { showCarta } from './compra.js';
 import { PadNav } from './padnav.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches;
+// (3.2.30, Darío: a un jugador de iPhone el navegador le cierra el juego, «No se puede abrir esta página») en iPhone y iPad
+// (Safari y Chrome usan el mismo motor) la pestaña tiene poca memoria: fotos aéreas a la mitad y modo ligero en «auto»
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 // portada de la pantalla de carga (public/portada.jpg)
 // la portada con dirección completa: una ruta relativa en la variable se resolvería desde la carpeta del CSS (assets/)
 document.getElementById('loading')?.style.setProperty('--cover', `url("${new URL(import.meta.env.BASE_URL + 'portada.jpg', location.href)}")`);
@@ -82,7 +85,7 @@ let quality = 'auto'; try { quality = localStorage.getItem('valde.quality') || '
 let prScale = { alta: 1, media: 0.75, baja: 0.5 }[quality] || 1;
 // (3.1.7, Darío: en móviles flojos va lento incluso en baja) calidad baja = modo ligero: además de menos resolución y
 // sin sombras, se ve menos lejos, menos árboles detallados, menos coches y peatones y los vehículos lejanos no se dibujan
-const lite0 = quality === 'baja'; let lite = false;
+const lite0 = quality === 'baja' || (quality === 'auto' && isIOS); let lite = false;
 const pixelRatio = () => Math.min(devicePixelRatio, isMobile ? 1.5 : 2, isMobile ? Math.sqrt(1.4e6 / (innerWidth * innerHeight)) : 9) * prScale;
 renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
@@ -121,7 +124,13 @@ async function load(map) {
   if (plano) applyPlano(data, plano);
   progress(0.3, 'Cargando ortofoto…');
   const tl = new THREE.TextureLoader();
-  const loadTex = (f) => new Promise(res => tl.load(base + f, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); res(t); }));
+  const MAXT = isIOS ? 2048 : 1e9; // (3.2.30) una foto de 4096 px son ~90 MB en la tarjeta; a 2048, ~22 MB
+  const loadTex = (f) => new Promise(res => tl.load(base + f, t => {
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const im = t.image, k = im && Math.min(1, MAXT / Math.max(im.width, im.height));
+    if (k < 1) { const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; }
+    res(t);
+  }));
   // entorno lejano (radio de 10 km), si el mapa lo tiene
   const railP = fetch(base + 'rail.json' + WV).then(r => r.ok ? r.json() : null).catch(() => null); // vía del AVE
   const camposP = fetch(base + 'campos.json' + WV).then(r => r.ok ? r.json() : []).catch(() => []); // (1.47) campos de cultivo
@@ -1425,7 +1434,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const setQuality = (q) => {
     quality = q; try { localStorage.setItem('valde.quality', q); } catch (_) {}
     prScale = { alta: 1, media: 0.75, baja: 0.5 }[q] || 1; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
-    setLite(q === 'baja');
+    setLite(q === 'baja' || (q === 'auto' && isIOS));
     const sh = q !== 'baja'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
     for (const b of pauseEl.querySelectorAll('[data-q]')) b.classList.toggle('on', b.dataset.q === q);
     renderer.render(scene, camera);
