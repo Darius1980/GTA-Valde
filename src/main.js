@@ -85,7 +85,7 @@ let quality = 'auto'; try { quality = localStorage.getItem('valde.quality') || '
 let prScale = { alta: 1, media: 0.75, baja: 0.5 }[quality] || 1;
 // (3.1.7, Darío: en móviles flojos va lento incluso en baja) calidad baja = modo ligero: además de menos resolución y
 // sin sombras, se ve menos lejos, menos árboles detallados, menos coches y peatones y los vehículos lejanos no se dibujan
-const lite0 = quality === 'baja' || (quality === 'auto' && isIOS); let lite = false;
+const lite0 = quality === 'baja' || isIOS; let lite = false; // (3.2.33) en iPhone siempre ligero: con «Alta» también se cerraba
 const pixelRatio = () => Math.min(devicePixelRatio, isMobile ? 1.5 : 2, isMobile ? Math.sqrt(1.4e6 / (innerWidth * innerHeight)) : 9) * prScale;
 renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
@@ -195,6 +195,7 @@ async function load(map) {
   }
   if (odata) odata.trees = odata.trees.filter(([x, z]) => !airfields.some(f => f !== airfield && onAirfield(f, x, z, 30)));
   const outer = oOuter ? new Outer({ data: odata, terrain, tex, colliders, ortho: oOuter, scene, base, mainMat: ground.material, paint: data.style === 'urban' ? null : outerPaint(plano?.suelo), treeBlock: planoTreeBlock(plano) }) : null;
+  if (outer && isIOS) outer.freeAt = 250; // (3.2.33) menos teselas guardadas en memoria
   if (outer) buildPresas(scene, terrain, outer); // (2.0) presa de Agavanzal
   if (outer && roads.userData.blendOut) roads.userData.blendOut.material = outer.terrainMat; // taludes de las calles del pueblo que salen a la comarca
   const rail = railData ? new Rail(railData, { terrain, colliders, scene, roads: [...(data.roads || []), ...(odata?.roads || [])] }) : null;
@@ -1434,7 +1435,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const setQuality = (q) => {
     quality = q; try { localStorage.setItem('valde.quality', q); } catch (_) {}
     prScale = { alta: 1, media: 0.75, baja: 0.5 }[q] || 1; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
-    setLite(q === 'baja' || (q === 'auto' && isIOS));
+    setLite(q === 'baja' || isIOS);
     const sh = q !== 'baja'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
     for (const b of pauseEl.querySelectorAll('[data-q]')) b.classList.toggle('on', b.dataset.q === q);
     renderer.render(scene, camera);

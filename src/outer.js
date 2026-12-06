@@ -315,7 +315,7 @@ export class Outer {
       const dx = Math.max(Math.abs(pos.x - T.cx) - TILE / 2, 0), dz = Math.max(Math.abs(pos.z - T.cz) - TILE / 2, 0), d = Math.hypot(dx, dz);
       // (1.91) se construye a menos de 100 m del límite de la vista (antes 300) y se libera a 700 m (antes 1,5 km):
       // menos teselas cargadas a la vez, y lo que queda atrás deja sitio a lo que viene
-      if (T.built) { T.obj.visible = d < R; if (d > R + 700) this.free(T); else if (T.obj.visible) this.treeVis(T, pos, this.lastFar); }
+      if (T.built) { T.obj.visible = d < R; if (d > R + (this.freeAt ?? 700)) this.free(T); /* (3.2.33) en iPhone se liberan antes */ else if (T.obj.visible) this.treeVis(T, pos, this.lastFar); }
       else if (d < R + 100 && !this.queue.includes(T)) want.push([d, T]);
     }
     // lo que ya no hace falta sale de la cola (una tesela a medias se termina para no dejar trozos sueltos)
