@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.7', fecha: '06/12/2026', cambios: [
+    '🗺️ Mapa actualizado desde el plano: 1 negocio más, 8 casas y locales en venta más',
+  ] },
   { v: '3.2.6', fecha: '06/12/2026', cambios: [
     '🛋️ Arreglado amueblar tu casa: el aviso salía pero al pulsar E o Intro el panel se cerraba nada más abrirse',
     '📐 Nada más entrar en tu casa, a la derecha de la puerta, hay una mesita con el plano del piso y el cartel «AMUEBLAR EL PISO»: acércate y pulsa E para elegir muebles y colores',
