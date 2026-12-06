@@ -20,6 +20,7 @@ const CONF = __DIR__ . '/admin_config.php';
 const UNDO = __DIR__ . '/ranking_data.bak-admin.php';
 const PRES = __DIR__ . '/presencia_data.php';
 const RFILE = __DIR__ . '/reportes_data.php', RIMG = __DIR__ . '/reportes';
+const CFILE = __DIR__ . '/cierres_data.php'; // (3.2.26) cierres inesperados del juego
 const ADMIN_FAILS = 5, ADMIN_LOCK = 900;
 
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
@@ -159,6 +160,10 @@ if ($post) {
     ftruncate($hd, 0); rewind($hd); fwrite($hd, GUARD . json_encode($d, JSON_UNESCAPED_UNICODE)); fflush($hd); flock($hd, LOCK_UN); fclose($hd);
     flash($n . ' reporte(s) borrado(s).'); go('rep=1');
   }
+  if ($a === 'delcie') { // (3.2.26) vaciar la lista de cierres inesperados
+    $hd = @fopen(CFILE, 'c+'); if ($hd && flock($hd, LOCK_EX)) { $d = rep_load($hd); $d['list'] = []; ftruncate($hd, 0); rewind($hd); fwrite($hd, GUARD . json_encode($d, JSON_UNESCAPED_UNICODE)); fflush($hd); flock($hd, LOCK_UN); fclose($hd); flash('Lista de cierres vaciada.'); }
+    go('cie=1');
+  }
   if ($a === 'delcolab') { // (2.9) borrar un correo de la lista de colaboradores
     $em = (string)($_POST['email'] ?? ''); $hd = @fopen(COLAB_FILE, 'c+');
     if ($hd && flock($hd, LOCK_EX)) { $d = colab_load($hd); $d['list'] = array_values(array_filter($d['list'], fn($r) => $r['email'] !== $em)); colab_save($hd, $d); flock($hd, LOCK_UN); fclose($hd); flash('Correo borrado de la lista.'); }
@@ -235,7 +240,7 @@ $ago = function ($t) { if (!$t) return '—'; $s = time() - $t; if ($s < 3600) r
 $top = function ($title) use ($csrf, $flash) {
   page_top('GTA Valde · ' . $title);
   echo '<div class="top"><div><h1>GTA VALDE</h1><div class="mut">Panel de administración</div></div><div class="row">'
-    . '<a href="admin.php">Jugadores</a><a href="admin.php?rep=1">Reportes de fallos</a><a href="admin.php?chat=1">💬 Chat</a><a href="admin.php?colab=1">🤝 Colaboradores</a>'
+    . '<a href="admin.php">Jugadores</a><a href="admin.php?rep=1">Reportes de fallos</a><a href="admin.php?cie=1">💥 Cierres</a><a href="admin.php?chat=1">💬 Chat</a><a href="admin.php?colab=1">🤝 Colaboradores</a>'
     . '<form method="post">' . hidden($csrf) . '<input type="hidden" name="a" value="undo"><button title="Vuelve a como estaba antes del último cambio">↶ Deshacer último cambio</button></form>'
     . '<form method="post">' . hidden($csrf) . '<input type="hidden" name="a" value="logout"><button>Salir</button></form></div></div>';
   if ($flash) echo '<div class="flash">' . h($flash) . '</div>';
@@ -278,6 +283,31 @@ if ($eid !== '' && isset($all[$eid])) {
 }
 
 // reportes de fallos: verlos y borrar los que no interesen
+if (isset($_GET['cie'])) { // (3.2.26) cierres inesperados: el navegador mató el juego (en iPhone, casi siempre por memoria)
+  $top('Cierres inesperados');
+  $list = []; if (file_exists(CFILE) && ($hd = @fopen(CFILE, 'r'))) { flock($hd, LOCK_SH); $list = array_reverse(rep_load($hd)['list']); flock($hd, LOCK_UN); fclose($hd); }
+  $dev = function ($ua) { return preg_match('/iPhone/', $ua) ? 'iPhone' : (preg_match('/iPad|Macintosh.*Mobile/', $ua) ? 'iPad' : (preg_match('/Android/', $ua) ? 'Android' : (preg_match('/Windows/', $ua) ? 'Windows' : (preg_match('/Mac OS X/', $ua) ? 'Mac' : 'Otro')))); };
+  $ios = function ($ua) { return preg_match('/OS (\d+)_(\d+)/', $ua, $m) ? ' iOS ' . $m[1] . '.' . $m[2] : (preg_match('/Android (\d+)/', $ua, $m) ? ' ' . $m[1] : ''); };
+  $dur = fn($s) => $s === null ? '—' : ($s < 60 ? $s . ' s' : ($s < 3600 ? round($s / 60) . ' min' : round($s / 3600, 1) . ' h'));
+  $por = array_count_values(array_map(fn($r) => $dev($r['ua'] ?? ''), $list)); arsort($por);
+  echo '<p class="mut">Cuando el navegador cierra el juego de golpe (en iPhone suele ser por falta de memoria), al volver a abrirlo el juego manda aquí lo último que tenía apuntado. «Con el juego delante» = se cerró mientras jugaba; «en segundo plano» = el móvil lo descartó estando en otra app, que es normal. Texturas y geometrías = memoria de la tarjeta gráfica (cuantas más, más memoria).</p>';
+  if (!$list) { echo '<p>No hay cierres registrados.</p>'; page_end(); }
+  echo '<p>' . count($list) . ' cierres · ' . implode(' · ', array_map(fn($k, $n) => h($k) . ' ' . $n, array_keys($por), $por)) . '</p>';
+  echo '<form method="post" onsubmit="return confirm(\'¿Vaciar la lista de cierres?\')">' . hidden($csrf) . '<input type="hidden" name="a" value="delcie"><button class="bad">Vaciar la lista</button></form>';
+  echo '<div class="card" style="overflow:auto"><table><tr><th>Cuándo</th><th>Jugador</th><th>Dispositivo</th><th>Versión</th><th>Cómo</th><th>Jugando</th><th>Dónde</th><th>Calidad · fps</th><th>Texturas · geom. (máx.)</th><th>Errores</th></tr>';
+  foreach ($list as $r) {
+    $ua = (string)($r['ua'] ?? ''); $ir = './?ir=' . rawurlencode(($r['x'] ?? 0) . ',' . ($r['z'] ?? 0) . ',0');
+    echo '<tr><td>' . h(date('d/m H:i', (int)($r['t'] ?? 0))) . '</td><td>' . h(($r['name'] ?? '') ?: '—') . '</td>'
+      . '<td title="' . h($ua) . '">' . h($dev($ua) . $ios($ua)) . '<br><small class="mut">' . h(($r['o'] ?? '') . ' · ' . ($r['scr'] ?? '') . (!empty($r['dm']) ? ' · ' . $r['dm'] . ' GB' : '')) . '</small></td>'
+      . '<td>' . h($r['v'] ?? '') . '</td><td>' . (!empty($r['bg']) ? '<span class="mut">en segundo plano</span>' : '<b style="color:var(--bad,#e5534b)">con el juego delante</b>') . (!empty($r['lost']) ? '<br><small>perdió el WebGL ' . (int)$r['lost'] . '×</small>' : '') . '</td>'
+      . '<td>' . h($dur($r['dur'] ?? null)) . '</td>'
+      . '<td>' . h($r['place'] ?? '') . '<br><small><a href="' . h($ir) . '" target="_blank" rel="noopener">' . h(($r['x'] ?? '') . ', ' . ($r['z'] ?? '')) . '</a> · ' . h($r['mode'] ?? '') . '</small></td>'
+      . '<td>' . h(($r['q'] ?? '') . ' · ' . ($r['fps'] ?? '—')) . (isset($r['heap']) && $r['heap'] !== null ? '<br><small>JS ' . (int)$r['heap'] . ' MB</small>' : '') . '</td>'
+      . '<td>' . h(($r['tex'] ?? '—') . ' · ' . ($r['geo'] ?? '—')) . '<br><small class="mut">máx. ' . h(($r['peakTex'] ?? '—') . ' · ' . ($r['peakGeo'] ?? '—')) . '</small></td>'
+      . '<td><small>' . implode('<br>', array_map('h', (array)($r['errs'] ?? []))) . '</small></td></tr>';
+  }
+  echo '</table></div>'; page_end();
+}
 if (isset($_GET['rep'])) {
   $top('Reportes de fallos');
   $list = []; if (file_exists(RFILE) && ($hd = @fopen(RFILE, 'r'))) { flock($hd, LOCK_SH); $list = array_reverse(rep_load($hd)['list']); flock($hd, LOCK_UN); fclose($hd); }

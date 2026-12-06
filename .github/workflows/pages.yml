@@ -51,6 +51,7 @@ jobs:
             mundo_data.php
             chat_data.php
             reportes_data.php
+            cierres_data.php
             colabora_data.php
             plano/plano_data*
             plano/plano_config*

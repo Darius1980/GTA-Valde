@@ -54,6 +54,7 @@ import { buildPresas, presaPuentes } from './presas.js';
 import { Molinos } from './molinos.js';
 import { Negocios } from './negocios.js';
 import { buildSetos } from './setos.js';
+import { startCrashLog } from './cierres.js';
 import { FotoShop, FOTO_SHOP } from './fotoshop.js';
 import { Drone } from './drone.js';
 import { VideoRec } from './video.js';
@@ -1526,6 +1527,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       return out.toDataURL('image/jpeg', 0.72);
     },
   });
+  startCrashLog({ info: report.info, renderer, name: () => ranking.s.name, canvas: renderer.domElement }); // (3.2.26) cierres inesperados
   { const bb = document.getElementById('bugb'); if (bb) { const go = () => { document.exitPointerLock?.(); report.show(); }; bb.addEventListener('click', go); bb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); go(); }, { passive: false }); } }
   for (const b of pauseEl.querySelectorAll('[data-p]')) {
     b.addEventListener('click', () => pAct(b.dataset.p));
