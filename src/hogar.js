@@ -84,11 +84,11 @@ export class Hogar {
     for (const o of [...g.children]) { g.remove(o); o.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); }
     this.floorM.map = this.floorT[h.suelo || 0]; this.floorM.emissiveMap = this.floorM.map; this.floorM.needsUpdate = true;
     this.wallM.color.set(h.pared || WALLS[0]); this.wallM.emissive.set(h.pared || WALLS[0]);
-    const prev = col.rec; col.rec = [];
+    const prev = col.rec; col.rec = []; this.solids = []; // (3.2.34) cajas de los muebles, para sacarte si te quedas dentro
     const box = (w, hh, d, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); o.position.set(ox + x, y, oz + z); o.rotation.y = ry; g.add(o); return o; };
     const cyl = (r0, r1, hh, m, x, y, z, n = 12) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, hh, n), m); o.position.set(ox + x, y, oz + z); g.add(o); return o; };
     const seg = (ax, az, bx, bz) => col.addSegment(ox + ax, oz + az, ox + bx, oz + bz, 'wall');
-    const rect = (x, z, w, d) => { seg(x - w / 2, z - d / 2, x + w / 2, z - d / 2); seg(x - w / 2, z + d / 2, x + w / 2, z + d / 2); seg(x - w / 2, z - d / 2, x - w / 2, z + d / 2); seg(x + w / 2, z - d / 2, x + w / 2, z + d / 2); };
+    const rect = (x, z, w, d) => { this.solids.push([ox + x - w / 2, oz + z - d / 2, ox + x + w / 2, oz + z + d / 2]); seg(x - w / 2, z - d / 2, x + w / 2, z - d / 2); seg(x - w / 2, z + d / 2, x + w / 2, z + d / 2); seg(x - w / 2, z - d / 2, x - w / 2, z + d / 2); seg(x + w / 2, z - d / 2, x + w / 2, z + d / 2); };
     const wood = (l) => std([0x8a6038, 0x8a6038, 0x6a4424, 0x4a2c16][l], 0.6), white = std(0xf2f0ea, 0.5), dark = std(0x1c1c1e, 0.4), steel = std(0xc8ccd0, 0.25, 0.8);
     // cama
     const cl = lv('cama');
@@ -126,13 +126,13 @@ export class Hogar {
       if (sl >= 2) for (let i = 0; i < 3; i++) box(0.15, 0.4, 0.4, std([0xd8b04a, 0xe8e2d0, 0xa83a3a][i], 0.9), x - 0.55, 0.65, z - 0.6 + i * 0.6);
       rect(x - 0.3, z, 0.9, L); }
     const tl = lv('tele');
-    if (tl) { const x = -0.2, z = 1.6, ry = -Math.PI / 2; // enfrente del sofá
+    if (tl) { const x = -1.3, z = 1.6, ry = -Math.PI / 2; // enfrente del sofá (3.2.34: más cerca de él, fuera del paso de la puerta)
       if (tl === 1) { box(0.5, 0.45, 0.6, wood(1), x, 0.22, z); box(0.5, 0.45, 0.55, std(0x3a3a3a, 0.6), x, 0.68, z); box(0.01, 0.34, 0.42, std(0x2a3a3a, 0.2), x - 0.255, 0.69, z); }
       else { const sw = tl === 3 ? 1.6 : 1.1; box(0.45, 0.45, sw + 0.6, wood(2), x, 0.22, z); box(0.06, sw * 0.58, sw, dark, x, 0.5 + sw * 0.32, z);
         const cv = document.createElement('canvas'); cv.width = 128; cv.height = 72; const c = cv.getContext('2d'); const gr = c.createLinearGradient(0, 0, 0, 72); gr.addColorStop(0, '#3a8ad8'); gr.addColorStop(0.6, '#8ad0f0'); gr.addColorStop(0.61, '#3a9a3a'); gr.addColorStop(1, '#2a6a2a'); c.fillStyle = gr; c.fillRect(0, 0, 128, 72); c.fillStyle = '#fff'; c.font = '700 12px system-ui'; c.fillText('VALDE TV', 8, 16);
         const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const scr = new THREE.Mesh(new THREE.PlaneGeometry(sw * 0.94, sw * 0.53), new THREE.MeshBasicMaterial({ map: t })); scr.position.set(ox + x - 0.035, 0.5 + sw * 0.32, oz + z); scr.rotation.y = ry; g.add(scr);
         if (tl === 3) box(0.1, 0.08, 1.0, dark, x - 0.05, 0.49, z); }
-      rect(x, z, 0.5, tl === 1 ? 0.6 : 1.6); }
+      rect(x, z, 0.5, tl === 1 ? 0.6 : (tl === 3 ? 1.6 : 1.1) + 0.6); } // (3.2.34) el choque, del largo del mueble
     // música: radio, tocadiscos
     const mu = lv('musica');
     if (mu) { const x = -W / 2 + 0.35, z = 3.6;
@@ -198,6 +198,10 @@ export class Hogar {
     if (this.vinyl?.parent) this.vinyl.rotation.y += dt * 3.5;
     if (this.winM && dayNight) this.winM.color.setHSL(0.58, 0.6, 0.15 + 0.7 * (1 - dayNight.n));
     const r = this.interiors.inside; if (!r?.home || r.home !== this.cur) return;
+    // (3.2.34, reporte de Darío: «me quedo atascado dentro del mueble de la tele») si estás dentro de un mueble, fuera
+    for (const [x0, z0, x1, z1] of this.solids || []) { const p = player.pos, m = 0.4; if (p.x > x0 - 0.05 && p.x < x1 + 0.05 && p.z > z0 - 0.05 && p.z < z1 + 0.05) {
+      const opts = [[x0 - m - p.x, 0], [x1 + m - p.x, 0], [0, z0 - m - p.z], [0, z1 + m - p.z]].sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]));
+      p.x += opts[0][0]; p.z += opts[0][1]; } }
     const h = this.home(this.cur), P = player.pos, L = (k) => { const [x, z] = this.spots[k]; return Math.hypot(P.x - this.ox - x, P.z - this.oz - z); };
     if (L('panel') < 1.6) this.offers.push({ id: 'hogar', text: '📐 Amueblar el piso', go: () => this.show() });
     if ((h.lv.cama || 0) && L('cama') < 1.9) this.offers.push({ id: 'dormir', text: '😴 Dormir en tu cama', go: () => this.#sleep() });

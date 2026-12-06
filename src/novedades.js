@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.34', fecha: '06/12/2026', cambios: [
+    '📺 En tu casa la tele ya no queda en medio del paso de la puerta: va delante del sofá. Y si alguna vez te quedas dentro de un mueble, el juego te saca solo',
+  ] },
   { v: '3.2.33', fecha: '06/12/2026', cambios: [
     '📱 En iPhone y iPad el modo ligero va siempre, también con calidad «Alta» (la resolución y las sombras sí cambian), y el campo lejano se libera antes de la memoria: el navegador seguía cerrando el juego',
   ] },
