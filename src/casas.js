@@ -177,9 +177,12 @@ export class Casas {
     if (p.sign) { this.scene.remove(p.sign); p.sign = null; } if (p.beam) { this.scene.remove(p.beam); p.beam = null; }
     if (!this.own(p)) {
       const who = this.ownerOf(p), g = new THREE.Group(), [x, z, h] = p.door, y = T.height(x, z);
-      // (1.41, Darío) pegado a la fachada, al lado de la puerta, y no en un palo: la puerta está 1,3 m por fuera de la pared
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.62), new THREE.MeshStandardMaterial({ map: who ? this.#soldTex(p, who) : this.#saleTex(p), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 })); board.position.y = 2.0; g.add(board);
-      const wx = x - Math.sin(h) * 1.24, wz = z - Math.cos(h) * 1.24, wy = Math.max(T.height(wx, wz), y);
+      // (1.41, Darío) pegado a la fachada, al lado de la puerta, y no en un palo
+      // (3.2.12, Darío: «carteles de Se Vende en las fachadas, que se vean») desde 2.10 la puerta está a 0,8 m de la pared y el
+      // cartel, a 1,24 m hacia dentro, quedaba metido en el muro: ahora va a 6 cm de la pared, con marco y un poco de brillo
+      const tex = who ? this.#soldTex(p, who) : this.#saleTex(p), board = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.57), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18 })); board.position.set(0, 2.1, 0.035); g.add(board);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.65, 0.03), new THREE.MeshStandardMaterial({ color: who ? 0x2f5d8a : 0xc8261e, roughness: 0.6 })); frame.position.y = 2.1; g.add(frame);
+      const wx = x - Math.sin(h) * 0.77, wz = z - Math.cos(h) * 0.77, wy = Math.max(T.height(wx, wz), y);
       g.position.set(wx + Math.cos(h) * 1.1, wy, wz - Math.sin(h) * 1.1); g.rotation.y = h; this.scene.add(g); p.sign = g;
     } else {
       const m = beam(0x47d16c); m.scale.set(1.1, 0.12, 1.1); m.position.set(p.spot[0], T.height(p.spot[0], p.spot[1]), p.spot[1]); m.visible = true; this.scene.add(m); p.beam = m;

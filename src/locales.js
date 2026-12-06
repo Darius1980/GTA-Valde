@@ -445,7 +445,7 @@ export class Locales {
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Group(), board = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.64), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: -2 })); board.position.y = 1.25; s.add(board);
     if (it.src === 'local') { // en la fachada, junto a la puerta, como el «SE VENDE» de las casas
-      const wx = x - Math.sin(h) * 1.24, wz = z - Math.cos(h) * 1.24; s.position.set(wx + Math.cos(h) * 1.1, Math.max(T.height(wx, wz), T.height(x, z)) + 0.75, wz - Math.sin(h) * 1.1);
+      const wx = x - Math.sin(h) * 0.77, wz = z - Math.cos(h) * 0.77; s.position.set(wx + Math.cos(h) * 1.1, Math.max(T.height(wx, wz), T.height(x, z)) + 0.85, wz - Math.sin(h) * 1.1); /* (3.2.12) antes quedaba metido en el muro */ board.position.z = 0.035; const fr = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.03), new THREE.MeshStandardMaterial({ color: 0x1f5f8b, roughness: 0.6 })); fr.position.y = 1.25; s.add(fr);
     } else { // caballete en la acera, a un lado de la puerta
       const leg = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.9 });
       for (const k of [-0.45, 0.45]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.05), leg); l.position.set(k, 0.75, -0.08); l.rotation.x = 0.12; s.add(l); }
