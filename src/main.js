@@ -348,7 +348,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     },
     respawnCar: (c) => { if (c.aiKind === 'parked') regionTraffic?.sleep(c); else if (c.aiKind || c.aiRespawn) { c.speed = 0; aiSpawn(c); } },
   });
-  online.extra = () => npc.payload(focusNow(), driving);
+  online.extra = () => { const o = { ...(npc.payload(focusNow(), driving) || {}) }; if (drone.active) o.dr = [+drone.pos.x.toFixed(2), +drone.pos.y.toFixed(2), +drone.pos.z.toFixed(2), +(drone.heading || 0).toFixed(2), drone.xl ? 1 : 0]; return o; }; // (3.2.45) y su dron, si lo vuela
   const focusNow = () => flying ? flying.pos : driving ? driving.pos : player.pos;
   // los cuerpos de los demás jugadores (a pie o en coche): tus vecinos se apartan y tu tráfico frena ante ellos
   const remoteBodies = () => { const out = [], f = focusNow(); for (const r of online.remotes.values()) { if (r.m !== 'pie' && r.m !== 'coche') continue; if (Math.abs(r.pos.x - f.x) > 300 || Math.abs(r.pos.z - f.z) > 300) continue; out.push(r.body ||= new RemoteBody(r, data.carScale || 1)); } return out; };

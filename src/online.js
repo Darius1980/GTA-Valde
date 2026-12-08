@@ -7,8 +7,14 @@ import { PlaneSound } from './sound.js';
 import { makeCharacter, animateCharacter, makeVehicle, textTex } from './models.js';
 import { makePlane } from './plane.js';
 import { makeHeli } from './heli.js';
+import { Drone } from './drone.js';
 
-const EVERY = 0.25;
+// (3.2.45, Darío: «va a saltos», carreras) cada 0,15 s si hay alguien a menos de 2 km (0,3 s si no), y los demás se ven
+// con un poco de retraso (DELAY) entre dos posiciones que ya han llegado: así siempre hay hacia dónde ir y no da tirones.
+// Cada 10 ms no se puede: cada aviso es una petición web a presencia.php (50-150 ms de ida y vuelta en el móvil) y el
+// servidor (PHP, sin WebSocket) tendría que atender 100 por segundo por jugador. Los juegos de carreras online mandan
+// 10-30 posiciones por segundo e interpolan, que es lo que se hace aquí
+const EVERY_NEAR = 0.15, EVERY_FAR = 0.3, DELAY = 0.3;
 
 export class Online {
   constructor({ scene, ranking, dayNight, weather, region, personScale = 1, carScale = 1, toast }) {
@@ -41,15 +47,18 @@ export class Online {
   update(dt, me) {
     if (!this.on) return;
     const now = performance.now() / 1000; // reloj real: con pocos fotogramas por segundo el dt va recortado
-    if (now >= this.t && !this.busy && this.ranking.name) { this.t = now + (this.fails > 3 ? 15 : EVERY); this.#sync(me); }
+    if (now >= this.t && !this.busy && this.ranking.name) { this.t = now + (this.fails > 3 ? 15 : this.near ? EVERY_NEAR : EVERY_FAR); this.#sync(me); }
+    { const P = me.obj.position; this.near = [...this.remotes.values()].some(r => Math.hypot(r.pos.x - P.x, r.pos.z - P.z) < 2000); }
     if (now - this.pt > 1) { this.pt = now; this.#drawPanel(me.obj.position); }
     // los demás se mueven suavemente hacia su última posición conocida (con un poco de predicción)
     for (const r of this.remotes.values()) {
-      // entre dos avisos sigue con la velocidad que llevaba (como mucho 0,6 s), y la figura va detrás suavemente
-      const L = r.last; if (L) r.goal.set(L.x, L.y, L.z).addScaledVector(r.vel, Math.min(0.6, now - L.t));
-      const k = Math.min(1, dt * 10);
+      // (3.2.45) se dibuja donde estaba hace DELAY s, entre las dos posiciones recibidas que lo rodean (curva con sus
+      // velocidades); si aún no hay la siguiente, sigue con su velocidad como mucho 0,5 s
+      this.#interp(r, now - DELAY);
+      const k = Math.min(1, dt * 14);
       r.pos.lerp(r.goal, k); r.mesh.position.copy(r.pos);
       r.mesh.quaternion.slerp(r.qGoal, k);
+      this.#drone(r, dt);
       if (r.m === 'pie' || r.m === 'pasajero') animateCharacter(r.mesh, r.v / this.ps, dt, false);
       else if (r.m === 'heli') { const u = r.mesh.userData; u.rotor.visible = false; u.tail.visible = false; u.disc.material.opacity = 0.18; u.tdisc.material.opacity = 0.25; } // en el aire o en tierra, con el rotor girando
       r.label.position.set(r.pos.x, r.pos.y + (r.m === 'pie' ? 2.1 : r.m === 'avion' || r.m === 'heli' ? 5 : 2.6), r.pos.z);
@@ -62,6 +71,28 @@ export class Online {
       if (now - r.seenAt > 25) this.#drop(r.id);
     }
     this.#planes();
+  }
+  #interp(r, rt) {
+    const S = r.snaps; if (!S?.length) return;
+    let i = S.length - 1; while (i > 0 && S[i - 1].t > rt) i--;
+    const b = S[i], a = S[i - 1];
+    if (!a || rt >= b.t) { const e = Math.min(0.5, Math.max(0, rt - b.t)); r.goal.set(b.x + b.vx * e, b.y + b.vy * e, b.z + b.vz * e); r.qGoal.copy(b.q); return; }
+    if (rt <= a.t) { r.goal.set(a.x, a.y, a.z); r.qGoal.copy(a.q); return; }
+    const T = b.t - a.t, u = (rt - a.t) / T, u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+    const H = (p0, v0, p1, v1) => h00 * p0 + h10 * T * v0 + h01 * p1 + h11 * T * v1; // Hermite: pasa por las dos posiciones con su velocidad
+    r.goal.set(H(a.x, a.vx, b.x, b.vx), H(a.y, a.vy, b.y, b.vy), H(a.z, a.vz, b.z, b.vz));
+    r.qGoal.slerpQuaternions(a.q, b.q, u);
+  }
+  // (3.2.45, Darío) el dron de otro jugador, volando donde él lo lleva
+  #drone(r, dt) {
+    const d = r.dr;
+    if (!d) { if (r.drone) r.drone.mesh.visible = false; if (r.dlabel) r.dlabel.visible = false; return; }
+    if (!r.drone) { r.drone = new Drone({ scene: this.scene }); r.drone.mesh.scale.setScalar(1.6); r.dpos = new THREE.Vector3(d[0], d[1], d[2]);
+      r.dlabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex('🛸 ' + r.name, 'rgba(20,90,45,0.85)', '#ffffff', 384, 72), depthTest: false, transparent: true, fog: false })); r.dlabel.scale.set(2.2, 0.42, 1); r.dlabel.renderOrder = 5; this.scene.add(r.dlabel); }
+    const D = r.drone; if (D.xl !== !!d[4]) D.setXL(!!d[4]);
+    r.dpos.lerp(new THREE.Vector3(d[0], d[1], d[2]), Math.min(1, dt * 6)); D.mesh.position.copy(r.dpos); D.mesh.rotation.y = d[3]; D.mesh.visible = true;
+    for (const ro of D.rotors) ro.rotation.y += dt * 60;
+    r.dlabel.visible = true; r.dlabel.position.set(r.dpos.x, r.dpos.y + 1.1, r.dpos.z);
   }
   // las avionetas de los demás se oyen al pasar cerca (las dos más cercanas)
   #planes() {
@@ -144,15 +175,21 @@ export class Online {
     r.hq = p.hq ?? 1; r.tk = p.tk; r.hw = p.hw; r.n = p.n || null; if (p.n) r.nAt = t;
     const rideK = p.m === 'pasajero' ? p.k : null;
     if (rideK !== r.rideK) { if (rideK === this.myId) this.toast?.(`🚗 ${p.name} se ha subido contigo`, 'Va de copiloto en tu coche'); else if (r.rideK === this.myId && r.rideK) this.toast?.(`🚪 ${p.name} se ha bajado`, 'Ya no va en tu coche'); r.rideK = rideK; }
-    r.k = p.k;
-    if (L && Math.abs(t - L.t) < 0.08) return; // el mismo aviso otra vez: sigue con lo que tenía
+    r.k = p.k; r.dr = Array.isArray(p.dr) ? p.dr : null;
+    if (L && Math.abs(t - L.t) < 0.04) return; // el mismo aviso otra vez: sigue con lo que tenía
     // velocidad con los dos últimos avisos; un salto grande (teletransporte, cambio de pueblo) se pone de golpe
     const T = L ? t - L.t : 0;
     if (L && T > 0.05 && T < 2) { r.vel.set((p.x - L.x) / T, (p.y - L.y) / T, (p.z - L.z) / T); if (r.vel.length() > 120) r.vel.set(0, 0, 0); }
     else r.vel.set(0, 0, 0);
     if (Math.hypot(p.x - r.pos.x, p.z - r.pos.z) > 80) { r.pos.set(p.x, p.y, p.z); r.vel.set(0, 0, 0); }
     r.last = { x: p.x, y: p.y, z: p.z, t };
-    r.qGoal.set(...p.q).normalize(); r.v = p.v; r.seenAt = now; r.name = p.name;
+    r.v = p.v; r.seenAt = now; r.name = p.name;
+    // (3.2.45) la lista de posiciones recibidas, con su hora y su velocidad, para dibujarlo entre ellas
+    r.snaps ||= []; if (r.vel.lengthSq() === 0 && L && Math.hypot(p.x - L.x, p.z - L.z) > 80) r.snaps.length = 0;
+    const qn = new THREE.Quaternion(...p.q).normalize(), S = r.snaps, pv = S[S.length - 1];
+    if (pv && t <= pv.t) return;
+    S.push({ t, x: p.x, y: p.y, z: p.z, vx: r.vel.x, vy: r.vel.y, vz: r.vel.z, q: qn }); if (S.length > 12) S.shift();
+    if (S.length === 1) { r.qGoal.copy(qn); r.goal.set(p.x, p.y, p.z); }
   }
   // (1.94) bocadillo con lo que ha escrito en el chat, encima de su nombre durante unos segundos
   bubble(id, text) {
@@ -168,6 +205,7 @@ export class Online {
     const r = this.remotes.get(id); if (!r) return;
     this.#unsay(r);
     this.scene.remove(r.mesh); this.scene.remove(r.label); r.label.material.map?.dispose(); r.label.material.dispose();
+    if (r.drone) { this.scene.remove(r.drone.mesh); this.scene.remove(r.dlabel); r.dlabel.material.map?.dispose(); r.dlabel.material.dispose(); }
     this.remotes.delete(id);
     if (!swap) this.seen.delete(id);
   }

@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.45', fecha: '09/12/2026', cambios: [
+    '🛸 Ahora ves los drones de los demás jugadores volando, con su nombre encima.',
+    '🏎️ Los demás jugadores se mueven mucho más suave: cuando hay alguien cerca se mandan 6-7 posiciones por segundo y el juego dibuja la curva entre ellas (ideal para las carreras).',
+  ] },
   { v: '3.2.44', fecha: '09/12/2026', cambios: [
     '🛡️ Guardarraíles en las curvas cerradas de las carreteras (por fuera de la curva) y donde la carretera va alta sobre el terreno, fuera de los pueblos',
     '🛣️ Asfalto continuo: los trozos de calzada, los cruces y los codos casan sin parches',
