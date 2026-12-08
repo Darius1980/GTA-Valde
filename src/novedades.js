@@ -2,6 +2,13 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.42', fecha: '09/12/2026', cambios: [
+    '🚆 El regional ya no da tirones en las curvas: el trazado de la vía va suavizado',
+    '🚆 Fuera los escalones de la vía cerca de Sarracín (saltos de 2 a 4 m): ahora hay una rampa suave',
+    '🌉 El paso elevado de Sarracín ya no echa tierra encima de la vía: los puentes que cruzan la vía en diagonal dejan el hueco que hace falta',
+    '🚇 Las bocas de túnel tienen entrada de verdad: se ve la bóveda y la vía metiéndose en la oscuridad',
+    '🪧 Los negocios de otro jugador ya no llevan el cartel de «traspasado» encima del suyo, y el cartel pone «traspasado a» en vez de «de»',
+  ] },
   { v: '3.2.41', fecha: '09/12/2026', cambios: [
     '🛣️ Abajo a la izquierda (en el móvil, abajo en el centro) sale la calle o carretera por la que vas, con su matrícula (N-631, ZA-912…) en su color',
     '🚫 Señal de velocidad máxima de cada vía: la de OpenStreetMap o la de la norma (autovía 120, carretera 90, travesía 50, calle 30). Si vas más rápido, parpadea',

@@ -5,7 +5,7 @@ import { makeTextures } from './textures.js';
 import { Heli, buildHelipad } from './heli.js';
 import { Plane, flattenAirfield, flattenAirfieldOuter, buildAirfield, onAirfield, aeroZone } from './plane.js';
 import { PhotoMode } from './photo.js';
-import { applyRail, fitRailBridges, Rail, TrainSound } from './rail.js';
+import { applyRail, fitRailBridges, smoothRail, Rail, TrainSound } from './rail.js';
 import { outerPaint, planoTreeBlock, applyPuentes, levelRoads, Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, treeWet, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
 import { Animals } from './animals.js';
 import { Player } from './player.js';
@@ -158,6 +158,7 @@ async function load(map) {
   if (odata) { smoothRoads(odata.roads); odata.roads.smoothed = true; }
   const center = data.plaza?.start || data.spawn;
   const railData = await railP;
+  smoothRail(railData); // (3.2.42) curvas sin quiebros y rasante sin escalones
   if (railData) applyRail(terrain, railData, fitRailBridges(railData, [...(data.roads || []), ...(odata?.roads || [])], terrain)); // terraplenes y trincheras de la vía
   if (plano?.niveles?.length) applyLevels(terrain, plano.niveles); // desniveles y taludes del plano
   if (plano?.puentes?.length) applyPuentes(plano.puentes, [data.roads, odata?.roads || []], terrain); // puentes retocados en el plano

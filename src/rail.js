@@ -17,6 +17,24 @@ const smooth = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 // pasos superiores: donde una carretera cruza por puente sobre la vía, se reparte lo que falta hasta 7,6 m de gálibo
 // (catenaria) entre bajar la vía (desmonte más hondo, en suave a lo largo de 300 m) y subir el puente (un montecito
 // de tierra en cada estribo). Va antes de applyRail; devuelve los montículos y deja en cada puente r.clr los puntos de cruce
+// (3.2.42, reportes de Darío) la vía de OSM viene en tramos rectos con quiebros de 4-10° (el tren daba tirones en las
+// curvas) y con escalones de altura donde se juntan dos trozos (saltos de 2-4 m en Sarracín). Se suaviza el trazado y la
+// rasante no pasa del 2,5 %: donde hay un escalón se hace una rampa centrada en él
+export function smoothRail(rail) {
+  for (const t of rail?.tracks || []) {
+    if (t.hs) continue; // el AVE ya va bien (viaductos ajustados); esto es para el regional
+    const P = t.p, N = P.length; if (N < 5) continue;
+    for (let it = 0; it < 12; it++) {
+      const X = P.map(p => p[0]), Z = P.map(p => p[1]);
+      for (let k = 1; k < N - 1; k++) { P[k][0] = (X[k - 1] + 2 * X[k] + X[k + 1]) / 4; P[k][1] = (Z[k - 1] + 2 * Z[k] + Z[k + 1]) / 4; }
+    }
+    const G = 0.025, L = [0]; for (let k = 1; k < N; k++) L.push(Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+    const lo = P.map(p => p[2]), hi = P.map(p => p[2]);
+    for (let k = 1; k < N; k++) { lo[k] = Math.min(lo[k], lo[k - 1] + G * L[k]); hi[k] = Math.max(hi[k], hi[k - 1] - G * L[k]); }
+    for (let k = N - 2; k >= 0; k--) { lo[k] = Math.min(lo[k], lo[k + 1] + G * L[k + 1]); hi[k] = Math.max(hi[k], hi[k + 1] - G * L[k + 1]); }
+    for (let k = 0; k < N; k++) P[k][2] = (lo[k] + hi[k]) / 2;
+  }
+}
 export const CLEAR = 7.6;
 export function fitRailBridges(rail, roads, terrain) {
   const mounds = []; if (!rail?.tracks?.length) return mounds;
@@ -35,7 +53,7 @@ export function fitRailBridges(rail, roads, terrain) {
         const u = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, v = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den;
         if (u < 0 || u > 1 || v < 0 || v > 1) continue;
         const x = a[0] + rx * u, z = a[1] + rz * u, sb = s0 + u * l, deck = Math.max(ha + (hb - ha) * sb / L, terrain.ground(x, z)) + 0.1;
-        hits.push({ t, ac: t.acc[k] + (t.acc[k + 1] - t.acc[k]) * v, x, z, ry: c[2] + (d[2] - c[2]) * v, deck });
+        hits.push({ t, ac: t.acc[k] + (t.acc[k + 1] - t.acc[k]) * v, x, z, ry: c[2] + (d[2] - c[2]) * v, deck, sin: Math.abs(den) / ((l || 1e-9) * (Math.hypot(sx, sz) || 1e-9)) });
       }
       s0 += l;
     }
@@ -47,6 +65,7 @@ export function fitRailBridges(rail, roads, terrain) {
       h.t.drops.push([h.ac, drop]); h.ry -= drop; lift = Math.max(lift, up);
     }
     r.clr = hits.map(h => [h.x, h.z, h.ry + CLEAR]);
+    r.railSin = hits.map(h => h.sin); // (3.2.42) seno del ángulo de cruce: en diagonal el hueco sobre la vía tiene que ser más largo
     if (lift > 0.2) { const R = Math.max(25, lift / 0.12); mounds.push([P[0][0], P[0][1], ha + lift, lift, R], [P[P.length - 1][0], P[P.length - 1][1], hb + lift, lift, R]); }
   }
   for (const t of rail.tracks) if (t.drops.length) for (let k = 0; k < t.p.length; k++) {
@@ -116,7 +135,7 @@ export class Rail {
   constructor(rail, { terrain, colliders, scene, roads = [] }) {
     this.group = new THREE.Group(); this.tracks = []; this.trains = []; this.terrain = terrain;
     if (!rail?.tracks?.length) return;
-    const conc = new GeoBuilder(), dark = new GeoBuilder();
+    const conc = new GeoBuilder(), dark = new GeoBuilder(), tube = new GeoBuilder(); // tube: dentro del túnel (se oscurece hacia el fondo)
     // (3.1.9) la vía en trozos de 1,5 km, cada uno con su esfera: lo lejano no se dibuja (el mundo de 22 km tiene ~90 km de vía)
     const chunks = new Map(), chunkOf = (ti, a) => { const key = ti + '_' + Math.floor(a / 1500); let c = chunks.get(key); if (!c) chunks.set(key, c = { bal: new GeoBuilder(), steel: new GeoBuilder() }); return c; };
     let bal, steel;
@@ -126,8 +145,19 @@ export class Rail {
       const nrm = P.map((_, k) => { const a = P[Math.max(0, k - 1)], b = P[Math.min(N - 1, k + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; });
       const T = { ...t, acc, nrm, len: acc[N - 1] }; this.tracks.push(T);
       const at = (k, o, dy = 0) => [P[k][0] + nrm[k][0] * o, P[k][2] + dy, P[k][1] + nrm[k][1] * o];
+      // (3.2.42, reporte de Darío: «bocas ciegas») los primeros 30 m del túnel se ven desde la boca: vía y bóveda que se
+      // van oscureciendo; más adentro no se dibuja
+      const TIN = 30, portals = []; for (let k = 1; k < N; k++) if ((t.f[k] === 't') !== (t.f[k - 1] === 't')) portals.push(acc[t.f[k] === 't' ? k : k - 1]);
+      const din = (k) => t.f[k] !== 't' ? 0 : Math.min(Infinity, ...portals.map(a => Math.abs(acc[k] - a)));
       for (let k = 0; k < N - 1; k++) {
-        if (t.f[k] === 't' && t.f[k + 1] === 't') continue; // dentro del túnel no se ve
+        if (t.f[k] === 't' && t.f[k + 1] === 't') {
+          const d0 = din(k), d1 = din(k + 1); if (Math.min(d0, d1) > TIN) continue;
+          const sh = (d) => { const v = Math.max(0.04, 1 - d / TIN); return [v, v, v * 0.97]; };
+          const wq = (o0, y0, o1, y1) => { const A = at(k, o0, y0), B = at(k, o1, y1), C = at(k + 1, o1, y1), D = at(k + 1, o0, y0), o = tube.pos.length / 3;
+            tube.pos.push(...A, ...B, ...C, ...D); tube.uv.push(0, 0, 1, 0, 1, 1, 0, 1); tube.col.push(...sh(d0), ...sh(d0), ...sh(d1), ...sh(d1)); tube.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+          wq(-3.2, -0.8, -3.2, 5.6); wq(-3.2, 5.6, -1.6, 7.2); wq(-1.6, 7.2, 1.6, 7.2); wq(1.6, 7.2, 3.2, 5.6); wq(3.2, 5.6, 3.2, -0.8); // hastiales y bóveda
+          if (d0 <= TIN && d1 > TIN) { const q = (o0, o1, y0, y1) => { const a = at(k + 1, o0, y0), b = at(k + 1, o1, y0); dark.quad(a, b, [b[0], P[k + 1][2] + y1, b[2]], [a[0], P[k + 1][2] + y1, a[2]], [0, 0], [1, 0], [1, 1], [0, 1]); }; q(-3.2, 3.2, -0.8, 7.2); } // fondo negro
+        }
         ({ bal, steel } = chunkOf(ti, acc[k]));
         if (t.f[k] === 'n' && t.f[k + 1] === 'n') terrain.addDeck?.(P[k][0], P[k][1], P[k + 1][0], P[k + 1][1], P[k][2] - 0.22, P[k + 1][2] - 0.22, 2.2); // se pisa el balasto, no el suelo de debajo
         const v0 = acc[k] / 1.2, v1 = acc[k + 1] / 1.2;
@@ -148,7 +178,7 @@ export class Rail {
       for (let k = 1; k < N; k++) if ((t.f[k] === 't') !== (t.f[k - 1] === 't')) {
         const kk = t.f[k] === 't' ? k : k - 1, n = nrm[kk], y = P[kk][2] - 0.8, x = P[kk][0], z = P[kk][1];
         const q = (o0, o1, y0, y1, B) => { const a = [x + n[0] * o0, y + y0, z + n[1] * o0], b = [x + n[0] * o1, y + y0, z + n[1] * o1]; B.quad(a, b, [b[0], y + y1, b[2]], [a[0], y + y1, a[2]], [0, 0], [1, 0], [1, 1], [0, 1]); };
-        q(-4.5, -3.2, 0, 8.5, conc); q(3.2, 4.5, 0, 8.5, conc); q(-4.5, 4.5, 7.2, 9, conc); q(-3.2, 3.2, 0, 7.2, dark);
+        q(-4.5, -3.2, 0, 8.5, conc); q(3.2, 4.5, 0, 8.5, conc); q(-4.5, 4.5, 7.2, 9, conc); q(-8, -4.5, 0, 9, conc); q(4.5, 8, 0, 9, conc); // marco y muros de la boca (dentro, la bóveda)
       }
     }
     // viaductos y puentes: un tablero para las dos vías, con pretiles y pilas hasta el fondo
@@ -203,6 +233,7 @@ export class Rail {
     this.buildStations(rail.tracks.findIndex(t => t.reg), colliders);
     mk(conc, new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9, side: THREE.DoubleSide }), true);
     mk(dark, new THREE.MeshBasicMaterial({ color: 0x050505 }));
+    if (tube.pos.length) mk(tube, new THREE.MeshStandardMaterial({ color: 0x8c877e, roughness: 0.95, vertexColors: true, side: THREE.DoubleSide }));
     this.buildCatenary();
     // trenes: uno de cada sentido cada dos horas; el sentido de cada vía, circulando por la derecha
     const A = hs[0], B = hs[1];

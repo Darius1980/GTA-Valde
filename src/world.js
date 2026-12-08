@@ -1439,12 +1439,15 @@ function overpasses(roads, terrain) {
     });
     // cruces con la vía del AVE (fitRailBridges deja [x, z, altura]): también con rampas por las carreteras que llegan
     // (si el tablero ya va alto por el valle, como un viaducto, no hace falta)
-    for (const c of r.clr || []) if (c.length === 3) {
+    (r.clr || []).forEach((c, ci) => { if (c.length !== 3) return;
+      // (3.2.42, reporte de Darío en Sarracín) hueco abierto sobre la vía: 8 m a cada lado si cruza en perpendicular; en
+      // diagonal, lo que haga falta para que el terraplén del puente no caiga encima de la vía (8 m medidos en perpendicular)
+      const sn = Math.max(0.2, r.railSin?.[ci] ?? 1), wr = Math.min(40, 8 / sn);
       let sb = 0, bd = Infinity, s1 = 0;
       for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1e-9, t = Math.max(0, Math.min(1, ((c[0] - a[0]) * dx + (c[1] - a[1]) * dz) / (l * l))), d = Math.hypot(c[0] - a[0] - dx * t, c[1] - a[1] - dz * t); if (d < bd) { bd = d; sb = s1 + t * l; } s1 += l; }
-      under.push([c[0], c[1], 8]);
-      if (c[2] > Math.max(ha + (hb - ha) * sb / L, terrain.ground(c[0], c[1])) + 0.5) clr.push([c[0], c[1], c[2], 6]);
-    }
+      under.push([c[0], c[1], wr, 1]);
+      if (c[2] > Math.max(ha + (hb - ha) * sb / L, terrain.ground(c[0], c[1])) + 0.5) clr.push([c[0], c[1], c[2], Math.max(6, wr - 2)]);
+    });
     r.under = under; r.uSeg = uSeg;
     if (typeof r.alto === 'number') { // altura fijada en el plano: sobre el punto más bajo del suelo bajo el puente
       const D = densify(P, 4); let lo = Infinity; for (const [x, z] of D) lo = Math.min(lo, terrain.ground(x, z));
@@ -1525,7 +1528,7 @@ export function buildBridges(roads, terrain, tex, colliders) {
     if (r.ramped) { const ud = D.map(([x, z]) => uDist(x, z)); let last = -1e9, acc = 0;
       for (let i = 1; i < D.length - 1; i++) { acc += Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1]);
         if (!opn[i] || ud[i] < 1.8 || ud[i] < ud[i - 1] || ud[i] < ud[i + 1] || acc - last < 12) continue;
-        if ((r.under || []).some(([cx, cz, w]) => w === 8 && Math.hypot(D[i][0] - cx, D[i][1] - cz) < 11)) continue; // la vía del tren
+        if ((r.under || []).some(([cx, cz, w, rl]) => rl && Math.hypot(D[i][0] - cx, D[i][1] - cz) < w + 3)) continue; // la vía del tren
         pil.add(i); last = acc; } }
     const open = (x, z) => { let bi = 0, bd = Infinity; for (let i = 0; i < D.length; i++) { const d = (D[i][0] - x) ** 2 + (D[i][1] - z) ** 2; if (d < bd) { bd = d; bi = i; } } return opn[bi]; };
     // estribo: donde acaba el terraplén y empieza el vano abierto, una cara de piedra hasta el suelo

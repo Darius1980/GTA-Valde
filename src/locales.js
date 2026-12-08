@@ -445,7 +445,7 @@ export class Locales {
     const fit = (t, y, px) => { let s = px; g.font = `800 ${s}px system-ui, sans-serif`; while (g.measureText(t).width > 228 && s > 12) { s -= 2; g.font = `800 ${s}px system-ui, sans-serif`; } g.fillText(t, 128, y); };
     const sale = who && +this.remote?.[it.id]?.s;
     if (sale) { fit('SE VENDE', 40, 38); g.fillStyle = '#222'; fit((this.remoteLook(it)?.name || it.name) + ' · de ' + who, 82, 22); fit(`${sale} €`, 118, 30); }
-    else if (who) { fit(it.src === 'local' ? 'LOCAL VENDIDO' : 'TRASPASADO', 40, 36); g.fillStyle = '#222'; fit('de ' + who, 96, 28); }
+    else if (who) { fit(it.src === 'local' ? 'LOCAL VENDIDO' : 'TRASPASADO', 40, 36); g.fillStyle = '#222'; fit('a ' + who, 96, 28); } // (3.2.42, Darío) «traspasado a», no «de»
     else { fit(it.src === 'local' ? 'SE VENDE LOCAL' : 'SE TRASPASA', 40, 38); g.fillStyle = '#222'; fit(it.src === 'local' ? 'Para abrir tu negocio' : BIZ[it.tipo][1] + ' en marcha', 82, 22); fit(`${it.price} €`, 118, 30); }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Group(), board = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.64), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: -2 })); board.position.y = 1.25; s.add(board);
@@ -463,7 +463,7 @@ export class Locales {
   }
   // negocio de otro jugador: su puerta lleva a la sala montada con su reforma (y su letrero, si era un local vacío)
   #openOther(it) {
-    const b = this.biz(it), In = this.In; if (it.sign && it.src === 'local') { this.scene.remove(it.sign); it.sign = null; }
+    const b = this.biz(it), In = this.In; if (it.sign && (it.src === 'local' || !+this.remote?.[it.id]?.s)) { this.scene.remove(it.sign); it.sign = null; } // (3.2.42, reporte de Darío: dos carteles solapados) con su letrero encima de la puerta no hace falta el de «traspasado»
     if (it.src === 'neg') { const r = it.room; if (!r.orig) r.orig = { spawn: r.spawn, box: r.box, In: r.In, kind: r.kind }; r.spawn = In.spawn; r.box = In.box; r.In = In; r.other = it; r.kind = isBar(b.tipo) ? 'bar' : 'tienda'; r.tipo = b.tipo; r.orig.name ??= r.name; r.name = b.name; if (b.name !== it.name && it.frontName !== b.name) { it.frontName = b.name; this.#frontSign(it); } }
     else {
       if (!it.room) { this.interiors.addRoom(b.name, BIZ[b.tipo]?.[0] || '🏪', it.door, In.spawn, In.box, 'tienda', In); it.room = this.interiors.rooms.at(-1); }
