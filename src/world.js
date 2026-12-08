@@ -821,11 +821,33 @@ export function buildRoads(data, terrain, tex, colliders) {
   for (const [k, gb] of Object.entries(byMat)) if (gb.pos.length) { const m = new THREE.Mesh(gb.build(), mats[k]); m.receiveShadow = true; group.add(m); }
   if (blend?.pos.length) { const m = new THREE.Mesh(blend.build(), data.groundMat); m.receiveShadow = true; group.add(m); }
   if (blendOut?.pos.length) { const m = new THREE.Mesh(blendOut.build(), data.groundMat); m.receiveShadow = true; group.add(m); group.userData.blendOut = m; }
-  // líneas de la carretera nacional
+  // líneas de la carretera: bordes en las carreteras (nacional, comarcal, provincial) y (3.2.43, Darío) raya
+  // discontinua en el centro de las de doble sentido (y entre los dos carriles de cada calzada de la autovía)
   const lines = new GeoBuilder();
-  for (const r of data.roads) if (r.lines) {
+  const EDGE = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'motorway']), MID = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'motorway']);
+  for (const r of data.roads) {
+    if (r.s !== 'asphalt' || r.rotonda) continue;
+    const edge = r.lines || (EDGE.has(r.k) && r.w >= 5.5), mid = MID.has(r.k) && r.w >= 5 && (!r.ow || r.k === 'motorway' || r.k === 'trunk');
+    if (!edge && !mid) continue;
     const P = densify(r.p, step);
-    for (let i = 0; i < P.length - 1; i++) {
+    // a la altura de la calzada, que es plana de lado a lado (media de sus dos bordes): el terreno del eje puede quedar por debajo
+    const hy = (x, z) => r.bridge ? terrain.height(x, z) : terrain.height(x, z, terrain.ground(x, z));
+    const yAt = (x, z, nx, nz) => { const c = !r.bridge ? profileY(r, x, z) : null; const hw = r.w / 2; return (c !== null && c !== false ? c : (hy(x + nx * hw, z + nz * hw) + hy(x - nx * hw, z - nz * hw)) / 2) + lift + 0.02; };
+    if (mid) { // trazos de 3,5 m cada 9 m
+      let acc = 0;
+      for (let i = 0; i < P.length - 1; i++) {
+        const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
+        const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, w = 0.06;
+        for (let t0 = Math.floor(acc / 9) * 9 - acc; t0 < L; t0 += 9) { // trozos del trazo que caen en este tramo (los trazos pasan de un tramo al otro)
+          const t1 = Math.min(L, t0 + 3.5); if (t1 <= 0) continue; const tA = Math.max(0, t0);
+          const A = [a[0] + (b[0] - a[0]) * tA / L, a[1] + (b[1] - a[1]) * tA / L], B = [a[0] + (b[0] - a[0]) * t1 / L, a[1] + (b[1] - a[1]) * t1 / L];
+          const ya = yAt(A[0], A[1], nx, nz), yb = yAt(B[0], B[1], nx, nz);
+          lines.quad([A[0] - nx * w, ya, A[1] - nz * w], [A[0] + nx * w, ya, A[1] + nz * w], [B[0] + nx * w, yb, B[1] + nz * w], [B[0] - nx * w, yb, B[1] - nz * w], [0, 0], [1, 0], [1, 1], [0, 1]);
+        }
+        acc += L;
+      }
+    }
+    if (edge) for (let i = 0; i < P.length - 1; i++) {
       for (const off of [-r.w / 2 + 0.3, r.w / 2 - 0.3]) {
         const a = P[i], b = P[i + 1], na = sideNormal(P, i), nb = sideNormal(P, i + 1);
         const A = [a[0] + na[0] * off, a[1] + na[1] * off], B = [b[0] + nb[0] * off, b[1] + nb[1] * off];

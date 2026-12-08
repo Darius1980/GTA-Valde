@@ -54,24 +54,18 @@ class Follower {
     const p = net.roads[this.ri].p[this.i];
     this.carrot = new THREE.Vector2(p[0], p[1]);
   }
-  laneTarget(out) {
-    const P = this.net.roads[this.ri].p, a = P[this.target - this.dir] || P[this.target], b = P[this.target];
-    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
-    // a la derecha del sentido de la marcha
-    const ln = this.lane * (this.laneK ?? 1); // laneK baja si el coche roza una casa: se arrima al centro de la calle
-    return out.set(b[0] - dz / l * ln, b[1] + dx / l * ln);
-  }
-  // avanza la zanahoria hasta mantenerla a "look" metros por delante de pos
-  // fwd: hacia donde mira el coche; si la zanahoria se le ha quedado detrás (lo han empujado por detrás y ha
-  // adelantado su punto), se sigue avanzando: si no, el coche daba media vuelta de golpe para ir a buscarla
-  advance(pos, fwd) {
-    const t = new THREE.Vector2(), behind = () => fwd && (this.carrot.x - pos.x) * fwd.x + (this.carrot.y - pos.y) * fwd.y < 0;
-    for (let k = 0; k < 40 && (this.carrot.distanceTo(pos) < this.look || behind()); k++) {
-      this.laneTarget(t);
-      const d = this.carrot.distanceTo(t), step = Math.max(0.5, this.look - this.carrot.distanceTo(pos) + 0.5);
-      if (d > step && !behind()) { this.carrot.lerp(t, step / d); break; }
-      this.carrot.copy(t);
-      const n = this.net.roads[this.ri].p.length, ni = this.target + this.dir;
+  // avanza la zanahoria: el punto del carril que queda a "look" metros por delante de donde está pos (proyectado sobre
+  // el tramo). (3.2.43, Darío: «muchos coches van por en medio de la carretera») antes la zanahoria iba en línea recta
+  // desde donde estuviera hasta el siguiente vértice; con tramos largos (carreteras de fuera, simplificadas) el coche
+  // iba cientos de metros por el centro hasta acercarse al carril. Ahora va siempre sobre la línea de su carril
+  advance(pos) {
+    for (let k = 0; k < 40; k++) {
+      const P = this.net.roads[this.ri].p, a = P[this.target - this.dir] || P[this.target], b = P[this.target];
+      const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1e-6, ux = dx / l, uz = dz / l, ln = this.lane * (this.laneK ?? 1);
+      const ax = a[0] - uz * ln, az = a[1] + ux * ln; // el carril: a la derecha del sentido de la marcha
+      const s = (pos.x - ax) * ux + (pos.y - az) * uz + this.look;
+      if (s <= l || k === 39) { const t = Math.max(0, Math.min(l, s)); this.carrot.set(ax + ux * t, az + uz * t); return; }
+      const n = P.length, ni = this.target + this.dir;
       if (ni >= 0 && ni < n && Math.random() < 0.6) this.target = ni;
       else {
         const [rj, j, d2] = this.net.next(this.ri, this.target, this.dir);
@@ -98,15 +92,16 @@ export class Driver {
   constructor(net, car, spot, cruise) {
     const r = net.roads[spot.ri];
     this.car = car; this.cruise = cruise; this.wait = 0;
-    this.f = new Follower(net, spot, r.w >= 6 ? r.w / 4 : Math.min(1, r.w / 4), 6 * car.s + 3);
-    const a = r.p[spot.i], b = r.p[spot.i + spot.dir];
-    car.place(a[0], a[1], Math.atan2(b[0] - a[0], b[1] - a[1]));
+    // (3.2.43) en el centro de su carril (un cuarto del ancho desde el eje); en las de sentido único (ramales, autovía) también a la derecha
+    this.f = new Follower(net, spot, r.ow && r.k !== 'motorway' && r.k !== 'trunk' ? 0 : r.w / 4, 6 * car.s + 3);
+    const a = r.p[spot.i], b = r.p[spot.i + spot.dir], h = Math.atan2(b[0] - a[0], b[1] - a[1]), ln = this.f.lane;
+    car.place(a[0] - Math.cos(h) * ln, a[1] + Math.sin(h) * ln, h);
   }
   update(dt, obstacles) {
     const c = this.car, pos = tmp2.set(c.pos.x, c.pos.z);
     if (!this.f.net.inArea(c.pos.x, c.pos.z)) this.f.deadEnd = true; // se sale del mapa
     this.f.laneK = Math.min(1, (this.f.laneK ?? 1) + dt * (this.hug > 0 ? -2 : 0.15)); if (this.hug > 0) this.hug -= dt; this.f.laneK = Math.max(0, this.f.laneK);
-    this.f.advance(pos, { x: Math.sin(c.heading), y: Math.cos(c.heading) });
+    this.f.advance(pos);
     const dx = this.f.carrot.x - c.pos.x, dz = this.f.carrot.y - c.pos.z;
     let err = Math.atan2(dx, dz) - c.heading; err = Math.atan2(Math.sin(err), Math.cos(err));
     // velocidad objetivo: más despacio en curvas y parado si hay algo delante
