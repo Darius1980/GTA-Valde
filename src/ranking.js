@@ -1,6 +1,7 @@
 // Nombre del jugador, estadísticas propias y ranking compartido (carreras, récords y dinero ganado).
 // Las estadísticas se guardan siempre en el navegador; dentro de claude.ai además se suben a la base de
 // datos del artifact (un documento por jugador en ranking/<id>) y desde ahí se lee el ranking de todos.
+import { SID, kick } from './sesion.js';
 const KEY = 'valde.stats';
 // servidor propio del ranking (ranking.php). Si el juego está en el mismo servidor se usa el de al lado;
 // desde GitHub Pages o la app de Android se usa esta dirección (vacía = sin ranking compartido)
@@ -41,7 +42,9 @@ export class Ranking {
     const url = serverUrl(), c = readCred(); if (!url || !c?.cuenta) return;
     try {
       const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
-      const { ok, j } = await post(url, { op: 'get', id: c.id, key: c.key }, { signal: ctl.signal }); if (!ok) return;
+      // (3.2.40) con sid: este dispositivo se queda la cuenta y el que la tuviera abierta deja de guardar
+      const { ok, j } = await post(url, { op: 'get', id: c.id, key: c.key, sid: SID }, { signal: ctl.signal }); if (!ok) return;
+      Ranking.claimed = true;
       if (j.partida && j.pt > (c.pt || 0)) { applyPartida(j.partida); c.pt = j.pt; ls.set('valde.rid', JSON.stringify(c)); }
       if (j.me) { let s = null; try { s = JSON.parse(ls.get(KEY) || 'null'); } catch (_) {} ls.set(KEY, JSON.stringify(mergeStats(s || {}, j.me))); }
     } catch (_) {}
@@ -55,13 +58,31 @@ export class Ranking {
     if (this.srv) {
       let c = readCred();
       if (!c?.id || !c?.key) { c = { id: rid(), key: rid() + rid() }; ls.set('valde.rid', JSON.stringify(c)); }
-      this.cred = c; this.uid = c.id; if (this.s.name) setTimeout(() => this.push(true), 3000);
+      this.cred = c; this.uid = c.id;
+      const now = ls.get('valde.pushnow'); ls.set('valde.pushnow', null);
+      if (this.s.name) setTimeout(() => this.push(true, !!now), now ? 8000 : 3000);
     } else this.#connect();
     // al salir o cambiar de app se sube lo pendiente (la partida la sube main.js justo después de guardarla)
     addEventListener('visibilitychange', () => { if (document.hidden && this.dirty) this.push(true); });
   }
   get name() { return this.s.name; }
   get cuenta() { return !!this.cred?.cuenta; }
+  // para sesion.js: a quién preguntar si la cuenta sigue abierta aquí
+  get session() { return this.srv && this.cuenta && Ranking.claimed ? { url: this.srv, id: this.cred.id } : null; }
+  // (3.2.40) si al arrancar no se pudo hablar con el servidor, la cuenta se coge antes de subir nada. Si allí hay una
+  // partida más nueva (jugada en otro sitio), se carga esa en vez de pisarla con la de aquí
+  #claim() {
+    return this.claimP ||= (async () => {
+      try {
+        const { ok, j } = await post(this.srv, { op: 'get', id: this.cred.id, key: this.cred.key, sid: SID }); if (!ok) return;
+        Ranking.claimed = true;
+        if (j.partida && j.pt > (this.cred.pt || 0)) {
+          this.frozen = true; window.__valdeFrozen = true; applyPartida(j.partida); this.#cred({ ...this.cred, pt: j.pt });
+          this.toast?.('🔄 Partida más nueva en tu cuenta', 'Se ha jugado en otro dispositivo: cargándola…'); setTimeout(() => location.reload(), 1500);
+        }
+      } catch (_) {} finally { this.claimP = null; }
+    })();
+  }
   async #connect() {
     try {
       const use = window.claude?.use; if (!use) return;
@@ -73,24 +94,26 @@ export class Ranking {
       if (this.s.name) this.push(true);
     } catch (_) { this.db = null; }
   }
-  #save() { if (this.frozen) return; try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch (_) {} this.dirty = true; }
+  #save() { if (this.frozen || window.__valdeFrozen) return; try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch (_) {} this.dirty = true; }
   #cred(c) { this.cred = c; this.uid = c.id; ls.set('valde.rid', JSON.stringify(c)); }
   // sube mis datos (como mucho cada 20 s salvo que se fuerce). Con cuenta, también la partida (cada minuto o al salir)
   async push(force = false, partida = false) {
-    if (this.frozen || !(this.db || this.srv) || !this.uid || !this.canWrite || !this.s.name) return;
+    if (this.frozen || window.__valdeFrozen || !(this.db || this.srv) || !this.uid || !this.canWrite || !this.s.name) return;
     const now = performance.now();
     const wantP = this.srv && this.cuenta && (partida || now - this.lastPartida > 60000);
     if (!force && !wantP && (!this.dirty || now - this.lastPush < 20000)) return;
+    if (this.srv && this.cuenta && !Ranking.claimed) { await this.#claim(); if (this.frozen || !Ranking.claimed) { this.dirty = true; return; } }
     this.lastPush = now; this.dirty = false;
     const { name, earned, races, wins, podiums, best } = this.s;
     if (this.srv) {
-      const body = { id: this.cred.id, key: this.cred.key, name, earned: Math.round(earned), races, wins, podiums, best };
+      const body = { id: this.cred.id, key: this.cred.key, sid: SID, name, earned: Math.round(earned), races, wins, podiums, best };
       let pj = null;
       if (wantP) { this.lastPartida = now; const d = partidaNow(); pj = JSON.stringify(d); if (pj !== this.sentPartida) body.partida = d; else pj = null; }
       try {
         const str = JSON.stringify(body);
         const { ok, status, j } = await post(this.srv, body, { keepalive: str.length < 60000 });
         if (status === 403) this.canWrite = false;
+        else if (status === 409 && j.error === 'sesion') { this.frozen = true; kick('device'); }
         else if (!ok) this.dirty = true;
         else {
           if (pj && j.pt) { this.sentPartida = pj; this.#cred({ ...this.cred, pt: j.pt }); }
@@ -176,13 +199,19 @@ export class Ranking {
   async login(name, pin) {
     if (!this.srv) return 'Esta versión no tiene ranking compartido';
     try {
-      const { ok, j } = await post(this.srv, { op: 'login', name, pin, from: this.cuenta ? null : { id: this.cred.id, key: this.cred.key } });
+      const { ok, j } = await post(this.srv, { op: 'login', name, pin, sid: SID, from: this.cuenta ? null : { id: this.cred.id, key: this.cred.key } });
       if (!ok) return j.error || 'No se ha podido entrar';
       this.frozen = true; window.__valdeFrozen = true; // que nada vuelva a guardar la partida vieja al recargar
       const me = j.me || {}, s = { name: me.name, earned: me.earned || 0, races: me.races || 0, wins: me.wins || 0, podiums: me.podiums || 0, best: me.best || {} };
       ls.set(KEY, JSON.stringify(this.cuenta ? s : mergeStats(this.s, s)));
-      if (j.partida) applyPartida(j.partida);
+      // (3.2.40) el dinero que se tenía aquí sin cuenta se suma al de la cuenta (antes se perdía: se cargaba solo el de la cuenta)
+      let guest = 0; if (!this.cuenta) { try { guest = Math.max(0, +JSON.parse(ls.get('valde.save.v1') || 'null')?.money || 0); } catch (_) {} }
+      if (j.partida) {
+        applyPartida(j.partida);
+        if (guest) { try { const sv = JSON.parse(ls.get('valde.save.v1') || 'null'); if (sv && typeof sv === 'object') { sv.money = (+sv.money || 0) + guest; ls.set('valde.save.v1', JSON.stringify(sv)); } else ls.set('valde.save.v1', JSON.stringify({ money: guest })); } catch (_) {} }
+      }
       ls.set('valde.rid', JSON.stringify({ id: j.id, key: j.key, cuenta: true, pt: j.pt || 0 }));
+      if (guest && j.partida) ls.set('valde.pushnow', '1'); // la partida con el dinero sumado sube en cuanto arranque
       setTimeout(() => location.reload(), 900); return null;
     } catch (_) { return 'No hay conexión con el servidor'; }
   }

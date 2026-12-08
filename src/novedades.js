@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.40', fecha: '08/12/2026', cambios: [
+    '💰 Ya no se pierde dinero: el dinero se guarda al momento cada vez que cambia (antes, cada 10 segundos), y los botijos guardan su premio',
+    '📱 Una cuenta solo se juega en un sitio a la vez: si la abres en otro dispositivo, el anterior deja de guardar y te avisa (antes se pisaban la partida y se perdía dinero). «Jugar aquí» sigue en ese con la partida más nueva',
+    '🗂️ Lo mismo con dos pestañas del juego en el mismo navegador: la vieja se para',
+    '🔑 Al entrar en tu cuenta, el dinero que tenías sin cuenta en ese dispositivo se suma al de la cuenta',
+  ] },
   { v: '3.2.39', fecha: '08/12/2026', cambios: [
     '🗺️ Mapa actualizado desde el plano: 3 zonas de árboles más, 3 trazos de suelo más, 1 puente más',
   ] },

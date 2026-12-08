@@ -433,3 +433,11 @@ body.topedit #stick, body.topedit #btns, body.topedit #pedals, body.topedit #hin
 #trenov.stop button[data-a=out] { opacity: 1; background: #2f9e57; }
 #trenov.stop button[data-a=skip] { opacity: .45; }
 #rankbox button.sos { background: #d42a2a; color: #fff; width: 100%; padding: 11px; border: 0; border-radius: 10px; font: 800 15px system-ui; cursor: pointer; }
+
+/* (3.2.40) la partida está abierta en otra pestaña u otro dispositivo */
+#sesbox { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.78); padding: 16px; }
+#sesbox > div { display: flex; flex-direction: column; gap: 12px; width: min(380px, 100%); background: #0a0e14f2; border-radius: 14px; padding: 20px; box-shadow: 0 6px 24px #0008; color: #fff; }
+#sesbox b { font: 900 22px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: .5px; }
+#sesbox span { font-size: 14px; opacity: .85; line-height: 1.35; }
+#sesbox small { font-size: 12px; opacity: .6; }
+#sesbox button { font: 800 17px system-ui; padding: 12px; border-radius: 10px; border: 0; background: #f5c542; color: #111; cursor: pointer; }

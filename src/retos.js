@@ -101,9 +101,11 @@ export class Retos {
       else if (d > 160 && b.mesh) { this.scene.remove(b.mesh); b.mesh = null; }
       if (b.mesh) { b.mesh.rotation.y = this.t * 1.2; b.mesh.children[b.mesh.children.length - 1].material.opacity = 0.55 + 0.45 * Math.sin(this.t * 3 + b.id); }
       if (d < (driving ? 3.2 : 2.2)) {
-        this.state.bot.push(b.id); this.save(); const n = this.found;
+        this.state.bot.push(b.id); const n = this.found;
         this.wallet.money += BOTIJO_PAY; this.sound?.('ok');
-        if (n >= this.bots.length) { this.wallet.money += BOTIJO_ALL; this.toast('🏺 ¡Todos los botijos!', `Has encontrado los ${n}: premio de ${BOTIJO_ALL} €`); }
+        if (n >= this.bots.length) this.wallet.money += BOTIJO_ALL;
+        this.save(); // (3.2.40) después de sumar el dinero: antes se guardaba el botijo cogido sin el dinero
+        if (n >= this.bots.length) { this.toast('🏺 ¡Todos los botijos!', `Has encontrado los ${n}: premio de ${BOTIJO_ALL} €`); }
         else this.toast(`🏺 Botijo ${n} de ${this.bots.length}`, `+${BOTIJO_PAY} € · encontrado en ${b.where}`);
       }
     }

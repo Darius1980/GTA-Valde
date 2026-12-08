@@ -12,6 +12,10 @@
 // POST {op:'rename', id,key,name}   -> cambia mi nombre (o lo pone la primera vez). No vale el nombre de otra cuenta.
 // POST {op:'login', name,pin, from?:{id,key}} -> entra en la cuenta: clave nueva, datos y partida. Lo que tenía el
 //                                          dispositivo con 'from' (si no era una cuenta) se suma a la cuenta y se borra.
+// (3.2.40) Una cuenta solo se juega en un sitio a la vez: cada vez que se abre el juego trae un 'sid' nuevo (al azar).
+//      'get' y 'login' con sid -> esa sesión pasa a ser la buena (partidas/<id>.sid.php)
+//      push con un sid que ya no es el bueno -> 409 y no se guarda nada (el otro dispositivo sigue con la partida)
+// POST {op:'ses', id,sid}              -> {mine:true|false}: ¿sigue siendo esta la sesión buena? (barato: sin bloqueo)
 
 const FILE = __DIR__ . '/ranking_data.php';
 const LOCK = __DIR__ . '/ranking_data.lock';
@@ -80,6 +84,14 @@ function read_save($id) {
   $raw = substr((string)file_get_contents($f), strlen(GUARD)); $d = json_decode($raw, true);
   return is_array($d) ? $d : null;
 }
+function sid_file($id) { return SAVES . '/' . $id . '.sid.php'; }
+function clean_sid($v) { $v = (string)$v; return preg_match('/^[a-f0-9]{16,64}$/', $v) ? $v : ''; }
+function read_sid($id) { $f = sid_file($id); if (!file_exists($f)) return ''; return trim(substr((string)file_get_contents($f), strlen(GUARD))); }
+function claim_sid($id, $sid) {
+  if ($sid === '') return;
+  if (!is_dir(SAVES)) { @mkdir(SAVES, 0755); @file_put_contents(SAVES . '/index.php', GUARD); }
+  @file_put_contents(sid_file($id), GUARD . $sid);
+}
 function write_save($id, $partida) {
   if (!is_dir(SAVES)) { @mkdir(SAVES, 0755); @file_put_contents(SAVES . '/index.php', GUARD); }
   $f = save_file($id); $tmp = SAVES . '/' . $id . '.tmp.php';
@@ -112,6 +124,13 @@ $body = file_get_contents('php://input', false, null, 0, MAX_SAVE + 20000);
 $in = json_decode($body, true);
 if (!is_array($in)) out(400, ['error' => 'datos no válidos']);
 $op = (string)($in['op'] ?? 'push');
+$sid = clean_sid($in['sid'] ?? '');
+
+if ($op === 'ses') { // ¿sigue siendo mía la cuenta? (se pregunta cada pocos segundos: no lee el ranking ni bloquea)
+  $id = $clean_id($in['id'] ?? ''); if (strlen($id) < 12 || $sid === '') out(400, ['error' => 'faltan datos']);
+  $cur = read_sid($id);
+  out(200, ['mine' => $cur === '' || hash_equals($cur, $sid)]);
+}
 
 // todo lo que cambia datos va de uno en uno
 $lk = fopen(LOCK, 'c'); if (!$lk || !flock($lk, LOCK_EX)) out(503, ['error' => 'ocupado, prueba otra vez']);
@@ -135,6 +154,7 @@ if ($op === 'login') {
   $key = bin2hex(random_bytes(24));
   $ks = keys_of($p); $ks[] = hash('sha256', $key); $p['ks'] = array_slice($ks, -MAX_KEYS); unset($p['k']);
   $all[$id] = $p; write_all($all);
+  claim_sid($id, $sid);
   $save = read_save($id);
   out(200, ['ok' => true, 'id' => $id, 'key' => $key, 'me' => pub($p, $id), 'partida' => $save['d'] ?? null, 'pt' => $save['t'] ?? 0]);
 }
@@ -146,6 +166,7 @@ if ($p && !owns($p, $key)) out(403, ['error' => 'clave incorrecta']);
 
 if ($op === 'get') { // al arrancar, una cuenta mira si hay una partida más nueva (jugada en otro dispositivo)
   if (!$p) out(404, ['error' => 'no existe']);
+  if (!empty($p['pin'])) claim_sid($id, $sid); // quien abre el juego se queda la cuenta; el otro dispositivo deja de guardar
   $save = !empty($p['pin']) ? read_save($id) : null;
   out(200, ['ok' => true, 'me' => pub($p, $id), 'partida' => $save['d'] ?? null, 'pt' => $save['t'] ?? 0]);
 }
@@ -172,6 +193,8 @@ if ($op === 'pin') {
 }
 
 // subir datos
+// la cuenta se ha abierto después en otro sitio: este dispositivo ya no guarda nada (ni puntos ni partida)
+if ($p && !empty($p['pin']) && $sid !== '') { $cur = read_sid($id); if ($cur !== '' && !hash_equals($cur, $sid)) out(409, ['error' => 'sesion', 'msg' => 'Tu cuenta se ha abierto en otro dispositivo']); }
 $name = clean_name($in['name'] ?? '');
 if ($name === '') out(400, ['error' => 'faltan datos']);
 if (!$p && count($all) >= MAX_PLAYERS) out(507, ['error' => 'ranking lleno']);

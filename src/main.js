@@ -25,6 +25,7 @@ import { Ambient, PlaneSound, HeliSound } from './sound.js';
 import { Radio } from './radio.js';
 import { makeCabin } from './models.js';
 import { loadSave, writeSave } from './save.js';
+import { startSession } from './sesion.js';
 import { Shops, findShopSites, findVillageGas, siteAt } from './shops.js';
 import { Jobs } from './jobs.js';
 import { Ranking } from './ranking.js';
@@ -704,7 +705,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     document.addEventListener('visibilitychange', () => { if (document.hidden) return;
       if (wasLost || renderer.getContext().isContextLost()) setTimeout(() => { if (lostAt || wasLost || renderer.getContext().isContextLost()) reload(); }, 1500); });
   } // con cuenta, la partida también al servidor
-  let saveT = 10, lastHour = Math.floor(dayNight.hour), toll = null;
+  let moneySaved = missions.money, saveT = 10, lastHour = Math.floor(dayNight.hour), toll = null;
   race.onStart = (c) => { camState.yaw = c.heading + Math.PI; camState.pitch = 0.18; camera.position.set(c.pos.x - Math.sin(c.heading) * 7, c.pos.y + 3, c.pos.z - Math.cos(c.heading) * 7); };
   missions.busy = () => race.active || jobs.active || !!interiors.inside;
   race.busy = () => missions.state === 'deliver' || jobs.active || !!interiors.inside;
@@ -1179,6 +1180,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         shake = Math.max(shake, 1); sound('fail');
       }
     }
+    // (3.2.40) el dinero se guarda al momento (1 s) cuando cambia: si el móvil cierra el juego no se pierde lo último que se ganó
+    if (missions.money !== moneySaved) { moneySaved = missions.money; saveT = Math.min(saveT, 1); }
     if ((saveT -= dt) <= 0) { saveT = 10; save(); }
     // campanas: repican al pasar junto a la iglesia (como mucho una vez cada minuto y medio)
     if (bellTower) {
@@ -1538,6 +1541,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     },
   });
   startCrashLog({ info: report.info, renderer, name: () => ranking.s.name, canvas: renderer.domElement }); // (3.2.26) cierres inesperados
+  startSession({ account: () => ranking.session, pause: () => setPause(true) }); // (3.2.40) una partida, un solo sitio a la vez
   { const bb = document.getElementById('bugb'); if (bb) { const go = () => { document.exitPointerLock?.(); report.show(); }; bb.addEventListener('click', go); bb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); go(); }, { passive: false }); } }
   for (const b of pauseEl.querySelectorAll('[data-p]')) {
     b.addEventListener('click', () => pAct(b.dataset.p));
