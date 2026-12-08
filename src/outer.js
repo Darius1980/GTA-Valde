@@ -250,7 +250,7 @@ export class Outer {
     if (!T.obj) {
       T.obj = new THREE.Group(); T.cols = []; T.treeCells = []; T.steps = [];
       const g = T.obj;
-      for (let i = 0; i < T.roads.length; i += 25) { const part = T.roads.slice(i, i + 25); T.steps.push(() => g.add(buildRoads({ roads: part, style: 'rural', step: 6, lift: 0.14, groundMat: this.terrainMat }, this.terrain, this.tex, null))); }
+      for (let i = 0; i < T.roads.length; i += 25) { const part = T.roads.slice(i, i + 25); T.steps.push(() => g.add(buildRoads({ roads: part, style: 'rural', step: 6, lift: 0.14, groundMat: this.terrainMat, places: this.places }, this.terrain, this.tex, null))); }
       for (let i = 0; i < T.b.length; i += 250) { const part = T.b.slice(i, i + 250); T.steps.push(() => g.add(buildBuildings({ buildings: part, style: 'rural' }, this.terrain, this.tex, this.colliders))); }
       if (T.rivers) T.steps.push(() => g.add(this.riverMesh(T.rivers)));
       if (T.trees.length) T.steps.push(() => this.buildTrees(T));

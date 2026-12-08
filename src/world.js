@@ -795,10 +795,13 @@ export function buildRoads(data, terrain, tex, colliders) {
       const pb = [b[0] + nb[0] * hw, b[1] + nb[1] * hw], qb = [b[0] - nb[0] * hw, b[1] - nb[1] * hw];
       const y = (p) => (r.bridge ? terrain.height(p[0], p[1]) : terrain.height(p[0], p[1], terrain.ground(p[0], p[1]))) + lift; // la calle que pasa por debajo no sube al tablero
       const us = r.w / 4, pya = !r.bridge && profileY(r, a[0], a[1]), pyb = !r.bridge && profileY(r, b[0], b[1]); // con perfil propio: llana de lado a lado
+      // (3.2.44, Darío: «asfalto continuo, no parches») coordenadas de textura del mundo, como los círculos de los cruces y
+      // codos: los trozos de calzada, de una calle y de las que se cruzan, casan sin costuras
+      const wu = (p) => [p[0] / 4, p[1] / 4];
       if (pya !== null && pya !== false && pyb !== null && pyb !== false) gb.quad([qa[0], pya + lift, qa[1]], [pa[0], pya + lift, pa[1]], [pb[0], pyb + lift, pb[1]], [qb[0], pyb + lift, qb[1]],
-        [0, dist / 4], [us, dist / 4], [us, (dist + L) / 4], [0, (dist + L) / 4]);
+        wu(qa), wu(pa), wu(pb), wu(qb));
       else gb.quad([qa[0], y(qa), qa[1]], [pa[0], y(pa), pa[1]], [pb[0], y(pb), pb[1]], [qb[0], y(qb), qb[1]],
-        [0, dist / 4], [us, dist / 4], [us, (dist + L) / 4], [0, (dist + L) / 4]);
+        wu(qa), wu(pa), wu(pb), wu(qb));
       dist += L;
     }
     // en los extremos (cruces) y en los codos un círculo de asfalto: esquinas redondeadas, sin muescas
@@ -887,6 +890,48 @@ export function buildRoads(data, terrain, tex, colliders) {
   }
   if (!urban && colliders) { const up = utilityPoles(data, terrain, colliders); group.add(up); lampsExtra = up.userData.lamps || []; }
   if (lines.pos.length) group.add(new THREE.Mesh(lines.build(), new THREE.MeshStandardMaterial({ color: 0xe8e8e0, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -4 })));
+  // (3.2.44, Darío) guardarraíles (bionda) por fuera de las curvas de las carreteras, y por los dos lados donde la calzada
+  // va alta sobre el terreno (terraplén de más de 1,8 m). Poste cada 4 m y la banda de acero a 0,45-0,75 m
+  { const towns = (data.places || []).filter(p => p.kind === 'village' || p.kind === 'hamlet' || p.kind === 'town');
+    const inTown = (x, z) => Math.hypot(x, z) < 650 || towns.some(p => Math.hypot(p.c[0] - x, p.c[1] - z) < (p.kind === 'hamlet' ? 220 : 380));
+    const rail = new GeoBuilder(), GR = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'motorway', 'motorway_link', 'trunk_link', 'secondary_link', 'tertiary_link', 'unclassified']);
+    for (const r of data.roads) {
+      if (!GR.has(r.k) || r.bridge || r.rotonda || r.s !== 'asphalt' || r.p.length < 2) continue;
+      const P = densify(r.p, 2), N = P.length; if (N < 6) continue;
+      const acc = [0]; for (let i = 1; i < N; i++) acc.push(acc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+      const tot = acc[N - 1], hw = r.w / 2 + 0.7, roadY = (x, z) => { const c = profileY(r, x, z); return c !== null && c !== false ? c : terrain.height(x, z, terrain.ground(x, z)); };
+      // giro con signo en cada punto (rumbo de 12 m antes a 12 m después): curva cerrada = más de 0,25 rad en 24 m (radio < ~100 m)
+      const turn = (i) => { let j0 = i, j1 = i; while (j0 > 0 && acc[i] - acc[j0] < 12) j0--; while (j1 < N - 1 && acc[j1] - acc[i] < 12) j1++;
+        if (j0 === i || j1 === i) return 0; const h0 = Math.atan2(P[i][0] - P[j0][0], P[i][1] - P[j0][1]), h1 = Math.atan2(P[j1][0] - P[i][0], P[j1][1] - P[i][1]); return Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0)); };
+      const want = []; // por cada punto: [lado +1, lado -1]
+      for (let i = 0; i < N; i++) {
+        const w = [false, false]; if (acc[i] < 18 || tot - acc[i] < 18 || inTown(P[i][0], P[i][1])) { want.push(w); continue; } // nada en los cruces ni dentro de los pueblos
+        const tr = turn(i); if (Math.abs(tr) > 0.25) w[tr > 0 ? 0 : 1] = true; // por fuera de la curva
+        const n = sideNormal(P, i);
+        for (const [k, sd] of [[0, 1], [1, -1]]) { const x = P[i][0] + n[0] * hw * sd, z = P[i][1] + n[1] * hw * sd; if (roadY(P[i][0], P[i][1]) - terrain.meshGround(x + n[0] * 3 * sd, z + n[1] * 3 * sd) > 1.8) w[k] = true; }
+        want.push(w);
+      }
+      for (const [k, sd] of [[0, 1], [1, -1]]) {
+        // tramos seguidos de al menos 16 m (los sueltos no), alargados 6 m por cada lado
+        const on = want.map(w => w[k]), run = on.slice();
+        for (let i = 0; i < N; i++) if (on[i]) { let j = i; while (j < N && on[j]) j++; if (acc[j - 1] - acc[i] < 10) for (let q = i; q < j; q++) run[q] = false; else { for (let q = i; q >= 0 && acc[i] - acc[q] < 6; q--) run[q] = true; for (let q = j - 1; q < N && acc[q] - acc[j - 1] < 6; q++) run[q] = true; } i = j; }
+        // nunca encima de otra calzada (cruces y desvíos): ni el punto del guardarraíl ni a 1,5 m por fuera
+        for (let i = 0; i < N; i++) if (run[i]) { const n = sideNormal(P, i), x = P[i][0] + n[0] * hw * sd, z = P[i][1] + n[1] * hw * sd; if (onRoad(x, z) || onRoad(x + n[0] * 1.5 * sd, z + n[1] * 1.5 * sd)) { for (let q = Math.max(0, i - 3); q <= Math.min(N - 1, i + 3); q++) run[q] = false; } }
+        let lastPost = -1e9;
+        for (let i = 0; i < N - 1; i++) {
+          if (!run[i] || !run[i + 1]) continue;
+          const na = sideNormal(P, i), nb = sideNormal(P, i + 1), A = [P[i][0] + na[0] * hw * sd, P[i][1] + na[1] * hw * sd], B = [P[i + 1][0] + nb[0] * hw * sd, P[i + 1][1] + nb[1] * hw * sd];
+          const ya = roadY(P[i][0], P[i][1]), yb = roadY(P[i + 1][0], P[i + 1][1]);
+          rail.quad([A[0], ya + 0.45, A[1]], [B[0], yb + 0.45, B[1]], [B[0], yb + 0.75, B[1]], [A[0], ya + 0.75, A[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
+          if (acc[i] - lastPost >= 4) { lastPost = acc[i]; const tx = (B[0] - A[0]), tz = (B[1] - A[1]), tl = Math.hypot(tx, tz) || 1, ux = tx / tl * 0.06, uz = tz / tl * 0.06, ox = na[0] * sd * 0.12, oz = na[1] * sd * 0.12;
+            const px = A[0] + ox, pz = A[1] + oz, y0 = terrain.meshGround(px, pz) - 0.2;
+            rail.quad([px - ux, y0, pz - uz], [px + ux, y0, pz + uz], [px + ux, ya + 0.7, pz + uz], [px - ux, ya + 0.7, pz - uz], [0, 0], [1, 0], [1, 1], [0, 1]);
+            rail.quad([px - ox * 0.5, y0, pz - oz * 0.5], [px + ox * 0.5, y0, pz + oz * 0.5], [px + ox * 0.5, ya + 0.7, pz + oz * 0.5], [px - ox * 0.5, ya + 0.7, pz - oz * 0.5], [0, 0], [1, 0], [1, 1], [0, 1]); }
+        }
+      }
+    }
+    if (rail.pos.length) group.add(new THREE.Mesh(rail.build(), new THREE.MeshStandardMaterial({ color: 0xb4b8bc, metalness: 0.55, roughness: 0.45, side: THREE.DoubleSide })));
+  }
   if (lampsExtra.length) group.userData.lamps = [...(group.userData.lamps || []), ...lampsExtra];
   return group;
 }

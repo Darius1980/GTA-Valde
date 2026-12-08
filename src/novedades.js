@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.44', fecha: '09/12/2026', cambios: [
+    '🛡️ Guardarraíles en las curvas cerradas de las carreteras (por fuera de la curva) y donde la carretera va alta sobre el terreno, fuera de los pueblos',
+    '🛣️ Asfalto continuo: los trozos de calzada, los cruces y los codos casan sin parches',
+  ] },
   { v: '3.2.43', fecha: '09/12/2026', cambios: [
     '🚗 Los coches van por el centro de su carril (antes, en las carreteras largas, iban mucho rato por medio)',
     '🛣️ Raya discontinua en el centro de las carreteras de doble sentido, y líneas de borde también en las provinciales',
