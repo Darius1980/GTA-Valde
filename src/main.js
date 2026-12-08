@@ -26,6 +26,7 @@ import { Radio } from './radio.js';
 import { makeCabin } from './models.js';
 import { loadSave, writeSave } from './save.js';
 import { startSession } from './sesion.js';
+import { Vias } from './vias.js';
 import { Shops, findShopSites, findVillageGas, siteAt } from './shops.js';
 import { Jobs } from './jobs.js';
 import { Ranking } from './ranking.js';
@@ -290,6 +291,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   }
   // red de carreteras de toda la comarca y tráfico en los otros pueblos y carreteras
   const region = outer ? new Region({ roads: data.roads, outerRoads: outer.data.roads, places: outer.places, center: data.plaza?.start || data.spawn, title: data.title }) : null;
+  const vias = region ? new Vias({ region }) : null; // (3.2.41) nombre de la vía y señal de velocidad
   const regionTraffic = region ? new RegionTraffic({
     region, outerRoads: outer.data.roads, innerRoads: data.roads, inner: 1500, count: lite0 ? 2 : isMobile ? 4 : 7, parked: lite0 ? 4 : isMobile ? 8 : 14,
     makeCar: (i, park) => { const j = park ? i + 5 : i; /* (3.2) el modelo y el color solo dependen del número: iguales en todos los juegos */ const c = new Car(world, aiColors[(j + 2) % aiColors.length], ['sedan', 'pickup', 'camion', 'sedan', 'suv', 'van', 'bus', 'sedan', 'sport'][j % 9], data.carScale || 1); scene.add(c.mesh); cars.push(c); return c; },
@@ -1264,6 +1266,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if ((frameNo & 15) === 0) { const w = weather.label; if (wxEl.textContent !== w) wxEl.textContent = w; }
     if ((frameNo & 15) === 0) clockEl.textContent = (dayNight.n > 0.5 ? '🌙 ' : '') + dayNight.clock;
     hud.speed.textContent = flying ? `${Math.round(Math.abs(flying.speed) * 3.6)} km/h` : driving ? `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` : '';
+    // (3.2.41) calle o carretera por la que vas y su velocidad máxima
+    if (vias) { const car = driving && !driving.boat ? driving : null, kmh = car ? Math.abs(car.speed) * 3.6 : 0;
+      vias.update(flying || interiors.inside || drone.active || (driving && !car) ? null : car ? { x: car.pos.x, z: car.pos.z, heading: car.heading, kmh, car: true } : { x: target.x, z: target.z, car: !!riding }, dt); }
     const rideNear = !driving && !flying && !riding && (frameNo & 7) === 0 ? (rideCache = online.rideOffer(player.pos)) : !driving && !flying && !riding ? rideCache : (rideCache = null);
     const near = !driving && (cars.some(c => !c.police && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5) || !!rideNear);
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
@@ -1637,7 +1642,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

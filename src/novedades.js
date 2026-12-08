@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.41', fecha: '09/12/2026', cambios: [
+    '🛣️ Abajo a la izquierda (en el móvil, abajo en el centro) sale la calle o carretera por la que vas, con su matrícula (N-631, ZA-912…) en su color',
+    '🚫 Señal de velocidad máxima de cada vía: la de OpenStreetMap o la de la norma (autovía 120, carretera 90, travesía 50, calle 30). Si vas más rápido, parpadea',
+    '🏎️ En el ordenador, al conducir, la velocidad sale grande abajo a la derecha',
+  ] },
   { v: '3.2.40', fecha: '08/12/2026', cambios: [
     '💰 Ya no se pierde dinero: el dinero se guarda al momento cada vez que cambia (antes, cada 10 segundos), y los botijos guardan su premio',
     '📱 Una cuenta solo se juega en un sitio a la vez: si la abres en otro dispositivo, el anterior deja de guardar y te avisa (antes se pisaban la partida y se perdía dinero). «Jugar aquí» sigue en ese con la partida más nueva',

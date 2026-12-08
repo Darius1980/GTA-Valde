@@ -441,3 +441,26 @@ body.topedit #stick, body.topedit #btns, body.topedit #pedals, body.topedit #hin
 #sesbox span { font-size: 14px; opacity: .85; line-height: 1.35; }
 #sesbox small { font-size: 12px; opacity: .6; }
 #sesbox button { font: 800 17px system-ui; padding: 12px; border-radius: 10px; border: 0; background: #f5c542; color: #111; cursor: pointer; }
+/* (3.2.41) calle o carretera por la que vas + señal de velocidad máxima */
+#roadbox { position: fixed; left: 16px; bottom: 18px; z-index: 2; pointer-events: none; display: flex; align-items: center; gap: 9px; max-width: min(46vw, 460px);
+  background: rgba(10,14,20,.72); border-radius: 14px; padding: 6px 14px 6px 6px; box-shadow: 0 3px 12px #0006; color: #fff; }
+#roadbox[hidden] { display: none; }
+#roadbox .lim { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #fff; border: 5px solid #d8231c; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  font: 900 18px/1 "Arial Narrow", Arial, sans-serif; font-style: normal; color: #111; letter-spacing: -.5px; }
+#roadbox .lim[hidden] { display: none; }
+#roadbox.over .lim { animation: limblink .7s steps(1) infinite; }
+@keyframes limblink { 50% { background: #d8231c; color: #fff; } }
+#roadbox .ref { flex: none; font: 800 15px/1 Arial, sans-serif; padding: 5px 7px; border-radius: 5px; border: 2px solid #fff; letter-spacing: .3px; }
+#roadbox .ref[hidden] { display: none; }
+#roadbox .ref.ra { background: #1f56b8; color: #fff; }
+#roadbox .ref.rn { background: #d22b22; color: #fff; }
+#roadbox .ref.rc { background: #f08a12; color: #111; border-color: #111; }
+#roadbox .ref.rp { background: #f3d01b; color: #111; border-color: #111; }
+#roadbox .nm { font: 700 17px/1.15 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding: 6px 0; }
+#roadbox .nm[hidden] { display: none; }
+body:not(.touch).driving #speed { position: fixed; right: 18px; bottom: 50px; font-size: 58px; text-align: right; }
+body.touch #roadbox { bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 4px 10px 4px 4px; max-width: calc(100vw - 440px); }
+body.touch #roadbox .lim { width: 36px; height: 36px; border-width: 4px; font-size: 15px; }
+body.touch #roadbox .ref { font-size: 13px; padding: 4px 6px; }
+body.touch #roadbox .nm { font-size: 14px; }
+body.photo #roadbox, body.topedit #roadbox { display: none !important; }

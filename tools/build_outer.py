@@ -1,6 +1,6 @@
 """Entorno lejano (radio de 10 km) del mapa: public/world/<mapa>/outer.json y ortho_outer.jpg.
 
-Uso: python3 tools/build_outer.py <mapa>     (después de tools/build_world.py)
+Uso: python3 tools/build_outer.py <mapa>     (después de tools/build_world.py; luego tools/road_tags.py, que pone ref y velocidad a las vías)
 Mismo sistema local que world.json; las alturas son relativas a la misma base.
 """
 import glob, json, math, os, re, sys
