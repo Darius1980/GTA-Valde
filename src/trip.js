@@ -151,7 +151,7 @@ export class Trip {
     for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (acc + d >= want) { const f = (want - acc) / (d || 1); tx = P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f; tz = P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f; g.lineTo(X(tx), Z(tz)); break; } acc += d; tx = P[i][0]; tz = P[i][1]; g.lineTo(X(tx), Z(tz)); }
     g.stroke();
     const end = P[P.length - 1]; g.fillStyle = '#e84a5f'; g.beginPath(); g.arc(X(end[0]), Z(end[1]), 8, 0, 7); g.fill();
-    g.font = '26px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(this.job.kind === 'heli' ? '🚁' : '🚕', X(tx), Z(tz));
+    g.font = '26px Valde, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(this.job.kind === 'heli' ? '🚁' : '🚕', X(tx), Z(tz));
     this.ov.querySelector('.km').textContent = `${(k * this.job.L / 1000).toFixed(1).replace('.', ',')} km`;
     this.ov.querySelector('.fare').textContent = this.job.kind === 'heli' ? `🧾 ${this.job.fare} €` : `🧾 ${(k < 1 ? 3.5 + (this.job.fare - 3.5) * k : this.job.fare).toFixed(2).replace('.', ',')} €`;
   }

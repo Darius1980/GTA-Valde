@@ -27,17 +27,17 @@ export class Radio {
     this.audio.addEventListener('playing', () => { this.tries = 0; this.mark(); });
     try { this.cur = +(localStorage.getItem('valde.radio') ?? -1); } catch (_) {}
     const st = document.createElement('style');
-    st.textContent = `#radio{position:fixed;z-index:6;right:16px;top:50%;transform:translateY(-50%);width:min(300px,calc(100vw - 32px));max-height:70vh;display:none;flex-direction:column;background:#0a0e14e6;border-radius:14px;box-shadow:0 6px 24px #0008;color:#fff;font:14px system-ui;overflow:hidden}
+    st.textContent = `#radio{position:fixed;z-index:6;right:16px;top:50%;transform:translateY(-50%);width:min(300px,calc(100vw - 32px));max-height:70vh;display:none;flex-direction:column;background:#0a0e14e6;border-radius:14px;box-shadow:0 6px 24px #0008;color:#fff;font:14px Valde, system-ui, sans-serif;overflow:hidden}
 #radio.on{display:flex}#radio header{display:flex;align-items:center;gap:8px;padding:10px 12px;font-weight:700;border-bottom:1px solid #ffffff22}
-#radio header span{flex:1}#radio header button{border:0;border-radius:8px;padding:6px 10px;font:600 13px system-ui;cursor:pointer;background:#ffffff22;color:#fff}
+#radio header span{flex:1}#radio header button{border:0;border-radius:8px;padding:6px 10px;font:600 13px Valde, system-ui, sans-serif;cursor:pointer;background:#ffffff22;color:#fff}
 #radio .list{overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:4px 0 8px}
-#radio h4{margin:8px 12px 2px;font:700 11px system-ui;letter-spacing:1px;text-transform:uppercase;color:#f5c542}
-#radio .st{display:block;width:100%;text-align:left;border:0;background:none;color:#fff;font:14px system-ui;padding:7px 12px;cursor:pointer}
+#radio h4{margin:8px 12px 2px;font:700 11px Valde, system-ui, sans-serif;letter-spacing:1px;text-transform:uppercase;color:#f5c542}
+#radio .st{display:block;width:100%;text-align:left;border:0;background:none;color:#fff;font:14px Valde, system-ui, sans-serif;padding:7px 12px;cursor:pointer}
 #radio .st:hover{background:#ffffff14}#radio .st.cur{background:#f5c54233;font-weight:700}#radio .st.cur::after{content:" ♪";color:#f5c542}
-#radio .gen{display:flex;flex-wrap:wrap;gap:5px;padding:4px 12px}#radio .gen button{border:0;border-radius:12px;padding:4px 9px;font:600 12px system-ui;cursor:pointer;background:#ffffff1c;color:#fff}#radio .gen button.on{background:#f5c542;color:#111}#radio .web .st{font-size:13px}#radio .web p{margin:4px 12px;opacity:.7;font-size:12px}
+#radio .gen{display:flex;flex-wrap:wrap;gap:5px;padding:4px 12px}#radio .gen button{border:0;border-radius:12px;padding:4px 9px;font:600 12px Valde, system-ui, sans-serif;cursor:pointer;background:#ffffff1c;color:#fff}#radio .gen button.on{background:#f5c542;color:#111}#radio .web .st{font-size:13px}#radio .web p{margin:4px 12px;opacity:.7;font-size:12px}
 #radio small{display:block;padding:6px 12px 10px;opacity:.6;font-size:11px}
 body.touch #radio{top:max(10px,env(safe-area-inset-top));transform:none;max-height:60vh}
-#radiob{display:none;font:700 15px/1.2 system-ui;pointer-events:auto;cursor:pointer;background:#00000059;padding:3px 8px;border-radius:12px;margin-bottom:4px}body.driving #radiob{display:inline-block}#radiob.playing{background:#f5c54266}`;
+#radiob{display:none;font:700 15px/1.2 Valde, system-ui, sans-serif;pointer-events:auto;cursor:pointer;background:#00000059;padding:3px 8px;border-radius:12px;margin-bottom:4px}body.driving #radiob{display:inline-block}#radiob.playing{background:#f5c54266}`;
     document.head.appendChild(st);
     this.el = document.createElement('div'); this.el.id = 'radio';
     this.el.innerHTML = '<header><span>📻 Radio</span><button class="off">Apagar</button><button class="x">✕</button></header><div class="list">Cargando emisoras…</div><small>Emisoras en directo de tdtchannels.com y radio-browser.info · R para cerrar</small>';

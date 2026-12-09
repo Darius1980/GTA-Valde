@@ -72,7 +72,7 @@ export function buildHelipad(f, terrain) {
   f.heliPark = { x, z, h: Math.atan2(-f.nx, -f.nz) };
   const c = document.createElement('canvas'); c.width = c.height = 256; const q = c.getContext('2d');
   q.strokeStyle = '#f2f2ee'; q.lineWidth = 10; q.beginPath(); q.arc(128, 128, 112, 0, 7); q.stroke();
-  q.fillStyle = '#f5c542'; q.font = 'bold 150px Arial'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('H', 128, 136);
+  q.fillStyle = '#f5c542'; q.font = 'bold 150px Valde, system-ui, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('H', 128, 136);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const R = 6.5, N = 12, pos = [], uv = [], idx = [];
   const ang = Math.atan2(f.ux, f.uz), ca = Math.cos(ang), sa = Math.sin(ang);

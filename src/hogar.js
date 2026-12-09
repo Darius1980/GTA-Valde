@@ -62,7 +62,7 @@ export class Hogar {
       c.fillStyle = '#1f4f8f'; c.fillRect(0, 0, 512, 300); c.strokeStyle = '#ffffffcc'; c.lineWidth = 6; c.strokeRect(40, 40, 432, 220);
       c.lineWidth = 3; c.beginPath(); c.moveTo(250, 40); c.lineTo(250, 170); c.moveTo(40, 170); c.lineTo(200, 170); c.moveTo(300, 170); c.lineTo(472, 170); c.moveTo(360, 170); c.lineTo(360, 260); c.stroke();
       c.strokeStyle = '#ffffff88'; c.lineWidth = 2; for (const [x, y, w, h] of [[70, 70, 120, 70], [290, 70, 60, 40], [390, 200, 60, 40], [80, 200, 110, 35]]) c.strokeRect(x, y, w, h);
-      c.fillStyle = '#ffffff'; c.font = 'bold 30px system-ui'; c.textAlign = 'center'; c.fillText('AMUEBLAR', 256, 230);
+      c.fillStyle = '#ffffff'; c.font = 'bold 30px Valde, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('AMUEBLAR', 256, 230);
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
       const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.5), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35 }));
       sheet.rotation.x = -Math.PI / 2; sheet.position.set(0, 0.81, 0); mt.add(sheet);
@@ -129,7 +129,7 @@ export class Hogar {
     if (tl) { const x = -1.3, z = 1.6, ry = -Math.PI / 2; // enfrente del sofá (3.2.34: más cerca de él, fuera del paso de la puerta)
       if (tl === 1) { box(0.5, 0.45, 0.6, wood(1), x, 0.22, z); box(0.5, 0.45, 0.55, std(0x3a3a3a, 0.6), x, 0.68, z); box(0.01, 0.34, 0.42, std(0x2a3a3a, 0.2), x - 0.255, 0.69, z); }
       else { const sw = tl === 3 ? 1.6 : 1.1; box(0.45, 0.45, sw + 0.6, wood(2), x, 0.22, z); box(0.06, sw * 0.58, sw, dark, x, 0.5 + sw * 0.32, z);
-        const cv = document.createElement('canvas'); cv.width = 128; cv.height = 72; const c = cv.getContext('2d'); const gr = c.createLinearGradient(0, 0, 0, 72); gr.addColorStop(0, '#3a8ad8'); gr.addColorStop(0.6, '#8ad0f0'); gr.addColorStop(0.61, '#3a9a3a'); gr.addColorStop(1, '#2a6a2a'); c.fillStyle = gr; c.fillRect(0, 0, 128, 72); c.fillStyle = '#fff'; c.font = '700 12px system-ui'; c.fillText('VALDE TV', 8, 16);
+        const cv = document.createElement('canvas'); cv.width = 128; cv.height = 72; const c = cv.getContext('2d'); const gr = c.createLinearGradient(0, 0, 0, 72); gr.addColorStop(0, '#3a8ad8'); gr.addColorStop(0.6, '#8ad0f0'); gr.addColorStop(0.61, '#3a9a3a'); gr.addColorStop(1, '#2a6a2a'); c.fillStyle = gr; c.fillRect(0, 0, 128, 72); c.fillStyle = '#fff'; c.font = '700 12px Valde, system-ui, sans-serif'; c.fillText('VALDE TV', 8, 16);
         const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const scr = new THREE.Mesh(new THREE.PlaneGeometry(sw * 0.94, sw * 0.53), new THREE.MeshBasicMaterial({ map: t })); scr.position.set(ox + x - 0.035, 0.5 + sw * 0.32, oz + z); scr.rotation.y = ry; g.add(scr);
         if (tl === 3) box(0.1, 0.08, 1.0, dark, x - 0.05, 0.49, z); }
       rect(x, z, 0.5, tl === 1 ? 0.6 : (tl === 3 ? 1.6 : 1.1) + 0.6); } // (3.2.34) el choque, del largo del mueble

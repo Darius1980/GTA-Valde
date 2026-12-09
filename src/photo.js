@@ -12,7 +12,7 @@ const CSS = `
 body.photo #stick { left: 50%; transform: translateX(-50%); width: 104px; height: 104px; bottom: max(14px, env(safe-area-inset-bottom)); opacity: .8; }
 body.photo #hud, body.photo #minimap, body.photo #mission, body.photo #pedals, body.photo #btns, body.photo #place, body.photo #help, body.photo #offer, body.photo #fps,
 body.photo #radio, body.photo #pausebtn, body.photo #fs, body.photo #paused { display: none !important; }
-#photo { position: fixed; inset: 0; z-index: 6; pointer-events: none; display: none; font: 600 13px system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; }
+#photo { position: fixed; inset: 0; z-index: 6; pointer-events: none; display: none; font: 600 13px Valde, system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; }
 #photo.on { display: block; }
 #photo .mask { position: absolute; background: #000000b8; transition: all .2s; }
 #photo .frame { position: absolute; transition: all .2s; }
@@ -32,7 +32,7 @@ body.photo #radio, body.photo #pausebtn, body.photo #fs, body.photo #paused { di
 #photo .keys { position: absolute; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: #0008; padding: 5px 12px; border-radius: 12px; font-size: 12px; opacity: .85; white-space: nowrap; }
 body.touch #photo .keys { display: none; }
 #photo .bar { position: absolute; left: max(12px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
-#photo button { pointer-events: auto; border: 2px solid #ffffff80; background: #0007; color: #fff; border-radius: 12px; min-width: 46px; height: 42px; font: 700 15px system-ui; cursor: pointer; padding: 0 8px; touch-action: none; }
+#photo button { pointer-events: auto; border: 2px solid #ffffff80; background: #0007; color: #fff; border-radius: 12px; min-width: 46px; height: 42px; font: 700 15px Valde, system-ui, sans-serif; cursor: pointer; padding: 0 8px; touch-action: none; }
 #photo button.on { background: #f5c542; color: #1a1306; border-color: #f5c542; }
 #photo .shoot { position: absolute; right: max(18px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff; background: #ffffff30; padding: 0; }
 #photo .shoot::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: #fff; }
@@ -54,7 +54,7 @@ body.touch #photo .keys { display: none; }
 #photo .view img { max-width: 100%; max-height: calc(100% - 70px); border-radius: 6px; box-shadow: 0 4px 20px #000; -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
 #photo .view div { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 #photo .view small { opacity: .75; text-align: center; }
-#photob { display: inline-block; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+#photob { display: inline-block; font: 700 15px/1.2 Valde, system-ui, sans-serif; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
 `;
 
 export class PhotoMode {
@@ -232,7 +232,7 @@ export class PhotoMode {
     const W = innerWidth, H = innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
     const v = new THREE.Vector3(), cp = cam.position, tanH = Math.tan(cam.fov * Math.PI / 360);
-    g.lineWidth = 2.5; g.font = '700 12px system-ui'; g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 3; const labels = [];
+    g.lineWidth = 2.5; g.font = '700 12px Valde, system-ui, sans-serif'; g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 3; const labels = [];
     for (const t of targets) {
       v.copy(t.pos); v.y += t.size * 0.4; const d = v.distanceTo(cp); if (d > 350) continue;
       v.project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) continue;

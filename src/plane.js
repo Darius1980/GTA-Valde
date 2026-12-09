@@ -129,7 +129,7 @@ function fuselageTex() {
   // puerta
   x.strokeStyle = '#9aa0a6'; x.lineWidth = 3; for (const u of [0.26, 0.74]) { x.beginPath(); x.moveTo(W * u, vy(1.4)); x.lineTo(W * u, vy(0.35)); x.stroke(); }
   // matrícula a los dos lados de la cola
-  x.fillStyle = '#1f3a66'; x.font = 'bold 54px Arial';
+  x.fillStyle = '#1f3a66'; x.font = 'bold 54px Valde, system-ui, sans-serif';
   for (const [u, r] of [[0.25, Math.PI / 2], [0.75, -Math.PI / 2]]) { x.save(); x.translate(W * u, vy(-2.9)); x.rotate(r); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EC-VAL', 0, 0); x.restore(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }

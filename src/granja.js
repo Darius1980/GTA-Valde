@@ -138,8 +138,8 @@ export class Granja {
     for (const sx of [-0.7, 0.7]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2, 0.1), post); p.position.set(sx, 1, 0); p.castShadow = true; g.add(p); }
     const c = document.createElement('canvas'); c.width = 256; c.height = 140; const k = c.getContext('2d');
     k.fillStyle = mine ? '#2f6b2a' : '#c8261e'; k.fillRect(0, 0, 256, 140); k.fillStyle = '#fff'; k.fillRect(6, 6, 244, 128);
-    k.fillStyle = mine ? '#2f6b2a' : '#c8261e'; k.textAlign = 'center'; k.font = 'bold 40px system-ui, sans-serif'; k.fillText(mine ? 'TU FINCA' : 'SE VENDE', 128, 50);
-    k.fillStyle = '#222'; k.font = 'bold 26px system-ui, sans-serif'; k.fillText(mine ? ha(f.a) : `Finca ${ha(f.a)}`, 128, 88); if (!mine) k.fillText(eur(f.price), 128, 122);
+    k.fillStyle = mine ? '#2f6b2a' : '#c8261e'; k.textAlign = 'center'; k.font = 'bold 40px Valde, system-ui, sans-serif'; k.fillText(mine ? 'TU FINCA' : 'SE VENDE', 128, 50);
+    k.fillStyle = '#222'; k.font = 'bold 26px Valde, system-ui, sans-serif'; k.fillText(mine ? ha(f.a) : `Finca ${ha(f.a)}`, 128, 88); if (!mine) k.fillText(eur(f.price), 128, 122);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const b = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.88), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, side: THREE.DoubleSide })); b.position.y = 1.75; b.castShadow = true; g.add(b);
     g.position.set(x, T.height(x, z), z); g.rotation.y = h; this.scene.add(g); f.sign = g;

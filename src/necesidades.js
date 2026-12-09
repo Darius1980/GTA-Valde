@@ -13,7 +13,7 @@ export class Necesidades {
     el.innerHTML = '<span title="Hambre"><i>🍞</i><b><em></em></b></span><span title="Energía"><i>⚡</i><b><em></em></b></span><span title="Vida"><i>❤️</i><b><em></em></b></span>';
     const st = document.createElement('style');
     st.textContent = `#needs{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:2px 8px;margin:2px 0;pointer-events:none}
-#needs span{display:flex;align-items:center;gap:4px;font:12px system-ui}#needs i{font-style:normal;width:16px;text-align:center}
+#needs span{display:flex;align-items:center;gap:4px;font:12px Valde, system-ui, sans-serif}#needs i{font-style:normal;width:16px;text-align:center}
 #needs b{display:block;width:40px;height:7px;border-radius:4px;background:#0006;overflow:hidden;box-shadow:0 0 0 1px #0004}#needs em{display:block;height:100%;border-radius:4px;background:#47d16c;transition:width .4s}
 #needs .low em{background:#e2a23a}#needs .crit em{background:#e2453a;animation:needsBlink 1s infinite}@keyframes needsBlink{50%{opacity:.4}}
 body.photo #needs,body.drone #needs{display:none}`;

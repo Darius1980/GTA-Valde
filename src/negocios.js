@@ -26,10 +26,10 @@ export function signTex(name, tipo) {
   g.fillStyle = COL[tipo] || COL.otro; g.fillRect(0, 0, 512, 160);
   g.strokeStyle = '#e8d9b0'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 144);
   g.fillStyle = '#fff6dc'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  let fs = 64; g.font = `700 ${fs}px Georgia, serif`;
-  while (g.measureText(name).width > 330 && fs > 26) { fs -= 4; g.font = `700 ${fs}px Georgia, serif`; }
+  let fs = 64; g.font = `700 ${fs}px Valde, system-ui, sans-serif`;
+  while (g.measureText(name).width > 330 && fs > 26) { fs -= 4; g.font = `700 ${fs}px Valde, system-ui, sans-serif`; }
   g.fillText(name, 300, 84);
-  g.font = '72px system-ui'; g.fillText(NEG_ICON[tipo] || NEG_ICON.otro, 82, 86);
+  g.font = '72px Valde, system-ui, sans-serif'; g.fillText(NEG_ICON[tipo] || NEG_ICON.otro, 82, 86);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 

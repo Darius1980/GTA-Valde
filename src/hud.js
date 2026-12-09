@@ -104,7 +104,7 @@ export class Minimap {
     // marco y norte
     g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 3; g.beginPath(); g.arc(r, r, r - 2, 0, Math.PI * 2); g.stroke();
     const nx = r + Math.sin(camYaw) * (r - 11), ny = r - Math.cos(camYaw) * (r - 11);
-    g.fillStyle = '#fff'; g.font = 'bold 12px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny);
+    g.fillStyle = '#fff'; g.font = 'bold 12px Valde, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny);
   }
 }
 
@@ -345,12 +345,12 @@ export class BigMap {
     g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = Math.max(1, Math.min(3, k * 2));
     if (k > 0.3) for (const st of m.streets) { g.beginPath(); st.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
     if (s.route?.length > 1) { g.strokeStyle = '#d64fd8'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(s.px), Y(s.pz)); s.route.forEach(([x, z]) => g.lineTo(X(x), Y(z))); g.stroke(); }
-    for (const o of s.others || []) { const x = X(o[0]), y = Y(o[1]); g.fillStyle = '#2ee66b'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); g.font = '600 13px system-ui'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.7)'; const t = ({ coche: '🚗 ', avion: '✈️ ', heli: '🚁 ' }[o[3]] || '') + o[2]; g.strokeText(t, x + 10, y + 4); g.fillStyle = '#fff'; g.fillText(t, x + 10, y + 4); }
+    for (const o of s.others || []) { const x = X(o[0]), y = Y(o[1]); g.fillStyle = '#2ee66b'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); g.font = '600 13px Valde, system-ui, sans-serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.7)'; const t = ({ coche: '🚗 ', avion: '✈️ ', heli: '🚁 ' }[o[3]] || '') + o[2]; g.strokeText(t, x + 10, y + 4); g.fillStyle = '#fff'; g.fillText(t, x + 10, y + 4); }
     for (const f of s.flags || []) { g.fillStyle = FLAG[f[2]] || '#e2403a'; g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.arc(X(f[0]), Y(f[1]), 5, 0, 7); g.fill(); g.stroke(); }
     if (this.way) { const x = X(this.way[0]), y = Y(this.way[1]); g.fillStyle = '#d64fd8'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.arc(x, y - 22, 11, Math.PI * 0.8, Math.PI * 2.2); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 22, 4, 0, 7); g.fill(); }
     if (s.target) { g.fillStyle = s.targetColor || '#f5c542'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(X(s.target[0]), Y(s.target[1]), 8, 0, 7); g.fill(); g.stroke(); }
     // nombres de los pueblos
-    g.font = '700 13px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 13px Valde, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const v of this.names || []) { const x = X(v.c[0]), y = Y(v.c[1]); if (x < -80 || x > W + 80 || y < -20 || y > H + 20) continue; if (!v.big && k < 0.08) continue;
       g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.strokeText(v.name, x, y); g.fillStyle = '#fff'; g.fillText(v.name, x, y); }
     // jugador
@@ -358,12 +358,12 @@ export class BigMap {
     g.fillStyle = '#f5c542'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.fill(); g.stroke(); g.restore();
     // escala
     const L = [50, 100, 250, 500, 1000, 2000, 5000].find(l => l * k > 70) || 5000;
-    g.fillStyle = '#fff'; g.fillRect(16, H - 22, L * k, 4); g.font = '600 12px system-ui'; g.textAlign = 'left'; g.fillText(L >= 1000 ? `${L / 1000} km` : `${L} m`, 16, H - 34);
+    g.fillStyle = '#fff'; g.fillRect(16, H - 22, L * k, 4); g.font = '600 12px Valde, system-ui, sans-serif'; g.textAlign = 'left'; g.fillText(L >= 1000 ? `${L / 1000} km` : `${L} m`, 16, H - 34);
     g.fillText('N ↑', 16, 22);
     // burbuja: qué es el punto que tienes debajo (ratón, dedo o mirilla del mando)
     const hp = this.aim ? [W / 2, H / 2] : this.hover, h = hp && this.pickAt(hp[0], hp[1], this.aim ? 22 : 26);
     if (h) {
-      g.font = '600 14px system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.font = '600 14px Valde, system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
       const tw = Math.min(g.measureText(h.label).width, W - 40), bw = tw + 22, bh = 32;
       let bx = Math.max(8, Math.min(W - bw - 8, h.sx - bw / 2)), by = h.sy - bh - 16; const below = by < 8; if (below) by = h.sy + 16;
       g.fillStyle = 'rgba(10,14,20,.9)'; g.strokeStyle = '#f5c542'; g.lineWidth = 1.5;

@@ -43,7 +43,7 @@ function star(col) {
 function number(col, n) {
   const [c, g] = canvas(256, 256); g.fillStyle = col; g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.fill();
   g.fillStyle = light(parseInt(col.slice(1), 16)) ? '#111' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `900 ${String(n).length > 1 ? 150 : 180}px system-ui, Arial, sans-serif`; g.fillText(String(n), 128, 140); return c;
+  g.font = `900 ${String(n).length > 1 ? 150 : 180}px Valde, system-ui, sans-serif`; g.fillText(String(n), 128, 140); return c;
 }
 // llamas: nacen a la izquierda (delante del coche) y lamen hacia la derecha (atrás)
 function flames(col) {

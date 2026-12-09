@@ -81,9 +81,9 @@ export class Molinos {
     const x = mx + ux * 45, z = mz + uz * 45, W = 18, H = 9, LEG = 4;
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const g = cv.getContext('2d');
     g.fillStyle = '#f4f1e8'; g.fillRect(0, 0, 1024, 512); g.strokeStyle = '#c0161b'; g.lineWidth = 22; g.strokeRect(11, 11, 1002, 490);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1b1b1b'; g.font = 'bold 54px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1b1b1b'; g.font = 'bold 54px Valde, system-ui, sans-serif';
     g.fillText('Estos son los molinos que el', 512, 92); g.fillText('Ayto. de Otero quiere implantar.', 512, 160);
-    g.fillStyle = '#c0161b'; g.font = 'bold 84px system-ui, sans-serif'; g.fillText('¡¡¡NO AL PROYECTO', 512, 300); g.fillText('EÓLICO!!!', 512, 400);
+    g.fillStyle = '#c0161b'; g.font = 'bold 84px Valde, system-ui, sans-serif'; g.fillText('¡¡¡NO AL PROYECTO', 512, 300); g.fillText('EÓLICO!!!', 512, 400);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const root = new THREE.Group(), y = Math.min(terrain.ground(x - 6, z), terrain.ground(x + 6, z), terrain.ground(x, z - 6), terrain.ground(x, z + 6));
     root.position.set(x, y, z); root.rotation.y = Math.atan2(ux, uz);

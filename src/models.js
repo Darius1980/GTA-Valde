@@ -332,7 +332,7 @@ function contactShadow() {
 }
 
 // (1.69) el texto siempre cabe: baja la letra hasta que entra a lo ancho y, si quedaría muy pequeña, lo parte en dos líneas
-export function fitText(g, text, x, y, maxW, maxH, weight = 'bold', family = 'system-ui, sans-serif') {
+export function fitText(g, text, x, y, maxW, maxH, weight = 'bold', family = 'Valde, system-ui, sans-serif') {
   const font = (px) => `${weight} ${px}px ${family}`;
   const fit = (t, px) => { g.font = font(px); const w = g.measureText(t).width; return w > maxW ? Math.max(8, Math.floor(px * maxW / w)) : px; };
   let one = fit(text, Math.round(maxH * 0.86));
@@ -513,14 +513,14 @@ function dialsTex() {
       const a = 2.2 - v / max * 4.4, dx = -Math.sin(a), dy = -Math.cos(a), big = Math.abs(v / step - Math.round(v / step)) < 1e-6;
       g.strokeStyle = red && v >= red ? '#e0402a' : '#e9eef2'; g.lineWidth = big ? 3 : 1.5;
       g.beginPath(); g.moveTo(cx + dx * R, 96 + dy * R); g.lineTo(cx + dx * (R - (big ? 13 : 7)), 96 + dy * (R - (big ? 13 : 7))); g.stroke();
-      if (big) { g.fillStyle = '#e9eef2'; g.font = 'bold 15px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(v), cx + dx * (R - 27), 96 + dy * (R - 27)); }
+      if (big) { g.fillStyle = '#e9eef2'; g.font = 'bold 15px Valde, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(v), cx + dx * (R - 27), 96 + dy * (R - 27)); }
     }
-    g.fillStyle = '#8fa0ad'; g.font = '12px Arial'; g.textAlign = 'center'; g.fillText(lab, cx, 140);
+    g.fillStyle = '#8fa0ad'; g.font = '12px Valde, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(lab, cx, 140);
   };
   dial(112, 180, 20, 'km/h'); dial(400, 7, 1, 'x1000 rpm', 6);
   // centro: testigos y combustible
-  g.fillStyle = '#1b222a'; g.fillRect(214, 52, 84, 88); g.fillStyle = '#56d36a'; g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.fillText('D', 256, 74);
-  g.fillStyle = '#9fb3c4'; g.font = '11px Arial'; g.fillText('⛽', 236, 118); g.fillStyle = '#f0b43a'; g.fillRect(246, 112, 36, 6);
+  g.fillStyle = '#1b222a'; g.fillRect(214, 52, 84, 88); g.fillStyle = '#56d36a'; g.font = 'bold 13px Valde, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('D', 256, 74);
+  g.fillStyle = '#9fb3c4'; g.font = '11px Valde, system-ui, sans-serif'; g.fillText('⛽', 236, 118); g.fillStyle = '#f0b43a'; g.fillRect(246, 112, 36, 6);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (_dials = t);
 }
 function screenTex() {
@@ -530,7 +530,7 @@ function screenTex() {
   g.strokeStyle = '#2f6e9a'; g.lineWidth = 6; g.beginPath(); g.moveTo(20, 120); g.bezierCurveTo(80, 100, 90, 50, 150, 44); g.lineTo(236, 30); g.stroke(); // la ruta
   g.strokeStyle = '#ff8a2a'; g.lineWidth = 4; g.beginPath(); g.moveTo(20, 120); g.bezierCurveTo(80, 100, 90, 50, 150, 44); g.stroke();
   g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(20, 108); g.lineTo(28, 126); g.lineTo(12, 126); g.fill();
-  g.fillStyle = '#d7e6f2'; g.font = 'bold 15px Arial'; g.fillText('📻 Radio Valde', 12, 22); g.font = '12px Arial'; g.fillStyle = '#9fb3c4'; g.fillText('GTA Valde · 21 °C', 140, 136);
+  g.fillStyle = '#d7e6f2'; g.font = 'bold 15px Valde, system-ui, sans-serif'; g.fillText('📻 Radio Valde', 12, 22); g.font = '12px Valde, system-ui, sans-serif'; g.fillStyle = '#9fb3c4'; g.fillText('GTA Valde · 21 °C', 140, 136);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (_screen = t);
 }
 export function makeCabin(car) {

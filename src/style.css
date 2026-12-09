@@ -1,11 +1,23 @@
+/* (3.2.54, Darío) tipografía común para todos: Barlow (OFL, src/fonts) dentro del juego, sin depender de Google ni del dispositivo */
+@font-face { font-family: Valde; src: url('./fonts/texto-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: Valde; src: url('./fonts/texto-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: Valde; src: url('./fonts/texto-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: Valde; src: url('./fonts/texto-800.woff2') format('woff2'); font-weight: 800; font-style: normal; font-display: swap; }
+@font-face { font-family: Valde; src: url('./fonts/texto-900.woff2') format('woff2'); font-weight: 900; font-style: normal; font-display: swap; }
+@font-face { font-family: Valde; src: url('./fonts/texto-400i.woff2') format('woff2'); font-weight: 400 900; font-style: italic; font-display: swap; }
+@font-face { font-family: Valde; src: url('./fonts/texto-600.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Valde Titulo'; src: url('./fonts/titulo-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Valde Titulo'; src: url('./fonts/titulo-900.woff2') format('woff2'); font-weight: 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Valde Titulo'; src: url('./fonts/titulo-700.woff2') format('woff2'); font-weight: 100 600; font-style: normal; font-display: swap; }
+button, input, select, textarea { font-family: inherit; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: #fff; font-family: Valde, system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 #loading { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
   background: radial-gradient(ellipse at center, #3a2a1c 0%, #120d09 75%); transition: opacity .8s; padding: 16px; text-align: center; }
 #loading.done { opacity: 0; pointer-events: none; }
-.logo { font: 900 clamp(44px, 12vw, 96px)/1 Impact, "Arial Black", sans-serif; letter-spacing: 2px; text-shadow: 0 4px 0 #000, 0 0 30px rgba(0,0,0,.6); }
+.logo { font: 900 clamp(44px, 12vw, 96px)/1 "Valde Titulo", Valde, system-ui, sans-serif; letter-spacing: 2px; text-shadow: 0 4px 0 #000, 0 0 30px rgba(0,0,0,.6); }
 .logo span { color: #f5c542; }
 .sub { font-size: 15px; letter-spacing: 4px; text-transform: uppercase; opacity: .8; }
 .track { width: min(320px, 80vw); height: 6px; background: rgba(255,255,255,.15); border-radius: 3px; overflow: hidden; }
@@ -14,11 +26,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color:
 .credits { position: absolute; bottom: 14px; left: 16px; right: 16px; font-size: 11px; opacity: .5; }
 
 #hud { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 16px; text-align: right; z-index: 2; text-shadow: 0 2px 3px #000; pointer-events: none; }
-#mode { font: 700 14px/1.2 system-ui; text-transform: uppercase; letter-spacing: 2px; opacity: .85; }
-#speed { font: 900 34px/1.1 Impact, "Arial Black", sans-serif; color: #f5c542; }
+#mode { font: 700 14px/1.2 Valde, system-ui, sans-serif; text-transform: uppercase; letter-spacing: 2px; opacity: .85; }
+#speed { font: 900 34px/1.1 "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; }
 #hint { margin-top: 6px; font-size: 14px; background: rgba(0,0,0,.45); padding: 4px 8px; border-radius: 4px; display: inline-block; }
 #hint:empty { display: none; }
-#place { position: fixed; bottom: 18px; right: 16px; font: italic 900 22px Impact, sans-serif; color: #fff; text-shadow: 0 2px 4px #000; opacity: .85; pointer-events: none; z-index: 2; }
+#place { position: fixed; bottom: 18px; right: 16px; font: italic 900 22px "Valde Titulo", Valde, system-ui, sans-serif; color: #fff; text-shadow: 0 2px 4px #000; opacity: .85; pointer-events: none; z-index: 2; }
 
 #help { position: fixed; top: 12px; left: 16px; right: 16px; max-width: 460px; z-index: 3; background: rgba(0,0,0,.6); padding: 10px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5;
   opacity: 0; transition: opacity .6s; pointer-events: none; }
@@ -43,11 +55,11 @@ body.touch #hud { right: 140px; }
 #maps button { font: inherit; color: #fff; background: rgba(0,0,0,.35); border: 2px solid rgba(245,197,66,.7); border-radius: 10px; padding: 12px 18px; width: min(300px, 100%);
   display: flex; flex-direction: column; gap: 4px; cursor: pointer; text-align: left; transition: background .2s, transform .2s; }
 #maps button:hover, #maps button:focus-visible { background: rgba(245,197,66,.25); transform: translateY(-2px); outline: none; }
-#maps b { font: 900 22px Impact, "Arial Black", sans-serif; letter-spacing: 1px; }
+#maps b { font: 900 22px "Valde Titulo", Valde, system-ui, sans-serif; letter-spacing: 1px; }
 #maps span { font-size: 12px; opacity: .75; }
 
-#clock { font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; display: inline-block; background: rgba(0,0,0,.35); padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
-#money { font: 900 22px/1.1 Impact, "Arial Black", sans-serif; color: #7ee08a; margin-bottom: 2px; }
+#clock { font: 700 15px/1.2 Valde, system-ui, sans-serif; pointer-events: auto; cursor: pointer; display: inline-block; background: rgba(0,0,0,.35); padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+#money { font: 900 22px/1.1 "Valde Titulo", Valde, system-ui, sans-serif; color: #7ee08a; margin-bottom: 2px; }
 #mission { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none;
   background: rgba(0,0,0,.5); padding: 6px 14px; border-radius: 16px; font-size: 14px; white-space: nowrap; text-shadow: 0 1px 2px #000; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
 #mission:empty { display: none; }
@@ -55,7 +67,7 @@ body.touch #hud { right: 140px; }
 #toast { position: fixed; top: 22%; left: 50%; transform: translate(-50%, -10px); z-index: 3; pointer-events: none; opacity: 0; transition: opacity .4s, transform .4s;
   text-align: center; display: flex; flex-direction: column; gap: 4px; text-shadow: 0 2px 4px #000; padding: 0 16px; width: max-content; max-width: 100vw; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
-#toast b { font: 900 clamp(26px, 6vw, 40px)/1.1 Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: 1px; }
+#toast b { font: 900 clamp(26px, 6vw, 40px)/1.1 "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; letter-spacing: 1px; }
 #toast span { font-size: 15px; }
 body.touch #mission { top: auto; bottom: calc(max(28px, env(safe-area-inset-bottom)) + 150px); font-size: 13px; }
 
@@ -86,12 +98,12 @@ body.touch #help { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) +
 body.touch #fs { top: auto; bottom: calc(max(28px, env(safe-area-inset-bottom)) + 240px); }
 body.touch #help { font-size: 11px; max-width: 44vw; padding: 8px 10px; line-height: 1.4; }
 body.touch #fs { top: auto; right: auto; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); }
-.btn.gear { font: 900 22px Impact, sans-serif; color: #f5c542; height: 46px; }
+.btn.gear { font: 900 22px "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; height: 46px; }
 /* la marcha va encima del botón de la puerta, para no tapar el minimapa */
 #pedals .gear { position: absolute; right: 83px; bottom: 80px; width: 62px; }
 .toprow { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
-#wx { font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.35); padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
-#wanted { font: 900 24px/1 system-ui; color: #f5c542; letter-spacing: 2px; min-height: 0; }
+#wx { font: 700 15px/1.2 Valde, system-ui, sans-serif; pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.35); padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+#wanted { font: 900 24px/1 Valde, system-ui, sans-serif; color: #f5c542; letter-spacing: 2px; min-height: 0; }
 #wanted.busted { color: #ff5a4a; animation: blink .4s infinite alternate; }
 @keyframes blink { to { opacity: .35; } }
 #fuel { display: inline-block; width: 70px; height: 7px; background: rgba(255,255,255,.2); border-radius: 4px; overflow: hidden; vertical-align: middle; margin-left: 6px; }
@@ -101,10 +113,10 @@ body.touch #fs { top: auto; right: auto; left: 50%; transform: translateX(-50%);
 
 /* oferta de tarea: hay que aceptarla */
 #offer { position: fixed; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 70px); transform: translateX(-50%); z-index: 5; display: none; align-items: center; gap: 8px;
-  background: rgba(10,14,20,.78); color: #fff; padding: 8px 10px 8px 14px; border-radius: 14px; font: 600 15px/1.2 system-ui; box-shadow: 0 4px 18px rgba(0,0,0,.35); max-width: calc(100vw - 32px); }
+  background: rgba(10,14,20,.78); color: #fff; padding: 8px 10px 8px 14px; border-radius: 14px; font: 600 15px/1.2 Valde, system-ui, sans-serif; box-shadow: 0 4px 18px rgba(0,0,0,.35); max-width: calc(100vw - 32px); }
 #offer.on { display: flex; }
 #offer span { flex: 1 1 auto; }
-#offer button { pointer-events: auto; border: 0; border-radius: 10px; padding: 8px 14px; font: 700 15px system-ui; cursor: pointer; }
+#offer button { pointer-events: auto; border: 0; border-radius: 10px; padding: 8px 14px; font: 700 15px Valde, system-ui, sans-serif; cursor: pointer; }
 #offer .yes { background: #47d16c; color: #08220f; } #offer .no { background: rgba(255,255,255,.16); color: #fff; }
 #offer small { font-weight: 500; opacity: .7; }
 body.touch #offer { bottom: auto; top: 42%; font-size: 14px; }
@@ -132,8 +144,8 @@ body.touch #pausebtn { top: auto; right: auto; left: calc(50% - 56px); bottom: m
 #paused.on { display: block; }
 #bigmap { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #paused .pmenu { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(240px, 40vw); display: flex; flex-direction: column; gap: 8px; padding: 14px; background: rgba(10,14,20,.82); border-radius: 14px; overflow-y: auto; box-shadow: 0 6px 24px #0008; }
-#paused .pmenu b { font: 900 clamp(30px, 6vw, 48px)/1 Impact, "Arial Black", sans-serif; letter-spacing: 3px; color: #f5c542; text-align: center; margin-bottom: 4px; }
-#paused .pmenu button { border: 0; border-radius: 10px; padding: 10px 12px; font: 600 15px system-ui; color: #fff; background: rgba(255,255,255,.14); cursor: pointer; text-align: left; }
+#paused .pmenu b { font: 900 clamp(30px, 6vw, 48px)/1 "Valde Titulo", Valde, system-ui, sans-serif; letter-spacing: 3px; color: #f5c542; text-align: center; margin-bottom: 4px; }
+#paused .pmenu button { border: 0; border-radius: 10px; padding: 10px 12px; font: 600 15px Valde, system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.14); cursor: pointer; text-align: left; }
 #paused .pmenu button:hover, #paused .pmenu button.press { background: rgba(255,255,255,.24); }
 #paused .pmenu { touch-action: none; overscroll-behavior: contain; }
 #paused .padhint { display: none; } body.pad #paused .padhint { display: inline; }
@@ -168,7 +180,7 @@ body.touch.pad #touch { display: none; } /* con mando no hacen falta los control
 #paused .binds.on { display: flex; }
 #paused .binds button { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; font-size: 13px; }
 #paused .binds em { font-style: normal; font-weight: 800; color: #f5c542; }
-#bugb, #viewb, #droneb, #recb { display: inline-block; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+#bugb, #viewb, #droneb, #recb { display: inline-block; font: 700 15px/1.2 Valde, system-ui, sans-serif; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
 /* móvil en vertical: los botones de arriba (foto, vista, radio, tiempo, hora) y el dinero van debajo del minimapa
    para no tapar el nombre del pueblo ni el texto de la misión */
 @media (max-aspect-ratio: 1/1) {
@@ -182,27 +194,27 @@ body.touch.pad #touch { display: none; } /* con mando no hacen falta los control
 /* nombre del jugador y ranking */
 #namebox, #rankbox { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); padding: 16px; }
 #namebox form { display: flex; flex-direction: column; gap: 10px; width: min(340px, 100%); background: #0a0e14eb; border-radius: 14px; padding: 18px; box-shadow: 0 6px 24px #0008; }
-#namebox b { font: 900 26px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: 1px; }
+#namebox b { font: 900 26px "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; letter-spacing: 1px; }
 #namebox span { font-size: 13px; opacity: .8; }
-#namebox input { font: 600 17px system-ui; padding: 10px 12px; border-radius: 10px; border: 2px solid #f5c542aa; background: #ffffff14; color: #fff; outline: none; user-select: text; -webkit-user-select: text; }
-#namebox button { border: 0; border-radius: 10px; padding: 10px; font: 800 16px system-ui; background: #47d16c; color: #08220f; cursor: pointer; }
+#namebox input { font: 600 17px Valde, system-ui, sans-serif; padding: 10px 12px; border-radius: 10px; border: 2px solid #f5c542aa; background: #ffffff14; color: #fff; outline: none; user-select: text; -webkit-user-select: text; }
+#namebox button { border: 0; border-radius: 10px; padding: 10px; font: 800 16px Valde, system-ui, sans-serif; background: #47d16c; color: #08220f; cursor: pointer; }
 #namebox .nbl { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
 #namebox .nbl a { color: #f5c542; }
 #namebox .err { font-style: normal; font-size: 13px; color: #ff7b6b; min-height: 0; }
 #namebox .err:empty { display: none; }
-#namebox b.nm { font: 700 13px system-ui; color: #fff; letter-spacing: 0; }
+#namebox b.nm { font: 700 13px Valde, system-ui, sans-serif; color: #fff; letter-spacing: 0; }
 #namebox button:disabled { opacity: .5; }
 #namebox button.alt { background: #ffffff1a; color: #fff; font-weight: 700; font-size: 15px; }
 #rankbox .rka { font-size: 12px; opacity: .9; flex-wrap: wrap; }
 #rankbox .rka span { flex: 1 1 200px; }
 #rankbox .rk { display: flex; flex-direction: column; gap: 10px; width: min(460px, 100%); max-height: 100%; background: #0a0e14f0; border-radius: 14px; padding: 14px; box-shadow: 0 6px 24px #0008; }
 #rankbox .rkh { display: flex; justify-content: space-between; align-items: center; }
-#rankbox .rkh b { font: 900 26px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: 1px; }
-#rankbox button { border: 0; border-radius: 9px; padding: 7px 10px; font: 600 13px system-ui; color: #fff; background: #ffffff24; cursor: pointer; }
+#rankbox .rkh b { font: 900 26px "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; letter-spacing: 1px; }
+#rankbox button { border: 0; border-radius: 9px; padding: 7px 10px; font: 600 13px Valde, system-ui, sans-serif; color: #fff; background: #ffffff24; cursor: pointer; }
 #rankbox .rkt { display: flex; gap: 6px; }
 #rankbox .rkt button { flex: 1; }
 #rankbox .rkt button.on { background: #f5c542; color: #1a1306; }
-#rankbox select { font: 600 14px system-ui; padding: 6px; border-radius: 8px; background: #ffffff14; color: #fff; border: 1px solid #ffffff40; }
+#rankbox select { font: 600 14px Valde, system-ui, sans-serif; padding: 6px; border-radius: 8px; background: #ffffff14; color: #fff; border: 1px solid #ffffff40; }
 #rankbox select option { color: #000; }
 #rankbox .rkl { overflow-y: auto; touch-action: pan-y; min-height: 80px; flex: 1 1 auto; }
 #rankbox ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -226,15 +238,15 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 /* aviso de novedades al entrar */
 #newsbox { position: fixed; inset: 0; z-index: 21; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); padding: 16px; }
 #newsbox .nw { width: min(420px, 100%); max-height: 86vh; display: flex; flex-direction: column; gap: 8px; background: #0a0e14eb; border-radius: 14px; padding: 18px; box-shadow: 0 6px 24px #0008; color: #eee; }
-#newsbox b { font: 900 26px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: 1px; }
+#newsbox b { font: 900 26px "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; letter-spacing: 1px; }
 #newsbox p { margin: 0; font-size: 14px; line-height: 1.4; }
 #newsbox i { font-style: normal; font-weight: 700; color: #f5c542; }
 #newsbox .up { background: #1f5130; border-radius: 8px; padding: 8px 10px; }
-#updbar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 19; width: min(520px, calc(100% - 32px)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #0a0e14eb; color: #eee; border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 18px #0008; font: 14px system-ui, sans-serif; }
+#updbar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 19; width: min(520px, calc(100% - 32px)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #0a0e14eb; color: #eee; border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 18px #0008; font: 14px Valde, system-ui, sans-serif; }
 #updbar span { flex: 1 1 220px; line-height: 1.35; }
 #updbar i { font-style: normal; font-weight: 700; color: #f5c542; }
 #updbar div { display: flex; gap: 8px; }
-#updbar button { padding: 8px 12px; border: 0; border-radius: 9px; background: #2b3038; color: #fff; font: 700 14px system-ui, sans-serif; cursor: pointer; }
+#updbar button { padding: 8px 12px; border: 0; border-radius: 9px; background: #2b3038; color: #fff; font: 700 14px Valde, system-ui, sans-serif; cursor: pointer; }
 #updbar button.pri { background: #44d46a; color: #08210f; }
 #newsbox .since { background: #1d2a3a; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
 #newsbox .ok { color: #8fd19e; font-size: 13px; }
@@ -243,7 +255,7 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 #newsbox ul { margin: 0; padding-left: 18px; }
 #newsbox li { margin: 3px 0; }
 #newsbox .nb { display: flex; gap: 8px; margin-top: 4px; }
-#newsbox button { flex: 1; padding: 11px; border: 0; border-radius: 10px; background: #2b3038; color: #fff; font: 700 15px system-ui, sans-serif; cursor: pointer; }
+#newsbox button { flex: 1; padding: 11px; border: 0; border-radius: 10px; background: #2b3038; color: #fff; font: 700 15px Valde, system-ui, sans-serif; cursor: pointer; }
 #newsbox button.pri { background: #44d46a; color: #08210f; }
 #paused .ver { margin: 6px 0 0; font-size: 11px; opacity: .55; color: #fff; }
 /* reportar fallo */
@@ -252,8 +264,8 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 .repbox .rpi { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .repbox .rpi img { width: 100%; max-height: 180px; object-fit: cover; border-radius: 8px; }
 .repbox .rpi span { display: flex; align-items: center; gap: 6px; }
-.repbox textarea { font: 15px system-ui; padding: 10px; border-radius: 10px; border: 2px solid #f5c542aa; background: #ffffff14; color: #fff; outline: none; resize: vertical; user-select: text; -webkit-user-select: text; }
-.repbox button.go { background: #47d16c; color: #08220f; font: 800 16px system-ui; padding: 10px; }
+.repbox textarea { font: 15px Valde, system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 2px solid #f5c542aa; background: #ffffff14; color: #fff; outline: none; resize: vertical; user-select: text; -webkit-user-select: text; }
+.repbox button.go { background: #47d16c; color: #08220f; font: 800 16px Valde, system-ui, sans-serif; padding: 10px; }
 .repbox button.go:disabled { opacity: .6; }
 .repbox p.n { color: #ffb4a8; opacity: 1; min-height: 1em; }
 /* álbum de animales */
@@ -291,23 +303,23 @@ body.drone #btns .btn.dr { display: flex; }
 
 /* viaje en taxi a otro pueblo */
 #tripov { position: fixed; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; background: rgba(8,12,18,.92); opacity: 0; padding: 16px; }
-#tripov .tb { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #fff; font: 600 15px system-ui; width: min(380px, 100%); }
-#tripov .tb > b { font: 900 24px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: 1px; text-align: center; }
+#tripov .tb { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #fff; font: 600 15px Valde, system-ui, sans-serif; width: min(380px, 100%); }
+#tripov .tb > b { font: 900 24px "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; letter-spacing: 1px; text-align: center; }
 #tripov canvas { width: min(360px, 80vw, 55vh); height: auto; aspect-ratio: 1; border-radius: 14px; }
 #tripov .tm { display: flex; gap: 18px; font-size: 18px; }
 #tripov .fare { color: #47d16c; }
-#tripov button { border: 0; border-radius: 10px; padding: 10px 18px; font: 700 15px system-ui; background: #ffffff26; color: #fff; cursor: pointer; }
+#tripov button { border: 0; border-radius: 10px; padding: 10px 18px; font: 700 15px Valde, system-ui, sans-serif; background: #ffffff26; color: #fff; cursor: pointer; }
 
 /* pausa: quién está jugando y los últimos que se fueron */
-#paused .lastp { background: #ffffff12; border-radius: 10px; padding: 8px 10px; font: 13px system-ui; color: #fff; text-align: left; }
+#paused .lastp { background: #ffffff12; border-radius: 10px; padding: 8px 10px; font: 13px Valde, system-ui, sans-serif; color: #fff; text-align: left; }
 #paused .lastp p { margin: 2px 0; }
 #paused .lastp span { color: #f5c542; font-weight: 700; }
-#paused .lastp strong { font: 700 13px system-ui; color: #fff; }
+#paused .lastp strong { font: 700 13px Valde, system-ui, sans-serif; color: #fff; }
 
 #recb.rec { background: #c8261ecc; color: #fff; animation: recblink 1.2s infinite; }
 @keyframes recblink { 50% { opacity: 0.65; } }
 /* (1.64) caza y pesca */
-.cazab { display: inline-block; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+.cazab { display: inline-block; font: 700 15px/1.2 Valde, system-ui, sans-serif; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
 .cazab.on { background: #f5c542b0; }
 #caza { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
 #caza > div { display: none; }
@@ -320,11 +332,11 @@ body.drone #btns .btn.dr { display: flex; }
 #caza.zoom .scope::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #000c; }
 #caza.zoom .scope::after { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: #000c; }
 #caza.zoom .cross { display: none; }
-#caza.zoom .mag { display: block; position: absolute; left: 50%; top: calc(50% + min(38vw, 38vh) - 34px); transform: translateX(-50%); font: 700 15px system-ui; color: #fff; background: #0008; padding: 2px 8px; border-radius: 8px; }
+#caza.zoom .mag { display: block; position: absolute; left: 50%; top: calc(50% + min(38vw, 38vh) - 34px); transform: translateX(-50%); font: 700 15px Valde, system-ui, sans-serif; color: #fff; background: #0008; padding: 2px 8px; border-radius: 8px; }
 #caza.zoom .mk { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
-#caza .ammo { position: absolute; right: 16px; top: 50%; font: 700 15px system-ui; color: #fff; text-shadow: 0 1px 3px #000; }
+#caza .ammo { position: absolute; right: 16px; top: 50%; font: 700 15px Valde, system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
 body.touch #caza .ammo { top: 34%; }
-#caza .reel.on { display: block; position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); width: min(340px, 82vw); background: #0a0e14d0; border-radius: 12px; padding: 8px 12px; color: #fff; font: 600 13px system-ui; }
+#caza .reel.on { display: block; position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); width: min(340px, 82vw); background: #0a0e14d0; border-radius: 12px; padding: 8px 12px; color: #fff; font: 600 13px Valde, system-ui, sans-serif; }
 #caza .reel .rh { display: flex; justify-content: space-between; margin-bottom: 5px; }
 #caza .reel.run .rh b { color: #ff6a50; }
 #caza .reel .bar { position: relative; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #2f7d3255 0 45%, #c9a22755 45% 75%, #b3302255 75%); overflow: hidden; }
@@ -343,11 +355,11 @@ body.touch #caza .ammo { top: 34%; }
 #rankbox.localbox .lo button.on { background: #f5c542; color: #1a1306; }
 #rankbox.localbox .lo button:disabled:not(.on) { background: #333; color: #999; }
 #rankbox.localbox .pri { background: #47d16c; color: #08200f; }
-.localbox input { font: 600 13px system-ui; padding: 4px 6px; border-radius: 6px; border: 1px solid #ffffff40; background: #ffffff14; color: #fff; width: 100%; box-sizing: border-box; }
+.localbox input { font: 600 13px Valde, system-ui, sans-serif; padding: 4px 6px; border-radius: 6px; border: 1px solid #ffffff40; background: #ffffff14; color: #fff; width: 100%; box-sizing: border-box; }
 @media (max-width: 640px) { #rankbox.localbox { align-items: flex-end; padding: 8px; } #rankbox.localbox .rk { max-height: 58%; width: 100%; } }
 /* (1.81) colocar piezas y colores del negocio */
-#placebar { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 21; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; background: #0a0e14e0; color: #fff; padding: 8px 10px; border-radius: 12px; font: 600 13px system-ui; max-width: calc(100% - 32px); }
-#placebar button { border: 0; border-radius: 9px; padding: 8px 12px; font: 700 14px system-ui; color: #fff; background: #ffffff24; cursor: pointer; }
+#placebar { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 21; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; background: #0a0e14e0; color: #fff; padding: 8px 10px; border-radius: 12px; font: 600 13px Valde, system-ui, sans-serif; max-width: calc(100% - 32px); }
+#placebar button { border: 0; border-radius: 9px; padding: 8px 12px; font: 700 14px Valde, system-ui, sans-serif; color: #fff; background: #ffffff24; cursor: pointer; }
 #placebar button.pri { background: #47d16c; color: #08200f; }
 #placebar small { font-size: 11px; opacity: .7; }
 .localbox .sw { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; }
@@ -356,9 +368,9 @@ body.touch #caza .ammo { top: 34%; }
 #rankbox.localbox .sw button.on { border-color: #f5c542; box-shadow: 0 0 0 2px #f5c542; }
 #rankbox.localbox [data-reset] { width: 100%; }
 /* (1.94) chat entre los conectados: botón 💬 arriba, últimos mensajes abajo a la izquierda y ventana para escribir */
-#chatb { display: inline-block; position: relative; font: 700 15px/1.2 system-ui; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+#chatb { display: inline-block; position: relative; font: 700 15px/1.2 Valde, system-ui, sans-serif; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
 #chatb[hidden] { display: none; }
-#chatb i { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e0352b; color: #fff; font: 800 11px/17px system-ui; font-style: normal; text-align: center; text-shadow: none; }
+#chatb i { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e0352b; color: #fff; font: 800 11px/17px Valde, system-ui, sans-serif; font-style: normal; text-align: center; text-shadow: none; }
 #chatb i[hidden] { display: none; }
 #chatfeed { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: 56px; z-index: 3; width: min(420px, 46vw); display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
 #chatfeed div { align-self: flex-start; max-width: 100%; background: rgba(0,0,0,.5); color: #fff; border-radius: 9px; padding: 4px 9px; font-size: 14px; line-height: 1.3; text-shadow: 0 1px 2px #000; overflow-wrap: anywhere; transition: opacity 2.5s; }
@@ -370,9 +382,9 @@ body.touch #chatfeed div { font-size: 13px; }
 #chatbox { position: fixed; z-index: 9; left: max(14px, env(safe-area-inset-left)); bottom: 56px; width: min(420px, calc(100vw - 28px)); max-height: min(70vh, 560px); display: flex; flex-direction: column; gap: 8px; background: #0a0e14eb; color: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 6px 24px #0008; font-size: 14px; }
 #chatbox.touch { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-height: 78vh; }
 #chatbox .ch { display: flex; align-items: center; gap: 8px; }
-#chatbox .ch b { font: 900 22px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: 1px; }
+#chatbox .ch b { font: 900 22px "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; letter-spacing: 1px; }
 #chatbox .cn { flex: 1; font-size: 12px; opacity: .75; }
-#chatbox button { border: 0; border-radius: 9px; padding: 7px 10px; font: 700 14px system-ui; background: #ffffff1a; color: #fff; cursor: pointer; }
+#chatbox button { border: 0; border-radius: 9px; padding: 7px 10px; font: 700 14px Valde, system-ui, sans-serif; background: #ffffff1a; color: #fff; cursor: pointer; }
 #chatbox .cl { flex: 1 1 auto; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; overscroll-behavior: contain; }
 #chatbox .cl div { background: #ffffff12; border-radius: 9px; padding: 5px 9px; overflow-wrap: anywhere; align-self: flex-start; max-width: 92%; }
 #chatbox .cl div.me { background: #2e9e4f55; align-self: flex-end; }
@@ -382,7 +394,7 @@ body.touch #chatfeed div { font-size: 13px; }
 #chatbox .ch, #chatbox .cf, #chatbox .ce, #chatbox .ck { flex: 0 0 auto; }
 body.chatopen #online { display: none; }
 #chatbox .cf { display: flex; gap: 6px; }
-#chatbox .cf textarea { flex: 1; resize: none; height: 42px; line-height: 20px; overflow: hidden; min-width: 0; font: 600 16px system-ui; padding: 9px 11px; border-radius: 10px; border: 2px solid #f5c542aa; background: #ffffff14; color: #fff; outline: none; user-select: text; -webkit-user-select: text; }
+#chatbox .cf textarea { flex: 1; resize: none; height: 42px; line-height: 20px; overflow: hidden; min-width: 0; font: 600 16px Valde, system-ui, sans-serif; padding: 9px 11px; border-radius: 10px; border: 2px solid #f5c542aa; background: #ffffff14; color: #fff; outline: none; user-select: text; -webkit-user-select: text; }
 #chatbox .cf .go { background: #47d16c; color: #08220f; }
 #chatbox .cf .cqb { font-size: 18px; padding: 6px 10px; background: #f5c54233; }
 #chatbox .ce { margin: 0; color: #ff9b8b; font-size: 13px; } #chatbox .ce:empty { display: none; }
@@ -391,8 +403,8 @@ body.chatopen #online { display: none; }
 #chatquick { position: fixed; inset: 0; z-index: 21; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); padding: 16px; }
 #chatquick .qk { width: min(360px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; background: #0a0e14f2; color: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 6px 24px #0008; }
 #chatquick .ch { display: flex; align-items: center; justify-content: space-between; }
-#chatquick .ch b { font: 900 22px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: 1px; }
-#chatquick button { border: 0; border-radius: 10px; padding: 10px 12px; font: 700 15px system-ui; background: #ffffff1a; color: #fff; cursor: pointer; text-align: left; }
+#chatquick .ch b { font: 900 22px "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; letter-spacing: 1px; }
+#chatquick button { border: 0; border-radius: 10px; padding: 10px 12px; font: 700 15px Valde, system-ui, sans-serif; background: #ffffff1a; color: #fff; cursor: pointer; text-align: left; }
 #chatquick button:hover, #chatquick button.on { background: #f5c542; color: #1a1306; }
 #chatquick .ch button { padding: 6px 10px; }
 #chatquick .ql { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overscroll-behavior: contain; }
@@ -400,63 +412,63 @@ body.chatopen #online { display: none; }
 #chatquick .padhint { display: none; } body.pad #chatquick .padhint { display: inline; }
 
 /* (2.1) distancia y tiempo al destino, bajo el minimapa */
-#wpinfo { position: fixed; z-index: 3; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 156px); width: 150px; text-align: center; font: 700 13px system-ui; color: #fff; background: #000a; border: 2px solid #f5c542; border-radius: 10px; padding: 2px 0; pointer-events: none; text-shadow: 0 1px 2px #000; }
+#wpinfo { position: fixed; z-index: 3; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 156px); width: 150px; text-align: center; font: 700 13px Valde, system-ui, sans-serif; color: #fff; background: #000a; border: 2px solid #f5c542; border-radius: 10px; padding: 2px 0; pointer-events: none; text-shadow: 0 1px 2px #000; }
 body.touch #wpinfo { width: 110px; top: calc(max(10px, env(safe-area-inset-top)) + 114px); font-size: 12px; }
 body.photo #wpinfo, body.drone #wpinfo { display: none !important; }
 /* (2.2) colocar los muebles del local desde arriba */
-#topbar { position: fixed; z-index: 8; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: #0a0e14e6; color: #fff; padding: 8px 10px; border-radius: 14px; font: 600 14px system-ui; box-shadow: 0 6px 20px #0008; }
+#topbar { position: fixed; z-index: 8; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: #0a0e14e6; color: #fff; padding: 8px 10px; border-radius: 14px; font: 600 14px Valde, system-ui, sans-serif; box-shadow: 0 6px 20px #0008; }
 #topbar span { min-width: 110px; text-align: center; color: #f5c542; }
-#topbar button { border: 0; border-radius: 10px; padding: 9px 12px; font: 700 14px system-ui; background: #ffffff22; color: #fff; cursor: pointer; }
+#topbar button { border: 0; border-radius: 10px; padding: 9px 12px; font: 700 14px Valde, system-ui, sans-serif; background: #ffffff22; color: #fff; cursor: pointer; }
 #topbar button[data-t=ok] { background: #47d16c; color: #102010; }
 body.topedit #stick, body.topedit #btns, body.topedit #pedals, body.topedit #hint, body.topedit #offer, body.topedit #minimap, body.topedit #wpinfo, body.topedit #placebar { display: none !important; }
 
 /* (2.2) música del local */
 #rankbox .mug { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
-#rankbox .mug button { border: 0; border-radius: 12px; padding: 5px 10px; font: 600 12px system-ui; cursor: pointer; background: #ffffff1c; color: #fff; }
+#rankbox .mug button { border: 0; border-radius: 12px; padding: 5px 10px; font: 600 12px Valde, system-ui, sans-serif; cursor: pointer; background: #ffffff1c; color: #fff; }
 #rankbox .mug button.on { background: #f5c542; color: #111; }
 #rankbox .mul { max-height: 34vh; overflow-y: auto; touch-action: pan-y; }
-#rankbox .mul .st { display: block; width: 100%; text-align: left; border: 0; background: none; color: #fff; font: 14px system-ui; padding: 7px 8px; cursor: pointer; border-radius: 8px; }
+#rankbox .mul .st { display: block; width: 100%; text-align: left; border: 0; background: none; color: #fff; font: 14px Valde, system-ui, sans-serif; padding: 7px 8px; cursor: pointer; border-radius: 8px; }
 #rankbox .mul .st:hover { background: #ffffff14; }
 /* (2.9) aviso «Ayuda a mejorar tu pueblo» */
-#colabBan { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(560px, calc(100% - 32px)); display: flex; gap: 8px; align-items: center; background: #0a0e14eb; color: #fff; border: 1px solid #f5c54266; border-radius: 12px; padding: 10px 12px; font: 14px/1.35 system-ui, sans-serif; box-shadow: 0 6px 24px #0008; }
+#colabBan { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(560px, calc(100% - 32px)); display: flex; gap: 8px; align-items: center; background: #0a0e14eb; color: #fff; border: 1px solid #f5c54266; border-radius: 12px; padding: 10px 12px; font: 14px/1.35 Valde, system-ui, sans-serif; box-shadow: 0 6px 24px #0008; }
 #colabBan span { flex: 1; } #colabBan b { color: #f5c542; }
-#colabBan button { border: 0; border-radius: 9px; padding: 8px 12px; font: 600 13px system-ui; color: #fff; background: #ffffff24; cursor: pointer; flex: none; }
+#colabBan button { border: 0; border-radius: 9px; padding: 8px 12px; font: 600 13px Valde, system-ui, sans-serif; color: #fff; background: #ffffff24; cursor: pointer; flex: none; }
 #colabBan button.go { background: #f5c542; color: #1a1306; }
-#rankbox .repbox input[type=email], #rankbox .rk input[type=text], #rankbox .rk input[type=email] { border: 0; border-radius: 9px; padding: 10px; font: 15px system-ui; background: #ffffff1a; color: #fff; }
+#rankbox .repbox input[type=email], #rankbox .rk input[type=text], #rankbox .rk input[type=email] { border: 0; border-radius: 9px; padding: 10px; font: 15px Valde, system-ui, sans-serif; background: #ffffff1a; color: #fff; }
 /* (3.1.9) en el tren regional */
-#trenov { position: fixed; top: calc(58px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 14; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 14px; background: rgba(12,20,32,.82); color: #fff; font: 600 14px system-ui; text-align: center; max-width: min(460px, 92vw); pointer-events: auto; }
+#trenov { position: fixed; top: calc(58px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 14; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 14px; background: rgba(12,20,32,.82); color: #fff; font: 600 14px Valde, system-ui, sans-serif; text-align: center; max-width: min(460px, 92vw); pointer-events: auto; }
 #trenov > b { font-size: 15px; color: #9fd0ff; }
 #trenov .nx b { color: #fff; }
 #trenov div { display: flex; gap: 8px; }
-#trenov button { border: 0; border-radius: 10px; padding: 8px 14px; font: 700 14px system-ui; background: #ffffff26; color: #fff; cursor: pointer; }
+#trenov button { border: 0; border-radius: 10px; padding: 8px 14px; font: 700 14px Valde, system-ui, sans-serif; background: #ffffff26; color: #fff; cursor: pointer; }
 #trenov button[data-a=out] { opacity: .45; }
 #trenov.stop button[data-a=out] { opacity: 1; background: #2f9e57; }
 #trenov.stop button[data-a=skip] { opacity: .45; }
-#rankbox button.sos { background: #d42a2a; color: #fff; width: 100%; padding: 11px; border: 0; border-radius: 10px; font: 800 15px system-ui; cursor: pointer; }
+#rankbox button.sos { background: #d42a2a; color: #fff; width: 100%; padding: 11px; border: 0; border-radius: 10px; font: 800 15px Valde, system-ui, sans-serif; cursor: pointer; }
 
 /* (3.2.40) la partida está abierta en otra pestaña u otro dispositivo */
 #sesbox { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.78); padding: 16px; }
 #sesbox > div { display: flex; flex-direction: column; gap: 12px; width: min(380px, 100%); background: #0a0e14f2; border-radius: 14px; padding: 20px; box-shadow: 0 6px 24px #0008; color: #fff; }
-#sesbox b { font: 900 22px Impact, "Arial Black", sans-serif; color: #f5c542; letter-spacing: .5px; }
+#sesbox b { font: 900 22px "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; letter-spacing: .5px; }
 #sesbox span { font-size: 14px; opacity: .85; line-height: 1.35; }
 #sesbox small { font-size: 12px; opacity: .6; }
-#sesbox button { font: 800 17px system-ui; padding: 12px; border-radius: 10px; border: 0; background: #f5c542; color: #111; cursor: pointer; }
+#sesbox button { font: 800 17px Valde, system-ui, sans-serif; padding: 12px; border-radius: 10px; border: 0; background: #f5c542; color: #111; cursor: pointer; }
 /* (3.2.41) calle o carretera por la que vas + señal de velocidad máxima */
 #roadbox { position: fixed; left: 16px; bottom: 18px; z-index: 2; pointer-events: none; display: flex; align-items: center; gap: 9px; max-width: min(46vw, 460px);
   background: rgba(10,14,20,.72); border-radius: 14px; padding: 6px 14px 6px 6px; box-shadow: 0 3px 12px #0006; color: #fff; }
 #roadbox[hidden] { display: none; }
 #roadbox .lim { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #fff; border: 5px solid #d8231c; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
-  font: 900 18px/1 "Arial Narrow", Arial, sans-serif; font-style: normal; color: #111; letter-spacing: -.5px; }
+  font: 900 18px/1 "Valde Titulo", Valde, system-ui, sans-serif; font-style: normal; color: #111; letter-spacing: -.5px; }
 #roadbox .lim[hidden] { display: none; }
 #roadbox.over .lim { animation: limblink .7s steps(1) infinite; }
 @keyframes limblink { 50% { background: #d8231c; color: #fff; } }
-#roadbox .ref { flex: none; font: 800 15px/1 Arial, sans-serif; padding: 5px 7px; border-radius: 5px; border: 2px solid #fff; letter-spacing: .3px; }
+#roadbox .ref { flex: none; font: 800 15px/1 Valde, system-ui, sans-serif; padding: 5px 7px; border-radius: 5px; border: 2px solid #fff; letter-spacing: .3px; }
 #roadbox .ref[hidden] { display: none; }
 #roadbox .ref.ra { background: #1f56b8; color: #fff; }
 #roadbox .ref.rn { background: #d22b22; color: #fff; }
 #roadbox .ref.rc { background: #f08a12; color: #111; border-color: #111; }
 #roadbox .ref.rp { background: #f3d01b; color: #111; border-color: #111; }
-#roadbox .nm { font: 700 17px/1.15 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding: 6px 0; }
+#roadbox .nm { font: 700 17px/1.15 Valde, system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding: 6px 0; }
 #roadbox .nm[hidden] { display: none; }
 body:not(.touch).driving #speed { position: fixed; right: 18px; bottom: 50px; font-size: 58px; text-align: right; }
 body.touch #roadbox { bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 4px 10px 4px 4px; max-width: calc(100vw - 440px); }
@@ -467,7 +479,7 @@ body.photo #roadbox, body.topedit #roadbox { display: none !important; }
 /* (3.2.51) tu personaje / Moda Valde: el panel a la derecha y el personaje a la vista a la izquierda */
 #rankbox.ropabox { background: none; justify-content: flex-end; pointer-events: none; }
 #rankbox.ropabox .rk { pointer-events: auto; width: min(400px, 58vw); gap: 6px; }
-#rankbox.ropabox h4 { margin: 4px 0 0; font: 700 13px system-ui; color: #f5c542; }
+#rankbox.ropabox h4 { margin: 4px 0 0; font: 700 13px Valde, system-ui, sans-serif; color: #f5c542; }
 #rankbox.ropabox .tabs, #rankbox.ropabox .opts { display: flex; flex-wrap: wrap; gap: 5px; }
 #rankbox.ropabox .tabs button { flex: 1; }
 #rankbox.ropabox .tabs button.on, #rankbox.ropabox .opts button.on { background: #f5c542; color: #1a1306; }

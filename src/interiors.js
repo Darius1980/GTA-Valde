@@ -160,7 +160,7 @@ export class Interiors {
         colliders.addSegment(x - 0.55, z, x + 0.55, z, 'wall');
       }
       // tele con el partido
-      const tv = canvasTex(256, 144, (c, w, h) => { c.fillStyle = '#2a8a3a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(10, 10, w - 20, h - 20); c.beginPath(); c.moveTo(w / 2, 10); c.lineTo(w / 2, h - 10); c.stroke(); c.beginPath(); c.arc(w / 2, h / 2, 20, 0, 7); c.stroke(); c.fillStyle = '#000'; c.fillRect(0, 0, 90, 22); c.fillStyle = '#fff'; c.font = 'bold 15px sans-serif'; c.fillText('ZAM 1 - 0', 6, 16); });
+      const tv = canvasTex(256, 144, (c, w, h) => { c.fillStyle = '#2a8a3a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(10, 10, w - 20, h - 20); c.beginPath(); c.moveTo(w / 2, 10); c.lineTo(w / 2, h - 10); c.stroke(); c.beginPath(); c.arc(w / 2, h / 2, 20, 0, 7); c.stroke(); c.fillStyle = '#000'; c.fillRect(0, 0, 90, 22); c.fillStyle = '#fff'; c.font = 'bold 15px Valde, system-ui, sans-serif'; c.fillText('ZAM 1 - 0', 6, 16); });
       const tvm = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.8), new THREE.MeshBasicMaterial({ map: tv })); tvm.position.set(ox + W / 2 - 0.05, 2.4, oz); tvm.rotation.y = -Math.PI / 2; g.add(tvm);
       const name = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.5), new THREE.MeshBasicMaterial({ map: textTex('BAR LA PLAZA', '#1e4a32', '#f5c542') })); name.position.set(ox, 2.95, oz - D / 2 + 0.4); g.add(name);
       this.barIn = { spawn: [ox, oz + D / 2 - 1.2, Math.PI], box: [ox - W / 2, oz - D / 2, ox + W / 2, oz + D / 2], counter: [ox, oz - D / 2 + 3.1], name, bg: '#1e4a32', fg: '#f5c542', generic: barGeneric, photos: [barPhoto], cloths, tv: tvm };

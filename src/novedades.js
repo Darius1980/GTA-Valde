@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.54', fecha: '09/12/2026', cambios: [
+    '🔤 Nueva tipografía común para todos, Barlow: menús, marcadores, mapa, carteles, letreros de los negocios y la guía se ven igual en cualquier móvil, tablet u ordenador, y no dependen de la letra que traiga cada aparato.',
+  ] },
   { v: '3.2.53', fecha: '09/12/2026', cambios: [
     '🌾 Ya no salen sembrados encima de las carreteras (la N-525 en Rionegro del Puente tenía un campo encima): las matas se quedan fuera del asfalto y del arcén.',
   ] },

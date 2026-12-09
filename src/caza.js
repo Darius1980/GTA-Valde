@@ -209,7 +209,7 @@ export class Caza {
     const W = innerWidth, H = innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
     const v = new THREE.Vector3(), cp = cam.position, tanH = Math.tan(cam.fov * Math.PI / 360), R = Math.min(W, H) * 0.38;
-    g.lineWidth = 2; g.font = '700 12px system-ui'; g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 3;
+    g.lineWidth = 2; g.font = '700 12px Valde, system-ui, sans-serif'; g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 3;
     for (const t of targets) {
       if (t.kind === 'buitre' || t.kind === 'aguila') continue;
       v.copy(t.pos); v.y += t.size * 0.4; const d = v.distanceTo(cp); if (d > 400) continue;

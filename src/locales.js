@@ -288,7 +288,7 @@ export class Locales {
     }
     if (dl >= 2) {
       if (bar) {
-        const tv = canvasTex(256, 144, (c, w, h) => { c.fillStyle = '#2a8a3a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(10, 10, w - 20, h - 20); c.beginPath(); c.moveTo(w / 2, 10); c.lineTo(w / 2, h - 10); c.stroke(); c.beginPath(); c.arc(w / 2, h / 2, 20, 0, 7); c.stroke(); c.fillStyle = '#000'; c.fillRect(0, 0, 90, 22); c.fillStyle = '#fff'; c.font = 'bold 15px sans-serif'; c.fillText('ZAM 2 - 1', 6, 16); });
+        const tv = canvasTex(256, 144, (c, w, h) => { c.fillStyle = '#2a8a3a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(10, 10, w - 20, h - 20); c.beginPath(); c.moveTo(w / 2, 10); c.lineTo(w / 2, h - 10); c.stroke(); c.beginPath(); c.arc(w / 2, h / 2, 20, 0, 7); c.stroke(); c.fillStyle = '#000'; c.fillRect(0, 0, 90, 22); c.fillStyle = '#fff'; c.font = 'bold 15px Valde, system-ui, sans-serif'; c.fillText('ZAM 2 - 1', 6, 16); });
         const tm = new THREE.MeshBasicMaterial({ map: tv }); tm.userData.own = true; box(1.5, 0.9, 0.06, M(0x111111, 0.3), ox + W / 2 - 0.06, 2.4, oz - 0.5, -Math.PI / 2); const s = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.8), tm); s.position.set(ox + W / 2 - 0.1, 2.4, oz - 0.5); s.rotation.y = -Math.PI / 2; g.add(s);
         // (2.0) tele de verdad: soporte en la pared, marco, barra de sonido y piloto encendido
         box(0.12, 0.3, 0.3, M(0x2a2a2a, 0.4, 0.6), ox + W / 2 - 0.02, 2.4, oz - 0.5); box(0.08, 0.1, 1.3, M(0x1a1a1a, 0.5), ox + W / 2 - 0.12, 1.88, oz - 0.5);
@@ -442,7 +442,7 @@ export class Locales {
     if (it.sign) { this.scene.remove(it.sign); it.sign = null; }
     const who = this.ownerOf(it), T = this.world.terrain, [x, z, h] = it.door, c = document.createElement('canvas'); c.width = 256; c.height = 150; const g = c.getContext('2d');
     g.fillStyle = '#1f5f8b'; g.fillRect(0, 0, 256, 150); g.fillStyle = '#fff'; g.fillRect(6, 6, 244, 138); g.fillStyle = '#1f5f8b'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const fit = (t, y, px) => { let s = px; g.font = `800 ${s}px system-ui, sans-serif`; while (g.measureText(t).width > 228 && s > 12) { s -= 2; g.font = `800 ${s}px system-ui, sans-serif`; } g.fillText(t, 128, y); };
+    const fit = (t, y, px) => { let s = px; g.font = `800 ${s}px Valde, system-ui, sans-serif`; while (g.measureText(t).width > 228 && s > 12) { s -= 2; g.font = `800 ${s}px Valde, system-ui, sans-serif`; } g.fillText(t, 128, y); };
     const sale = who && +this.remote?.[it.id]?.s;
     if (sale) { fit('SE VENDE', 40, 38); g.fillStyle = '#222'; fit((this.remoteLook(it)?.name || it.name) + ' · de ' + who, 82, 22); fit(`${sale} €`, 118, 30); }
     else if (who) { fit(it.src === 'local' ? 'LOCAL VENDIDO' : 'TRASPASADO', 40, 36); g.fillStyle = '#222'; fit('a ' + who, 96, 28); } // (3.2.42, Darío) «traspasado a», no «de»
