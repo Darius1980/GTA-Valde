@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.47', fecha: '09/12/2026', cambios: [
+    '🌉 Puentes de autovía (como el de la A-52 en Rionegro del Puente): la mediana entre las dos calzadas ya es un tablero continuo y liso, sin agujeros por los que caerse ni escalones.',
+  ] },
   { v: '3.2.46', fecha: '09/12/2026', cambios: [
     '🧑‍✈️ Ahora puedes ir de copiloto en la avioneta (1 asiento) o el helicóptero (3 asientos) de otro jugador: acércate con él parado en tierra y pulsa E / 🚪. Para bajarte, cuando aterrice y pare.',
     '👁️ De copiloto, la vista interior (V / 👁) te pone en el asiento de al lado, también en el coche.',

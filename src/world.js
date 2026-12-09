@@ -1565,7 +1565,8 @@ export function buildBridges(roads, terrain, tex, colliders) {
   // la otra calzada al lado (por ese lado, a menos de 9 m de borde a borde y casi paralela): ni pretil ni talud entre ellas
   const twin = (bi, i, side) => {
     const { D, hw } = BR[bi], n = sideNormal(D, i), p = D[i]; let best = null, bd = 9;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [bj, j] of hash.get(hk(p[0] + a * HC, p[1] + b * HC)) || []) {
+    // (3.2.47) ±2 celdas (32 m): con ±1 (16 m) la otra calzada de una autovía (ejes a ~20 m) a veces no se encontraba y en la mediana quedaban agujeros
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const [bj, j] of hash.get(hk(p[0] + a * HC, p[1] + b * HC)) || []) {
       if (bj === bi) continue; const o = BR[bj], q = o.D[j], dx = q[0] - p[0], dz = q[1] - p[1], along = (dx * n[0] + dz * n[1]) * side;
       if (along <= 0) continue; const gap = Math.hypot(dx, dz) - hw - o.hw; if (gap > bd || Math.hypot(dx, dz) > along * 1.25) continue;
       const m = sideNormal(o.D, j); if (Math.abs(n[0] * m[0] + n[1] * m[1]) < 0.85) continue; bd = gap; best = { bj, j, q, gap };
@@ -1617,15 +1618,20 @@ export function buildBridges(roads, terrain, tex, colliders) {
         if (inside(bi, A[0], A[1], Y[i]) && inside(bi, B[0], B[1], Y[i + 1])) continue;
         const ta = twin(bi, i, side), tb = twin(bi, i + 1, side);
         if (ta || tb) { // entre las dos calzadas: el hueco se cierra con un tablero al mismo nivel, sin muro
+          // (3.2.47, reporte de Darío en Rionegro: «me caigo del puente sin salirme, la mediana rota y con baches») cada puente
+          // cierra su mitad del hueco, hasta la línea media, con el borde del otro proyectado sobre su eje (no el punto más
+          // cercano de su lista, que daba dientes de sierra) y su altura interpolada; antes solo lo hacía uno de los dos y,
+          // donde ese no encontraba al otro, quedaba un agujero
           const t1 = ta || tb, t2 = tb || ta;
-          if (bi < t1.bj) {
-            const oa = BR[t1.bj], ob = BR[t2.bj], ea = (t, P) => { const O = BR[t.bj], q = O.D[t.j], dx = P[0] - q[0], dz = P[1] - q[1], l = Math.hypot(dx, dz) || 1; return [q[0] + dx / l * O.hw, q[1] + dz / l * O.hw, O.Y[t.j]]; };
-            const QA = ea(t1, A), QB = ea(t2, B);
-            WB.quad([A[0], Y[i] - 0.02, A[1]], [QA[0], QA[2] - 0.02, QA[1]], [QB[0], QB[2] - 0.02, QB[1]], [B[0], Y[i + 1] - 0.02, B[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
-            const ma = [(A[0] + QA[0]) / 2, (A[1] + QA[1]) / 2], mb = [(B[0] + QB[0]) / 2, (B[1] + QB[1]) / 2];
-            terrain.addDeck(ma[0], ma[1], mb[0], mb[1], (Y[i] + QA[2]) / 2, (Y[i + 1] + QB[2]) / 2, Math.hypot(A[0] - QA[0], A[1] - QA[1]) / 2 + 0.4);
-            void oa; void ob;
-          }
+          const ea = (t, P) => { const O = BR[t.bj]; let bd = Infinity, R = null;
+            for (let k = Math.max(0, t.j - 8); k < Math.min(O.D.length - 1, t.j + 8); k++) { const a0 = O.D[k], b0 = O.D[k + 1], dx = b0[0] - a0[0], dz = b0[1] - a0[1], L = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((P[0] - a0[0]) * dx + (P[1] - a0[1]) * dz) / L)), qx = a0[0] + dx * u, qz = a0[1] + dz * u, d = Math.hypot(P[0] - qx, P[1] - qz); if (d < bd) { bd = d; R = [qx, qz, O.Y[k] + (O.Y[k + 1] - O.Y[k]) * u]; } }
+            const dx = P[0] - R[0], dz = P[1] - R[1], l = Math.hypot(dx, dz) || 1; return [R[0] + dx / l * O.hw, R[1] + dz / l * O.hw, R[2]]; };
+          const QA = ea(t1, A), QB = ea(t2, B), MA = [(A[0] + QA[0]) / 2, (A[1] + QA[1]) / 2, (Y[i] + QA[2]) / 2], MB = [(B[0] + QB[0]) / 2, (B[1] + QB[1]) / 2, (Y[i + 1] + QB[2]) / 2];
+          const fq = side > 0 ? [[A[0], Y[i] - 0.02, A[1]], [B[0], Y[i + 1] - 0.02, B[1]], [MB[0], MB[2] - 0.02, MB[1]], [MA[0], MA[2] - 0.02, MA[1]]] : [[B[0], Y[i + 1] - 0.02, B[1]], [A[0], Y[i] - 0.02, A[1]], [MA[0], MA[2] - 0.02, MA[1]], [MB[0], MB[2] - 0.02, MB[1]]];
+          { const [p0, p1, , p3] = fq, ux = p1[0] - p0[0], uz = p1[2] - p0[2], vx = p3[0] - p0[0], vz = p3[2] - p0[2]; if (uz * vx - ux * vz < 0) fq.reverse(); } // la cara hacia arriba (luz de arriba)
+          WB.quad(...fq, ...fq.map(P => [P[0] / 4, P[2] / 4]));
+          const ca = [(A[0] + MA[0]) / 2, (A[1] + MA[1]) / 2], cb = [(B[0] + MB[0]) / 2, (B[1] + MB[1]) / 2];
+          terrain.addDeck(ca[0], ca[1], cb[0], cb[1], (Y[i] + MA[2]) / 2, (Y[i + 1] + MB[2]) / 2, Math.hypot(A[0] - MA[0], A[1] - MA[1]) / 2 + 0.6);
           continue;
         }
         const ya = Y[i], yb = Y[i + 1], bot = 0.9;
