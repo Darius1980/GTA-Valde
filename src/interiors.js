@@ -215,6 +215,7 @@ export class Interiors {
       // (3.2.17) la puerta está a DOOR_OFF de la pared: el rótulo, a 1,25 m hacia dentro, quedaba metido en el muro
       const [dx, dz, dr] = bDoor; sign.position.set(dx - Math.sin(dr) * (DOOR_OFF - 0.05), world.terrain.height(dx, dz) + 2.9, dz - Math.cos(dr) * (DOOR_OFF - 0.05)); sign.rotation.y = dr; scene.add(sign); scene.add(storefront('bar', bDoor, bDoor.wall, world.terrain, DOOR_OFF)); /* (3.2.20) frente de bar */
       this.#addRoom('Bar La Plaza', '🍷', bDoor, this.barIn.spawn, this.barIn.box, 'bar', this.barIn);
+      this.rooms.at(-1).extSign = sign; // (3.2.60) locales.js lo esconde cuando el dueño le pone otro nombre
     }
     // --- tienda (para las tiendas, panaderías, carnicerías y farmacias de los otros pueblos): estanterías y mostrador
     const photoM = () => new THREE.MeshStandardMaterial({ roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 0.45 });

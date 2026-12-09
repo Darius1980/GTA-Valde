@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.60', fecha: '09/12/2026', cambios: [
+    '🪧 Si el dueño del Bar La Plaza le cambia el nombre, el rótulo verde de siempre desaparece y solo queda el letrero nuevo (antes salían los dos solapados).',
+  ] },
   { v: '3.2.59', fecha: '09/12/2026', cambios: [
     '⛪ La iglesia está abierta: las dos hojas de la puerta abiertas y, por el hueco, se ve la nave en penumbra con el retablo dorado al fondo.',
     '💡 Con el rótulo de neón comprado, el letrero normal del local desaparece: el neón ocupa su sitio, y el cartel de fuera también se enciende en neón.',

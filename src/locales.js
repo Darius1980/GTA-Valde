@@ -141,7 +141,7 @@ export class Locales {
     }
   }
   // (3.2.17) el letrero de fachada del plano se esconde mientras el local lleva otro nombre encima de la puerta
-  #origSign(it) { if (it.src !== 'neg') return; const n = it.orig ??= this.negocios?.list.find(n => n.name === it.name && n.sign) || 0; if (n) n.sign.visible = !it.front; }
+  #origSign(it) { if (it.src !== 'neg') return; if (it.room?.extSign) it.room.extSign.visible = !it.front; /* (3.2.60, Darío) el rótulo propio del Bar La Plaza también */ const n = it.orig ??= this.negocios?.list.find(n => n.name === it.name && n.sign) || 0; if (n) n.sign.visible = !it.front; }
   // (2.1, Darío: «entro en un bar que reformó otro y lo veo como estaba») el negocio de otro jugador se ve con su reforma,
   // la que guarda el servidor (mundo.php, op 'look'); se arregla para que no falte nada aunque venga de una versión vieja
   remoteLook(it) {
@@ -478,7 +478,7 @@ export class Locales {
   }
   #closeOther(it) {
     const r = it.room; if (!r) return; r.other = null;
-    if (r.orig) { Object.assign(r, r.orig); r.orig = null; } if (it.src === 'neg' && it.front) { this.scene.remove(it.front); it.front = null; it.frontName = null; }
+    if (r.orig) { Object.assign(r, r.orig); r.orig = null; } if (it.src === 'neg' && it.front) { this.scene.remove(it.front); it.front = null; it.frontName = null; this.#origSign(it); }
   }
   #open(it) {
     if (it.sign) { this.scene.remove(it.sign); it.sign = null; }
