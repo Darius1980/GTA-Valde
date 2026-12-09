@@ -79,7 +79,18 @@ function drawDoor(g, x, y, w, h, r) {
   g.fillStyle = '#c9a640'; g.fillRect(x + w / 2 + 6, y + h * 0.55, 10, 4);
 }
 
-export function makeTextures(renderer) {
+// (3.2.52, Darío: «texturas más realistas en todo el juego») fotos de materiales sin costuras (Magnific, public/tex/*.jpg, 512 px):
+// se cargan al empezar y se dibujan en los mismos lienzos (mismo tamaño en la GPU que antes: nada más de memoria en el iPhone);
+// si alguna no llega, queda la procedural de siempre
+export const PHOTOS = ['piedra', 'revoco', 'adobe', 'ladrillo', 'teja', 'asfalto', 'tierra', 'hormigon', 'hierba', 'sillar'];
+export function loadPhotos(base, q = '') {
+  const one = (n) => new Promise((res) => { const im = new Image(); im.onload = () => res([n, im]); im.onerror = () => res([n, null]); im.src = base + 'tex/' + n + '.jpg' + q; });
+  const all = Promise.all(PHOTOS.map(one)).then(l => Object.fromEntries(l.filter(e => e[1])));
+  return Promise.race([all, new Promise(r => setTimeout(() => r({}), 15000))]);
+}
+// rellena el lienzo con la foto en baldosas de tw × th px
+function tile(g, img, w, h, tw, th) { for (let y = 0; y < h; y += th) for (let x = 0; x < w; x += tw) g.drawImage(img, x, y, tw, th); }
+export function makeTextures(renderer, P = {}) {
   const max = renderer.capabilities.getMaxAnisotropy();
   const out = {};
 
@@ -109,12 +120,15 @@ export function makeTextures(renderer) {
     for (let y = 0, row = 0; y < 384; y += 26, row++) for (let x = -(row % 2) * 26; x < w; x += 52) { const v = (r() - 0.5) * 16; g.fillStyle = `rgb(${168 + v | 0},${166 + v | 0},${160 + v | 0})`; g.fillRect(x + 1.5, y + 1.5, 49, 23);
       for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(x + 2 + r() * 46, y + 2 + r() * 20, 2, 2); } }
   };
-  for (const [name, baseFn, openFn, seed] of [['facade', stoneBase, upper, 7], ['facadeGround', stoneBase, ground, 8],
-    ['facadePlaster', plasterBase, upper, 11], ['facadePlasterGround', plasterBase, ground, 12],
-    ['facadeAdobe', adobeBase, upper, 21], ['facadeAdobeGround', adobeBase, ground, 22], ['facadeBrick', brickBase, upper, 23], ['facadeBrickGround', brickBase, ground, 24],
+  // foto de 2 m × 1,5 m (256 × 192 px): cabe justa en la planta de 3 m y en los 4 u 8 m de ancho, sin cortes entre baldosas
+  const photoBase = (img) => (g, r, w) => tile(g, img, w, 384, 256, 192);
+  for (let [name, baseFn, openFn, seed, ph] of [['facade', stoneBase, upper, 7, 'piedra'], ['facadeGround', stoneBase, ground, 8, 'piedra'],
+    ['facadePlaster', plasterBase, upper, 11, 'revoco'], ['facadePlasterGround', plasterBase, ground, 12, 'revoco'],
+    ['facadeAdobe', adobeBase, upper, 21, 'adobe'], ['facadeAdobeGround', adobeBase, ground, 22, 'adobe'], ['facadeBrick', brickBase, upper, 23, 'ladrillo'], ['facadeBrickGround', brickBase, ground, 24, 'ladrillo'],
     ['facadeBlock', blockBase, upper, 25], ['facadeBlockGround', blockBase, ground, 26]]) {
     const W = openFn === ground ? 1024 : 512;
     const [c, g] = canvas(W, 384); const r = rng(seed);
+    if (P[ph]) baseFn = photoBase(P[ph]);
     baseFn(g, r, W);
     if (name === 'facadePlasterGround') { g.fillStyle = 'rgba(80,60,40,0.25)'; g.fillRect(0, 330, W, 54); } // zócalo manchado
     openFn(g, r);
@@ -138,6 +152,7 @@ export function makeTextures(renderer) {
     const [c, g] = canvas(512, 384); const r = rng(61);
     drawStone(g, 512, 384, r, [[196, 170, 136], [182, 150, 112], [204, 178, 142], [168, 140, 108], [150, 136, 118], [190, 140, 100], [210, 188, 156], [140, 126, 110]], 1.45, '#d4cab6');
     for (let i = 0; i < 60; i++) { g.fillStyle = r() < 0.5 ? 'rgba(220,214,200,0.25)' : 'rgba(70,74,60,0.12)'; g.beginPath(); g.arc(r() * 512, r() * 384, 3 + r() * 16, 0, 7); g.fill(); }
+    if (P.piedra) { tile(g, P.piedra, 512, 384, 256, 192); g.fillStyle = 'rgba(225,215,195,0.18)'; g.fillRect(0, 0, 512, 384); } // la iglesia, algo más clara
     out.churchStone = tex(c);
   }
   // Sillería de granito (iglesia)
@@ -151,12 +166,14 @@ export function makeTextures(renderer) {
       g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x + 2, y + 40, w, 6);
       if (r() < 0.2) { g.fillStyle = 'rgba(70,80,50,0.18)'; g.fillRect(x + 2, y + 2, w, 44); } // líquenes
     }
+    if (P.sillar) tile(g, P.sillar, 512, 384, 256, 192);
     out.ashlar = tex(c);
   }
   // Piedra lisa (pajares, corrales, muros)
   {
     const [c, g] = canvas(512, 512); const r = rng(3);
     drawStone(g, 512, 512, r, STONE);
+    if (P.piedra) tile(g, P.piedra, 512, 512, 256, 256);
     out.stone = tex(c);
   }
   // Bloques de hormigón gris (tapias nuevas): 40 × 20 cm, la textura cubre 3 m
@@ -192,6 +209,7 @@ export function makeTextures(renderer) {
       g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x + off, y + 14, 16, 2);
       if (r() < 0.08) { g.fillStyle = 'rgba(60,70,40,0.35)'; g.fillRect(x + off, y, 15, 15); } // líquenes
     }
+    if (P.teja) g.drawImage(P.teja, 0, 0, 256, 256);
     out.roof = tex(c);
   }
   // Asfalto
@@ -202,6 +220,7 @@ export function makeTextures(renderer) {
     for (let i = 0; i < 5; i++) { g.fillStyle = r() < 0.5 ? 'rgba(40,40,42,0.18)' : 'rgba(160,150,135,0.12)'; const x = r() * 256, y = r() * 256; g.fillRect(x, y, 30 + r() * 80, 20 + r() * 60); }
     for (let i = 0; i < 11000; i++) { const v = 60 + r() * 75 | 0; g.fillStyle = `rgba(${v + 4},${v},${v - 4},0.5)`; g.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1 + r() * 2); }
     for (let i = 0; i < 6; i++) { g.strokeStyle = 'rgba(25,25,25,0.4)'; g.lineWidth = 1; g.beginPath(); let x = r() * 256, y = r() * 256; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - .5) * 40; y += (r() - .5) * 40; g.lineTo(x, y); } g.stroke(); }
+    if (P.asfalto) g.drawImage(P.asfalto, 0, 0, 256, 256);
     out.asphalt = tex(c);
   }
   // Hormigón de calle de pueblo
@@ -209,6 +228,7 @@ export function makeTextures(renderer) {
     const [c, g] = canvas(256, 256); const r = rng(13);
     g.fillStyle = '#a6a196'; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 7000; i++) { const v = 120 + r() * 60 | 0; g.fillStyle = `rgba(${v},${v - 4},${v - 12},0.35)`; g.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3); }
+    if (P.hormigon) g.drawImage(P.hormigon, 0, 0, 256, 256);
     g.fillStyle = 'rgba(40,35,30,0.35)'; g.fillRect(0, 0, 256, 2); // junta
     for (let i = 0; i < 10; i++) { g.fillStyle = 'rgba(70,60,50,0.06)'; g.beginPath(); g.arc(r() * 256, r() * 256, 4 + r() * 14, 0, 7); g.fill(); }
     out.concrete = tex(c);
@@ -218,6 +238,7 @@ export function makeTextures(renderer) {
     const [c, g] = canvas(256, 256); const r = rng(17);
     g.fillStyle = '#b08c62'; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 8000; i++) { const v = (r() - .5) * 60; g.fillStyle = `rgba(${170 + v | 0},${135 + v | 0},${95 + v | 0},0.5)`; g.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3); }
+    if (P.tierra) g.drawImage(P.tierra, 0, 0, 256, 256);
     out.dirt = tex(c);
   }
   // Hierba (pincel del plano)
@@ -230,6 +251,7 @@ export function makeTextures(renderer) {
       const x = r() * 256, y = r() * 256, dark = r() < 0.7, R0 = 2 + r() * 6;
       for (let k = 0; k < 22; k++) { const a = r() * 6.283, d = r() * R0, v = (r() - .5) * 20; g.strokeStyle = dark ? `rgba(${55 + v | 0},${92 + v | 0},${35 + v | 0},0.7)` : `rgba(${165 + v | 0},${160 + v | 0},${95 + v | 0},0.55)`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d); g.lineTo(x + Math.cos(a) * d + (r() - .5) * 3, y + Math.sin(a) * d - 3 - r() * 4); g.stroke(); }
     }
+    if (P.hierba) g.drawImage(P.hierba, 0, 0, 256, 256);
     out.grass = tex(c);
   }
   // Grava (pincel del plano)

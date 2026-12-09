@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
-import { makeTextures } from './textures.js';
+import { makeTextures, loadPhotos } from './textures.js';
 import { Heli, buildHelipad } from './heli.js';
 import { Plane, flattenAirfield, flattenAirfieldOuter, buildAirfield, onAirfield, aeroZone } from './plane.js';
 import { PhotoMode } from './photo.js';
@@ -121,6 +121,7 @@ const progress = (f, msg) => { bar.style.width = `${Math.round(f * 100)}%`; if (
 async function load(map) {
   const base = import.meta.env.BASE_URL + 'world/' + map + '/', WV = '?v=' + VERSION; // (3.1.10) con la versión: el navegador no reutiliza datos del mapa de una versión vieja
   progress(0.05, 'Cargando mapa…');
+  const photosP = loadPhotos(import.meta.env.BASE_URL, WV); // (3.2.52) fotos de materiales
   const pullP = Ranking.pull(); // con cuenta: la partida más nueva del servidor (por si se jugó en otro dispositivo)
   const [, data, hbuf, plano] = await Promise.all([pullP, fetch(base + 'world.json' + WV).then(r => r.json()), fetch(base + 'terrain.json' + WV).then(r => r.json()),
     fetch(base + 'plano.json' + WV).then(r => r.ok ? r.json() : null).catch(() => null)]); // lo que Darío dibujó en el plano
@@ -148,7 +149,7 @@ async function load(map) {
   const oOuter = odata && ohbuf ? await loadTex(odata.ortho.file) : null;
   progress(0.6, 'Construyendo el pueblo…');
   await new Promise(r => setTimeout(r, 20));
-  const tex = makeTextures(renderer);
+  const tex = makeTextures(renderer, await photosP);
   const terrain = new Terrain(data.terrain, Float32Array.from(hbuf.h, v => v * hbuf.scale));
   if (oOuter) terrain.setOuter(odata.terrain, Float32Array.from(ohbuf.h, v => v * ohbuf.scale));
   const airfield = plano?.aerodromo ? flattenAirfield(terrain, plano.aerodromo) : null; // pista de la avioneta (antes de dibujar el suelo)

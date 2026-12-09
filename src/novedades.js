@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.52', fecha: '09/12/2026', cambios: [
+    '🧱 Texturas mucho más realistas, hechas a partir de fotos: la mampostería de piedra ocre y pizarra de las casas, el revoco, el adobe, el ladrillo visto, la sillería de la iglesia, las tejas árabes, el asfalto, el hormigón de las calles, la tierra de los caminos y la hierba.',
+    '📱 Ocupan lo mismo que las de antes en la memoria del móvil, así que no hacen que el juego vaya más lento ni que se cierre en el iPhone.',
+  ] },
   { v: '3.2.51', fecha: '09/12/2026', cambios: [
     '🧍 Tu personaje, a tu gusto: en la pausa, «🧍 Tu personaje: aspecto y ropa». Hombre o mujer, color de piel y de ojos, peinado (corto, largo, rapado, coleta, rizado o media melena), color del pelo y barba, bigote o perilla. Cambiar el aspecto es gratis.',
     '👕 Nueva tienda Moda Valde, en Valde cerca de la plaza: camisetas, polos, camisas de cuadros, sudaderas, jerséis, chalecos, cazadoras, chaquetas de cuero y traje; vaqueros, chinos, pantalón corto, falda, chándal y pana; deportivas, botas, zapatos y botas de agua; gorras, boinas, sombreros, gorros de lana y gafas. Te lo pruebas delante del espejo y solo pagas lo que te llevas.',
