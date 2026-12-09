@@ -10,6 +10,7 @@ const HS = ['corto', 'largo', 'calvo', 'coleta', 'rizado', 'media'];
 const HSN = { corto: 'Corto', largo: 'Largo', calvo: 'Rapado', coleta: 'Coleta', rizado: 'Rizado', media: 'Media melena' };
 const FB = ['Nada', 'Barba', 'Bigote', 'Perilla'];
 // catálogo: [id, nombre, precio]; precio 0 = lo llevas de serie
+import { act } from './actividad.js';
 export const CAT = {
   top: { n: '👕 Arriba', it: [['camiseta', 'Camiseta', 0], ['valde', 'Camiseta GTA Valde', 15], ['polo', 'Polo', 20], ['camisa', 'Camisa de cuadros', 25], ['sudadera', 'Sudadera con capucha', 35], ['jersey', 'Jersey de punto', 40], ['chaleco', 'Chaleco de campo', 45], ['cazadora', 'Cazadora vaquera', 60], ['chaqueta', 'Chaqueta de cuero', 120], ['traje', 'Traje con corbata', 150]] },
   bot: { n: '👖 Abajo', it: [['vaqueros', 'Vaqueros', 0], ['chinos', 'Chinos', 30], ['cortos', 'Pantalón corto', 20], ['falda', 'Falda', 25], ['chandal', 'Chándal', 25], ['pana', 'Pantalón de pana', 35]] },
@@ -103,7 +104,7 @@ export class Ropa {
     const due = this.#due(), total = due.reduce((a, d) => a + d[2][2], 0);
     if (due.length && !this.shop) { this.toast('👕 Aún no es tuyo', 'Cómpralo en Moda Valde, en Valde cerca de la plaza'); return; }
     if (total > this.wallet.money) { this.toast('💸 No te llega', `Son ${total} € y tienes ${this.wallet.money} €`); this.sound?.('fail'); return; }
-    if (total) { this.wallet.money -= total; for (const [k, id] of due) this.state.owned.push(k + ':' + id); this.toast('👕 ¡Te queda genial!', `Has pagado ${total} €. Ya es tuyo para siempre`); this.sound?.('ok'); }
+    if (total) { act('ropa'); this.wallet.money -= total; for (const [k, id] of due) this.state.owned.push(k + ':' + id); this.toast('👕 ¡Te queda genial!', `Has pagado ${total} €. Ya es tuyo para siempre`); this.sound?.('ok'); }
     this.state.look = clone(this.draft); this.onLook?.(this.state.look); this.onChange?.(); this.close(true);
   }
 }

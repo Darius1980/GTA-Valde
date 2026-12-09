@@ -1,5 +1,6 @@
 // Misiones de reparto: recoge el pan en la plaza y llévalo a las casas antes de que se acabe el tiempo.
 import * as THREE from 'three';
+import { act } from './actividad.js';
 
 export const MARK_LAYER = 3;
 export function beam(color, tall = false) {
@@ -57,7 +58,7 @@ export class Missions {
         if (this.left > 0) { this.toast(`+${pay} €`, `Quedan ${this.left} entregas`); this.nextDrop([pos.x, pos.z]); }
         else {
           const bonus = 25; this.money += bonus; this.earned += bonus;
-          this.toast('¡Reparto completado!', `Has ganado ${this.earned} € (incluye ${bonus} € de propina)`);
+          act('pan'); this.toast('¡Reparto completado!', `Has ganado ${this.earned} € (incluye ${bonus} € de propina)`);
           this.finish();
         }
       } else if (this.time <= 0) { this.toast('Se acabó el tiempo', 'El pan ha llegado frío. Vuelve a la plaza para intentarlo otra vez'); this.sound?.('fail'); this.finish(); }

@@ -50,6 +50,7 @@ jobs:
             presencia_data.php
             mundo_data.php
             chat_data.php
+            actividad_data.php
             reportes_data.php
             cierres_data.php
             colabora_data.php

@@ -9,6 +9,7 @@ import { makeCharacter, animateCharacter, textTex } from './models.js';
 import { signTex } from './negocios.js';
 import { storefront } from './fachada.js';
 import { GENRES, stationsByTag } from './radio.js';
+import { act } from './actividad.js';
 
 const KEY = 'valde.locales';
 export const BIZ = { // icono, nombre, ganancia base al día, precio del traspaso
@@ -529,7 +530,7 @@ export class Locales {
   }
   #take(it) {
     it.buyAsked = false; if (this.own(it)) return;
-    this.wallet.money -= it.price; this.state.own.push(it.id); const b = this.biz(it); b.tipo = it.tipo; b.name = it.name; this.save(); this.#open(it); this.sound?.('ok');
+    this.wallet.money -= it.price; this.state.own.push(it.id); const b = this.biz(it); b.tipo = it.tipo; b.name = it.name; this.save(); this.#open(it); this.sound?.('ok'); act(it.src === 'neg' ? 'traspaso' : 'local', it.src === 'neg' ? it.name : it.place);
     if (it.src === 'neg') this.toast(`🔑 ¡${it.name} es tuyo!`, `-${it.price} € · Entra y, en la barra o el mostrador, reforma el local a tu gusto. Cuanto mejor esté, más clientes y más ganas cada día`);
     else this.toast('🔑 ¡Local comprado!', `-${it.price} € · Entra, elige qué negocio abres, ponle nombre y móntale barra o mostrador y muebles para abrirlo`);
     if (this.interiors.inside === it.room) this.enter(it.room);
@@ -609,7 +610,7 @@ export class Locales {
       this.wallet.money -= price; const b = { tipo: look.tipo || it.tipo, name: look.name || it.name, lv: look.lv || {}, got: {}, col: look.col || {}, pos: look.pos || {}, eq: look.eq || {}, mu: look.mu || null };
       for (const p of PARTS) b.got[p.id] = 1 | (1 << (b.lv[p.id] || 0));
       this.state.biz[it.id] = b; if (!this.own(it)) this.state.own.push(it.id); this.save(); this.#closeOther(it); this.#open(it); this.sound?.('ok');
-      this.toast(`💰 ${b.name} es tuyo`, `-${price} € · con su reforma y su equipo`);
+      this.toast(`💰 ${b.name} es tuyo`, `-${price} € · con su reforma y su equipo`); act('traspaso', b.name);
     });
   }
   // qué abre cada pieza del equipo (para el panel)
@@ -734,7 +735,7 @@ export class Locales {
       box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
       for (const e of box.querySelectorAll('[data-tipo]')) e.addEventListener('click', () => {
         const b = this.biz(it), t = e.dataset.tipo, who = (this.playerName?.() || '').trim(); b.tipo = t; b.name = `${BIZ[t][1]} ${who ? 'de ' + who : 'en ' + it.place}`.slice(0, 22);
-        this.save(); this.#open(it); this.#furnish(it); this.#roomName(b.name); this.sound?.('ok'); draw();
+        this.save(); this.#open(it); this.#furnish(it); this.#roomName(b.name); this.sound?.('ok'); act('negocio', `${BIZ[t][1]} en ${it.place}`); draw();
       });
       box.querySelector('[data-rename]')?.addEventListener('click', () => {
         const v = box.querySelector('[data-name]').value.trim().slice(0, 22); if (!v) return; const b = this.biz(it); b.name = v; this.save(); this.#open(it); this.#furnish(it);

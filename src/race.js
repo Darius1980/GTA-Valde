@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { beam } from './missions.js';
 import { RoadNet } from './traffic.js';
+import { act } from './actividad.js';
 
 // Recorrido: paseo por la red de calles sin repetir cruces, con semilla fija (siempre el mismo trazado)
 function buildRoute(net, start, length, seed = 7) { const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -242,7 +243,7 @@ export class Race {
       this.next++; this.sound?.('ok');
       if (this.next > this.ncp) {
         const name = this.circuit.name, old = this.records[name], record = !old || this.time < old;
-        if (record) { this.records[name] = this.time; this.onRecord?.(); }
+        if (record) { this.records[name] = this.time; this.onRecord?.(); if (this.trial && old) act('record', `${name} (${this.time.toFixed(1)} s)`); }
         const rtxt = record ? ' · ¡nuevo récord!' : ` · récord ${old.toFixed(1)} s`;
         if (this.trial) {
           this.onResult?.({ name, time: this.time, place: 1, trial: true });
@@ -250,7 +251,7 @@ export class Race {
           return this.end(record ? '⏱️ ¡Nuevo récord!' : '⏱️ Contrarreloj terminada', `${this.time.toFixed(1)} s${rtxt} · +${prize} €`, true, prize);
         }
         const place = 1 + this.rivals.filter(r => r.ai.done).length, prize = Math.round([0, 150, 75, 30, 0][place] * this.circuit.prize);
-        this.onResult?.({ name, time: this.time, place, trial: false });
+        this.onResult?.({ name, time: this.time, place, trial: false }); if (place === 1) act('carrera', name);
         return this.end(place === 1 ? '¡Has ganado la carrera!' : `Has llegado ${place}º`, `${this.time.toFixed(1)} s${rtxt}${prize ? ` · +${prize} €` : ''}`, true, prize);
       }
       this.placeCp();

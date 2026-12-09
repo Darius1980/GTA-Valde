@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.58', fecha: '09/12/2026', cambios: [
+    '📣 Ahora te enteras de lo que hacen los demás: arriba en la pantalla sale cuando alguien compra una casa o un local, abre un negocio, encuentra un botijo, pasa un radar, gana una carrera, caza un jabalí, pesca una trucha, estrena coche o ropa, tiene 5 estrellas de la Guardia Civil…',
+    '📜 En la pausa, «📣 Lo último en la comarca» guarda todo lo que ha pasado en los últimos días.',
+  ] },
   { v: '3.2.57', fecha: '09/12/2026', cambios: [
     '⛪ La iglesia tiene por fin su portada: arco de granito con dovelas y una gran puerta de madera claveteada. Dentro, un retablo barroco dorado de verdad, y ya no se cuela un árbol por el techo.',
     '🏠 Las casas tienen una sola puerta, a pie de calle y en el muro que da a la calle; donde antes salían más puertas (o alguna colgada en alto) ahora hay ventanas.',

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { beam } from './missions.js';
 import { textTex } from './models.js';
 import { SPEC } from './car.js';
+import { act } from './actividad.js';
 
 export const FOR_SALE = [
   { kind: 'tractor', color: 0x2f7d32, price: 300 },
@@ -150,7 +151,7 @@ export class Shops {
       const v = c.forSale;
       if (this.wallet.money < v.price) { this.toast('No te llega', `${SPEC[v.kind].name}: ${v.price} € · tienes ${this.wallet.money} €`); this.sound?.('fail'); return true; }
       this.wallet.money -= v.price; c.forSale = null; c.slot.sold = c; c.slot = null; c.owned = true; c.papeles = true; this.scene.remove(c.board);
-      this.toast(`🎉 ¡${SPEC[v.kind].name} comprado!`, `-${v.price} € · es tuyo para siempre: si tienes garaje, acaba allí cuando lo dejes; si no, en la calle donde lo aparques`); this.sound?.('ok');
+      act('coche', (SPEC[v.kind].name === 'Moto' ? 'una ' : 'un ') + SPEC[v.kind].name.toLowerCase()); this.toast(`🎉 ¡${SPEC[v.kind].name} comprado!`, `-${v.price} € · es tuyo para siempre: si tienes garaje, acaba allí cuando lo dejes; si no, en la calle donde lo aparques`); this.sound?.('ok');
       this.onBuy?.(c);
       return true;
     }

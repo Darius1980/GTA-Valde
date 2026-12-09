@@ -2,6 +2,7 @@
 // aeródromo. Hay que pasar por todos en orden antes de que se acabe el tiempo y volver a aterrizar en la pista.
 import * as THREE from 'three';
 import { MARK_LAYER } from './missions.js';
+import { act } from './actividad.js';
 
 const R = 11, LIMIT = 300;
 
@@ -73,7 +74,7 @@ export class FlySchool {
         const secs = (performance.now() - this.t0) / 1000, prize = 150 + Math.round(this.time);
         const rec = !this.best || secs < this.best; if (rec) { this.best = secs; try { localStorage.setItem('valde.flybest', String(secs)); } catch (_) {} }
         this.pay(prize); this.sound?.('ok');
-        this.toast('🏅 ¡Prueba de vuelo superada!', `${Math.round(secs)} s${rec ? ' · ¡récord!' : ` · récord ${Math.round(this.best)} s`} · +${prize} €`);
+        act('escuela', 'la prueba de vuelo en ' + Math.round(secs) + ' s'); this.toast('🏅 ¡Prueba de vuelo superada!', `${Math.round(secs)} s${rec ? ' · ¡récord!' : ` · récord ${Math.round(this.best)} s`} · +${prize} €`);
         this.#end();
       } else this.fail('Has aterrizado fuera de la pista');
     }

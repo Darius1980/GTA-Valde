@@ -5,6 +5,7 @@
 // Se guarda en localStorage valde.caza (y va con la partida de la cuenta, ranking.js PARTIDA).
 import { saleHtml, bindSale } from './carta.js';
 import * as THREE from 'three';
+import { act } from './actividad.js';
 
 const KEY = 'valde.caza';
 const MAX = 40; // piezas en la despensa
@@ -323,6 +324,7 @@ export class Caza {
     return true;
   }
   #add(k, kg, cat) {
+    { const n = PRODUCTOS[k]?.name || k; act(cat, `${/^(Liebre|Perdiz|Carpa|Tenca|Trucha|Boga)$/.test(n) ? 'una' : 'un'} ${n.toLowerCase()} de ${kgTxt(kg)} kg`); }
     this.s.items.push({ k, kg, t: Date.now() }); this.s.stats[cat]++; this.s.stats.kg = Math.round((this.s.stats.kg + kg) * 100) / 100;
     if (!this.s.stats.best || kg > this.s.stats.best.kg) if (cat === 'pesca') this.s.stats.best = { k, kg };
     this.save();
@@ -438,7 +440,7 @@ export class Caza {
     const bind = () => {
       for (const b of box.querySelectorAll('[data-buy]')) b.addEventListener('click', () => {
         const it = ITEMS.find(i => i.id === b.dataset.buy); if (!it || this.money.get() < it.price) return;
-        this.money.add(-it.price); this.shopO?.pay?.(it.price, it.name.toLowerCase()); it.buy(this.s); this.save(); this.sound?.('ok'); this.toast(`${it.icon} ${it.name}`, `Comprado por ${it.price} €`); draw();
+        this.money.add(-it.price); this.shopO?.pay?.(it.price, it.name.toLowerCase()); it.buy(this.s); this.save(); this.sound?.('ok'); if (it.id === 'lcaza' || it.id === 'lpesca') act('licencia', it.id === 'lcaza' ? 'caza' : 'pesca'); this.toast(`${it.icon} ${it.name}`, `Comprado por ${it.price} €`); draw();
       });
       for (const b of box.querySelectorAll('[data-sell]')) b.addEventListener('click', () => {
         const tipo = b.dataset.sell, cat = b.dataset.cat, sold = this.s.items.filter(it => (COMPRAN[tipo] || {})[PRODUCTOS[it.k]?.cat] && (!cat || PRODUCTOS[it.k].cat === cat));

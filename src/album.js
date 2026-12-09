@@ -3,6 +3,7 @@
 // Además hay encargos: el periódico paga por la foto de un animal concreto.
 import * as THREE from 'three';
 import { SPECIES } from './wildlife.js';
+import { act } from './actividad.js';
 
 const KEY = 'valde.album';
 export const ALL = {
@@ -67,12 +68,12 @@ export class Album {
       if (!ALL[k]) continue;
       this.last[k] = { t: Date.now(), img: mk() };
       if (!this.d.got[k]) {
-        this.d.got[k] = { t: Date.now(), img: mk() }; this.pay(PAY[k] || 20);
+        this.d.got[k] = { t: Date.now(), img: mk() }; this.pay(PAY[k] || 20); act('foto', `${ALL[k].icon} ${ALL[k].name.toLowerCase()}`);
         msgs.push([`📒 ¡Nuevo en el álbum: ${ALL[k].icon} ${ALL[k].name}!`, `+${PAY[k] || 20} € · llevas ${this.count} de ${this.total} animales`]);
       }
       const r = this.d.req;
       if (r && r.k === k) {
-        this.pay(r.pay); this.d.req = null; this.d.done++; this.reqT = 60 + Math.random() * 60;
+        this.pay(r.pay); this.d.req = null; this.d.done++; act('encargo', `${ALL[k].icon} ${ALL[k].name.toLowerCase()}`); this.reqT = 60 + Math.random() * 60;
         msgs.push([`📸 ¡Encargo cumplido!`, `El periódico te paga ${r.pay} € por la foto del ${ALL[k].name.toLowerCase()}`]);
       }
     }

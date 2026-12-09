@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Car, SPEC } from './car.js';
 import { makeHeli } from './heli.js';
 import { textTex } from './models.js';
+import { act } from './actividad.js';
 
 // (3.2.48, Darío) cuantas más estrellas, más patrullas y otros cuerpos: 1-2 Guardia Civil; 3 llega la Policía Nacional;
 // 4 también la Local; 5 además el helicóptero de la policía encima de ti (con él cuesta el doble darles esquinazo)
@@ -118,6 +119,7 @@ export class Police {
   // (3.2.48) aviso cuando entra otro cuerpo
   #more(before) {
     const w = this.wanted; if (w <= before || w < 3) return false;
+    if (w >= 5 && before < 5) act('estrellas');
     if (w >= 5 && before < 5) this.toast('🚁 ¡Helicóptero de la policía!', `${'★'.repeat(w)} Te sigue desde el aire: así es mucho más difícil escapar`);
     else if (w >= 4 && before < 4) this.toast('🚨 Policía Local y más patrullas', `${'★'.repeat(w)} Todos los cuerpos te buscan`);
     else if (w >= 3 && before < 3) this.toast('🚔 Llega la Policía Nacional', `${'★'.repeat(w)} Ya no es solo la Guardia Civil`);
@@ -130,7 +132,7 @@ export class Police {
     const corps = SPEC[c.kind]?.name || 'Guardia Civil', before = this.wanted;
     c.police = false; c.radarCar = false; c.chasing = true; c.pursuer = null; c.leaving = false; c.stolenPolice = true; c.health = Math.max(c.health, 60);
     this.cool = 0; this.wanted = Math.min(MAXW, Math.max(2, this.wanted + 2)); this.lostT = 0;
-    if (!this.ticket || this.ticket.fine < 600) this.ticket = { fine: 600, why: `Por robar un coche de la ${corps}` };
+    if (!this.ticket || this.ticket.fine < 600) this.ticket = { fine: 600, why: `Por robar un coche de la ${corps}` }; act('robo', corps);
     if (!this.#more(before)) this.toast(`🚔 ¡Has robado un coche de la ${corps}!`, `${'★'.repeat(this.wanted)} Ahora te buscan más. Con él, la sirena va puesta`);
   }
   // (1.48) control de velocidad en la autovía o la nacional: su coche sale detrás del jugador con la sirena

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { textTex, fitText } from './models.js';
 import { beam } from './missions.js';
 import { SPEC } from './car.js';
+import { act } from './actividad.js';
 
 const KEY = 'valde.casas';
 const TIPO = { casa: ['Casa', 'la casa', 'a'], local: ['Local', 'el local', 'o'], garaje: ['Garaje', 'el garaje', 'o'] };
@@ -266,7 +267,7 @@ export class Casas {
   }
   #bought(p) {
     p.buyAsked = false; if (this.own(p)) return;
-    this.wallet.money -= p.price; this.state.own.push(p.id); p.look = 'mia'; this.save(); this.#marks(p); this.sound?.('ok');
+    this.wallet.money -= p.price; this.state.own.push(p.id); p.look = 'mia'; this.save(); this.#marks(p); this.sound?.('ok'); act(p.tipo === 'garaje' ? 'garaje' : 'casa', p.name.replace(/^\S+ en /, ''));
     this.toast(`🔑 ¡${tipoOf(p.tipo)[0]} comprad${tipoOf(p.tipo)[2]}!`, `-${p.price} € · Trae un coche a la plaza verde de delante para guardarlo (cabe${p.cap > 1 ? 'n ' + p.cap : ' 1'}). Si uno tuyo explota, la grúa lo trae aquí`);
   }
   // (1.73, Darío) reparar en tu propio garaje, al mismo precio que en el taller de Otero

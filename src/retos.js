@@ -4,6 +4,7 @@
 // - Botijos escondidos: 40 botijos de barro repartidos por los pueblos y el monte. Cada uno paga algo y, si los
 //   encuentras todos, hay premio gordo. No salen en el mapa: brillan un poco cuando estás cerca.
 import * as THREE from 'three';
+import { act } from './actividad.js';
 
 const KEY = 'valde.retos';
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -105,6 +106,7 @@ export class Retos {
         this.wallet.money += BOTIJO_PAY; this.sound?.('ok');
         if (n >= this.bots.length) this.wallet.money += BOTIJO_ALL;
         this.save(); // (3.2.40) después de sumar el dinero: antes se guardaba el botijo cogido sin el dinero
+        act(n >= this.bots.length ? 'botijos' : 'botijo', b.where || '');
         if (n >= this.bots.length) { this.toast('🏺 ¡Todos los botijos!', `Has encontrado los ${n}: premio de ${BOTIJO_ALL} €`); }
         else this.toast(`🏺 Botijo ${n} de ${this.bots.length}`, `+${BOTIJO_PAY} € · encontrado en ${b.where}`);
       }
@@ -115,7 +117,7 @@ export class Retos {
     const st = this.state.radar[r.id] || (this.state.radar[r.id] = { best: 0, ok: false }), rec = kmh > st.best;
     if (rec) st.best = kmh;
     let msg = `Límite del reto: ${r.lim} km/h · tu récord: ${st.best} km/h`;
-    if (kmh >= r.lim && !st.ok) { st.ok = true; const pay = r.lim; this.wallet.money += pay; msg = `¡Reto superado! +${pay} € · récord ${st.best} km/h`; this.sound?.('ok'); }
+    if (kmh >= r.lim && !st.ok) { st.ok = true; const pay = r.lim; this.wallet.money += pay; msg = `¡Reto superado! +${pay} € · récord ${st.best} km/h`; this.sound?.('ok'); act('radar', `${kmh}|${r.n}`); }
     else if (rec && st.ok) msg = `¡Nuevo récord en este radar! · límite del reto ${r.lim} km/h`;
     this.toast(`📸 Radar ${r.n}: ${kmh} km/h`, msg); this.save();
   }

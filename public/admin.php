@@ -6,7 +6,8 @@
 // Antes de cada cambio se guarda una copia (ranking_data.bak-admin.php) para poder deshacerlo.
 define('VALDE_ADMIN', 1);
 require __DIR__ . '/ranking.php'; // funciones y archivos del ranking (read_all, write_all, merge, norm...)
-require __DIR__ . '/chat.php'; // (1.94) funciones del chat (chat_load, chat_save, chat_prune)
+require __DIR__ . '/chat.php';
+require __DIR__ . '/actividad.php'; // (3.2.58) registro de lo que hacen los jugadores (act_load) // (1.94) funciones del chat (chat_load, chat_save, chat_prune)
 require __DIR__ . '/colabora.php'; // (2.9) correos de quien quiere colaborar en el plano (colab_load, colab_save)
 
 header('Content-Type: text/html; charset=utf-8');
@@ -240,7 +241,7 @@ $ago = function ($t) { if (!$t) return '—'; $s = time() - $t; if ($s < 3600) r
 $top = function ($title) use ($csrf, $flash) {
   page_top('GTA Valde · ' . $title);
   echo '<div class="top"><div><h1>GTA VALDE</h1><div class="mut">Panel de administración</div></div><div class="row">'
-    . '<a href="admin.php">Jugadores</a><a href="admin.php?rep=1">Reportes de fallos</a><a href="admin.php?cie=1">💥 Cierres</a><a href="admin.php?chat=1">💬 Chat</a><a href="admin.php?colab=1">🤝 Colaboradores</a>'
+    . '<a href="admin.php">Jugadores</a><a href="admin.php?rep=1">Reportes de fallos</a><a href="admin.php?cie=1">💥 Cierres</a><a href="admin.php?chat=1">💬 Chat</a><a href="admin.php?act=1">📣 Actividad</a><a href="admin.php?colab=1">🤝 Colaboradores</a>'
     . '<form method="post">' . hidden($csrf) . '<input type="hidden" name="a" value="undo"><button title="Vuelve a como estaba antes del último cambio">↶ Deshacer último cambio</button></form>'
     . '<form method="post">' . hidden($csrf) . '<input type="hidden" name="a" value="logout"><button>Salir</button></form></div></div>';
   if ($flash) echo '<div class="flash">' . h($flash) . '</div>';
@@ -371,6 +372,22 @@ if (isset($_GET['chat'])) {
     . '<p class="row"><button class="bad" form="dc">Borrar los marcados</button></p><div class="card">';
   foreach ($list as $m) echo '<div class="cm"><div><input type="checkbox" form="dc" name="mids[]" value="' . (int)$m['i'] . '"></div><div><b>' . h($m['n']) . '</b><br><small>' . h(date('d/m H:i', (int)$m['t'])) . (isset($d['mute'][$m['p']]) ? ' · 🔇' : '') . '</small></div><div class="x">' . h($m['x']) . '</div>' . $mute($m) . '</div>';
   echo '</div><button class="bad" form="dc">Borrar los marcados</button>';
+  page_end();
+}
+
+// (3.2.58) actividad: lo que han ido haciendo los jugadores (lo mismo que sale en la pantalla de los demás)
+if (isset($_GET['act'])) {
+  $top('Actividad');
+  $d = ['e' => []];
+  if (file_exists(ACT_FILE) && ($hd = @fopen(ACT_FILE, 'r'))) { flock($hd, LOCK_SH); $d = act_load($hd); flock($hd, LOCK_UN); fclose($hd); act_prune($d, time()); }
+  $K = ['botijo' => '🏺 botijo encontrado', 'botijos' => '🏆 todos los botijos', 'radar' => '📸 radar superado (km/h|nº)', 'casa' => '🏠 casa comprada', 'garaje' => '🏠 garaje comprado', 'local' => '🏪 local comprado',
+    'traspaso' => '💰 negocio comprado', 'negocio' => '🎉 negocio abierto', 'coche' => '🚗 coche comprado', 'carrera' => '🏁 carrera ganada', 'record' => '⏱️ récord de contrarreloj', 'foto' => '📷 animal nuevo en el álbum',
+    'encargo' => '📰 encargo del periódico', 'caza' => '🎯 caza', 'pesca' => '🎣 pesca', 'ropa' => '👕 ropa comprada', 'estrellas' => '🚨 5 estrellas', 'robo' => '🚓 coche patrulla robado', 'explota' => '💥 su coche ha explotado',
+    'pan' => '🥖 reparto del pan', 'escuela' => '✈️ escuela de vuelo', 'licencia' => '📜 licencia', 'atropello' => '🚑 atropellado', 'rescate' => '🚁 rescate 112', 'premio' => '🏅 premio'];
+  echo '<p class="mut">Lo que han hecho los jugadores en los últimos 7 días (se guardan las 400 últimas cosas), lo más nuevo arriba. Es lo mismo que les sale en pantalla a los demás mientras juegan y en la pausa, «📣 Lo último en la comarca».</p><div class="card">';
+  if (!$d['e']) echo '<p>Todavía no hay nada.</p>';
+  foreach (array_reverse($d['e']) as $e) echo '<div style="display:grid;grid-template-columns:110px 150px 1fr;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)"><small>' . h(date('d/m H:i', (int)$e['t'])) . '</small><b>' . h($e['n']) . '</b><div>' . h($K[$e['k']] ?? $e['k']) . ($e['a'] !== '' ? ' · ' . h($e['a']) : '') . '</div></div>';
+  echo '</div>';
   page_end();
 }
 
