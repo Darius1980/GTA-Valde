@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.50', fecha: '09/12/2026', cambios: [
+    '🏪 Cada negocio parece lo que es, por fuera y por dentro: los escaparates enseñan pan en las panaderías, jamones y carne en las carnicerías, medicinas en las farmacias, herramientas en las ferreterías, pescado en las pescaderías, cámaras en la tienda de fotos, escopetas y cañas en la armería…',
+    '🥖 Dentro, el fondo y las estanterías son los de su negocio, con su color de pared; el restaurante tiene manteles, platos y copas, y su pared de botellero en vez de la tele del bar.',
+  ] },
   { v: '3.2.49', fecha: '09/12/2026', cambios: [
     '🚘 Vista interior de los coches (V / 👁) mucho mejor: salpicadero que tapa el capó como en uno de verdad, cuadro con velocímetro y cuentarrevoluciones con sus números y agujas, volante de cuero, consola con pantalla, palanca de cambios, asientos con reposacabezas y parasoles.',
     '🪞 En ordenador, el retrovisor interior refleja lo que viene detrás.',

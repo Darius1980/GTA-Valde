@@ -2,6 +2,7 @@
 // parecer una vivienda») frente de negocio pegado a la fachada: planta baja pintada, escaparates, puerta de cristal y
 // toldo del color del negocio; el taller lleva un portón metálico y la granja un portalón de madera.
 import * as THREE from 'three';
+import { localPhoto } from './interiors.js';
 
 const TONE = { bar: ['#7a3b1e', '#efe2c8'], restaurante: ['#6b2a5a', '#efe0d8'], tienda: ['#1f5f8b', '#e4ecf2'], panaderia: ['#a8682a', '#f3e6cc'], carniceria: ['#8b1f2a', '#f1e4e0'], farmacia: ['#1f7a4a', '#e6f1ea'], foto: ['#2a2a40', '#e4e4ea'], armeria: ['#3d4a2a', '#e6e8dc'], pescaderia: ['#1f5a7a', '#e2eef2'], ferreteria: ['#6a4a1a', '#ece4d4'], otro: ['#4a4a4a', '#e8e6e0'], taller: ['#3a4a55', '#c9ccce'], granja: ['#4a6b2a', '#e6dcc4'] };
 const cache = new Map();
@@ -56,8 +57,10 @@ export function storefront(tipo, door, wall, terrain, off) {
     // puerta de cristal y escaparates a los lados, si caben
     add(new THREE.PlaneGeometry(0.95, 2.15), glass, 0, 1.075, 0.04); add(new THREE.BoxGeometry(1.07, 0.06, 0.08), frameM, 0, 2.18, 0.05);
     for (const k of [-1, 1]) add(new THREE.BoxGeometry(0.06, 2.15, 0.08), frameM, k * 0.505, 1.075, 0.05);
+    // (3.2.50, Darío) escaparates con la foto de lo que vende cada negocio (public/locales/esc_*.jpg, hechas con Magnific)
+    const shop = mat('esc' + tipo, () => { const t = localPhoto('esc', tipo); return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.25, metalness: 0.1, ...PO }); });
     for (const [a, b] of [[-L + 0.2, -0.7], [0.7, R - 0.2]]) if (b - a > 0.6) {
-      const w = b - a, c = (a + b) / 2; add(new THREE.PlaneGeometry(w, 1.45), glass, c, 1.25, 0.04);
+      const w = b - a, c = (a + b) / 2; add(new THREE.PlaneGeometry(w, 1.45), shop, c, 1.25, 0.04);
       add(new THREE.BoxGeometry(w + 0.1, 0.07, 0.09), frameM, c, 2.0, 0.05); add(new THREE.BoxGeometry(w + 0.1, 0.07, 0.12), frameM, c, 0.5, 0.06);
     }
     // toldo inclinado
