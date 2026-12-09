@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.56', fecha: '09/12/2026', cambios: [
+    '🪨 Piedra nueva en las casas y los muros: más clara y variada (granito gris, beige y ocre, piedras de muchos tamaños con mortero de cal) y sin cortes entre trozos.',
+    '🚛 Tus coches comprados ya no desaparecen cuando quedan siniestrados: la grúa lleva los restos a tu garaje y, si no te queda sitio, al depósito municipal, de donde los recoges gratis para arreglarlos en el taller.',
+  ] },
   { v: '3.2.55', fecha: '09/12/2026', cambios: [
     '🏘️ El nombre del pueblo donde estás (abajo a la derecha) tiene una letra nueva: sin cursiva, en mayúsculas espaciadas y con una raya amarilla encima.',
   ] },

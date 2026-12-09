@@ -36,13 +36,14 @@ export class Deposito {
     this.marker = beam(0xb8321f); this.marker.scale.set(0.9, 0.35, 0.9); this.marker.position.set(this.door[0], T.height(...this.door), this.door[1]); scene.add(this.marker);
     this.marker.visible = true; this.k = 0; this.notifyT = 9; // al empezar la partida, aviso si tienes coches allí
   }
-  fine(e) { return BASE + PER_DAY * Math.floor((Date.now() - e.since) / 86400e3); }
+  fine(e) { if (e.free) return 0; return BASE + PER_DAY * Math.floor((Date.now() - e.since) / 86400e3); }
   get flags() { return this.site ? [[this.door[0], this.door[1], 'deposito', `🚛 Depósito municipal${this.list.length ? ` (${this.list.length} coche${this.list.length > 1 ? 's' : ''} tuyo${this.list.length > 1 ? 's' : ''})` : ''}`]] : []; }
   // la grúa se lleva un coche tuyo
   add(c, why) {
     if (!this.site) return false;
-    this.list.push({ kind: c.kind, color: c.color, fuel: +(c.fuel ?? 1).toFixed(3), health: Math.round(c.health ?? 100), pp: c.papeles ? 1 : 0, tune: c.tune || 0, deco: c.deco || null, radio: c.radio ?? null, since: Date.now() });
+    this.list.push({ kind: c.kind, color: c.color, fuel: +(c.fuel ?? 1).toFixed(3), health: Math.round(c.health ?? 100), pp: c.papeles ? 1 : 0, tune: c.tune || 0, deco: c.deco || null, radio: c.radio ?? null, since: Date.now(), ...(why === 'siniestro' ? { free: 1 } : {}) });
     const name = SPEC[c.kind]?.name.toLowerCase() || 'coche';
+    if (why === 'siniestro') { this.toast('🚛 La grúa', `No tienes sitio libre en tus garajes: los restos de tu ${name} están en el depósito municipal (marca roja del mapa). Recógelo gratis y arréglalo en el taller de Otero`); this.sound?.('fail'); return true; } // (3.2.56)
     this.toast('🚛 Tu coche, al depósito', `${why === 'concesionario' ? 'Lo dejaste en el concesionario' : 'Llevaba mucho rato abandonado'}: la grúa ha llevado tu ${name} al depósito municipal (marca roja del mapa). Multa por abandono: ${BASE} € y ${PER_DAY} € más por cada día sin recogerlo`);
     this.sound?.('fail'); return true;
   }
@@ -52,12 +53,12 @@ export class Deposito {
     if (driving || !this.list.length) return '';
     if (Math.hypot(player.pos.x - this.door[0], player.pos.z - this.door[1]) > 3.5) return '';
     const e = this.list[this.k % this.list.length], f = this.fine(e), name = SPEC[e.kind]?.name.toLowerCase() || 'coche';
-    this.offer = { id: 'deposito', text: `🚛 Recoger tu ${name}: multa ${f} €${this.list.length > 1 ? ` (tienes ${this.list.length} allí)` : ''}`, go: () => {
+    this.offer = { id: 'deposito', text: `🚛 Recoger tu ${name}: ${f ? `multa ${f} €` : 'gratis (siniestro)'}${this.list.length > 1 ? ` (tienes ${this.list.length} allí)` : ''}`, go: () => {
       if (this.wallet.money < f) { this.toast('🚛 No te llega', `La multa son ${f} € y tienes ${this.wallet.money} €`); this.sound?.('fail'); return; }
       this.wallet.money -= f; this.list.splice(this.list.indexOf(e), 1);
       const [x, z] = this.slots[Math.floor(Math.random() * this.slots.length)], c = this.spawnVehicle(e.kind, e.color, x, z, this.site.h + Math.PI);
       c.owned = true; c.papeles = e.pp !== 0; c.fuel = e.fuel ?? 1; c.tune = e.tune || 0; c.radio = e.radio ?? undefined; if (e.deco) c.setDeco?.(e.deco); if (e.health < 100) c.damage?.(100 - e.health, 0, 1.8);
-      this.toast(`🚛 ${SPEC[e.kind]?.name || 'Coche'} recogido`, `-${f} €. Está dentro del depósito: llévatelo`); this.sound?.('ok'); this.onTake?.(c);
+      this.toast(`🚛 ${SPEC[e.kind]?.name || 'Coche'} recogido`, `${f ? `-${f} €. ` : ''}Está dentro del depósito: llévatelo`); this.sound?.('ok'); this.onTake?.(c);
     } };
     return `🚛 Depósito: ${this.list.length} coche${this.list.length > 1 ? 's' : ''} tuyo${this.list.length > 1 ? 's' : ''}`;
   }

@@ -979,6 +979,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         c.burnT = (c.burnT || 0) + dt;
         if (c.burnT > 7 && c !== driving && c.shared) { const mine = c.owned; unshare(c, true, !mine); if (!mine && !c.home && !c.aiRespawn && !c.aiKind) { dropCar(c); continue; } } // destrozado para todos
         if (c.burnT > 7 && c !== driving && tow(c, 'boom')) continue;
+        if (c.burnT > 7 && c !== driving && c.owned && !c.otherOwner && deposito.site) { const h = c.health; c.health = 35; deposito.add(c, 'siniestro'); c.health = h; c.owned = false; releaseCar(c); save(); continue; } // (3.2.56, Darío: «desaparecen los vehículos comprados y siniestrados») sin sitio en el garaje: al depósito, gratis; antes volvía nuevo a su sitio o se quedaba allí y lo perdías de vista
         if (c.burnT > 7 && c !== driving) { c.burnT = 0; c.warned = false; c.alarmDone = false; if (!c.owned) c.color = palette[Math.random() * palette.length | 0]; c.repair(); c.fuel = 1; c.speed = 0; if (c.home) c.place(...c.home); else if (c.aiRespawn) c.aiRespawn(); else if (c.aiKind) aiSpawn(c); }
         continue;
       }
