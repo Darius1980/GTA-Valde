@@ -12,7 +12,7 @@ function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.w
 
 // (3.2.50, Darío: «que los negocios parezcan lo que son, fuera y dentro») fotos de cada tipo de negocio (hechas con
 // Magnific, public/locales/): el fondo de detrás del mostrador y los lados del local; se ponen al entrar según el negocio
-export const PHOTO = { tienda: 1, panaderia: 1, carniceria: 1, farmacia: 1, pescaderia: 1, ferreteria: 1, armeria: 1, foto: 1, bar: 1, restaurante: 1 };
+export const PHOTO = { ropa: 1, tienda: 1, panaderia: 1, carniceria: 1, farmacia: 1, pescaderia: 1, ferreteria: 1, armeria: 1, foto: 1, bar: 1, restaurante: 1 };
 const photoCache = new Map();
 export function localPhoto(kind, tipo) {
   const t = PHOTO[tipo] ? tipo : (tipo === 'bar' || tipo === 'restaurante') ? tipo : 'tienda', key = kind + '_' + t;
@@ -20,7 +20,7 @@ export function localPhoto(kind, tipo) {
   return photoCache.get(key);
 }
 // pared de cada negocio (color) y si lleva azulejo blanco
-const WALL = { carniceria: 0xf4f4f0, pescaderia: 0xeef4f8, farmacia: 0xf6f8f6, panaderia: 0xf0e2c4, armeria: 0xb08a62, ferreteria: 0xe6e0d0, foto: 0xf2f2f2, tienda: 0xf0ead8 };
+const WALL = { ropa: 0xefe6da, carniceria: 0xf4f4f0, pescaderia: 0xeef4f8, farmacia: 0xf6f8f6, panaderia: 0xf0e2c4, armeria: 0xb08a62, ferreteria: 0xe6e0d0, foto: 0xf2f2f2, tienda: 0xf0ead8 };
 
 // habitación: suelo, cuatro paredes, techo y colisiones
 function room(g, colliders, ox, oz, W, D, H, wallM, floorM, ceilM) {
@@ -204,6 +204,22 @@ export class Interiors {
       const name = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.5), new THREE.MeshBasicMaterial({ map: textTex('TIENDA', '#1f5f8b', '#fff6dc') })); name.position.set(ox, 2.85, oz - D / 2 + 0.42); g.add(name);
       this.shopIn = { spawn: [ox, oz + D / 2 - 1.2, Math.PI], box: [ox - W / 2, oz - D / 2, ox + W / 2, oz + D / 2], counter: [ox, oz - D / 2 + 3.2], name, bg: '#1f5f8b', fg: '#fff6dc', generic, photos, walls: wallMesh };
     }
+    // (3.2.51, Darío) tienda de ropa en Valde: la casa cercana a la plaza con fachada a la calle (o donde Darío marque 'ropa')
+    {
+      const area = P => { let a = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) a += (P[j][0] + P[i][0]) * (P[j][1] - P[i][1]); return Math.abs(a / 2); };
+      const used = this.rooms.map(r => r.door);
+      const cand = ent.has('ropa') ? nearB(ent.get('ropa')) : data.buildings.filter(b => b.use === 'res' && b.id !== data.church && b.id !== BAR_ID && area(b.p) > 70 && area(b.p) < 400)
+        .map(b => [b, Math.hypot(cen(b)[0] - center[0], cen(b)[1] - center[1])]).filter(([, d]) => d > 35 && d < 160).sort((a, b) => a[1] - b[1])
+        .map(([b]) => b).find(b => { const d = doorOf(b); return d && used.every(u => Math.hypot(u[0] - d[0], u[1] - d[1]) > 25); });
+      const rDoor = cand && (ent.has('ropa') ? doorAt(cand, ent.get('ropa')) : doorOf(cand));
+      if (rDoor) {
+        const In = this.shopIn, [dx, dz, dr] = rDoor;
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.5), new THREE.MeshStandardMaterial({ map: textTex('👕 MODA VALDE', '#5b3d6e', '#fff4e0', 512, 98), emissive: 0xffffff, emissiveIntensity: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }));
+        sign.position.set(dx - Math.sin(dr) * (DOOR_OFF - 0.05), world.terrain.height(dx, dz) + 2.9, dz - Math.cos(dr) * (DOOR_OFF - 0.05)); sign.rotation.y = dr; scene.add(sign);
+        scene.add(storefront('ropa', rDoor, rDoor.wall, world.terrain, DOOR_OFF));
+        this.#addRoom('Moda Valde', '👕', rDoor, In.spawn, In.box, 'tienda', In); this.rooms.at(-1).tipo = 'ropa'; this.ropaDoor = rDoor;
+      }
+    }
     // el terreno de los interiores es plano a cota 0
     this.boxes = [...new Set(this.rooms.map(r => r.box)), this.shopIn.box];
     const T = world.terrain, h0 = T.height.bind(T);
@@ -252,7 +268,7 @@ export class Interiors {
         && Math.abs(p.y - this.world.terrain.height(r.door[0], r.door[1])) < 1.5) { this.inside = this.last = r; this.cool = 1.5; this.moving = 1.2; if (r.In) { const t = r.In.name.material.map; r.In.name.material.map = textTex(r.name.toUpperCase(), r.In.bg, r.In.fg, 1024, 110); t.dispose(); } this.#dress(r); return { enter: r }; }
       if (this.inside === r && Math.hypot(p.x - r.spawn[0], p.z - (r.spawn[1] + 0.6)) < 1.0) { this.inside = null; this.cool = 1.5; this.moving = 1.2; return { exit: r }; }
     }
-    const In = this.inside?.In; if (In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = this.inside.kind === 'bar' ? (this.inside.tipo === 'restaurante' ? 'Pide algo o vende tu caza y pesca (E / 🚪)' : 'Pide algo en la barra (E / 🚪)') : this.inside.tipo === 'foto' ? 'Equipo de foto y venta de fotos (E / 🚪)' : this.inside.tipo === 'armeria' ? 'Escopetas, cañas y licencias (E / 🚪)' : ['carniceria', 'tienda'].includes(this.inside.tipo) ? 'Vende tu caza o pesca, o compra algo (E / 🚪)' : 'Compra algo en el mostrador (E / 🚪)';
+    const In = this.inside?.In; if (In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = this.inside.kind === 'bar' ? (this.inside.tipo === 'restaurante' ? 'Pide algo o vende tu caza y pesca (E / 🚪)' : 'Pide algo en la barra (E / 🚪)') : this.inside.tipo === 'ropa' ? '👕 Ropa, calzado y complementos (E / 🚪)' : this.inside.tipo === 'foto' ? 'Equipo de foto y venta de fotos (E / 🚪)' : this.inside.tipo === 'armeria' ? 'Escopetas, cañas y licencias (E / 🚪)' : ['carniceria', 'tienda'].includes(this.inside.tipo) ? 'Vende tu caza o pesca, o compra algo (E / 🚪)' : 'Compra algo en el mostrador (E / 🚪)';
     if (this.inside?.own && In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = '💼 Tu negocio: reforma y caja (E / 🚪)';
     return null;
   }

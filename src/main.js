@@ -23,7 +23,7 @@ import { CarAlarms } from './alarma.js';
 import { Weather, weatherize } from './weather.js';
 import { Ambient, PlaneSound, HeliSound } from './sound.js';
 import { Radio } from './radio.js';
-import { makeCabin } from './models.js';
+import { makeCabin, makeCharacter } from './models.js';
 import { loadSave, writeSave } from './save.js';
 import { startSession } from './sesion.js';
 import { Vias } from './vias.js';
@@ -71,6 +71,7 @@ import { Mundo } from './mundo.js';
 import { Llamada } from './llamada.js';
 import { showCarta } from './compra.js';
 import { PadNav } from './padnav.js';
+import { Ropa } from './ropa.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches;
 // (3.2.30, Darío: a un jugador de iPhone el navegador le cierra el juego, «No se puede abrir esta página») en iPhone y iPad
@@ -673,6 +674,11 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // (2.5, Darío) comer y descansar, y vivir en tus casas amuebladas
   const needs = new Necesidades({ saved: saved?.needs, toast, sound });
   const hogar = new Hogar({ scene, world, data, interiors, casas, toast, sound, wallet: missions, needs, dayNight, saved: saved?.hogar }); hogar.onChange = () => save();
+  // (3.2.51, Darío) tu personaje: aspecto y ropa (Moda Valde); se rehace el muñeco del jugador con el aspecto elegido
+  const putLook = (look) => { const old = player.mesh, m = makeCharacter({ look }); m.scale.setScalar(player.scale); m.position.copy(old.position); m.rotation.copy(old.rotation); m.visible = old.visible;
+    scene.remove(old); scene.add(m); player.mesh = m; old.traverse(o => { if (o.isMesh) o.geometry?.dispose?.(); }); };
+  const ropa = new Ropa({ wallet: missions, toast, sound, saved: saved?.ropa, onLook: putLook }); ropa.onChange = () => save();
+  putLook(ropa.state.look);
   const EAT = { cafe: [3, 20], cana: [5, 0], tapa: [20, 0], bocata: [30, 0], menu: [60, 5], asado: [70, 5], refresco: [5, 5], pan: [25, 0], bolleria: [15, 5], botiquin: [0, 0, 40], suero: [0, 10, 20] };
   const consume = (id) => { const e = EAT[id]; if (!e) return; if (e[0]) needs.eat(e[0]); if (e[1]) needs.rest(e[1]); if (e[2]) needs.heal(e[2]); };
   locales.onConsume = consume;
@@ -696,7 +702,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const save = () => { saveResume(); return writeSave({
     money: missions.money, best: missions.best, hour: dayNight.hour, day: dayNight.day, weather: weather.kind, records: race.records, garrafas: shops.cans, deposito: deposito.list,
     owned: cars.filter(c => c.owned).map(c => ({ vid: c.shared || c.vid0 || undefined, radio: c.radio ?? undefined, kind: c.kind, color: c.color, x: +c.pos.x.toFixed(1), z: +c.pos.z.toFixed(1), h: +c.heading.toFixed(2), fuel: +c.fuel.toFixed(3), health: Math.round(c.health), pp: c.papeles ? 1 : 0, tune: c.tune || 0, deco: c.deco || null })),
-    casas: casas.state, locales: locales.state, needs: needs.state, hogar: hogar.state, retos: retos.state, granja: granja.state,
+    casas: casas.state, locales: locales.state, needs: needs.state, hogar: hogar.state, retos: retos.state, granja: granja.state, ropa: ropa.state,
  
   }); };
   race.onRecord = save; shops.onBuy = save;
@@ -883,7 +889,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         const r = interiors.inside, bar = r.kind === 'bar', title = `${r.icon} ${r.name}`;
         // (3.0 + 2.9.8) la carta: se elige qué tomar o comprar; en el negocio de otro jugador con equipo, su carta (y cobra él); al final, «Adquirir el local»
         const smallBuy = () => { if (r.other && locales.hasServ(r.other)) locales.servBox(r.other); else showCarta(r, { wallet: missions, needs, toast, sound, sale: locales.saleFor(r) }); };
-        if (r.tipo === 'foto') fotoShop.show();
+        if (r.tipo === 'ropa') ropa.show(true);
+        else if (r.tipo === 'foto') fotoShop.show();
         else if (r.other && r.tipo === 'armeria') { const sale = locales.saleFor(r); if (sale) showCarta(r, { wallet: missions, needs, toast, sound, sale, items: [] }); else toast(title, 'Esta armería aún no tiene género a la venta'); } /* (2.3) la de otro jugador vende según su equipo */
         else if (['carniceria', 'restaurante', 'tienda', 'armeria'].includes(r.tipo) && (r.tipo === 'armeria' || caza.s.items.length)) caza.shop(r, r.tipo === 'armeria' ? null : smallBuy, { sale: locales.saleFor(r) }); // (1.64) vender la caza y la pesca
         else smallBuy();
@@ -941,7 +948,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const up = Math.max(-1, Math.min(1, photo.active ? trig : (k.has('Space') || k.has('PageUp') || b.jump || b.dup ? 1 : 0) - (k.has('ShiftLeft') || k.has('ShiftRight') || k.has('PageDown') || b.run || b.ddown ? 1 : 0) + trig));
       drone.update(dt, photo.active ? { x: ax.x * 2, y: ax.y * 2 } : ax, up, camState.yaw);
     }
-    else { player.update(dt, caza.lock || locales.top ? photo.still : photo.active ? photo.walk(input) : input, camState.yaw); if (photo.active) photo.pose(player, camState); }
+    else { player.update(dt, caza.lock || locales.top || ropa.open ? photo.still : photo.active ? photo.walk(input) : input, camState.yaw); if (photo.active) photo.pose(player, camState); }
     if (!drone.active) drone.idle(dt, player.pos);
     molinos.update(dt, dayNight.n, camera);
     for (const b of boats) if (b !== driving && (b.speed || b.pos.distanceToSquared(player.pos) < 9e4)) b.update(dt, null);
@@ -1097,7 +1104,12 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       vib.car = driving; vib.hp = hp; vib.shake = shake;
     }
     if (shake > 0.01 && !photo.view) { camera.position.x += (Math.random() - 0.5) * shake * 0.6; camera.position.y += (Math.random() - 0.5) * shake * 0.6; shake *= Math.exp(-dt * 4); }
+    if (ropa.open && (ropa.shop && !interiors.inside || player.inCar || driving || flying)) ropa.close();
     const fc = window.__game?.freeCam; if (fc) { camera.position.set(...fc.pos); camera.lookAt(...fc.look); }
+    else if (ropa.open && !player.inCar && !driving && !flying) { /* (3.2.51) el editor: la cámara delante de ti, tú a la izquierda del panel */
+      const h = player.heading, sc = player.scale, d = 2.6 * sc, sx = Math.cos(h), sz = -Math.sin(h);
+      camera.position.set(player.pos.x + Math.sin(h) * d - sx * 0.55 * sc, player.pos.y + 1.25 * sc, player.pos.z + Math.cos(h) * d - sz * 0.55 * sc);
+      camera.lookAt(player.pos.x - sx * 0.55 * sc, player.pos.y + 0.95 * sc, player.pos.z - sz * 0.55 * sc); }
     sky.position.copy(camera.position); // el cielo va con la cámara (el mapa mide 20 km)
 
     trees.update(target, dayNight.far); trees.rocks?.userData.update?.(target, dayNight.far); trees.setos?.userData.update?.(target, dayNight.far); // (1.91) solo las zonas cercanas
@@ -1437,7 +1449,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     <button data-p="go">▶ Seguir</button><div class="lastp" hidden></div><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
-    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="chat">💬 Chat con los conectados</button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="colab">🏘️ Ayuda a mejorar tu pueblo</button><button data-p="help">Controles</button><button data-p="guia">📖 Guía: todo lo que se puede hacer</button><button data-p="stuck">🆘 Estoy atascado: sácame a la calle</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="sos">🚁 Llamar al 112: rescate en helicóptero</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
+    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="ropa">🧍 Tu personaje: aspecto y ropa</button><button data-p="chat">💬 Chat con los conectados</button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="colab">🏘️ Ayuda a mejorar tu pueblo</button><button data-p="help">Controles</button><button data-p="guia">📖 Guía: todo lo que se puede hacer</button><button data-p="stuck">🆘 Estoy atascado: sácame a la calle</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="sos">🚁 Llamar al 112: rescate en helicóptero</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}<span class="padhint"><br>🎮 Stick: mover el mapa · RT/LT: acercar/alejar · A: marcar destino<br>🎮 Cruceta: moverte por el menú · A: elegir · B: seguir jugando</span></small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
@@ -1509,6 +1521,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else if (a === 'album') album.show();
     else if (a === 'caza') caza.panel();
     else if (a === 'retos') retos.show();
+    else if (a === 'ropa') { setPause(false); ropa.show(false); }
     else if (a === 'binds') { bindsEl.classList.toggle('on'); drawBinds(); }
     else if (a === 'help') { setPause(false); document.getElementById('help').classList.add('show'); setTimeout(() => document.getElementById('help').classList.remove('show'), 9000); }
     else if (a === 'ev') { setPause(false); llamada.want = true; }
@@ -1623,7 +1636,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   setView(fp);
   { const vb = document.getElementById('viewb'); if (vb) { vb.addEventListener('click', () => setView(!fp)); vb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setView(!fp); }, { passive: false }); } }
   const meState = () => { const rm = rideR()?.mesh; return rm && !flying && !driving ? { obj: rm, speed: rideR().v, mode: 'pasajero', kind: riding.id, color: 0 } /* (3.2) de copiloto */
-    : { obj: flying ? flying.mesh : driving ? driving.mesh : player.mesh, speed: flying ? flying.speed : driving ? driving.speed : player.speed, mode: flying?.heli ? 'heli' : flying ? 'avion' : driving ? 'coche' : 'pie', kind: driving?.kind, color: driving?.color }; };
+    : { obj: flying ? flying.mesh : driving ? driving.mesh : player.mesh, speed: flying ? flying.speed : driving ? driving.speed : player.speed, mode: flying?.heli ? 'heli' : flying ? 'avion' : driving ? 'coche' : 'pie', kind: driving ? driving.kind : flying ? undefined : ropa.code(), color: driving?.color }; };
   // en pausa el coche sigue rodando hasta pararse y la avioneta sigue volando con el gas que llevaba,
   // y los demás jugadores te siguen viendo moverte (no te quedas parado en el aire)
   // (3.1.16) pausar no para el mundo: la hora, el tiempo, los trenes (y el tuyo si vas dentro), el taxi y el tráfico de cerca siguen
@@ -1669,7 +1682,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

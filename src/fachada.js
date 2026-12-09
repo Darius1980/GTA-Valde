@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { localPhoto } from './interiors.js';
 
-const TONE = { bar: ['#7a3b1e', '#efe2c8'], restaurante: ['#6b2a5a', '#efe0d8'], tienda: ['#1f5f8b', '#e4ecf2'], panaderia: ['#a8682a', '#f3e6cc'], carniceria: ['#8b1f2a', '#f1e4e0'], farmacia: ['#1f7a4a', '#e6f1ea'], foto: ['#2a2a40', '#e4e4ea'], armeria: ['#3d4a2a', '#e6e8dc'], pescaderia: ['#1f5a7a', '#e2eef2'], ferreteria: ['#6a4a1a', '#ece4d4'], otro: ['#4a4a4a', '#e8e6e0'], taller: ['#3a4a55', '#c9ccce'], granja: ['#4a6b2a', '#e6dcc4'] };
+const TONE = { ropa: ['#5b3d6e', '#f1e9f2'], bar: ['#7a3b1e', '#efe2c8'], restaurante: ['#6b2a5a', '#efe0d8'], tienda: ['#1f5f8b', '#e4ecf2'], panaderia: ['#a8682a', '#f3e6cc'], carniceria: ['#8b1f2a', '#f1e4e0'], farmacia: ['#1f7a4a', '#e6f1ea'], foto: ['#2a2a40', '#e4e4ea'], armeria: ['#3d4a2a', '#e6e8dc'], pescaderia: ['#1f5a7a', '#e2eef2'], ferreteria: ['#6a4a1a', '#ece4d4'], otro: ['#4a4a4a', '#e8e6e0'], taller: ['#3a4a55', '#c9ccce'], granja: ['#4a6b2a', '#e6dcc4'] };
 const cache = new Map();
 const tex = (key, w, h, draw, rep) => {
   if (cache.has(key)) return cache.get(key);

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { PlaneSound } from './sound.js';
 import { makeCharacter, animateCharacter, makeVehicle, textTex } from './models.js';
+import { decode } from './ropa.js';
 import { makePlane } from './plane.js';
 import { makeHeli } from './heli.js';
 import { Drone } from './drone.js';
@@ -162,7 +163,7 @@ export class Online {
     const look = `${p.m}:${p.k}:${p.c}`;
     if (r && r.look !== look) { this.#drop(p.id, true); r = null; }
     if (!r) {
-      const mesh = p.m === 'pie' || p.m === 'pasajero' ? makeCharacter({ shirt: 0x2e9e4f, long: false }) : p.m === 'avion' ? makePlane() : p.m === 'heli' ? makeHeli() : makeVehicle(p.k || 'sedan', p.c || 0x2e9e4f);
+      const mesh = p.m === 'pie' || p.m === 'pasajero' ? makeCharacter(p.m === 'pie' && decode(p.k) ? { look: decode(p.k) } : { shirt: 0x2e9e4f, long: false }) /* (3.2.51) su aspecto */ : p.m === 'avion' ? makePlane() : p.m === 'heli' ? makeHeli() : makeVehicle(p.k || 'sedan', p.c || 0x2e9e4f);
       mesh.scale.setScalar(p.m === 'pie' || p.m === 'pasajero' ? this.ps : p.m === 'avion' || p.m === 'heli' ? 0.85 : this.cs);
       mesh.traverse(o => { if (o.isMesh) o.castShadow = false; });
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(p.name, 'rgba(20,90,45,0.85)', '#ffffff', 384, 72), depthTest: false, transparent: true, fog: false }));

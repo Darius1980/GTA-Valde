@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.51', fecha: '09/12/2026', cambios: [
+    '🧍 Tu personaje, a tu gusto: en la pausa, «🧍 Tu personaje: aspecto y ropa». Hombre o mujer, color de piel y de ojos, peinado (corto, largo, rapado, coleta, rizado o media melena), color del pelo y barba, bigote o perilla. Cambiar el aspecto es gratis.',
+    '👕 Nueva tienda Moda Valde, en Valde cerca de la plaza: camisetas, polos, camisas de cuadros, sudaderas, jerséis, chalecos, cazadoras, chaquetas de cuero y traje; vaqueros, chinos, pantalón corto, falda, chándal y pana; deportivas, botas, zapatos y botas de agua; gorras, boinas, sombreros, gorros de lana y gafas. Te lo pruebas delante del espejo y solo pagas lo que te llevas.',
+    '🎨 Lo que compras es tuyo para siempre y te lo pones del color que quieras. Los personajes tienen ahora más detalle: tela de cuadros, vaquero y punto, cuerpo de mujer y de hombre, cejas, labios y orejas.',
+    '👥 Los demás jugadores te ven con tu aspecto y tu ropa.',
+  ] },
   { v: '3.2.50', fecha: '09/12/2026', cambios: [
     '🏪 Cada negocio parece lo que es, por fuera y por dentro: los escaparates enseñan pan en las panaderías, jamones y carne en las carnicerías, medicinas en las farmacias, herramientas en las ferreterías, pescado en las pescaderías, cámaras en la tienda de fotos, escopetas y cañas en la armería…',
     '🥖 Dentro, el fondo y las estanterías son los de su negocio, con su color de pared; el restaurante tiene manteles, platos y copas, y su pared de botellero en vez de la tele del bar.',

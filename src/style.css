@@ -464,3 +464,19 @@ body.touch #roadbox .lim { width: 36px; height: 36px; border-width: 4px; font-si
 body.touch #roadbox .ref { font-size: 13px; padding: 4px 6px; }
 body.touch #roadbox .nm { font-size: 14px; }
 body.photo #roadbox, body.topedit #roadbox { display: none !important; }
+/* (3.2.51) tu personaje / Moda Valde: el panel a la derecha y el personaje a la vista a la izquierda */
+#rankbox.ropabox { background: none; justify-content: flex-end; pointer-events: none; }
+#rankbox.ropabox .rk { pointer-events: auto; width: min(400px, 58vw); gap: 6px; }
+#rankbox.ropabox h4 { margin: 4px 0 0; font: 700 13px system-ui; color: #f5c542; }
+#rankbox.ropabox .tabs, #rankbox.ropabox .opts { display: flex; flex-wrap: wrap; gap: 5px; }
+#rankbox.ropabox .tabs button { flex: 1; }
+#rankbox.ropabox .tabs button.on, #rankbox.ropabox .opts button.on { background: #f5c542; color: #1a1306; }
+#rankbox.ropabox .opts button { padding: 5px 8px; font-size: 12px; }
+#rankbox.ropabox .opts button small { opacity: .75; }
+#rankbox.ropabox .opts button:disabled { opacity: .35; cursor: default; }
+#rankbox.ropabox .sw { display: flex; flex-wrap: wrap; gap: 5px; }
+#rankbox.ropabox .sw button { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid #ffffff40; }
+#rankbox.ropabox .sw button.on { border-color: #f5c542; box-shadow: 0 0 0 2px #f5c542; }
+#rankbox.ropabox .pay { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+#rankbox.ropabox .pay .buy { background: #2e9e4f; font-size: 15px; padding: 9px; }
+@media (max-height: 500px) { #rankbox.ropabox { padding: 6px; } #rankbox.ropabox .rk { padding: 8px; } }
