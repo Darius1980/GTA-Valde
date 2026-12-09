@@ -30,12 +30,15 @@ export class Online {
   get on() { return !!this.url && !!this.ranking.cred; }
   get myId() { return String(this.ranking.cred?.id || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
   // (3.2) coche de otro jugador al que te puedes subir de copiloto: parado o casi, a menos de 4,5 m y con sitio
-  rideOffer(at) {
+  // (3.2.46, Darío) también su avioneta (1 asiento al lado) o su helicóptero (3), parados en tierra
+  rideOffer(at, ground) {
     let best = null, bd = 4.5;
     for (const r of this.remotes.values()) {
-      if (r.m !== 'coche' || r.v > 4 || /^(moto|tractor)$/.test(r.k || '')) continue;
-      const d = Math.hypot(r.pos.x - at.x, r.pos.z - at.z) - 1; if (d >= bd) continue;
-      const seats = r.k === 'sport' ? 1 : 4, used = [...this.remotes.values()].filter(o => o.m === 'pasajero' && o.k === r.id).length;
+      const air = r.m === 'avion' || r.m === 'heli';
+      if (!air && (r.m !== 'coche' || /^(moto|tractor)$/.test(r.k || ''))) continue;
+      if (r.v > (air ? 3 : 4) || air && ground && r.pos.y - ground(r.pos.x, r.pos.z) > 2.5) continue;
+      const d = Math.hypot(r.pos.x - at.x, r.pos.z - at.z) - (r.m === 'avion' ? 4 : r.m === 'heli' ? 3 : 1); if (d >= bd) continue;
+      const seats = r.m === 'avion' ? 1 : r.m === 'heli' ? 3 : r.k === 'sport' ? 1 : 4, used = [...this.remotes.values()].filter(o => o.m === 'pasajero' && o.k === r.id).length;
       if (used < seats) { best = r; bd = d; }
     }
     return best;
@@ -174,7 +177,7 @@ export class Online {
     // (3.2) vecinos y tráfico que mueve él (npcsync.js), coches que ha cogido, atropellos, y con quién va de copiloto
     r.hq = p.hq ?? 1; r.tk = p.tk; r.hw = p.hw; r.n = p.n || null; if (p.n) r.nAt = t;
     const rideK = p.m === 'pasajero' ? p.k : null;
-    if (rideK !== r.rideK) { if (rideK === this.myId) this.toast?.(`🚗 ${p.name} se ha subido contigo`, 'Va de copiloto en tu coche'); else if (r.rideK === this.myId && r.rideK) this.toast?.(`🚪 ${p.name} se ha bajado`, 'Ya no va en tu coche'); r.rideK = rideK; }
+    if (rideK !== r.rideK) { if (rideK === this.myId) this.toast?.(`🧑‍✈️ ${p.name} se ha subido contigo`, 'Va de copiloto'); else if (r.rideK === this.myId && r.rideK) this.toast?.(`🚪 ${p.name} se ha bajado`, 'Ya no va de copiloto contigo'); r.rideK = rideK; }
     r.k = p.k; r.dr = Array.isArray(p.dr) ? p.dr : null;
     if (L && Math.abs(t - L.t) < 0.04) return; // el mismo aviso otra vez: sigue con lo que tenía
     // velocidad con los dos últimos avisos; un salto grande (teletransporte, cambio de pueblo) se pone de golpe

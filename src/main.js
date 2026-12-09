@@ -354,9 +354,11 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const remoteBodies = () => { const out = [], f = focusNow(); for (const r of online.remotes.values()) { if (r.m !== 'pie' && r.m !== 'coche') continue; if (Math.abs(r.pos.x - f.x) > 300 || Math.abs(r.pos.z - f.z) > 300) continue; out.push(r.body ||= new RemoteBody(r, data.carScale || 1)); } return out; };
   // (3.2, Darío) de copiloto en el coche de otro jugador
   let riding = null, rideCache = null; const rideR = () => riding && online.remotes.get(riding.id);
+  const RIDE = { coche: ['🚗', 'el coche'], avion: ['✈️', 'la avioneta'], heli: ['🚁', 'el helicóptero'] }, rideIco = m => (RIDE[m] || RIDE.coche)[0]; // (3.2.46)
+  const rideGround = (x, z) => terrain.height(x, z);
   const alight = (why) => {
     const r = rideR(), m = r?.mesh || null; riding = null;
-    if (m) { const h = new THREE.Euler().setFromQuaternion(m.quaternion, 'YXZ').y; player.exitCar({ pos: m.position, heading: h, s: data.carScale || 1 }); camState.yaw = h + Math.PI; }
+    if (m) { const h = new THREE.Euler().setFromQuaternion(m.quaternion, 'YXZ').y; player.exitCar({ pos: m.position, heading: h, s: r.m === 'avion' ? 3.5 : r.m === 'heli' ? 2.5 : data.carScale || 1 }); camState.yaw = h + Math.PI; } // (3.2.46) de la avioneta, fuera de las alas
     else { player.inCar = null; player.mesh.visible = true; }
     player.speed = 0; if (why) toast(...why);
   };
@@ -828,9 +830,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else { player.crouch = !player.crouch; if (player.crouch && !crouchTold) { crouchTold = true; toast('🧎 Agachado', 'Andas despacio y los animales te ven mucho más tarde. Ctrl, 🧎 o clic en el stick izquierdo para levantarte (saltar también)'); } }
     }
     if ((driving || flying) && player.crouch) player.crouch = false;
-    if (fp && (driving || flying)) {
+    if (fp && (driving || flying || rideR())) { // (3.2.46) también de copiloto
       fpLook.yaw = THREE.MathUtils.clamp(fpLook.yaw - look.dx * 0.0035, -2.4, 2.4); fpLook.pitch = THREE.MathUtils.clamp(fpLook.pitch - look.dy * 0.0025, -0.9, 0.7);
-      if (Math.abs(look.dx) + Math.abs(look.dy) < 0.5 && Math.abs((driving || flying).speed) > 3) { const k = Math.exp(-dt * 1.5); fpLook.yaw *= k; fpLook.pitch *= k; } // al moverse la mirada vuelve al frente
+      if (Math.abs(look.dx) + Math.abs(look.dy) < 0.5 && Math.abs((driving || flying)?.speed ?? rideR().v) > 3) { const k = Math.exp(-dt * 1.5); fpLook.yaw *= k; fpLook.pitch *= k; } // al moverse la mirada vuelve al frente
     }
 
     caza.update(dt, { player, driving, flying, busy: photo.active || drone.active || !!interiors.inside || !!trip?.hidden, yaw: camState.yaw, night: dayNight.n, hour: dayNight.hour, rain: weather.cur.rain, fp, setView }); caza.night = dayNight.n;
@@ -842,8 +844,9 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     photo.droneMode = drone.active;
     const pressE = !locales.top && (!tripLock && input.wasPressed('KeyE', 'KeyF', 'Enter') || (!tripLock && !caza.lock && input.wasPressed('btn:action'))); /* (2.2) en la vista cenital E termina */ // (1.75) con un pez picado, A sirve para clavarlo
     if (riding && !rideR()) alight(['🚪 Te has bajado', 'El conductor se ha ido']);
-    else if (riding && rideR().m !== 'coche') alight(['🚪 Te has bajado', `${riding.name} ha dejado el coche`]);
-    if (riding && pressE) { if (rideR().v > 4) toast('🚗 En marcha', `Espera a que ${riding.name} pare para bajarte`); else alight(); }
+    else if (riding && rideR().m !== riding.m) alight(['🚪 Te has bajado', `${riding.name} ha dejado ${RIDE[riding.m][1]}`]);
+    if (riding && pressE) { const r = rideR(), air = riding.m !== 'coche', up = air && r.pos.y - rideGround(r.pos.x, r.pos.z) > 2.5; // (3.2.46) en el aire no se baja nadie
+      if (up) toast(`${rideIco(riding.m)} En el aire`, `Espera a que ${riding.name} aterrice para bajarte`); else if (r.v > (air ? 3 : 4)) toast(`${rideIco(riding.m)} En marcha`, `Espera a que ${riding.name} pare para bajarte`); else alight(); }
     else if (tren?.riding && pressE) tren.alight(); // (3.1.9) en el tren: E / 🚪 baja en la estación
     else if (tren?.here && pressE && !curOffer && tren.use(player)) { /* subir al regional o esperarlo */ }
     else if (locales.placing && pressE) locales.drop(); // (1.81) dejar la pieza que estás colocando en tu negocio
@@ -890,10 +893,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else if (!shops.tryBuy(player)) {
         let best = null, bd = 4.5;
         for (const c of cars) { if (c.racer || c.police || c.forSale || c.burnt) continue; const d = c.pos.distanceTo(player.pos) - 2.2 * (1 - c.s); if (d < bd) { bd = d; best = c; } }
-        const ride = online.rideOffer(player.pos); // (3.2) el coche de otro jugador, si está más cerca que los demás
-        if (ride && (!best || Math.hypot(ride.pos.x - player.pos.x, ride.pos.z - player.pos.z) - 1 < bd)) {
-          riding = { id: ride.id, name: ride.name }; player.mesh.visible = false; player.speed = 0; camState.yaw = new THREE.Euler().setFromQuaternion(ride.mesh.quaternion, 'YXZ').y + Math.PI; camState.pitch = 0.18;
-          toast(`🚗 De copiloto con ${ride.name}`, input.touch ? 'Pulsa 🚪 para bajarte cuando pare' : 'E para bajarte cuando pare'); sound('ok');
+        const ride = online.rideOffer(player.pos, rideGround); // (3.2) el coche de otro jugador, si está más cerca que los demás (3.2.46: o su avioneta o helicóptero)
+        if (ride && (!best || ride.m !== 'coche' || Math.hypot(ride.pos.x - player.pos.x, ride.pos.z - player.pos.z) - 1 < bd)) {
+          riding = { id: ride.id, name: ride.name, m: ride.m }; player.mesh.visible = false; player.speed = 0; camState.yaw = new THREE.Euler().setFromQuaternion(ride.mesh.quaternion, 'YXZ').y + Math.PI; camState.pitch = 0.18;
+          toast(`${rideIco(ride.m)} De copiloto con ${ride.name}`, (input.touch ? 'Pulsa 🚪 para bajarte cuando ' : 'E para bajarte cuando ') + (ride.m === 'coche' ? 'pare' : 'aterrice y pare')); sound('ok');
           best = null;
         }
         if (best?.puppet) { // (3.2) uno del tráfico que mueve otro jugador: ahora es tuyo y él deja de moverlo
@@ -1015,7 +1018,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     const rideM = rideR()?.mesh, cs0 = data.carScale || 1; // (3.2) de copiloto: la cámara como si condujeras
     const target = flying ? flying.pos : driving ? driving.pos : rideM ? rideM.position : drone.active ? drone.pos : player.pos;
-    const dist = driving ? 3 + 5.5 * driving.s : rideM ? 3 + 5.5 * cs0 : drone.active ? 3.2 : interiors.inside ? 2.6 : camState.dist, height = driving ? 0.6 + driving.s : rideM ? 0.6 + cs0 : drone.active ? 0.4 : 1.55 * world.personScale;
+    const rideAir = rideM && riding.m !== 'coche'; // (3.2.46) de copiloto en avioneta o helicóptero: la cámara más lejos, como al pilotar
+    const dist = driving ? 3 + 5.5 * driving.s : rideAir ? (riding.m === 'avion' ? 13 : 12) : rideM ? 3 + 5.5 * cs0 : drone.active ? 3.2 : interiors.inside ? 2.6 : camState.dist, height = driving ? 0.6 + driving.s : rideAir ? 2.6 : rideM ? 0.6 + cs0 : drone.active ? 0.4 : 1.55 * world.personScale;
     if ((driving || rideM) && Math.abs(look.dx) < 0.5) { // la cámara vuelve detrás del coche
       const hd0 = driving ? driving.heading : new THREE.Euler().setFromQuaternion(rideM.quaternion, 'YXZ').y, sp0 = driving ? driving.speed : rideR().v;
       let d = (hd0 + Math.PI) - camState.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -1032,7 +1036,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       camera.position.copy(tmp);
     } else {
     camState.dk = 1;
-    const hitT = colliders.raycast(target.x, target.z, tmp.x, tmp.z);
+    const hitT = rideAir && target.y - terrain.height(target.x, target.z) > 8 ? 1 : colliders.raycast(target.x, target.z, tmp.x, tmp.z); // (3.2.46) volando, las casas de abajo no acercan la cámara
     if (hitT < 1) { const k = Math.max(0.05, hitT - 0.4 / dist); tmp.x = target.x + (tmp.x - target.x) * k; tmp.z = target.z + (tmp.z - target.z) * k; }
     camGround(tmp, target);
     camera.position.lerp(tmp, hitT < 1 ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 12));
@@ -1049,13 +1053,13 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (!player.inCar && !trip.hidden && !tren?.riding && !riding) player.mesh.visible = !fp || drone.active; // desde el dron te ves a ti mismo
     camera.up.set(0, 1, 0);
     if (fp) {
-      const veh = flying || driving;
+      const veh = flying || driving || (rideM ? { mesh: rideM, copi: true } : null); // (3.2.46) de copiloto: en el asiento de al lado
       if (veh) {
-        const m = veh.mesh, u = m.userData; if (driving && !u.cabin) makeCabin(m);
+        const m = veh.mesh, u = m.userData; if ((driving || veh.copi && riding.m === 'coche') && !u.cabin) makeCabin(m);
         if (u.wheelMesh) u.wheelMesh.rotation.z = -driving.steer * 3; if (u.needle0) u.needle0.rotation.z = 2.2 - Math.min(4.4, Math.abs(driving.speed) * 3.6 / 180 * 4.4);
         if (flying && u.prop) { u.prop.visible = false; u.disc.visible = false; } // (1.41) desde la cabina la hélice girando no se ve
         m.updateMatrixWorld(true); const sp = u.seat || [0, 1.4, 0];
-        camera.position.set(sp[0], sp[1], sp[2]); m.localToWorld(camera.position);
+        camera.position.set(veh.copi ? -(Math.abs(sp[0]) || 0.35) : sp[0], sp[1], sp[2]); m.localToWorld(camera.position);
         const cp2 = Math.cos(fpLook.pitch); tmp.set(Math.sin(fpLook.yaw) * cp2, Math.sin(fpLook.pitch), Math.cos(fpLook.yaw) * cp2).transformDirection(m.matrixWorld);
         camera.up.set(0, 1, 0).transformDirection(m.matrixWorld);
         camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
@@ -1269,23 +1273,23 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     hud.speed.textContent = flying ? `${Math.round(Math.abs(flying.speed) * 3.6)} km/h` : driving ? `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` : '';
     // (3.2.41) calle o carretera por la que vas y su velocidad máxima
     if (vias) { const car = driving && !driving.boat ? driving : null, kmh = car ? Math.abs(car.speed) * 3.6 : 0;
-      vias.update(flying || interiors.inside || drone.active || (driving && !car) ? null : car ? { x: car.pos.x, z: car.pos.z, heading: car.heading, kmh, car: true } : { x: target.x, z: target.z, car: !!riding }, dt); }
-    const rideNear = !driving && !flying && !riding && (frameNo & 7) === 0 ? (rideCache = online.rideOffer(player.pos)) : !driving && !flying && !riding ? rideCache : (rideCache = null);
+      vias.update(flying || (riding && riding.m !== 'coche') || interiors.inside || drone.active || (driving && !car) ? null : car ? { x: car.pos.x, z: car.pos.z, heading: car.heading, kmh, car: true } : { x: target.x, z: target.z, car: !!riding }, dt); }
+    const rideNear = !driving && !flying && !riding && (frameNo & 7) === 0 ? (rideCache = online.rideOffer(player.pos, rideGround)) : !driving && !flying && !riding ? rideCache : (rideCache = null);
     const near = !driving && (cars.some(c => !c.police && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5) || !!rideNear);
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
     const act = tren?.riding || riding ? '🚪' : tren?.act ? tren.act : flying ? (flying.onGround && flying.canExit ? '🚪' : bombero.canDrop ? '💧' : '') : driving ? '🚪' : caza.acting ? '✋'
       : interiors.hint ? (interiors.inside?.kind === 'bar' ? '🍺' : '🛒') : shopHint?.startsWith('Comprar') ? '🛒' : shopHint?.startsWith('🏠 Comprar') || shopHint?.startsWith('🏠 Sacar') ? '🏠' : near || nearPlane() || (!driving && nearBoat()) ? '🚪' : '';
     const hintTxt = police.bustT > 0.3 ? '🚓 ¡Te están deteniendo! Escapa'
-      : riding ? `🚗 De copiloto con ${riding.name}` : tren?.riding ? '' : (flying ? bombero.hint(input.touch) : '') || interiors.hint || caza.hint || shopHint || jobs.hint
+      : riding ? `${rideIco(riding.m)} De copiloto con ${riding.name}` : tren?.riding ? '' : (flying ? bombero.hint(input.touch) : '') || interiors.hint || caza.hint || shopHint || jobs.hint
       || (driving && driving.fuel <= 0 ? 'Sin gasolina: bájate y busca otro vehículo' : '')
       || (race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏁 ${race.nearName}` : '')
       || (flying && !flying.heli && flying.canExit && !flying.atJob && !fly.active && !fumiga.active && !bombero.active && flying.f?.job && Math.hypot(flying.pos.x - flying.f.job.x, flying.pos.z - flying.f.job.z) < 250 ? '✈️ Encargos (aros, fumigar, incendios): rueda hasta el círculo amarillo «ENCARGOS» junto al hangar' : '')
       || (flying?.heli ? (flying.onGround ? (!flying.ready ? `Arrancando el rotor… ${Math.round(flying.rpm * 100)} %` : input.touch ? 'Mantén ▲ para despegar · 🚪 para bajar' : input.pad ? 'Gatillo derecho para despegar' : 'Shift para despegar · E para bajar') : '') : '')
       || (flying && !flying.heli ? (flying.onGround ? (flying.canExit ? (input.touch ? 'Pulsa 🚪 para bajar · ▲ da gas para despegar' : input.pad ? 'Gatillo derecho: gas para despegar' : 'E para bajar · Shift da gas para despegar') : 'Rodando…') : '') : '')
       || (!driving && !flying && nearPlane() ? (input.touch ? `Pulsa 🚪 para subir ${craftName(nearPlane())}` : `E para subir ${craftName(nearPlane())}`) : '')
+      || (!driving && !flying && !riding && rideNear ? (input.touch ? `Pulsa 🚪 para subir de copiloto con ${rideNear.name}` : `E para subir de copiloto con ${rideNear.name}`) : '') /* (3.2) */
       || (!driving && !flying ? (() => { const o = [...planes, ...helis].find(k => k.busyBy && k.pos.distanceTo(player.pos) < 9); return o ? `🔒 ${o.heli ? 'Este helicóptero' : 'Esta avioneta'} lo lleva ahora ${o.busyBy}` : ''; })() : '') /* (2.0.1) */
       || (!driving && nearBoat() ? (input.touch ? 'Pulsa 🚪 para subir a la lancha' : 'E para subir a la lancha') : '')
-      || (!driving && !flying && !riding && rideNear ? (input.touch ? `Pulsa 🚪 para subir de copiloto con ${rideNear.name}` : `E para subir de copiloto con ${rideNear.name}`) : '') /* (3.2) */
       || tren?.hint || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
     // (2.9.8) «(E / 🚪)» pasa a ser lo que de verdad hay que pulsar: el icono del botón, la E o la A del mando
     const hintOut = (hintTxt || '').replace('(E / 🚪)', `(${input.pad ? 'A' : input.touch ? act || '🚪' : 'E'})`);

@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.46', fecha: '09/12/2026', cambios: [
+    '🧑‍✈️ Ahora puedes ir de copiloto en la avioneta (1 asiento) o el helicóptero (3 asientos) de otro jugador: acércate con él parado en tierra y pulsa E / 🚪. Para bajarte, cuando aterrice y pare.',
+    '👁️ De copiloto, la vista interior (V / 👁) te pone en el asiento de al lado, también en el coche.',
+  ] },
   { v: '3.2.45', fecha: '09/12/2026', cambios: [
     '🛸 Ahora ves los drones de los demás jugadores volando, con su nombre encima.',
     '🏎️ Los demás jugadores se mueven mucho más suave: cuando hay alguien cerca se mandan 6-7 posiciones por segundo y el juego dibuja la curva entre ellas (ideal para las carreras).',
