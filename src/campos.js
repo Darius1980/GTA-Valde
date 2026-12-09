@@ -175,6 +175,7 @@ export class Campos {
         if (L.mask && !L.mask(px, pz)) continue;
         if (f.aero && this.blocked(px, pz)) continue; // pista, explanada o helipuerto
         if (this.#edge(px, pz, f) < 1.2) continue; // linde: un metro sin sembrar
+        { const rd = this.terrain.roadAt?.(px, pz); if (rd && rd.d < rd.hw + 1.2) continue; } // (3.2.53, reporte de Darío en Rionegro) nada sembrado sobre la carretera ni su arcén
         const cc = col.clone().lerp(c2, ripe).multiplyScalar(0.82 + r1 * 0.3);
         pts.push(px, pz, tall * (0.8 + r2 * 0.4) * (lod ? 1.1 : 1), r1 * 6.28, cc.r, cc.g, cc.b, lod ? 2 : 1);
       }

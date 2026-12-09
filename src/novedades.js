@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.53', fecha: '09/12/2026', cambios: [
+    '🌾 Ya no salen sembrados encima de las carreteras (la N-525 en Rionegro del Puente tenía un campo encima): las matas se quedan fuera del asfalto y del arcén.',
+  ] },
   { v: '3.2.52', fecha: '09/12/2026', cambios: [
     '🧱 Texturas mucho más realistas, hechas a partir de fotos: la mampostería de piedra ocre y pizarra de las casas, el revoco, el adobe, el ladrillo visto, la sillería de la iglesia, las tejas árabes, el asfalto, el hormigón de las calles, la tierra de los caminos y la hierba.',
     '📱 Ocupan lo mismo que las de antes en la memoria del móvil, así que no hacen que el juego vaya más lento ni que se cierre en el iPhone.',
