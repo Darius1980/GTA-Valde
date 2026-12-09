@@ -279,6 +279,7 @@ export class Locales {
     if (ll === 3) { for (const x of [-2.5, 0, 2.5]) { box(0.06, 0.04, D - 2, M(0x1a1a1a, 0.4, 0.6), ox + x, this.H - 0.03, oz); for (let i = 0; i < 4; i++) { cyl(0.07, 0.05, 0.16, M(0x1a1a1a, 0.4, 0.6), ox + x, this.H - 0.14, oz - 4 + i * 2.8, 10); const s = new THREE.Mesh(new THREE.CircleGeometry(0.05, 10), glow(0xfffbe8)); s.rotation.x = Math.PI / 2; s.position.set(ox + x, this.H - 0.23, oz - 4 + i * 2.8); g.add(s); } } }
     // decoración
     const dl = lv('deco');
+    if (this.In?.name) this.In.name.visible = dl < 3; // con el neón comprado no sale el letrero normal
     if (dl >= 1) {
       const pics = [['#3a6a9a', '#d8c070'], ['#7a3a2a', '#e8d8b0'], ['#2a5a3a', '#c8d8a0']];
       pics.forEach(([a, c], i) => { const t = canvasTex(128, 96, (x, w, h) => { x.fillStyle = a; x.fillRect(0, 0, w, h); x.fillStyle = c; x.beginPath(); x.arc(30 + i * 20, 40, 18, 0, 7); x.fill(); x.fillStyle = '#ffffff40'; x.fillRect(0, 60, w, 36); x.strokeStyle = '#3a2410'; x.lineWidth = 10; x.strokeRect(0, 0, w, h); });
@@ -301,7 +302,9 @@ export class Locales {
     }
     if (dl >= 3) {
       const nt = textTex(b.name.toUpperCase(), null, cc.neon || '#ff4fd8', 1024, 110), nm = new THREE.MeshBasicMaterial({ map: nt, transparent: true }); nm.userData.own = true;
-      const n = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.45), nm); n.position.set(ox - W / 2 + 0.03, 2.75, oz + 1.6); n.rotation.y = Math.PI / 2; g.add(n);
+      // (3.2.59, Darío) el rótulo de neón va en el sitio del letrero normal, al fondo, y el normal se quita (antes salían los dos)
+      const n = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.5), nm); n.position.set(ox, 3.0, oz - D / 2 + 0.44); g.add(n);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 0.8), new THREE.MeshBasicMaterial({ color: cc.neon || '#ff4fd8', transparent: true, opacity: 0.12, depthWrite: false })); glow.material.userData.own = true; glow.position.set(ox, 3.0, oz - D / 2 + 0.43); g.add(glow);
       if (bar) piece('maquina', 'Máquina de discos', W / 2 - 0.4, D / 2 - 1.8, -Math.PI / 2, ({ seg }) => {
         // (2.0) máquina de discos clásica: arco de arriba con tubos de luz, cristal con el disco y botonera cromada
         const body = M(0x8a1a4a, 0.35, 0.3), chr = M(0xd8dce0, 0.2, 0.9), glow = (c) => new THREE.MeshBasicMaterial({ color: c });
@@ -469,7 +472,7 @@ export class Locales {
     else {
       if (!it.room) { this.interiors.addRoom(b.name, BIZ[b.tipo]?.[0] || '🏪', it.door, In.spawn, In.box, 'tienda', In); it.room = this.interiors.rooms.at(-1); }
       const r = it.room; r.other = it; r.tipo = b.tipo; r.name = b.name; r.icon = BIZ[b.tipo]?.[0] || '🏪'; r.kind = isBar(b.tipo) ? 'bar' : 'tienda';
-      if (it.frontName !== b.name) { it.frontName = b.name; this.#frontSign(it); }
+      { const fk = b.name + '|' + ((b.lv?.deco || 0) >= 3 ? b.col?.neon || 1 : 0); if (it.frontName !== fk) { it.frontName = fk; this.#frontSign(it); } }
     }
     if (this.interiors.inside === it.room && this.cur === it && it.lookSeen !== JSON.stringify(b)) { it.lookSeen = JSON.stringify(b); this.#furnish(it); } // estás dentro y lo ha cambiado
   }
@@ -499,8 +502,9 @@ export class Locales {
   // letrero del local ya abierto (con su nombre), sobre la puerta
   #frontSign(it) {
     const b = this.biz(it); if (it.front) { this.scene.remove(it.front); it.front.material?.map?.dispose(); it.front = null; } this.#origSign(it); if (!b.tipo) return;
+    const neon = (b.lv?.deco || 0) >= 3 ? (b.col?.neon || '#ff4fd8') : null; // (3.2.59) con el rótulo de neón comprado, el de fuera también es de neón
     const T = this.world.terrain, [x, z, h] = it.door, off = it.src === 'local' ? 0.8 : 0.6, wx = x - Math.sin(h) * (off - 0.05), wz = z - Math.cos(h) * (off - 0.05); /* (3.2.20) el local vacío tiene la puerta a 0,8 m de la pared */
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.75), new THREE.MeshStandardMaterial({ map: signTex(b.name, b.tipo), roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0.08, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.75), new THREE.MeshStandardMaterial({ map: neon ? textTex(b.name.toUpperCase(), '#120c18', neon, 1024, 320) : signTex(b.name, b.tipo), roughness: 0.7, emissive: 0xffffff, emissiveIntensity: neon ? 0.9 : 0.08, polygonOffset: true, polygonOffsetFactor: -2 }));
     m.material.emissiveMap = m.material.map; m.position.set(wx, Math.max(T.height(wx, wz), T.height(x, z)) + 2.9, wz); m.rotation.y = h; this.scene.add(m); it.front = m; this.#origSign(it);
     if (it.src === 'local') { const sf = storefront(b.tipo, it.door, it.door.wall, T, off); sf.position.sub(m.position); sf.rotation.y = 0; sf.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), -h); m.add(sf); } // (3.2.20) parece un negocio
   }
@@ -744,7 +748,7 @@ export class Locales {
       for (const e of box.querySelectorAll('[data-p]')) e.addEventListener('click', () => {
         const b = this.biz(it), p = PARTS.find(q => q.id === e.dataset.p), i = +e.dataset.i, [n, c] = p.opts(b.tipo, empty)[i], got = b.got[p.id] || 1, has = i === 0 || got & (1 << i);
         if (!has) { if (this.wallet.money < c) return; this.wallet.money -= c; b.got[p.id] = got | (1 << i); }
-        b.lv[p.id] = i; this.save(); this.#furnish(it); this.sound?.('ok'); if (!has) this.toast('🛠️ Reforma', `${n}: -${c} € · ahora da ${this.daily(it)} € al día`); draw();
+        b.lv[p.id] = i; this.save(); this.#furnish(it); if (p.id === 'deco' && it.src === 'local') this.#frontSign(it); this.sound?.('ok'); if (!has) this.toast('🛠️ Reforma', `${n}: -${c} € · ahora da ${this.daily(it)} € al día`); draw();
       });
       box.querySelector('[data-top]')?.addEventListener('click', () => { box.remove(); this.startTop(it); });
       box.querySelector('[data-bank]')?.addEventListener('click', (e) => {

@@ -138,8 +138,28 @@ export class Interiors {
           for (let yy = 30; yy < h; yy += 56) for (let xx = 16; xx < w; xx += 32) { c.beginPath(); c.arc(xx, yy, 4, 0, 7); c.fill(); }
           for (const yy of [120, 380]) { c.fillStyle = '#26201c'; c.fillRect(8, yy, w - 16, 10); } });
         const dm = new THREE.MeshStandardMaterial({ map: doorT, roughness: 0.8 });
-        const leaf = new THREE.Mesh(new THREE.PlaneGeometry(DW, DH), dm); leaf.position.set(0, DH / 2, 0.06); pg.add(leaf);
-        const tymp = new THREE.Mesh(new THREE.CircleGeometry(R, 24, 0, Math.PI), dm); tymp.position.set(0, DH, 0.06); pg.add(tymp);
+        // (3.2.59, Darío: «que la iglesia tenga puertas y parezca abierta») el hueco deja ver la nave en penumbra con el
+        // retablo dorado al fondo, y las dos hojas están abiertas hacia fuera
+        dm.side = THREE.DoubleSide;
+        const navT = canvasTex(256, 384, (c, w, h) => { const sp = h * (DH / (DH + R)); // sp = altura del arranque del arco en la textura
+          c.fillStyle = '#120d09'; c.fillRect(0, 0, w, h);
+          const vx = w / 2, vy = h * 0.52, bw = 54, bh = 70; // fondo de la nave (punto de fuga)
+          c.fillStyle = '#3a2c20'; c.beginPath(); c.moveTo(0, h); c.lineTo(vx - bw, vy + bh / 2); c.lineTo(vx + bw, vy + bh / 2); c.lineTo(w, h); c.fill(); // suelo
+          for (let i = 1; i < 7; i++) { const t = i / 7; c.strokeStyle = '#00000055'; c.lineWidth = 2; c.beginPath(); c.moveTo(0 + (vx - bw) * t, h - (h - vy - bh / 2) * t); c.lineTo(w - (w - vx - bw) * t, h - (h - vy - bh / 2) * t); c.stroke(); }
+          c.fillStyle = '#2a1f17'; c.beginPath(); c.moveTo(0, 0); c.lineTo(vx - bw, vy - bh / 2 - 40); c.lineTo(vx - bw, vy + bh / 2); c.lineTo(0, h); c.fill(); // muros
+          c.beginPath(); c.moveTo(w, 0); c.lineTo(vx + bw, vy - bh / 2 - 40); c.lineTo(vx + bw, vy + bh / 2); c.lineTo(w, h); c.fill();
+          for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) { c.fillStyle = '#4a3520'; const t = i / 4, x = sd < 0 ? (vx - bw) * t + 6 : w - (w - vx - bw) * t - 14; c.fillRect(x, vy - 10 + (1 - t) * 30, 8 - t * 4, 40 + (1 - t) * 70); } // bancos
+          const g = c.createRadialGradient(vx, vy - 6, 4, vx, vy - 6, 90); g.addColorStop(0, '#ffd77a'); g.addColorStop(0.35, '#c8902c'); g.addColorStop(1, '#c8902c00');
+          c.fillStyle = g; c.fillRect(vx - 100, vy - 110, 200, 190); // resplandor del retablo
+          c.fillStyle = '#d9a640'; c.fillRect(vx - 34, vy - bh / 2 - 26, 68, bh + 22); c.fillStyle = '#8a5a1a'; for (let i = 0; i < 3; i++) c.fillRect(vx - 26 + i * 20, vy - bh / 2 - 16, 12, 30); // retablo
+          c.fillStyle = '#fff2c0'; for (const dx of [-44, 44]) { c.beginPath(); c.arc(vx + dx, vy + 6, 3, 0, 7); c.fill(); } // velas
+          void sp; });
+        const nav = new THREE.MeshBasicMaterial({ map: navT, color: 0xd8d0c8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        const fixUV = (gm, y0) => { const uv = gm.attributes.uv, ps = gm.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (ps.getX(i) + R) / DW, (ps.getY(i) + y0) / (DH + R)); return gm; };
+        const hole = new THREE.Mesh(fixUV(new THREE.PlaneGeometry(DW, DH), DH / 2), nav); hole.position.set(0, DH / 2, 0.22); pg.add(hole); // hueco de la puerta
+        const arch = new THREE.Mesh(fixUV(new THREE.CircleGeometry(R, 20, 0, Math.PI), DH), nav); arch.position.set(0, DH, 0.22); pg.add(arch);
+        for (const sx of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(sx * R, 0, 0.24); piv.rotation.y = sx * 1.25; pg.add(piv);
+          const leaf = new THREE.Mesh(new THREE.BoxGeometry(DW / 2, DH, 0.08), dm); leaf.position.set(-sx * DW / 4, DH / 2, 0); piv.add(leaf); }
         const gran = new THREE.MeshStandardMaterial({ map: tex.ashlar, color: 0xd6d0c4, roughness: 0.9 });
         for (const sx of [-1, 1]) { const j = new THREE.Mesh(new THREE.BoxGeometry(0.45, DH, 0.3), gran); j.position.set(sx * (R + 0.22), DH / 2, 0.12); pg.add(j); } // jambas
         const NV = 13; for (let i = 0; i < NV; i++) { const a0 = Math.PI * i / NV, a1 = Math.PI * (i + 1) / NV, am = (a0 + a1) / 2; // dovelas
