@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.48', fecha: '09/12/2026', cambios: [
+    '🚔 Ya puedes robar un coche de la Guardia Civil (o de la policía) si está parado: súbete con E / 🚪 y llévatelo con las luces puestas. Eso sí, son 2 estrellas más y 600 € de multa si te pillan.',
+    '⭐ Ahora hay hasta 5 estrellas: con 3 llega la Policía Nacional, con 4 también la Policía Local y más patrullas, y con 5 un helicóptero de la policía te sigue desde el aire (cuesta el doble darles esquinazo). Al perderles de vista, baja una estrella cada vez.',
+  ] },
   { v: '3.2.47', fecha: '09/12/2026', cambios: [
     '🌉 Puentes de autovía (como el de la A-52 en Rionegro del Puente): la mediana entre las dos calzadas ya es un tablero continuo y liso, sin agujeros por los que caerse ni escalones.',
   ] },

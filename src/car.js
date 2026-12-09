@@ -21,6 +21,8 @@ export const SPEC = {
   sedan:   { g1: [5.5, 13.5], g2: [3.6, 29], g3: [6.0, 64], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 1, off: 1, range: 45000, mass: 1, name: 'Turismo' },
   suv:     { g1: [5.2, 13.5], g2: [3.4, 28], g3: [5.6, 60], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, off: 0.45, range: 40000, mass: 1.35, name: 'Todoterreno' },
   police:  { g1: [6.0, 14.5], g2: [4.2, 32], g3: [6.8, 68], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, off: 0.7, range: 1e9, mass: 1.35, name: 'Guardia Civil' },
+  policia: { g1: [6.2, 14.5], g2: [4.3, 33], g3: [7.0, 70], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, off: 0.7, range: 1e9, mass: 1.35, name: 'Policía Nacional' }, // (3.2.48)
+  local:   { g1: [6.0, 14.5], g2: [4.1, 31], g3: [6.6, 66], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.65, slope: 0.7, off: 0.7, range: 1e9, mass: 1.35, name: 'Policía Local' },
   '4x4':   { g1: [6.0, 14], g2: [3.8, 30], g3: [5.6, 58], circ: [-1.4, 0, 1.4], r: 1.0, wb: 2.65, slope: 0.3, off: 0.15, range: 38000, mass: 1.5, name: '4x4' },
   tractor: { g1: [3.4, 6.5], g2: [2.4, 11.5], g3: [2.2, 15], circ: [-1.1, 0, 1.1], r: 1.05, wb: 2.1, slope: 0.15, off: 0, range: 50000, mass: 3.5, name: 'Tractor' },
   sport:   { g1: [7.2, 15], g2: [4.6, 35], g3: [7.0, 76], circ: [-1.4, 0, 1.4], r: 0.95, wb: 2.6, slope: 1.1, off: 1.3, range: 35000, mass: 0.9, name: 'Deportivo' },

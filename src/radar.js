@@ -213,5 +213,5 @@ export class SpeedTraps {
       this.release(t.car, info);
     }
   }
-  release(c, info) { c.chasing = true; this.police.radar({ car: c, ...info }); }
+  release(c, info) { if (c.stolenPolice) return; c.chasing = true; this.police.radar({ car: c, ...info }); }
 }

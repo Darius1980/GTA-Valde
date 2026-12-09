@@ -456,7 +456,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const crafts = [...planes, ...helis], shared = new Map(), wrSeen = new Set();
   const carData = (c) => ({ vid: c.shared, k: c.kind, x: +c.pos.x.toFixed(2), y: +c.pos.y.toFixed(2), z: +c.pos.z.toFixed(2), h: +c.heading.toFixed(3), c: c.color, f: +c.fuel.toFixed(3), hp: Math.round(c.health), tu: c.tune || 0, d: c.deco || null, own: !!c.owned, pp: c.papeles ? 1 : 0, r: c.radio ?? null });
   const craftData = (o) => ({ vid: o.vid, k: o.heli ? 'heli' : 'avion', x: +o.pos.x.toFixed(2), y: +o.pos.y.toFixed(2), z: +o.pos.z.toFixed(2), h: +o.heading.toFixed(3), hp: Math.round(o.health ?? 100), r: o.radio ?? null });
-  const shareable = (c) => c && !c.boat && !c.police && !c.racer && !c.forSale && !c.burnt && !c.wrecked;
+  const shareable = (c) => c && !c.boat && !c.police && !c.stolenPolice && !c.racer && !c.forSale && !c.burnt && !c.wrecked;
   const dropCar = (c) => { if (c === driving) return; setFire(c, 0); scene.remove(c.mesh); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); };
   // ya no está en la calle para nadie (guardado, destrozado...)
   function unshare(c, tell, wreck = false) { if (!c.shared) return; if (tell) mundo.push({ op: 'gone', vid: c.shared, wreck: wreck ? 1 : 0 }); shared.delete(c.shared); c.vid0 = null; c.shared = null; c.otherOwner = null; }
@@ -892,7 +892,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else if (casas.tryUse(player, spawnVehicle, cars)) { save(); }
       else if (!shops.tryBuy(player)) {
         let best = null, bd = 4.5;
-        for (const c of cars) { if (c.racer || c.police || c.forSale || c.burnt) continue; const d = c.pos.distanceTo(player.pos) - 2.2 * (1 - c.s); if (d < bd) { bd = d; best = c; } }
+        for (const c of cars) { if (c.racer || c.police && Math.abs(c.speed) > 1.5 || c.forSale || c.burnt) continue; /* (3.2.48) un coche patrulla parado también se puede robar */ const d = c.pos.distanceTo(player.pos) - 2.2 * (1 - c.s); if (d < bd) { bd = d; best = c; } }
         const ride = online.rideOffer(player.pos, rideGround); // (3.2) el coche de otro jugador, si está más cerca que los demás (3.2.46: o su avioneta o helicóptero)
         if (ride && (!best || ride.m !== 'coche' || Math.hypot(ride.pos.x - player.pos.x, ride.pos.z - player.pos.z) - 1 < bd)) {
           riding = { id: ride.id, name: ride.name, m: ride.m }; player.mesh.visible = false; player.speed = 0; camState.yaw = new THREE.Euler().setFromQuaternion(ride.mesh.quaternion, 'YXZ').y + Math.PI; camState.pitch = 0.18;
@@ -904,7 +904,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
           if (best.extraOf) { npc.extraCars.delete(best.extraOf); best.extraOf = null; } else detach(best);
         }
         if (best) {
-          alarms.enter(best);
+          if (best.police) police.steal(best); else alarms.enter(best); // (3.2.48, Darío)
           driving = best; best.driver = true; best.ai = null; best.mesh.add(headlight); player.enterCar(best); camState.yaw = best.heading + Math.PI; camState.pitch = 0.18;
           if (best.mesh.userData.rider) best.mesh.userData.rider.visible = true;
           takeCar(best);
@@ -1275,7 +1275,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (vias) { const car = driving && !driving.boat ? driving : null, kmh = car ? Math.abs(car.speed) * 3.6 : 0;
       vias.update(flying || (riding && riding.m !== 'coche') || interiors.inside || drone.active || (driving && !car) ? null : car ? { x: car.pos.x, z: car.pos.z, heading: car.heading, kmh, car: true } : { x: target.x, z: target.z, car: !!riding }, dt); }
     const rideNear = !driving && !flying && !riding && (frameNo & 7) === 0 ? (rideCache = online.rideOffer(player.pos, rideGround)) : !driving && !flying && !riding ? rideCache : (rideCache = null);
-    const near = !driving && (cars.some(c => !c.police && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5) || !!rideNear);
+    const near = !driving && (cars.some(c => !(c.police && Math.abs(c.speed) > 1.5) && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5) || !!rideNear);
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
     const act = tren?.riding || riding ? '🚪' : tren?.act ? tren.act : flying ? (flying.onGround && flying.canExit ? '🚪' : bombero.canDrop ? '💧' : '') : driving ? '🚪' : caza.acting ? '✋'
       : interiors.hint ? (interiors.inside?.kind === 'bar' ? '🍺' : '🛒') : shopHint?.startsWith('Comprar') ? '🛒' : shopHint?.startsWith('🏠 Comprar') || shopHint?.startsWith('🏠 Sacar') ? '🏠' : near || nearPlane() || (!driving && nearBoat()) ? '🚪' : '';

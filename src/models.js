@@ -148,7 +148,7 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
   const sport = kind === 'sport', van = kind === 'van', pick = kind === 'pickup';
   // (1.93, Darío) eléctrico: berlina baja de morro liso (sin rejilla), techo de cristal, línea de luces y llantas aerodinámicas
   const ev = kind === 'ev';
-  const suv = kind === 'suv' || kind === 'police' || kind === '4x4' || pick, lift = suv ? 0.16 : van ? 0.06 : 0, belt = sport ? 0.8 : 1.0 + lift;
+  const cop = kind === 'police' || kind === 'policia' || kind === 'local', suv = kind === 'suv' || cop || kind === '4x4' || pick, lift = suv ? 0.16 : van ? 0.06 : 0, belt = sport ? 0.8 : 1.0 + lift;
   const body = new THREE.Group(); root.add(body);
   const lower = ev ? [[-2.12, 0.3], [-2.17, 0.66], [-2.02, belt - 0.04], [-1.7, belt], [1.2, belt], [1.95, belt - 0.2], [2.24, belt - 0.5], [2.17, 0.3], [1.9, 0.26]]
     : sport ? [[-2.1, 0.28], [-2.18, 0.62], [-2.02, belt], [1.3, belt + 0.02], [2.02, belt - 0.16], [2.22, belt - 0.4], [2.14, 0.3], [1.9, 0.26]]
@@ -192,7 +192,7 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
     }
   };
   if (!van && !sport && !pick && !ev) pil([suv ? -0.6 : -0.45, belt], [suv ? -0.6 : -0.45, top]);
-  if (suv && kind !== 'police' && !pick) { body.add(box(1.3, 0.04, 1.8, black, 0, top + 0.1, -0.7, 0.01)); } // baca
+  if (suv && !cop && !pick) { body.add(box(1.3, 0.04, 1.8, black, 0, top + 0.1, -0.7, 0.01)); } // baca
   if (kind === '4x4') { body.add(box(0.7, 0.7, 0.25, tyre, 0, belt - 0.1, -2.25, 0.2)); body.add(box(1.9, 0.12, 0.2, black, 0, 0.55, 2.25, 0.04)); } // rueda de repuesto y defensa
   const zf = van ? 0.06 : sport ? 0.07 : 0, zr = van ? -0.14 : sport ? -0.05 : 0;
   body.add(box(1.82, 0.16, 0.16, black, 0, 0.45 + lift * 0.5, 2.06 + zf, 0.05)); body.add(box(1.82, 0.16, 0.16, black, 0, 0.45 + lift * 0.5, -2.04 + zr, 0.05));
@@ -242,15 +242,17 @@ export function makeCar(color = 0xb7beca, kind = 'sedan') {
       wipers.push(arm);
     }
   }
-  if (kind === 'police') { // Guardia Civil: franja verde, rótulo y puente de luces
-    const green = std(0x1f6b3a, 0.5, 0.2);
+  if (cop) { // Guardia Civil: franja verde, rótulo y puente de luces (3.2.48: Policía Nacional azul, Policía Local azul y amarilla)
+    const LV = { police: [0x1f6b3a, 'GUARDIA CIVIL', '#1f6b3a'], policia: [0x163e8c, 'POLICÍA', '#163e8c'], local: [0x1b4f9c, 'POLICÍA LOCAL', '#1b4f9c'] }[kind];
+    const green = std(LV[0], 0.5, 0.2);
     for (const s of [-1, 1]) { const st = box(0.02, 0.16, 3.4, green, 0.9 * s, belt - 0.2, -0.05, 0); st.userData.noDent = true; body.add(st); }
+    if (kind === 'local') { const yel = std(0xf2c230, 0.5, 0.1); for (const s of [-1, 1]) { const st = box(0.02, 0.08, 3.4, yel, 0.905 * s, belt - 0.06, -0.05, 0); st.userData.noDent = true; body.add(st); } }
     const bar = box(1.1, 0.1, 0.28, black, 0, top + 0.08, -0.4, 0.03); body.add(bar);
     const blueA = new THREE.MeshStandardMaterial({ color: 0x1030ff, emissive: 0x1a40ff, emissiveIntensity: 0, roughness: 0.2 });
     const blueB = new THREE.MeshStandardMaterial({ color: 0x1030ff, emissive: 0x1a40ff, emissiveIntensity: 0, roughness: 0.2 });
     body.add(box(0.42, 0.12, 0.24, blueA, -0.3, top + 0.16, -0.4, 0.03)); body.add(box(0.42, 0.12, 0.24, blueB, 0.3, top + 0.16, -0.4, 0.03));
     root.userData.siren = [blueA, blueB];
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.2), new THREE.MeshBasicMaterial({ map: textTex('GUARDIA CIVIL', '#1f6b3a', '#ffffff'), transparent: true }));
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.2), new THREE.MeshBasicMaterial({ map: textTex(LV[1], LV[2], '#ffffff'), transparent: true }));
     for (const s of [-1, 1]) { const l = label.clone(); l.position.set(0.915 * s, belt - 0.42, -0.2); l.rotation.y = s * Math.PI / 2; body.add(l); }
   }
   // sombra de contacto suave
