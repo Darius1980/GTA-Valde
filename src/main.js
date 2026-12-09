@@ -1056,13 +1056,24 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const veh = flying || driving || (rideM ? { mesh: rideM, copi: true } : null); // (3.2.46) de copiloto: en el asiento de al lado
       if (veh) {
         const m = veh.mesh, u = m.userData; if ((driving || veh.copi && riding.m === 'coche') && !u.cabin) makeCabin(m);
-        if (u.wheelMesh) u.wheelMesh.rotation.z = -driving.steer * 3; if (u.needle0) u.needle0.rotation.z = 2.2 - Math.min(4.4, Math.abs(driving.speed) * 3.6 / 180 * 4.4);
+        const vsp = Math.abs(driving ? driving.speed : rideR()?.v || 0);
+        if (u.wheelMesh) u.wheelMesh.rotation.z = -(driving?.steer || 0) * 3; if (u.needle0) u.needle0.rotation.z = 2.2 - Math.min(4.4, vsp * 3.6 / 180 * 4.4);
+        if (u.needle1) { const sp0 = driving?.spec, top = sp0 ? (driving.gear === 1 ? sp0.g1[1] : driving.gear === 2 ? sp0.g2[1] : sp0.g3[1]) : 30; // (3.2.49) cuentarrevoluciones según la marcha
+          camState.rpm = (camState.rpm ?? 0.12) + ((0.12 + 0.8 * Math.min(1, vsp / top) + (driving && input.axes?.().y > 0 ? 0.05 : 0)) - (camState.rpm ?? 0.12)) * Math.min(1, dt * 6); u.needle1.rotation.z = 2.2 - camState.rpm * 4.4 * 6.5 / 7; }
         if (flying && u.prop) { u.prop.visible = false; u.disc.visible = false; } // (1.41) desde la cabina la hélice girando no se ve
         m.updateMatrixWorld(true); const sp = u.seat || [0, 1.4, 0];
-        camera.position.set(veh.copi ? -(Math.abs(sp[0]) || 0.35) : sp[0], sp[1], sp[2]); m.localToWorld(camera.position);
+        // (3.2.49) la cabeza se mueve con el coche: se inclina hacia fuera en las curvas, va hacia atrás al acelerar y hacia
+        // delante al frenar, y vibra un poco con la velocidad y en los baches
+        let hx = 0, hy = 0, hz = 0;
+        if (driving && !driving.boat) { const H = camState.head ||= { h: driving.heading, v: driving.speed, lat: 0, lon: 0 };
+          let dh = driving.heading - H.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const yr = dh / Math.max(dt, 1e-3), ac = (driving.speed - H.v) / Math.max(dt, 1e-3); H.h = driving.heading; H.v = driving.speed;
+          const kk = Math.min(1, dt * 5); H.lat += (THREE.MathUtils.clamp(yr * driving.speed * 0.006, -0.06, 0.06) - H.lat) * kk; H.lon += (THREE.MathUtils.clamp(-ac * 0.006, -0.05, 0.05) - H.lon) * kk;
+          hx = H.lat; hz = H.lon; hy = Math.sin(performance.now() * 0.045) * 0.0025 * Math.min(1, vsp / 25); } else camState.head = null;
+        camera.position.set((veh.copi ? -(Math.abs(sp[0]) || 0.35) : sp[0]) + hx, sp[1] + hy, sp[2] + hz); m.localToWorld(camera.position);
         const cp2 = Math.cos(fpLook.pitch); tmp.set(Math.sin(fpLook.yaw) * cp2, Math.sin(fpLook.pitch), Math.cos(fpLook.yaw) * cp2).transformDirection(m.matrixWorld);
         camera.up.set(0, 1, 0).transformDirection(m.matrixWorld);
         camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
+        if (u.mirror && !lite && !isMobile && (frameNo & 1)) mirrorRender(m, u.mirror); // (3.2.49) el retrovisor refleja lo de detrás
       } else {
         const cp2 = Math.cos(camState.pitch), eye = (player.mesh.userData.eye || 1.75) * player.scale;
         tmp.set(-Math.sin(camState.yaw) * cp2, -Math.sin(camState.pitch), -Math.cos(camState.yaw) * cp2);
@@ -1321,6 +1332,17 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // primera / tercera persona (se recuerda)
   let fp = false; try { fp = localStorage.getItem('valde.fp') === '1'; } catch (_) {}
   const fpLook = { yaw: 0, pitch: 0 };
+  // (3.2.49) retrovisor interior: una cámara pequeña mirando hacia atrás pinta en una textura de 256×80 (en ordenador, cada 2 fotogramas)
+  let mirrorRT = null, mirrorCam = null;
+  const mirrorRender = (m, mesh) => {
+    if (!mirrorRT) { mirrorRT = new THREE.WebGLRenderTarget(256, 80); mirrorRT.texture.colorSpace = THREE.SRGBColorSpace; mirrorRT.texture.wrapS = THREE.RepeatWrapping; mirrorRT.texture.repeat.x = -1; mirrorRT.texture.offset.x = 1; mirrorCam = new THREE.PerspectiveCamera(32, 256 / 80, 0.3, 350); }
+    if (mesh.material.map !== mirrorRT.texture) { mesh.material = new THREE.MeshBasicMaterial({ map: mirrorRT.texture, toneMapped: false }); }
+    mesh.getWorldPosition(mirrorCam.position); const f = (mirrorRender.f ||= new THREE.Vector3()).set(0, 0, -1).transformDirection(m.matrixWorld); mirrorCam.position.addScaledVector(f, 0.4);
+    mirrorCam.lookAt(mirrorCam.position.x + f.x, mirrorCam.position.y + f.y - 0.04, mirrorCam.position.z + f.z);
+    const au = renderer.shadowMap.autoUpdate, cab = m.userData.cabin; renderer.shadowMap.autoUpdate = false; if (cab) cab.visible = false;
+    renderer.setRenderTarget(mirrorRT); renderer.render(scene, mirrorCam); renderer.setRenderTarget(null);
+    renderer.shadowMap.autoUpdate = au; if (cab) cab.visible = true;
+  };
   const setView = (on) => {
     fp = on; fpLook.yaw = fpLook.pitch = 0; camera.near = on ? 0.05 : 0.3; camera.fov = on ? 72 : 60; camera.updateProjectionMatrix();
     if (on && !driving && !flying) camState.pitch = 0; else if (!on) camState.pitch = Math.max(camState.pitch, 0.15);
