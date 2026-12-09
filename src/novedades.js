@@ -2,6 +2,15 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.2.57', fecha: '09/12/2026', cambios: [
+    '⛪ La iglesia tiene por fin su portada: arco de granito con dovelas y una gran puerta de madera claveteada. Dentro, un retablo barroco dorado de verdad, y ya no se cuela un árbol por el techo.',
+    '🏠 Las casas tienen una sola puerta, a pie de calle y en el muro que da a la calle; donde antes salían más puertas (o alguna colgada en alto) ahora hay ventanas.',
+    '🔧 El taller ya no parece cerrado: la persiana está subida y se ve el coche en el elevador. Por dentro es un taller de verdad (herramientas, cajonera, neumáticos) y no una tienda.',
+    '🚪 Al salir de un local o una casa, el círculo blanco de la puerta se apaga hasta que te alejas unos pasos: ya no vuelves a entrar sin querer.',
+    '🗺️ Dentro de los locales y las casas sigue el minimapa (y con él la pausa en el móvil), y para los demás jugadores estás en la puerta, no en otro pueblo.',
+    '🚑 Los coches atropellan: si te pilla uno a más de 10 km/h sales por los aires y pierdes vida según lo rápido que fuera.',
+    '👕 La camiseta GTA Valde lleva un logo grande y con color.',
+  ] },
   { v: '3.2.56', fecha: '09/12/2026', cambios: [
     '🪨 Piedra nueva en las casas y los muros: más clara y variada (granito gris, beige y ocre, piedras de muchos tamaños con mortero de cal) y sin cortes entre trozos.',
     '🚛 Tus coches comprados ya no desaparecen cuando quedan siniestrados: la grúa lleva los restos a tu garaje y, si no te queda sitio, al depósito municipal, de donde los recoges gratis para arreglarlos en el taller.',

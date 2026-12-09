@@ -17,7 +17,7 @@ function frontOf(b, roads, maxD = 40) {
 }
 
 export class Jobs {
-  constructor({ scene, world, data, center, drops, ui, toast, sound, wallet, personScale }) {
+  constructor({ scene, world, data, center, drops, ui, toast, sound, wallet, personScale, sitios = {} }) {
     Object.assign(this, { scene, world, ui, toast, sound, wallet, drops, center });
     const roads = data.roads.filter(r => r.k !== 'path');
     const dc = (b) => { const [x, z] = centroid(b); return Math.hypot(x - center[0], z - center[1]); };
@@ -28,6 +28,8 @@ export class Jobs {
     // correos: un edificio público del centro que no sea la iglesia (si no, una casa junto a la plaza)
     const pubs = data.buildings.filter(b => (b.use === 'pub' || b.use === 'res') && b.id !== data.church && dc(b) < 120).sort((a, b) => (a.use === 'pub' ? 0 : 1) - (b.use === 'pub' ? 0 : 1) || dc(a) - dc(b));
     this.post = pubs[0] && frontOf(pubs[0], roads);
+    // (3.2.57, Darío: «que los pilones de misiones se puedan mover, lo mismo con el puesto de correo») movidos en el plano
+    if (Array.isArray(sitios.leche)) this.farm = sitios.leche.slice(0, 2); if (Array.isArray(sitios.correo)) this.post = sitios.correo.slice(0, 2);
     this.dairy = [center[0] + 6, center[1] - 4]; // la leche se lleva a la cooperativa de la plaza
     this.defs = [];
     if (this.farm) this.defs.push({ id: 'leche', icon: '🥛', name: 'La leche de la granja', at: this.farm, color: 0xf2f2f2, needsCar: true });

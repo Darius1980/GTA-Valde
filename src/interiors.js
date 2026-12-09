@@ -12,7 +12,7 @@ function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.w
 
 // (3.2.50, Darío: «que los negocios parezcan lo que son, fuera y dentro») fotos de cada tipo de negocio (hechas con
 // Magnific, public/locales/): el fondo de detrás del mostrador y los lados del local; se ponen al entrar según el negocio
-export const PHOTO = { ropa: 1, tienda: 1, panaderia: 1, carniceria: 1, farmacia: 1, pescaderia: 1, ferreteria: 1, armeria: 1, foto: 1, bar: 1, restaurante: 1 };
+export const PHOTO = { taller: 1, ropa: 1, tienda: 1, panaderia: 1, carniceria: 1, farmacia: 1, pescaderia: 1, ferreteria: 1, armeria: 1, foto: 1, bar: 1, restaurante: 1 };
 const photoCache = new Map();
 export function localPhoto(kind, tipo) {
   const t = PHOTO[tipo] ? tipo : (tipo === 'bar' || tipo === 'restaurante') ? tipo : 'tienda', key = kind + '_' + t;
@@ -20,7 +20,7 @@ export function localPhoto(kind, tipo) {
   return photoCache.get(key);
 }
 // pared de cada negocio (color) y si lleva azulejo blanco
-const WALL = { ropa: 0xefe6da, carniceria: 0xf4f4f0, pescaderia: 0xeef4f8, farmacia: 0xf6f8f6, panaderia: 0xf0e2c4, armeria: 0xb08a62, ferreteria: 0xe6e0d0, foto: 0xf2f2f2, tienda: 0xf0ead8 };
+const WALL = { taller: 0x9aa0a4, ropa: 0xefe6da, carniceria: 0xf4f4f0, pescaderia: 0xeef4f8, farmacia: 0xf6f8f6, panaderia: 0xf0e2c4, armeria: 0xb08a62, ferreteria: 0xe6e0d0, foto: 0xf2f2f2, tienda: 0xf0ead8 };
 
 // habitación: suelo, cuatro paredes, techo y colisiones
 function room(g, colliders, ox, oz, W, D, H, wallM, floorM, ceilM) {
@@ -115,8 +115,11 @@ export class Interiors {
         const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#b88a2a'); gr.addColorStop(0.5, '#f0cc60'); gr.addColorStop(1, '#a07020'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
         c.strokeStyle = '#5a3a10'; c.lineWidth = 8; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { c.strokeRect(20 + i * 160, 20 + j * 200, 150, 190); c.fillStyle = ['#3a5a8a', '#8a2a2a', '#2a5a3a'][(i + j) % 3]; c.fillRect(45 + i * 160, 50 + j * 200, 100, 130); }
       });
-      const retablo = new THREE.Mesh(new THREE.PlaneGeometry(6, 7.5), new THREE.MeshStandardMaterial({ map: ret, metalness: 0.6, roughness: 0.35, emissive: 0x806020, emissiveIntensity: 0.35 }));
-      retablo.position.set(ox, 4.4, oz - D / 2 + 0.05); g.add(retablo);
+      const retM = new THREE.MeshStandardMaterial({ map: ret, metalness: 0.6, roughness: 0.35, emissive: 0x806020, emissiveIntensity: 0.35 });
+      const retablo = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 8.4), retM);
+      retablo.position.set(ox, 4.6, oz - D / 2 + 0.05); g.add(retablo);
+      // (3.2.57, Darío: «que el interior de la iglesia también se vea como una iglesia») retablo barroco de verdad (foto, Magnific)
+      new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'locales/retablo.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; retM.map = t; retM.emissiveMap = t; retM.emissive.setHex(0xffffff); retM.emissiveIntensity = 0.45; retM.metalness = 0.1; retM.roughness = 0.6; retM.needsUpdate = true; ret.dispose(); });
       const flame = new THREE.MeshBasicMaterial({ color: 0xffd070 });
       for (const sx of [-0.9, -0.5, 0.5, 0.9]) { box(g, 0.06, 0.4, 0.06, std(0xf4f0e0, 0.5, 0, 0.4), ox + sx, 1.6, oz - D / 2 + 3.2); const f = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), flame); f.position.set(ox + sx, 1.84, oz - D / 2 + 3.2); g.add(f); }
       // vidrieras que brillan
@@ -124,6 +127,25 @@ export class Interiors {
       for (const sx of [-1, 1]) for (const z of [-4, 3]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.6), new THREE.MeshBasicMaterial({ map: glass })); w.position.set(ox + sx * (W / 2 - 0.02), 5.5, oz + z); w.rotation.y = -sx * Math.PI / 2; g.add(w); }
       // alguna vecina rezando
       for (const [x, z] of [[ox - 2, oz - 6], [ox + 2.6, oz - 1.8]]) { const m = npc({ shirt: 0x1a1a1a, pants: 0x1a1a1a, hair: 0xb0b0b0 }, S, 0.53); m.position.set(x, 0.02, z - 0.1); m.rotation.y = Math.PI; g.add(m); }
+      // (3.2.57, Darío: «en este frontal una puerta de entrada grande a la iglesia») portada: arco de medio punto de granito
+      // con dovelas y puerta de madera de dos hojas claveteada, pegada al muro donde está la entrada
+      { const [dx, dz, dh] = cDoor, nx = Math.sin(dh), nz = Math.cos(dh), wx = dx - nx * 0.8, wz = dz - nz * 0.8, y = world.terrain.height(wx + nx * 0.5, wz + nz * 0.5);
+        const pg = new THREE.Group(); pg.position.set(wx, y, wz); pg.rotation.y = dh;
+        const DW = 2.3, DH = 3.0, R = DW / 2; // hueco: 2,3 m de ancho y 4,15 m hasta la clave
+        const doorT = canvasTex(256, 512, (c, w, h) => { c.fillStyle = '#5a3418'; c.fillRect(0, 0, w, h);
+          for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#62391b' : '#53301a'; c.fillRect(i * 32, 0, 30, h); c.fillStyle = '#2e1a0c'; c.fillRect(i * 32 + 30, 0, 2, h); }
+          c.fillStyle = '#1e140c'; c.fillRect(w / 2 - 2, 0, 4, h); c.fillStyle = '#2a2522';
+          for (let yy = 30; yy < h; yy += 56) for (let xx = 16; xx < w; xx += 32) { c.beginPath(); c.arc(xx, yy, 4, 0, 7); c.fill(); }
+          for (const yy of [120, 380]) { c.fillStyle = '#26201c'; c.fillRect(8, yy, w - 16, 10); } });
+        const dm = new THREE.MeshStandardMaterial({ map: doorT, roughness: 0.8 });
+        const leaf = new THREE.Mesh(new THREE.PlaneGeometry(DW, DH), dm); leaf.position.set(0, DH / 2, 0.06); pg.add(leaf);
+        const tymp = new THREE.Mesh(new THREE.CircleGeometry(R, 24, 0, Math.PI), dm); tymp.position.set(0, DH, 0.06); pg.add(tymp);
+        const gran = new THREE.MeshStandardMaterial({ map: tex.ashlar, color: 0xd6d0c4, roughness: 0.9 });
+        for (const sx of [-1, 1]) { const j = new THREE.Mesh(new THREE.BoxGeometry(0.45, DH, 0.3), gran); j.position.set(sx * (R + 0.22), DH / 2, 0.12); pg.add(j); } // jambas
+        const NV = 13; for (let i = 0; i < NV; i++) { const a0 = Math.PI * i / NV, a1 = Math.PI * (i + 1) / NV, am = (a0 + a1) / 2; // dovelas
+          const v = new THREE.Mesh(new THREE.BoxGeometry(0.45, R * (a1 - a0) + 0.24 - 0.03, 0.32), gran); v.position.set(Math.cos(am) * (R + 0.22), DH + Math.sin(am) * (R + 0.22), 0.13); v.rotation.z = am; pg.add(v); }
+        const step = new THREE.Mesh(new THREE.BoxGeometry(DW + 1.4, 0.18, 0.8), gran); step.position.set(0, 0.09, 0.4); pg.add(step);
+        pg.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); scene.add(pg); }
       this.#addRoom('Iglesia', '⛪', cDoor, [ox, oz + D / 2 - 1.5, Math.PI], [ox - W / 2, oz - D / 2, ox + W / 2, oz + D / 2], null);
     }
 
@@ -263,10 +285,13 @@ export class Interiors {
       else if (!this.inside && !driving && !flying && this.inRoom(p.x, p.z)) return this.rescue(); // en un cuarto sin haber entrado: a la calle
     }
     if (driving || flying || this.cool > 0) return null;
+    // (3.2.57, Darío) al salir, el círculo de la puerta se apaga hasta que te alejas 3 m: así no vuelves a entrar sin querer
+    if (this.away && !this.inside) { const r = this.away; if (Math.hypot(p.x - r.door[0], p.z - r.door[1]) > 3) { r.out.visible = true; this.away = null; } }
     for (const r of this.rooms) {
+      if (r === this.away) continue;
       if (!this.inside && Math.abs(p.x - r.door[0]) < 2 && Math.abs(p.z - r.door[1]) < 2 && Math.hypot(p.x - r.door[0], p.z - r.door[1]) < 1.3
         && Math.abs(p.y - this.world.terrain.height(r.door[0], r.door[1])) < 1.5) { this.inside = this.last = r; this.cool = 1.5; this.moving = 1.2; if (r.In) { const t = r.In.name.material.map; r.In.name.material.map = textTex(r.name.toUpperCase(), r.In.bg, r.In.fg, 1024, 110); t.dispose(); } this.#dress(r); return { enter: r }; }
-      if (this.inside === r && Math.hypot(p.x - r.spawn[0], p.z - (r.spawn[1] + 0.6)) < 1.0) { this.inside = null; this.cool = 1.5; this.moving = 1.2; return { exit: r }; }
+      if (this.inside === r && Math.hypot(p.x - r.spawn[0], p.z - (r.spawn[1] + 0.6)) < 1.0) { this.inside = null; this.cool = 1.5; this.moving = 1.2; this.away = r; r.out.visible = false; return { exit: r }; }
     }
     const In = this.inside?.In; if (In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = this.inside.kind === 'bar' ? (this.inside.tipo === 'restaurante' ? 'Pide algo o vende tu caza y pesca (E / 🚪)' : 'Pide algo en la barra (E / 🚪)') : this.inside.tipo === 'ropa' ? '👕 Ropa, calzado y complementos (E / 🚪)' : this.inside.tipo === 'foto' ? 'Equipo de foto y venta de fotos (E / 🚪)' : this.inside.tipo === 'armeria' ? 'Escopetas, cañas y licencias (E / 🚪)' : ['carniceria', 'tienda'].includes(this.inside.tipo) ? 'Vende tu caza o pesca, o compra algo (E / 🚪)' : 'Compra algo en el mostrador (E / 🚪)';
     if (this.inside?.own && In && Math.hypot(p.x - In.counter[0], p.z - In.counter[1]) < 1.6) this.hint = '💼 Tu negocio: reforma y caja (E / 🚪)';

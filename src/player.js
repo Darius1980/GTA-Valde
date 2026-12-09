@@ -30,7 +30,17 @@ export class Player {
       if (this.grounded && F.t > 0.5 && Math.hypot(F.vx, F.vz) < 0.6) { this.fling = null; this.mesh.rotation.x = this.mesh.rotation.z = 0; }
     }
     colliders.resolve(this.pos, 0.35);
-    for (const c of cars) c.pushOut(this.pos, 0.35);
+    if (this.hitCool > 0) this.hitCool -= dt;
+    for (const c of cars) {
+      // (3.2.57, Darío: «si un coche te atropella que te baje la vida, que el personaje sea atropellable») un coche que va
+      // a más de 10 km/h te lanza por los aires y te quita vida según lo rápido que iba
+      if (!this.fling && !(this.hitCool > 0) && c !== this.inCar && Math.abs(c.speed) > 3 && c.overlaps(this.pos, 0.35)) {
+        const v = Math.abs(c.speed), sg = Math.sign(c.speed), fx = Math.sin(c.heading) * sg, fz = Math.cos(c.heading) * sg, ox = this.pos.x - c.pos.x, oz = this.pos.z - c.pos.z, od = Math.hypot(ox, oz) || 1;
+        this.fling = { vx: fx * v * 0.8 + ox / od * 2, vz: fz * v * 0.8 + oz / od * 2, t: 0, rot: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (4 + v * 0.3) };
+        this.vy = 2.5 + v * 0.25; this.grounded = false; this.pos.y += 0.2; this.speed = 0; this.hitCool = 1.5; this.onHit?.(v, c);
+      }
+      c.pushOut(this.pos, 0.35);
+    }
 
     const gy = terrain.height(this.pos.x, this.pos.z, this.pos.y);
     if (this.grounded && this.crouch && input.wasPressed('Space', 'btn:jump')) this.crouch = false; // saltar te levanta

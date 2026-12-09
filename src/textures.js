@@ -99,6 +99,8 @@ export function makeTextures(renderer, P = {}) {
   const upper = (g, r) => { drawWindow(g, 200, 110, 110, 160, r); };
   // la planta baja mide 8 m: una puerta y dos ventanas pequeñas (las casas del pueblo tienen pocos huecos)
   const ground = (g, r) => { drawDoor(g, 120, 102, 150, 282, r); drawWindow(g, 470, 120, 105, 150, r, true); drawWindow(g, 830, 120, 105, 150, r, true); };
+  // (3.2.57, Darío: «la puerta a pie de calle y solo una, el resto ventanas») la misma planta baja sin puerta: una ventana en su sitio
+  const groundW = (g, r) => { drawWindow(g, 142, 120, 105, 150, r, true); drawWindow(g, 470, 120, 105, 150, r, true); drawWindow(g, 830, 120, 105, 150, r, true); };
   const stoneBase = (g, r, w) => drawStone(g, w, 384, r, GRANITE, 1.7, '#bfae92');
   const plasterBase = (g, r, w) => {
     g.fillStyle = '#d9cfbd'; g.fillRect(0, 0, w, 384);
@@ -125,19 +127,20 @@ export function makeTextures(renderer, P = {}) {
   for (let [name, baseFn, openFn, seed, ph] of [['facade', stoneBase, upper, 7, 'piedra'], ['facadeGround', stoneBase, ground, 8, 'piedra'],
     ['facadePlaster', plasterBase, upper, 11, 'revoco'], ['facadePlasterGround', plasterBase, ground, 12, 'revoco'],
     ['facadeAdobe', adobeBase, upper, 21, 'adobe'], ['facadeAdobeGround', adobeBase, ground, 22, 'adobe'], ['facadeBrick', brickBase, upper, 23, 'ladrillo'], ['facadeBrickGround', brickBase, ground, 24, 'ladrillo'],
-    ['facadeBlock', blockBase, upper, 25], ['facadeBlockGround', blockBase, ground, 26]]) {
-    const W = openFn === ground ? 1024 : 512;
+    ['facadeBlock', blockBase, upper, 25], ['facadeBlockGround', blockBase, ground, 26],
+    ['facadeGroundW', stoneBase, groundW, 8, 'piedra'], ['facadePlasterGroundW', plasterBase, groundW, 12, 'revoco'], ['facadeAdobeGroundW', adobeBase, groundW, 22, 'adobe'], ['facadeBrickGroundW', brickBase, groundW, 24, 'ladrillo'], ['facadeBlockGroundW', blockBase, groundW, 26]]) {
+    const W = openFn === upper ? 512 : 1024;
     const [c, g] = canvas(W, 384); const r = rng(seed);
     if (P[ph]) baseFn = photoBase(P[ph]);
     baseFn(g, r, W);
-    if (name === 'facadePlasterGround') { g.fillStyle = 'rgba(80,60,40,0.25)'; g.fillRect(0, 330, W, 54); } // zócalo manchado
+    if (name.startsWith('facadePlasterGround')) { g.fillStyle = 'rgba(80,60,40,0.25)'; g.fillRect(0, 330, W, 54); } // zócalo manchado
     openFn(g, r);
     out[name] = tex(c);
     // mapa de luz nocturna: solo el cristal de las ventanas (el shader enciende unas sí y otras no)
     const [ce, ge] = canvas(W / 4, 96); ge.fillStyle = '#000'; ge.fillRect(0, 0, W / 4, 96);
     const glow = (x, y, w, h) => { const gr = ge.createRadialGradient((x + w / 2) / 4, (y + h / 2) / 4, 2, (x + w / 2) / 4, (y + h / 2) / 4, h / 5);
       gr.addColorStop(0, '#ffd890'); gr.addColorStop(1, '#c87a30'); ge.fillStyle = gr; ge.fillRect(x / 4, y / 4, w / 4, h / 4); };
-    if (openFn === upper) glow(200, 110, 110, 160); else { glow(470, 120, 105, 150); glow(830, 120, 105, 150); }
+    if (openFn === upper) glow(200, 110, 110, 160); else { if (openFn === groundW) glow(142, 120, 105, 150); glow(470, 120, 105, 150); glow(830, 120, 105, 150); }
     out[name + 'Night'] = tex(ce);
   }
   // ladrillo macizo (cornisa bajo el alero y recercados)

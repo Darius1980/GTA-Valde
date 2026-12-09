@@ -41,7 +41,8 @@ export function storefront(tipo, door, wall, terrain, off) {
   if (tipo === 'taller') {
     add(new THREE.PlaneGeometry(W, 2.75), mat('zt', () => new THREE.MeshStandardMaterial({ color: 0xb8bcbf, roughness: 0.9, ...PO })), mid, 1.375, 0.02);
     const sw = Math.min(3.4, W - 0.4), sx = Math.max(-L + 0.2 + sw / 2, Math.min(R - 0.2 - sw / 2, 0));
-    add(new THREE.PlaneGeometry(sw, 2.4), mat('sh', () => new THREE.MeshStandardMaterial({ map: shutterTex(), roughness: 0.5, metalness: 0.5, ...PO })), sx, 1.2, 0.04);
+    // (3.2.57, Darío: «que no parezca cerrado, es un negocio y está abierto») persiana subida: se ve el taller por dentro
+    add(new THREE.PlaneGeometry(sw, 2.4), mat('shOpen', () => { const t = localPhoto('esc', 'taller'); return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.6, ...PO }); }), sx, 1.2, 0.04);
     add(new THREE.BoxGeometry(sw + 0.2, 0.18, 0.12), frameM, sx, 2.49, 0.07); // cajón de la persiana
     for (const k of [-1, 1]) add(new THREE.BoxGeometry(0.08, 2.4, 0.08), frameM, sx + k * (sw / 2 + 0.04), 1.2, 0.05); // guías
     add(new THREE.PlaneGeometry(W, 0.12), mat('ty', () => new THREE.MeshBasicMaterial({ color: 0xe0b020, ...PO })), mid, 2.64, 0.03); // franja amarilla

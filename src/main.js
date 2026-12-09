@@ -201,7 +201,7 @@ async function load(map) {
     }
   }
   if (odata) odata.trees = odata.trees.filter(([x, z]) => !airfields.some(f => f !== airfield && onAirfield(f, x, z, 30)));
-  const outer = oOuter ? new Outer({ data: odata, terrain, tex, colliders, ortho: oOuter, scene, base, mainMat: ground.material, paint: data.style === 'urban' ? null : outerPaint(plano?.suelo), treeBlock: planoTreeBlock(plano) }) : null;
+  const outer = oOuter ? new Outer({ data: odata, terrain, tex, colliders, ortho: oOuter, scene, base, mainMat: ground.material, paint: data.style === 'urban' ? null : outerPaint(plano?.suelo), treeBlock: ((tb, H) => (x, z) => (x > H + 520 && x < H + 960 && Math.abs(z) < 45) || tb?.(x, z))(planoTreeBlock(plano), data.half || 1000) }) : null; // (3.2.57) sin árboles donde están los cuartos de dentro (se metían en la iglesia)
   if (outer && isIOS) outer.freeAt = 250; // (3.2.33) menos teselas guardadas en memoria
   if (outer) buildPresas(scene, terrain, outer); // (2.0) presa de Agavanzal
   if (outer && roads.userData.blendOut) roads.userData.blendOut.material = outer.terrainMat; // taludes de las calles del pueblo que salen a la comarca
@@ -389,7 +389,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const shops = new Shops({ scene, world, data, center, colliders, spawnVehicle, wallet: missions, toast, sound, sites, cans: saved?.garrafas, owned: (saved?.owned || []).map(v => v.kind) });
   shops.cars = cars;
   const deposito = new Deposito({ scene, world, site: sites.dep, spawnVehicle, wallet: missions, toast, sound, saved: saved?.deposito });
-  const jobs = new Jobs({ scene, world, data, center, drops: deliveryPoints(data), ui, toast, sound, wallet: missions, personScale: world.personScale });
+  const jobs = new Jobs({ scene, world, data, center, drops: deliveryPoints(data), ui, toast, sound, wallet: missions, personScale: world.personScale, sitios: plano?.sitios || {} });
   // gasolineras en los pueblos de alrededor para poder repostar en ruta
   const SIT = plano?.sitios || {}, sitRoads = [...data.roads, ...(outer?.data.roads || [])]; // (3.1.18) movidos en el plano
   if (outer) for (const b of findVillageGas(outer.places.filter(p => p.kind === 'village' || p.kind === 'town' || p.kind === 'hamlet'), outer.data.roads, outer.data.groups, shops.gasAt ? [shops.gasAt] : []).map(b => Array.isArray(SIT['gas:' + b.name]) ? { ...siteAt(SIT['gas:' + b.name], sitRoads, w => w / 2 + 8), name: b.name } : b)) shops.addGas(b, b.name);
@@ -676,6 +676,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     extra: (r) => ['carniceria', 'restaurante', 'tienda'].includes(r.own?.room?.tipo || r.tipo) ? { label: '🦌 Vender caza y pesca', go: () => caza.shop(r, null) } : null });
   // (2.5, Darío) comer y descansar, y vivir en tus casas amuebladas
   const needs = new Necesidades({ saved: saved?.needs, toast, sound });
+  player.onHit = (v, c) => { const d = Math.round(Math.min(80, 8 + v * 2.5)); needs.hurt(d); sound('fail'); shake = Math.max(shake, Math.min(1, v / 20));
+    toast('🚑 ¡Te han atropellado!', `Un coche te ha llevado por delante a ${Math.round(v * 3.6)} km/h: -${d} de vida${needs.life < 30 ? '. Come algo y descansa para recuperarte' : ''}`); };
   const hogar = new Hogar({ scene, world, data, interiors, casas, toast, sound, wallet: missions, needs, dayNight, saved: saved?.hogar }); hogar.onChange = () => save();
   // (3.2.51, Darío) tu personaje: aspecto y ropa (Moda Valde); se rehace el muñeco del jugador con el aspecto elegido
   const putLook = (look) => { const old = player.mesh, m = makeCharacter({ look }); m.scale.setScalar(player.scale); m.position.copy(old.position); m.rotation.copy(old.rotation); m.visible = old.visible;
@@ -1177,7 +1179,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
         else if (door.enter) { const r = door.enter; locales.enter(r); hogar.enter(r); player.pos.set(r.spawn[0], 0, r.spawn[1] - 2); player.heading = Math.PI; toast(`${r.icon} ${r.name}`, 'Sal por la puerta del fondo (círculo blanco)'); }
         else if (!driving && !flying) { const r = door.exit, [x, z, a] = r.door; player.pos.set(x + Math.sin(a) * 1.6, 0, z + Math.cos(a) * 1.6); player.pos.y = terrain.height(player.pos.x, player.pos.z); player.heading = a; }
         camState.yaw = player.heading + Math.PI; camera.position.set(player.pos.x - Math.sin(player.heading) * 3, player.pos.y + 2, player.pos.z - Math.cos(player.heading) * 3);
-        minimapEl.style.visibility = interiors.inside ? 'hidden' : 'visible';
+        minimapEl.style.visibility = 'visible'; // (3.2.57, Darío) dentro también: con él se abre la pausa en el móvil (el mapa te pone en la puerta)
         setTimeout(() => fade.classList.remove('on'), 150);
       }, 360);
     }
@@ -1639,8 +1641,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   setFps(showFps); fpsToggle = () => setFps(!showFps);
   setView(fp);
   { const vb = document.getElementById('viewb'); if (vb) { vb.addEventListener('click', () => setView(!fp)); vb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); setView(!fp); }, { passive: false }); } }
+  // (3.2.57) dentro de un local o casa (el cuarto está lejos, fuera del mapa) los demás te ven y te sitúan en su puerta
+  const doorO = new THREE.Object3D(); const doorObj = (d) => { doorO.position.set(d[0], terrain.height(d[0], d[1]), d[1]); doorO.rotation.set(0, d[2] || 0, 0); doorO.updateMatrixWorld(); return doorO; };
   const meState = () => { const rm = rideR()?.mesh; return rm && !flying && !driving ? { obj: rm, speed: rideR().v, mode: 'pasajero', kind: riding.id, color: 0 } /* (3.2) de copiloto */
-    : { obj: flying ? flying.mesh : driving ? driving.mesh : player.mesh, speed: flying ? flying.speed : driving ? driving.speed : player.speed, mode: flying?.heli ? 'heli' : flying ? 'avion' : driving ? 'coche' : 'pie', kind: driving ? driving.kind : flying ? undefined : ropa.code(), color: driving?.color }; };
+    : { obj: flying ? flying.mesh : driving ? driving.mesh : interiors.inside ? doorObj(interiors.inside.door) : player.mesh, speed: flying ? flying.speed : driving ? driving.speed : player.speed, mode: flying?.heli ? 'heli' : flying ? 'avion' : driving ? 'coche' : 'pie', kind: driving ? driving.kind : flying ? undefined : ropa.code(), color: driving?.color }; };
   // en pausa el coche sigue rodando hasta pararse y la avioneta sigue volando con el gas que llevaba,
   // y los demás jugadores te siguen viendo moverte (no te quedas parado en el aire)
   // (3.1.16) pausar no para el mundo: la hora, el tiempo, los trenes (y el tuyo si vas dentro), el taxi y el tráfico de cerca siguen

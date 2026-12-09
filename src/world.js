@@ -400,6 +400,22 @@ export function buildBuildings(data, terrain, tex, colliders) {
   const ashlar = new GeoBuilder(), brick = new GeoBuilder(); let church = null; const chimneys = [];
   const STY = {}; for (const k of ['Adobe', 'Brick', 'Block']) STY[k] = [new GeoBuilder(), new GeoBuilder()]; // (2.7) estilo marcado en el plano: [arriba, planta baja]
   const STY_OF = { adobe: 'Adobe', ladrillo: 'Brick', bloque: 'Block' };
+  // (3.2.57, Darío: «casas con varias puertas: la puerta a pie de calle y solo una, el resto ventanas») cada planta baja tiene
+  // su gemela sin puerta; la de la puerta solo se pone en 8 m del muro que da a la calle, con la puerta en medio
+  const WIN = new Map([[facadeGround, 'facadeGroundW'], [plasterGround, 'facadePlasterGroundW'], [STY.Adobe[1], 'facadeAdobeGroundW'], [STY.Brick[1], 'facadeBrickGroundW'], [STY.Block[1], 'facadeBlockGroundW']].map(([g, n]) => [g, { b: new GeoBuilder(), n }]));
+  const RS = []; for (const r of data.roads || []) if (r.k !== 'path' && r.k !== 'track') for (let i = 0; i < r.p.length - 1; i++) RS.push([r.p[i], r.p[i + 1]]);
+  const RH = new Map(); for (const sg of RS) { const k = Math.floor((sg[0][0] + sg[1][0]) / 80) + ',' + Math.floor((sg[0][1] + sg[1][1]) / 80); let a = RH.get(k); if (!a) RH.set(k, a = []); a.push(sg); }
+  const frontOf = (pts, cx, cz) => { // el muro más cercano a la calle (o el más largo si no hay calles)
+    let best = null, bd = 30; const i0 = Math.floor(cx / 40), j0 = Math.floor(cz / 40);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const [a, b] of RH.get(i + ',' + j) || []) {
+      const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((cx - a[0]) * dx + (cz - a[1]) * dz) / (dx * dx + dz * dz || 1))), x = a[0] + dx * t, z = a[1] + dz * t, d = Math.hypot(x - cx, z - cz);
+      if (d < bd) { bd = d; best = [x, z]; } }
+    let fi = -1, fd = Infinity;
+    for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length], ex = c[0] - a[0], ez = c[1] - a[1], L = Math.hypot(ex, ez); if (L < 2) continue;
+      if (!best) { if (-L < fd) { fd = -L; fi = i; } continue; }
+      const t = Math.max(0, Math.min(1, ((best[0] - a[0]) * ex + (best[1] - a[1]) * ez) / (L * L))), d = Math.hypot(a[0] + ex * t - best[0], a[1] + ez * t - best[1]); if (d < fd) { fd = d; fi = i; } }
+    return fi;
+  };
   let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (const b of data.buildings) {
     let pts = b.p.slice(); if (signedArea(pts) > 0) pts.reverse(); // orden que deja la normal de los muros hacia fuera
@@ -433,12 +449,14 @@ export function buildBuildings(data, terrain, tex, colliders) {
     if (!isChurch && !urban) { if (b.style === 'piedra') { wallB = facade; gB = facadeGround; } else if (STY_OF[b.style]) [wallB, gB] = STY[STY_OF[b.style]]; } // (2.7) el estilo que marcó Darío
     const t = 0.82 + rnd() * 0.25;
     for (const gb of [facade, plaster, facadeGround, plasterGround, stone, ashlar, ...urbanB, ...groundB, ...Object.values(STY).flat()]) gb.tint = [t, t * (0.97 + rnd() * 0.05), t * (0.95 + rnd() * 0.05)];
+    for (const [g0, w] of WIN) w.b.tint = g0.tint;
     if (isChurch) ashlar.tint = [1, 1, 1];
     const age = rnd(); roof.tint = [0.75 + 0.3 * (1 - age), 0.72 + 0.25 * (1 - age) + 0.08 * age, 0.7 + 0.2 * age];
     const gH = urban ? 3.6 : 3.0, gTop = top + gH; // planta baja
     const u0 = rnd(); // la puerta cae en un sitio distinto en cada casa
     const cornice = rnd() < 0.5; let ccx = 0, ccz = 0; for (const p of pts) { ccx += p[0] / pts.length; ccz += p[1] / pts.length; }
     const parapet = isFlat ? 0.9 : 0;
+    const front = !urban && gB ? frontOf(pts, ccx, ccz) : -1;
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i], c = pts[(i + 1) % pts.length];
       const L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.05) continue;
@@ -457,8 +475,14 @@ export function buildBuildings(data, terrain, tex, colliders) {
           const rBot = wTop - rows * tileH;
           if (rBot > y0) stone.quad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], rBot, q[1]], [p[0], rBot, p[1]],
             [lp / 4, 0], [lq / 4, 0], [lq / 4, (rBot - y0) / 3], [lp / 4, (rBot - y0) / 3]);
-          gB.quad([p[0], rBot, p[1]], [q[0], rBot, q[1]], [q[0], rBot + tileH, q[1]], [p[0], rBot + tileH, p[1]],
-            [u0 + lp / 8, 0], [u0 + lq / 8, 0], [u0 + lq / 8, 1], [u0 + lp / 8, 1]);
+          { // planta baja: la puerta solo en el muro de la calle, centrada y una vez; lo demás, ventanas
+            const W2 = WIN.get(gB)?.b || gB, dA = i === front ? Math.max(0, L / 2 - 4) : 0, dB = i === front ? Math.min(L, L / 2 + 4) : 0, uo = i === front ? 0.19 - (L / 2) / 8 : u0;
+            const part = (B, l0, l1) => { if (l1 - l0 < 0.01) return; const f0 = (l0 - lp) / (lq - lp), f1 = (l1 - lp) / (lq - lp), A = [p[0] + (q[0] - p[0]) * f0, p[1] + (q[1] - p[1]) * f0], C = [p[0] + (q[0] - p[0]) * f1, p[1] + (q[1] - p[1]) * f1];
+              B.quad([A[0], rBot, A[1]], [C[0], rBot, C[1]], [C[0], rBot + tileH, C[1]], [A[0], rBot + tileH, A[1]], [uo + l0 / 8, 0], [uo + l1 / 8, 0], [uo + l1 / 8, 1], [uo + l0 / 8, 1]); };
+            const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, high = i === front && rBot > terrain.height(mx, mz) + 0.8; // en alto (cuesta): sin puerta colgada
+            const a0 = Math.max(lp, dA), a1 = high ? -1 : Math.min(lq, dB);
+            if (a1 > a0) { part(W2, lp, a0); part(gB, a0, a1); part(W2, a1, lq); } else part(W2, lp, lq);
+          }
           if (rows > 1) wallB.quad([p[0], rBot + tileH, p[1]], [q[0], rBot + tileH, q[1]], [q[0], wTop, q[1]], [p[0], wTop, p[1]],
             [lp * uScale, 0], [lq * uScale, 0], [lq * uScale, rows - 1], [lp * uScale, rows - 1]);
           // cornisa de ladrillo bajo el alero (en la mitad de las casas), un pelín salida del muro
@@ -544,6 +568,7 @@ export function buildBuildings(data, terrain, tex, colliders) {
   add(ashlar, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.churchStone, roughness: 0.95 }));
   add(facadeGround, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.facadeGround, roughness: 0.92 }), tex.facadeGroundNight));
   add(plasterGround, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.facadePlasterGround, roughness: 0.95 }), tex.facadePlasterGroundNight));
+  for (const [g0, w] of WIN) if (tex[w.n]) add(w.b, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex[w.n], roughness: 0.93 }), tex[w.n + 'Night']));
   for (const [k, [u, gr]] of Object.entries(STY)) { if (tex['facade' + k]) { add(u, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex['facade' + k], roughness: 0.93 }), tex['facade' + k + 'Night'])); add(gr, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex['facade' + k + 'Ground'], roughness: 0.93 }), tex['facade' + k + 'GroundNight'])); } }
   if (church) group.add(buildChurchDetails(church, terrain, tex, colliders));
   urbanB.forEach((gb, k) => add(gb, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.urban[k], roughness: 0.9 })));

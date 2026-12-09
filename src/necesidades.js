@@ -25,6 +25,7 @@ body.photo #needs,body.drone #needs{display:none}`;
   // comer (f) y descansar (e), en puntos de 0 a 100
   eat(f) { this.food = Math.min(100, this.food + f); this.warned.food = false; this.draw(); this.save(); }
   rest(e) { this.energy = Math.min(100, this.energy + e); this.warned.energy = false; this.draw(); this.save(); }
+  hurt(l) { this.life = Math.max(0, this.life - l); this.draw(); this.save(); } // (3.2.57) atropellos
   heal(l) { this.life = Math.min(100, this.life + l); this.draw(); this.save(); }
   // ¿puede correr? (sin energía, no)
   get tired() { return this.energy < 8; }

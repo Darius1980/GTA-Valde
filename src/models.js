@@ -68,6 +68,20 @@ const tmat = (kind, color, r = 0.9) => { const k = kind + color + r; let m = _tm
 const TOPS = { camiseta: {}, valde: { print: true }, polo: { collar: 1 }, camisa: { tex: 'cuadros', long: 1, collar: 1 }, sudadera: { long: 1, hood: 1 }, jersey: { tex: 'punto', long: 1 },
   cazadora: { tex: 'vaquero', long: 1, open: 0xe8e4da, collar: 1 }, chaqueta: { long: 1, open: 0x2a2a2a, rough: 0.45, collar: 1 }, chaleco: { vest: 1 }, traje: { long: 1, open: 0xf2f2f0, tie: 1, collar: 1 } };
 const BOTS = { vaqueros: { tex: 'vaquero' }, chinos: {}, cortos: { short: 1 }, falda: { skirt: 1 }, chandal: { stripe: 1 }, pana: { tex: 'pana' } };
+// (3.2.57) logo de la camiseta GTA Valde: «GTA» grande con degradado y contorno, y «VALDE» en una banda roja
+let _logo = null;
+function valdeLogo() {
+  if (_logo) return _logo;
+  const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d');
+  g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 150px "Valde Titulo", Valde, system-ui, sans-serif';
+  const gr = g.createLinearGradient(0, 20, 0, 160); gr.addColorStop(0, '#ffe066'); gr.addColorStop(0.55, '#ff9a1f'); gr.addColorStop(1, '#e8431a');
+  g.lineWidth = 16; g.strokeStyle = '#111'; g.strokeText('GTA', 160, 92); g.fillStyle = gr; g.fillText('GTA', 160, 92);
+  g.lineWidth = 3; g.strokeStyle = '#fff6'; g.strokeText('GTA', 160, 92);
+  g.save(); g.translate(160, 190); g.rotate(-0.05); g.fillStyle = '#111'; g.fillRect(-142, -34, 284, 68); g.fillStyle = '#d62828'; g.fillRect(-136, -28, 272, 56);
+  g.font = '900 54px "Valde Titulo", Valde, system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText('VALDE', 0, 3); g.restore();
+  _logo = new THREE.CanvasTexture(c); _logo.colorSpace = THREE.SRGBColorSpace; _logo.anisotropy = 4; return _logo;
+}
 export function makeCharacter(opts = {}) {
   const L = opts.look || null;
   const fem = L ? L.b === 'f' : false;
@@ -94,7 +108,7 @@ export function makeCharacter(opts = {}) {
   if (top.tie) { const t = box(0.035, 0.3, 0.012, cmat(0x7a1a22, 0.5), 0, 0.42, 0.13, 0.005); torso.add(t); }
   if (top.hood) torso.add(sph(0.11, shirt, 0, 0.6, -0.1, 1.1, 0.55, 0.7));
   if (top.vest) { const v = new THREE.Mesh(torsoGeo(1.1, 0.72), cmat(L.top[1] ?? 0x5a6a3a, 0.85)); v.position.y = 0.12; v.scale.y = 0.92; torso.add(v); for (const s of [-1, 1]) torso.add(box(0.08, 0.07, 0.02, cmat(0x3a4428, 0.85), 0.09 * s, 0.3, 0.132, 0.01)); }
-  if (top.print) { const pr = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.1), new THREE.MeshBasicMaterial({ map: textTex('GTA VALDE', 'rgba(0,0,0,0)', '#f5c542', 256, 160), transparent: true })); pr.position.set(0, 0.42, 0.128); pr.userData.keep = true; torso.add(pr); }
+  if (top.print) { const pr = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.21), new THREE.MeshBasicMaterial({ map: valdeLogo(), transparent: true })); pr.position.set(0, 0.4, fem ? 0.15 : 0.131); pr.userData.keep = true; torso.add(pr); } // (3.2.57, Darío: «más vistoso y grande»)
   const neck = limb(0.13, 0.058, 0.052, skin); neck.position.y = 0.73; torso.add(neck);
   // cabeza
   const head = new THREE.Group(); head.position.y = 0.68; torso.add(head);

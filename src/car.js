@@ -124,6 +124,7 @@ export class Car {
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     return this.spec.circ.map(o => [this.pos.x + fx * o * this.s, this.pos.z + fz * o * this.s]);
   }
+  overlaps(p, r) { for (const [cx, cz] of this.circles()) if (Math.hypot(p.x - cx, p.z - cz) < this.R + r) return true; return false; }
   pushOut(p, r) {
     for (const [cx, cz] of this.circles()) {
       const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz), R = this.R + r;
