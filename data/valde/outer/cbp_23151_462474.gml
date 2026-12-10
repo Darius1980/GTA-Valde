@@ -1,0 +1,2261 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<!--Edificios de la D.G. del Catastro.-->
+<gml:FeatureCollection gml:id="ES.SDGC.BU"  xmlns:ad="urn:x-inspire:specification:gmlas:Addresses:3.0" xmlns:base="urn:x-inspire:specification:gmlas:BaseTypes:3.2" xmlns:bu-base="http://inspire.jrc.ec.europa.eu/schemas/bu-base/3.0" xmlns:bu-core2d="http://inspire.jrc.ec.europa.eu/schemas/bu-core2d/2.0" xmlns:bu-ext2d="http://inspire.jrc.ec.europa.eu/schemas/bu-ext2d/2.0" xmlns:cp="urn:x-inspire:specification:gmlas:CadastralParcels:3.0" xmlns:el-bas="http://inspire.jrc.ec.europa.eu/schemas/el-bas/2.0" xmlns:el-cov="http://inspire.jrc.ec.europa.eu/schemas/el-cov/2.0" xmlns:el-tin="http://inspire.jrc.ec.europa.eu/schemas/el-tin/2.0" xmlns:el-vec="http://inspire.jrc.ec.europa.eu/schemas/el-vec/2.0" xmlns:gco="http://www.isotc211.org/2005/gco" xmlns:gmd="http://www.isotc211.org/2005/gmd" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:gmlcov="http://www.opengis.net/gmlcov/1.0" xmlns:gn="urn:x-inspire:specification:gmlas:GeographicalNames:3.0" xmlns:gsr="http://www.isotc211.org/2005/gsr" xmlns:gss="http://www.isotc211.org/2005/gss" xmlns:gts="http://www.isotc211.org/2005/gts" xmlns:swe="http://www.opengis.net/swe/2.0" xmlns:xlink="http://www.w3.org/1999/xlink"  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://inspire.jrc.ec.europa.eu/schemas/bu-ext2d/2.0 https://ovc.catastro.meh.es/OVCServWeb/Esquemas/GML/inspire.ec.europa.eu/draft-schemas/bu-ext2d/2.0/BuildingExtended2D.xsd">
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1336501QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1336501QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1336501QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1336501QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1336501QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232235.03 4624767.08 232229.39 4624770.44 232232.11 4624775.97 232240.61 4624772.23 232237.46 4624765.52 232235.03 4624767.08</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1336502QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1336502QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1336502QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1336502QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1336502QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232209.85 4624762.61 232196.93 4624763.88 232197.44 4624772.89 232210.66 4624770.51 232209.85 4624762.61</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1336502QG3213N_part2">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1336502QG3213N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1336502QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1336502QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1336502QG3213N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232229.39 4624770.44 232226.36 4624771.65 232220.37 4624774.03 232222.32 4624778.44 232232.11 4624775.97 232229.39 4624770.44</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1336502QG3213N_part3">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1336502QG3213N_part3</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1336502QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1336502QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1336502QG3213N_part3" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="8"> 232229.39 4624770.44 232235.03 4624767.08 232230.05 4624760.71 232229.26 4624760.73 232223.4 4624761.3 232223.81 4624766.72 232226.36 4624771.65 232229.39 4624770.44</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1336503QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1336503QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1336503QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1336503QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1336503QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="9"> 232212.15 4624755.07 232209.39 4624754.94 232202.4 4624754.63 232196.92 4624754.62 232196.93 4624763.88 232209.85 4624762.61 232212.66 4624762.34 232212.45 4624759.38 232212.15 4624755.07</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1336504QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1336504QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1336504QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1336504QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1336504QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="9"> 232210.91 4624746.18 232211.57 4624750.52 232223.51 4624750.08 232223.85 4624744.69 232223.74 4624742.48 232219.66 4624742.36 232214.53 4624742.2 232214.51 4624746 232210.91 4624746.18</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1336504QG3213N_part2">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1336504QG3213N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1336504QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1336504QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1336504QG3213N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232219.24 4624731.33 232214.62 4624732.23 232214.53 4624742.2 232219.66 4624742.36 232219.24 4624731.33</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1336504QG3213N_part3">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1336504QG3213N_part3</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1336504QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1336504QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1336504QG3213N_part3" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232210.91 4624746.18 232202.87 4624746.6 232202.4 4624754.63 232209.39 4624754.94 232212.28 4624755.07 232211.57 4624750.52 232210.91 4624746.18</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1336506QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1336506QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1336506QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1336506QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1336506QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="8"> 232250.12 4624728.39 232244.16 4624722.83 232233.95 4624731.02 232241.57 4624738.49 232247.06 4624741.22 232249.94 4624737.49 232245.74 4624733.68 232250.12 4624728.39</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1336509QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1336509QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1336509QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1336509QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1336509QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232260.69 4624717.33 232256.59 4624724.04 232260.91 4624726.82 232264.92 4624719.58 232260.69 4624717.33</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1336510QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1336510QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1336510QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1336510QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1336510QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232264.92 4624719.58 232267.75 4624714.51 232271.14 4624698.65 232267.5 4624698.24 232257.35 4624713.16 232260.69 4624717.33 232264.92 4624719.58</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337601QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337601QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337601QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337601QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337601QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232247.01 4624843.89 232244.48 4624850.98 232251.28 4624853.01 232254.07 4624845 232253.85 4624844.93 232247.37 4624842.91 232247.01 4624843.89</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337602QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337602QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337602QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337602QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337602QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="8"> 232243.97 4624834.37 232241.83 4624839.42 232247.93 4624840.96 232248.09 4624841 232249.42 4624836.91 232249.75 4624835.96 232248.47 4624835.39 232243.97 4624834.37</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337602QG3213N_part2">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337602QG3213N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337602QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337602QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337602QG3213N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232259.52 4624840.15 232249.42 4624836.91 232248.09 4624841 232254.63 4624842.66 232257.3 4624843.43 232259.52 4624840.15</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337602QG3213N_part3">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337602QG3213N_part3</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337602QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337602QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337602QG3213N_part3" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="9"> 232263.3 4624833.37 232263.71 4624831.75 232263.76 4624829.83 232263.33 4624828.54 232261.93 4624826.73 232259.87 4624823.79 232255.96 4624827.75 232259.24 4624832.13 232263.3 4624833.37</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337602QG3213N_part4">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337602QG3213N_part4</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337602QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337602QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337602QG3213N_part4" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="10"> 232253.39 4624830.37 232248.47 4624835.39 232249.75 4624835.96 232249.42 4624836.91 232259.52 4624840.15 232261.88 4624836.68 232263.21 4624833.76 232263.3 4624833.37 232259.24 4624832.13 232253.39 4624830.37</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337602QG3213N_part5">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337602QG3213N_part5</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337602QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337602QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337602QG3213N_part5" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232243.97 4624834.37 232242.53 4624830.7 232239.92 4624831.31 232236.71 4624830.95 232235.44 4624838.52 232241.83 4624839.42 232243.97 4624834.37</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337603QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337603QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337603QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337603QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337603QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="8"> 232251.98 4624823.05 232241.27 4624826.53 232242.53 4624830.7 232243.97 4624834.37 232248.47 4624835.39 232253.39 4624830.37 232254.79 4624828.95 232251.98 4624823.05</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337604QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337604QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337604QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337604QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337604QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="8"> 232252.05 4624817.96 232250.04 4624818.76 232244.46 4624821 232243.28 4624821.47 232244.74 4624825.41 232251.98 4624823.05 232253.72 4624822.49 232252.05 4624817.96</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337604QG3213N_part2">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337604QG3213N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337604QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337604QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337604QG3213N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232247.93 4624840.96 232247.37 4624842.91 232253.85 4624844.93 232254.63 4624842.66 232247.93 4624840.96</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337604QG3213N_part3">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337604QG3213N_part3</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337604QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337604QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337604QG3213N_part3" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232247.01 4624843.89 232241.43 4624843.31 232237.31 4624843.54 232237.82 4624851.3 232243.35 4624854.32 232244.48 4624850.98 232247.01 4624843.89</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337605QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337605QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337605QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337605QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337605QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232246.19 4624810.27 232236.43 4624812.69 232238.2 4624819.12 232243.26 4624817.4 232248.36 4624815.68 232246.19 4624810.27</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337605QG3213N_part2">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337605QG3213N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337605QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337605QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337605QG3213N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232244.46 4624821 232243.26 4624817.4 232238.2 4624819.12 232236.71 4624819.59 232237.57 4624823.38 232238.85 4624823.24 232244.46 4624821</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337606QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337606QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337606QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337606QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337606QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="15"> 232233.79 4624806.9 232231.3 4624805.16 232226.55 4624805.58 232225.86 4624799.95 232220.52 4624800.17 232220.2 4624797.03 232218.13 4624797.14 232217.12 4624804.97 232220.64 4624806 232221.29 4624812.82 232223.5 4624817.07 232233.75 4624813.5 232235.15 4624813.02 232235.77 4624812.86 232233.79 4624806.9</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337609QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337609QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337609QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232240.79 4624788.23 232240.11 4624784.25 232241.87 4624783.68 232241.48 4624780 232236.91 4624781.54 232237.99 4624788.87 232240.79 4624788.23</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337609QG3213N_part2">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337609QG3213N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337609QG3213N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232230.79 4624797.18 232228.39 4624797.37 232225.4 4624797.63 232225.86 4624799.95 232226.55 4624805.58 232231.3 4624805.16 232230.79 4624797.18</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337609QG3213N_part3">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337609QG3213N_part3</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337609QG3213N_part3" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232240.79 4624788.23 232237.99 4624788.87 232229.83 4624791.17 232230.79 4624797.18 232237.58 4624794.08 232242.33 4624792.27 232240.79 4624788.23</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337609QG3213N_part4">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337609QG3213N_part4</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337609QG3213N_part4" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="8"> 232219.88 4624792.26 232220.2 4624797.03 232220.52 4624800.17 232225.86 4624799.95 232225.4 4624797.63 232228.39 4624797.37 232227.8 4624791.63 232219.88 4624792.26</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337609QG3213N_part5">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337609QG3213N_part5</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337609QG3213N_part5" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="9"> 232230.24 4624778.5 232229.78 4624778.66 232218.93 4624781.27 232219.48 4624787.7 232227.36 4624787.13 232230.49 4624786.89 232229.58 4624783.18 232231.21 4624782.5 232230.24 4624778.5</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337609QG3213N_part6">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337609QG3213N_part6</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337609QG3213N_part6" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232219.88 4624792.26 232227.8 4624791.63 232227.36 4624787.13 232219.48 4624787.7 232219.88 4624792.26</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337609QG3213N_part7">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337609QG3213N_part7</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337609QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337609QG3213N_part7" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232236.91 4624781.54 232236.3 4624776.51 232230.24 4624778.5 232231.21 4624782.5 232231.43 4624783.06 232236.91 4624781.54</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337610QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337610QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337610QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337610QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337610QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232241.48 4624780 232240.98 4624774.99 232236.3 4624776.51 232236.91 4624781.54 232241.48 4624780</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337611QG3212N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337611QG3212N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337611QG3212N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337611QG3212N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337611QG3212N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232224 4624834.94 232222.55 4624845.62 232225.57 4624847.8 232226.08 4624843.83 232226.83 4624838.03 232227.17 4624835.44 232224 4624834.94</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337611QG3212N_part2">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337611QG3212N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337611QG3212N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337611QG3212N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337611QG3212N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="11"> 232233.75 4624813.5 232223.5 4624817.07 232226.63 4624821.99 232228.47 4624822.21 232229.83 4624821.65 232234.45 4624822.51 232234.41 4624823.75 232237.57 4624823.38 232236.71 4624819.59 232235.44 4624820.06 232233.75 4624813.5</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337611QG3212N_part3">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337611QG3212N_part3</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337611QG3212N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337611QG3212N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337611QG3212N_part3" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="13"> 232228.47 4624822.21 232228.31 4624824.91 232226.65 4624825.2 232226.24 4624828.9 232224.79 4624829.15 232224.43 4624831.77 232227.59 4624832.22 232227.9 4624829.8 232233.2 4624829.45 232234.41 4624823.75 232234.45 4624822.51 232229.83 4624821.65 232228.47 4624822.21</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1337612QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1337612QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1337612QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1337612QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1337612QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232226.83 4624838.03 232226.08 4624843.83 232231.45 4624843.87 232231.42 4624838.03 232226.83 4624838.03</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1436101QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1436101QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1436101QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1436101QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1436101QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232251.61 4624697.15 232246.28 4624701.61 232245.41 4624702.67 232253.97 4624712.7 232259.83 4624704.92 232251.61 4624697.15</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437101QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437101QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437101QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437101QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437101QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232261.92 4624807.12 232257.45 4624808.3 232261.16 4624814.68 232264.95 4624813.97 232265.7 4624808.26 232265.61 4624807 232261.92 4624807.12</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437101QG3213N_part2">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437101QG3213N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437101QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437101QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437101QG3213N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232261.92 4624807.12 232260.66 4624798.68 232253.12 4624800.83 232257.45 4624808.3 232261.92 4624807.12</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437102QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437102QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437102QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437102QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437102QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232260.62 4624789.26 232260.66 4624798.68 232261.92 4624807.12 232265.61 4624807 232271.49 4624791.67 232260.62 4624789.26</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437104QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437104QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437104QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437104QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437104QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="13"> 232265.66 4624768.19 232265.89 4624771.41 232269.35 4624771.44 232269.09 4624776.49 232277.4 4624778.14 232279.61 4624778.89 232281.57 4624779.9 232281.96 4624770.9 232280.9 4624770.71 232274.05 4624770.67 232274.07 4624768.77 232269.2 4624768.43 232265.66 4624768.19</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437106QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437106QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437106QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437106QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437106QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232249.85 4624754.26 232246.48 4624762.99 232246.72 4624770.34 232257.76 4624770.13 232259.54 4624759.68 232257.77 4624758.68 232249.85 4624754.26</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437106QG3213N_part2">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437106QG3213N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437106QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437106QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437106QG3213N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232254.02 4624745.62 232251.29 4624750.63 232249.85 4624754.26 232257.77 4624758.68 232262.12 4624749.43 232254.02 4624745.62</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437107QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437107QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437107QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437107QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437107QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232246.83 4624773.75 232247.23 4624785.67 232251.26 4624784.26 232251.21 4624783.21 232250.94 4624777.2 232250.54 4624773.15 232246.83 4624773.75</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437108QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2011-05-13T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437108QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437108QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437108QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437108QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232260.66 4624798.68 232256.57 4624786.69 232248.75 4624790.19 232252.71 4624800.59 232253.12 4624800.83 232260.66 4624798.68</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437108QG3213N_part2">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437108QG3213N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437108QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437108QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437108QG3213N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232251.26 4624784.26 232247.23 4624785.67 232247.25 4624786.25 232248.75 4624790.19 232256.57 4624786.69 232251.26 4624784.26</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437108QG3213N_part3">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437108QG3213N_part3</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437108QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437108QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437108QG3213N_part3" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232255.68 4624777.27 232250.94 4624777.2 232251.21 4624783.21 232253.93 4624783.41 232253.87 4624781.01 232255.77 4624780.88 232255.68 4624777.27</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437301QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437301QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437301QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437301QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437301QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232261.68 4624845.9 232257.43 4624853.92 232263.49 4624856.01 232267.42 4624848.67 232261.68 4624845.9</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1437301QG3213N_part2">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1437301QG3213N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1437301QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1437301QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1437301QG3213N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232267.42 4624848.67 232269.53 4624844.76 232263.79 4624841.93 232261.68 4624845.9 232267.42 4624848.67</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1438102QG3213N_part1">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1438102QG3213N_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1438102QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1438102QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1438102QG3213N_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="10"> 232284.49 4624864.52 232281.45 4624861.04 232279.64 4624858.71 232277.5 4624856.9 232275.22 4624855.58 232273.59 4624855.3 232272.62 4624855.45 232269.22 4624859.54 232273.64 4624865.77 232284.49 4624864.52</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.1438102QG3213N_part2">
+      <bu-core2d:beginLifespanVersion>2021-05-05T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>1438102QG3213N_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=1438102QG3213N&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=1438102QG3213N&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.1438102QG3213N_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232284.49 4624864.52 232273.64 4624865.77 232276.59 4624874.29 232287.16 4624871.81 232284.95 4624865.04 232284.49 4624864.52</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.49100A07000462_part1">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>49100A07000462_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=49100A07000462&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=49100A07000462&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.49100A07000462_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 231860.02 4624691.04 231858.65 4624684.32 231852.87 4624685.5 231854.24 4624692.22 231860.02 4624691.04</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.49100A07000462_part2">
+      <bu-core2d:beginLifespanVersion>2010-10-04T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>49100A07000462_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=49100A07000462&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=49100A07000462&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.49100A07000462_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 231860.02 4624691.04 231854.24 4624692.22 231856.96 4624705.53 231862.74 4624704.35 231860.02 4624691.04</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.49100A07000468_part1">
+      <bu-core2d:beginLifespanVersion>2020-03-24T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>49100A07000468_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=49100A07000468&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=49100A07000468&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.49100A07000468_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="13"> 232013.68 4624741.6 231986.39 4624776.62 231977.8 4624805.16 231977.61 4624805.79 231985.85 4624808.32 231994.17 4624783.11 232001.03 4624775.3 232006.14 4624779.46 232006.83 4624780.02 232015.76 4624754.77 232019.54 4624743.46 232017.75 4624742.88 232013.68 4624741.6</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.49100A07000468_part2">
+      <bu-core2d:beginLifespanVersion>2020-03-24T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>49100A07000468_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=49100A07000468&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=49100A07000468&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.49100A07000468_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 231998.15 4624805.11 231991.21 4624842.51 232016.51 4624852.69 232030.96 4624855.16 232039.07 4624813.34 231998.74 4624805.23 231998.15 4624805.11</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.49100A07000469_part1">
+      <bu-core2d:beginLifespanVersion>2020-03-24T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>49100A07000469_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=49100A07000469&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=49100A07000469&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.49100A07000469_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232025.37 4624797.6 232016.89 4624794.91 232014.81 4624801.44 232023.23 4624804.12 232025.37 4624797.6</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.49100A07000536_part1">
+      <bu-core2d:beginLifespanVersion>2011-03-30T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>49100A07000536_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=49100A07000536&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=49100A07000536&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.49100A07000536_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="7"> 232157.72 4624793.4 232157.87 4624790.37 232157.81 4624787.04 232149.31 4624786.66 232149.14 4624790.54 232149 4624793.11 232157.72 4624793.4</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.49100A07000536_part2">
+      <bu-core2d:beginLifespanVersion>2011-03-30T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>49100A07000536_part2</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=49100A07000536&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=49100A07000536&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.49100A07000536_part2" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 232156.8 4624839.11 232150.58 4624839.15 232150.56 4624841.25 232156.83 4624841.15 232156.8 4624839.11</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.49100A07000536_part3">
+      <bu-core2d:beginLifespanVersion>2011-03-30T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>49100A07000536_part3</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=49100A07000536&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=49100A07000536&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.49100A07000536_part3" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232156.81 4624829.29 232150.67 4624829.25 232150.58 4624839.15 232156.8 4624839.11 232156.71 4624833.28 232156.81 4624829.29</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>2</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.49100A07000536_part4">
+      <bu-core2d:beginLifespanVersion>2011-03-30T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>49100A07000536_part4</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=49100A07000536&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=49100A07000536&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.49100A07000536_part4" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="6"> 232156.87 4624826.81 232150.69 4624826.75 232150.67 4624829.25 232156.81 4624829.29 232156.86 4624827.24 232156.87 4624826.81</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+  <gml:featureMember>
+    <bu-ext2d:BuildingPart gml:id="ES.SDGC.BU.49100A07001133_part1">
+      <bu-core2d:beginLifespanVersion>2010-12-02T00:00:00</bu-core2d:beginLifespanVersion>
+      <bu-core2d:conditionOfConstruction xsi:nil="true" nilReason="other:unpopulated"></bu-core2d:conditionOfConstruction>
+      <bu-core2d:inspireId>
+        <base:Identifier>
+          <base:localId>49100A07001133_part1</base:localId>
+          <base:namespace>ES.SDGC.BU</base:namespace>
+        </base:Identifier>
+      </bu-core2d:inspireId>
+      <bu-core2d:addresses xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsAD.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetadByRefcat&amp;refcat=49100A07001133&amp;srsname=EPSG::25830"></bu-core2d:addresses>
+      <bu-core2d:cadastralParcels xlink:href="http://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?service=wfs&amp;version=2&amp;request=GetFeature&amp;STOREDQUERIE_ID=GetParcel&amp;refcat=49100A07001133&amp;srsname=EPSG::25830"></bu-core2d:cadastralParcels>
+      <bu-ext2d:geometry>
+       <bu-core2d:BuildingGeometry>
+        <bu-core2d:geometry>
+         <gml:Surface gml:id="Surface_ES.SDGC.BU.49100A07001133_part1" srsName="urn:ogc:def:crs:EPSG::25830">
+           <gml:patches>
+              <gml:PolygonPatch>
+                <gml:exterior>
+                    <gml:LinearRing>
+                      <gml:posList srsDimension="2" count="5"> 231992.09 4624857.91 231990.81 4624854.68 231986.67 4624856.47 231988.43 4624859.49 231992.09 4624857.91</gml:posList>
+                    </gml:LinearRing>
+                </gml:exterior>
+              </gml:PolygonPatch>
+           </gml:patches>
+         </gml:Surface>
+        </bu-core2d:geometry>
+ 	      <bu-core2d:horizontalGeometryEstimatedAccuracy uom="m">0.1</bu-core2d:horizontalGeometryEstimatedAccuracy>
+ 	      <bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+ 	      <bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+       </bu-core2d:BuildingGeometry>
+      </bu-ext2d:geometry>
+      <bu-ext2d:numberOfFloorsAboveGround>1</bu-ext2d:numberOfFloorsAboveGround>
+      <bu-ext2d:heightBelowGround uom="m">0</bu-ext2d:heightBelowGround>
+      <bu-ext2d:numberOfFloorsBelowGround>0</bu-ext2d:numberOfFloorsBelowGround>
+    </bu-ext2d:BuildingPart>
+  </gml:featureMember>
+</gml:FeatureCollection>
