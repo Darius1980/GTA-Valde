@@ -75,6 +75,7 @@ import { Llamada } from './llamada.js';
 import { showCarta } from './compra.js';
 import { PadNav } from './padnav.js';
 import { Ropa } from './ropa.js';
+import { MapaSalida } from './mapasalida.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches;
 // (3.2.30, Darío: a un jugador de iPhone el navegador le cierra el juego, «No se puede abrir esta página») en iPhone y iPad
@@ -805,8 +806,11 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   } else if (region && region.villages.length > 1) {
     let last = null; try { last = localStorage.getItem('valde.start'); } catch (_) {}
     const home = region.villages.find(v => v.main), list = [...region.villages].sort((a, b) => (!!b.main - !!a.main) || (!!b.town - !!a.town) || (!!b.big - !!a.big) || a.name.localeCompare(b.name, 'es'));
-    menu.innerHTML = ''; menu.classList.add('starts'); menu.hidden = false;
     document.querySelector('#loading .track').style.display = 'none';
+    // (3.3.1, Darío) con el mapa grande, se elige en un mapa por comarcas; la lista queda si el mapa no carga
+    const aviso = document.getElementById('aviso'); if (aviso) aviso.querySelector('.n').textContent = region.villages.length;
+    const showList = () => {
+    menu.innerHTML = ''; menu.classList.add('starts'); menu.hidden = false;
     document.getElementById('lmsg').textContent = '¿En qué pueblo empiezas?';
     list.forEach(v => {
       const b = document.createElement('button'), km = Math.hypot(v.c[0] - home.c[0], v.c[1] - home.c[1]) / 1000;
@@ -817,6 +821,16 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     });
     // el último pueblo elegido queda a la vista
     menu.querySelector('.last')?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    };
+    document.getElementById('lmsg').textContent = 'Preparando el mapa…';
+    (outer ? fetch(import.meta.env.BASE_URL + 'world/' + (data.id || 'valde') + '/mapa.json?v=' + VERSION).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null)).then(mapa => {
+      if (!mapa) return showList();
+      try {
+        document.getElementById('lmsg').textContent = '';
+        loading.classList.add('picking');
+        new MapaSalida({ parent: loading, mapa, villages: region.villages, home, last, inside: (x, z) => outer.inside(x, z), onPick: v => { loading.classList.remove('picking'); startAt(v); } });
+      } catch (e) { console.error(e); loading.classList.remove('picking'); document.getElementById('msal')?.remove(); showList(); }
+    });
   } else loading.classList.add('done');
   ranking.ask().then(() => showNews()); watchUpdates(); // nombre para el ranking, la primera vez; luego, las novedades
   if (outer && Math.max(Math.abs(player.pos.x), Math.abs(player.pos.z)) > 1500) outer.prime(player.pos, dayNight.far);

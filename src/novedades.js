@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.1', fecha: '10/12/2026', cambios: [
+    '🗺️ Con tantos pueblos, ahora eliges dónde empezar en un mapa: comarcas de colores, ríos, embalses y las carreteras generales. Toca un pueblo y «Empezar en…». También puedes saltar a una comarca con sus botones o buscar el pueblo por su nombre.',
+    '📣 Aviso en la portada del mapa nuevo, con todos los pueblos que ya hay en el juego.',
+  ] },
   { v: '3.3', fecha: '10/12/2026', cambios: [
     '🗺️ ¡El mapa crece! Ahora va de Puebla de Sanabria y el Lago a Benavente y Zamora capital: 96 × 80 km con más de 360 pueblos. Valde sigue en su sitio y el resto se carga a medida que te acercas.',
     '🏙️ Zamora y Benavente son ciudades de verdad, casa a casa con los datos del Catastro: bloques de pisos de ladrillo y revocados, azoteas y calles con su nombre.',

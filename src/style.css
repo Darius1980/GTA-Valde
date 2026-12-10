@@ -523,3 +523,40 @@ body.touch #guia { left: 50%; transform: translateX(-50%); bottom: auto; top: ma
 body.touch #guia .ar { font-size: 32px; }
 #guia .ref.ra { background: #1f56b8; color: #fff; } #guia .ref.rn { background: #d22b22; color: #fff; }
 #guia .ref.rc { background: #f08a12; color: #111; } #guia .ref.rp { background: #f3d01b; color: #111; }
+/* (3.3.1) aviso grande del mapa nuevo en la portada y mapa para elegir dónde empezar */
+#aviso { position: absolute; left: max(3vw, 16px); bottom: max(30px, env(safe-area-inset-bottom)); max-width: min(430px, 34vw); padding: 14px 18px 16px; border-radius: 14px; background: rgba(20,10,6,.82); border: 2px solid #f5c542; box-shadow: 0 6px 24px rgba(0,0,0,.55); transform: rotate(-1.5deg); text-align: left; }
+#aviso .nuevo { position: absolute; top: -14px; left: 14px; background: #e0322b; color: #fff; font: 900 15px "Valde Titulo", Valde, system-ui, sans-serif; letter-spacing: 1.5px; padding: 3px 10px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+#aviso .at { font: 900 clamp(22px, 2.6vw, 34px)/1.05 "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; text-transform: uppercase; letter-spacing: .5px; margin-top: 4px; }
+#aviso .ab { font-size: clamp(13px, 1.15vw, 16px); line-height: 1.35; margin-top: 6px; color: #fff; }
+#aviso .ab b { color: #f5c542; }
+@media (max-aspect-ratio: 1/1) { #loading.picking #aviso { display: none; } }
+#loading.picking #aviso { max-width: min(380px, 28vw); }
+#msal { position: absolute; right: max(2vw, 10px); top: max(2vh, 10px); bottom: max(2vh, 10px); width: min(980px, 64vw); display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: rgba(20,10,6,.9); border: 2px solid rgba(245,197,66,.75); box-shadow: 0 8px 30px rgba(0,0,0,.6); text-align: left; }
+#loading.picking { justify-content: center; }
+#loading.picking .credits { display: none; }
+#msal .mhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+#msal .mt { font: 900 24px "Valde Titulo", Valde, system-ui, sans-serif; color: #f5c542; text-transform: uppercase; letter-spacing: .5px; }
+#msal .ms { font-size: 13px; opacity: .8; }
+#msal .mfind { position: relative; flex: 1 1 200px; max-width: 320px; }
+#msal input { width: 100%; box-sizing: border-box; font: 15px Valde, system-ui, sans-serif; padding: 8px 12px; border-radius: 9px; border: 1.5px solid rgba(245,197,66,.6); background: rgba(255,255,255,.95); color: #222; }
+#msal .sug { position: absolute; z-index: 3; left: 0; right: 0; top: calc(100% + 4px); background: #fff; border-radius: 9px; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+#msal .sug button { display: flex; width: 100%; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 0; border-bottom: 1px solid #eee; background: #fff; color: #222; font: 15px Valde, system-ui, sans-serif; text-align: left; cursor: pointer; }
+#msal .sug button:hover { background: #fdf0c8; } #msal .sug span { font-size: 12px; color: #777; white-space: nowrap; }
+#msal .chips { display: flex; gap: 6px; overflow-x: auto; flex: 0 0 auto; padding-bottom: 2px; scrollbar-width: thin; }
+#msal .chips button { flex: 0 0 auto; font: 600 13px Valde, system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.08); border: 1.5px solid var(--c, rgba(245,197,66,.6)); border-left-width: 8px; border-radius: 8px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+#msal .chips button.on { background: rgba(245,197,66,.3); border-color: #f5c542; border-left-color: var(--c, #f5c542); }
+#msal .mwrap { position: relative; flex: 1 1 auto; min-height: 0; border-radius: 10px; overflow: hidden; }
+#msal canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; display: block; }
+#msal .mzoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
+#msal .mzoom button { width: 38px; height: 38px; border-radius: 9px; border: 0; background: rgba(255,255,255,.92); color: #222; font: 800 22px Valde, system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.35); cursor: pointer; }
+#msal .mtip { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 6px; pointer-events: none; transition: opacity .4s; white-space: nowrap; }
+#msal .mfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#msal .sel { min-width: 0; } #msal .sel b { display: block; font: 800 20px "Valde Titulo", Valde, system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #msal .sel span { font-size: 13px; opacity: .8; }
+#msal .go { flex: 0 0 auto; font: 800 17px "Valde Titulo", Valde, system-ui, sans-serif; color: #1a1306; background: #f5c542; border: 0; border-radius: 10px; padding: 12px 18px; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.4); }
+#msal .go:disabled { background: rgba(255,255,255,.2); color: rgba(255,255,255,.6); cursor: default; }
+@media (max-aspect-ratio: 1/1) {
+  #aviso { left: 50%; transform: translateX(-50%) rotate(-1.5deg); bottom: auto; top: calc(56.25vw - 40px); max-width: 88vw; width: max-content; }
+  #msal { left: 8px; right: 8px; width: auto; top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom)); }
+  #msal .mt { font-size: 20px; } #msal .mfind { max-width: none; }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) { #msal { width: min(980px, 72vw); padding: 8px; gap: 5px; } #msal .mt { font-size: 18px; } #msal .go { padding: 8px 12px; font-size: 15px; } #aviso { max-width: 25vw; padding: 10px 12px; } #aviso .ab { font-size: 12px; } }
