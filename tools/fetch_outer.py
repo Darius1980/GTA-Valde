@@ -279,7 +279,8 @@ for vid, e_, n_, t in vill:
 if CFG.get("catastro"):  # (2.10) por pueblo: se piden los trozos que falten
     base = "https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?"
     T = 750; RC = {"city": 3000, "town": 1500}
-    for vid, pe, pn, t in vill:
+    fails = [0]
+    for vid, pe, pn, t in sorted(vill, key=lambda v: {"city": 0, "town": 1}.get(v[3], 2)):  # ciudades y villas primero
         if abs(pe - cx) < INNER and abs(pn - cy) < INNER: continue
         R = RC.get(t, 750); N = int(2 * R // T)
         for i in range(N):
@@ -290,8 +291,14 @@ if CFG.get("catastro"):  # (2.10) por pueblo: se piden los trozos que falten
                     if have(f"{prefix}_{key}.gml"): continue
                     params = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": tname,
                               "srsName": "EPSG::25830", "bbox": f"{bx:.1f},{by:.1f},{bx + T:.1f},{by + T:.1f}"}
-                    try:
-                        save(f"{prefix}_{key}.gml", get(base + urllib.parse.urlencode(params), timeout=180))
-                    except Exception as e:
-                        print("catastro fail", vid, tname, e, flush=True)
+                    for k in range(4):  # el Catastro corta conexiones si se le pide deprisa: esperar y reintentar
+                        try:
+                            save(f"{prefix}_{key}.gml", get(base + urllib.parse.urlencode(params), timeout=180))
+                            fails[0] = 0; break
+                        except Exception as e:
+                            fails[0] += 1
+                            print("catastro fail", vid, tname, e, flush=True)
+                            time.sleep(min(300, 15 * (k + 1) * (1 + fails[0] // 8)))
+                    time.sleep(1.5)
+                    checkpoint()
 checkpoint(True)
