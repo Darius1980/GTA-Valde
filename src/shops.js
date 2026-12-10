@@ -240,12 +240,14 @@ export function siteAt([x, z, h0], roads, offOf, face = false) {
 
 export function findVillageGas(places, roads, groups, avoid = []) {
   const MAIN = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified'], out = [];
-  const houses = []; for (const g of groups || []) for (const b of g.b || []) { const c = b.p[0]; houses.push(c); }
-  const freeAt = (x, z) => !houses.some(c => Math.abs(c[0] - x) < 16 && Math.abs(c[1] - z) < 16);
+  const hg = new Map(), hk = (i, j) => i * 100003 + j; for (const g of groups || []) for (const b of g.b || []) { const c = b.p[0], k = hk(Math.floor(c[0] / 32), Math.floor(c[1] / 32)); let l = hg.get(k); if (!l) hg.set(k, l = []); l.push(c); }
+  const freeAt = (x, z) => { const i = Math.floor(x / 32), j = Math.floor(z / 32); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const c of hg.get(hk(i + a, j + b)) || []) if (Math.abs(c[0] - x) < 16 && Math.abs(c[1] - z) < 16) return false; return true; };
+  // (3.3) con el mapa grande: las vías principales una vez, con su caja, y solo las que pasan a menos de 900 m
+  const main = roads.filter(r => MAIN.includes(r.k) && !r.bridge).map(r => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of r.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { r, x0, x1, z0, z1 }; });
   for (const pl of places) {
     const [cx, cz] = pl.c; let best = null, bd = Infinity;
     if (avoid.some(a => Math.hypot(a[0] - cx, a[1] - cz) < 2000)) continue;
-    for (const r of roads) if (MAIN.includes(r.k) && !r.bridge) for (let i = 0; i < r.p.length - 1; i++) {
+    for (const { r, x0, x1, z0, z1 } of main) if (cx > x0 - 900 && cx < x1 + 900 && cz > z0 - 900 && cz < z1 + 900) for (let i = 0; i < r.p.length - 1; i++) {
       const p = r.p[i], q = r.p[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 10) continue;
       const d = Math.hypot(p[0] - cx, p[1] - cz); if (d < 60 || d > 900 || d >= bd) continue;
       const dx = (q[0] - p[0]) / L, dz = (q[1] - p[1]) / L, off = (r.w || 6) / 2 + 8;

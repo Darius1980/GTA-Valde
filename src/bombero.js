@@ -80,7 +80,7 @@ export class Bombero {
   #ok(x, z) { // sitio que puede arder: lejos de los pueblos y del agua
     if (this.villages.some(v => Math.hypot(v.c[0] - x, v.c[1] - z) < 420)) return false;
     if (this.outer?.waterAt(x, z) != null) return false;
-    const lim = (this.outer?.data?.half || 9000) - 400; return Math.abs(x) < lim && Math.abs(z) < lim;
+    if (this.outer?.inside) return this.outer.inside(x, z, 400); const lim = (this.outer?.data?.half || 9000) - 400; return Math.abs(x) < lim && Math.abs(z) < lim;
   }
   #pick(pl) {
     if (!this.#waters().length) return null;

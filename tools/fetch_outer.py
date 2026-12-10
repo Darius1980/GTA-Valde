@@ -119,6 +119,9 @@ if not have("water.json"): overpass(qw, "water.json")
 # ferrocarril (la línea de alta velocidad a Galicia y la de Zamora), con puentes, viaductos y túneles
 qr = (f"[out:json][timeout:900];(way({bb})[railway~\"^(rail|construction)$\"];);out body;>;out skel qt;")
 if not have("rail.json"): overpass(qr, "rail.json")
+# (3.3) la raya con Portugal (límite de país): build_outer.py corta el mapa por ella
+qb = f"[out:json][timeout:300];way({bb})[boundary=administrative][admin_level=2];out geom;"
+if not have("border.json"): overpass(qb, "border.json")
 def osm_all():
     els, seen = [], set()
     for f in sorted(glob.glob(os.path.join(OUT, "osm_*.json"))) or [os.path.join(OUT, "osm.json")]:

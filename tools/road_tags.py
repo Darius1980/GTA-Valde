@@ -15,10 +15,15 @@ meta = json.load(open(os.path.join(D, "meta.json"))); cx, cy = meta["utm"]
 to_utm = Transformer.from_crs(4326, 25830, always_xy=True)
 def loc(lon, lat): e, n = to_utm.transform(lon, lat); return (e - cx, -(n - cy))
 
-ways = []
-for f in (os.path.join(D, "osm.json"), os.path.join(D, "outer", "osm.json")):
+import glob
+ways, seen = [], set()
+# (3.3) el entorno lejano viene en trozos (outer/osm_<a>_<b>.json); cada vía, una vez
+for f in [os.path.join(D, "osm.json")] + (sorted(glob.glob(os.path.join(D, "outer", "osm_*.json"))) or [os.path.join(D, "outer", "osm.json")]):
     els = json.load(open(f))["elements"]; nodes = {e["id"]: e for e in els if e["type"] == "node"}
     for w in els:
+        if w["type"] == "way":
+            if w["id"] in seen: continue
+            seen.add(w["id"])
         t = w.get("tags", {}) if w["type"] == "way" else {}
         if not t.get("highway"): continue
         P = [loc(nodes[i]["lon"], nodes[i]["lat"]) for i in w["nodes"] if i in nodes]

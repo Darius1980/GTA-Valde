@@ -36,7 +36,7 @@ export function flattenAirfieldOuter(terrain, af) {
   const ha = terrain.outerHeight(f.ax, f.az), hb = terrain.outerHeight(f.bx, f.bz); f.ha = ha; f.hb = hb; f.name = af.name;
   const n = o.n, h = o.h, R = f.L / 2 + 160, mx = (f.ax + f.bx) / 2, mz = (f.az + f.bz) / 2;
   const i0 = Math.max(0, Math.floor((mx - R - o.ox) / o.cell)), i1 = Math.min(n - 1, Math.ceil((mx + R - o.ox) / o.cell));
-  const j0 = Math.max(0, Math.floor((mz - R - o.oz) / o.cell)), j1 = Math.min(n - 1, Math.ceil((mz + R - o.oz) / o.cell));
+  const j0 = Math.max(0, Math.floor((mz - R - o.oz) / o.cell)), j1 = Math.min(o.nz - 1, Math.ceil((mz + R - o.oz) / o.cell));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const x = o.ox + i * o.cell, z = o.oz + j * o.cell, dx = x - f.ax, dz = z - f.az;
     const u = dx * f.ux + dz * f.uz, v = dx * f.nx + dz * f.nz;
@@ -328,7 +328,7 @@ export class Plane {
       if (this.pos.y - gy > 700) { this.pos.y = gy + 700; this.vy = Math.min(0, this.vy); }
       // borde del mundo: da la vuelta
       const lim = (this.world.edge || 9000);
-      if (Math.max(Math.abs(this.pos.x), Math.abs(this.pos.z)) > lim) {
+      if (this.world.outside ? this.world.outside(this.pos.x, this.pos.z) : Math.max(Math.abs(this.pos.x), Math.abs(this.pos.z)) > lim) {
         const want = Math.atan2(-this.pos.x, -this.pos.z); let d = want - this.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
         this.heading += Math.sign(d) * Math.min(Math.abs(d), dt * 0.8); this.roll = -Math.sign(d) * 0.5; // d > 0 gira a la izquierda: ala derecha arriba
         if (!this.edgeWarn) { this.edgeWarn = true; toast?.('Fin del mapa', 'La avioneta da la vuelta hacia Val de Santa María'); }

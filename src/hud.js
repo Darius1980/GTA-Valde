@@ -16,8 +16,8 @@ export class MapTiles {
   list(x0, z0, x1, z1, detail) {
     const out = [], d = this.mid;
     if (d) {
-      const T = d.tile, i0 = Math.max(0, Math.floor((x0 - d.x0) / T)), i1 = Math.min(d.n - 1, Math.floor((x1 - d.x0) / T));
-      const j0 = Math.max(0, Math.floor((z0 - d.z0) / T)), j1 = Math.min(d.n - 1, Math.floor((z1 - d.z0) / T));
+      const T = d.tile, i0 = Math.max(0, Math.floor((x0 - d.x0) / T)), i1 = Math.min((d.nx || d.n) - 1, Math.floor((x1 - d.x0) / T));
+      const j0 = Math.max(0, Math.floor((z0 - d.z0) / T)), j1 = Math.min((d.nz || d.n) - 1, Math.floor((z1 - d.z0) / T));
       if ((i1 - i0 + 1) * (j1 - j0 + 1) <= 16) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const im = this.#get(d.file.replace('{i}', i).replace('{j}', j)); if (im) out.push([im, d.x0 + i * T, d.z0 + j * T, T, T]);
       }

@@ -79,11 +79,11 @@ export function fitRailBridges(rail, roads, terrain) {
 export function applyRail(terrain, rail, mounds = []) {
   if (!rail?.tracks?.length) return;
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz, inner: true }];
-  if (terrain.o) grids.push({ h: terrain.o.h, n: terrain.o.n, cell: terrain.o.cell, ox: terrain.o.ox, oz: terrain.o.oz });
+  if (terrain.o) grids.push({ h: terrain.o.h, n: terrain.o.n, nz: terrain.o.nz, cell: terrain.o.cell, ox: terrain.o.ox, oz: terrain.o.oz });
   // (3.1.13) los trozos de la malla lejana que tocan la vía (con su explanada y taludes) se dibujan con todos los puntos
   if (terrain.o) { const o = terrain.o, R = 7 + o.cell * 1.15 + 4.5 + 30, set = terrain.railChunks = new Set();
     for (const t of rail.tracks) for (const [x, z] of t.p) for (const dx of [-R, 0, R]) for (const dz of [-R, 0, R]) {
-      const i = Math.floor((x + dx - o.ox) / o.cell), j = Math.floor((z + dz - o.oz) / o.cell); if (i < 0 || j < 0 || i >= o.n - 1 || j >= o.n - 1) continue;
+      const i = Math.floor((x + dx - o.ox) / o.cell), j = Math.floor((z + dz - o.oz) / o.cell); if (i < 0 || j < 0 || i >= o.n - 1 || j >= o.nz - 1) continue;
       set.add((i - i % OUT_C) * 100003 + (j - j % OUT_C)); } }
   for (const G of grids) {
     const best = new Map(), core0 = 7 + (G.inner ? 0 : G.cell * 1.15);
@@ -96,7 +96,7 @@ export function applyRail(terrain, rail, mounds = []) {
         const [ax, az, ay] = P[k], [bx, bz, by] = P[k + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
         const i0 = Math.floor((Math.min(ax, bx) - R - G.ox) / G.cell), i1 = Math.ceil((Math.max(ax, bx) + R - G.ox) / G.cell);
         const j0 = Math.floor((Math.min(az, bz) - R - G.oz) / G.cell), j1 = Math.ceil((Math.max(az, bz) + R - G.oz) / G.cell);
-        for (let j = Math.max(0, j0); j <= Math.min(G.n - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(G.n - 1, i1); i++) {
+        for (let j = Math.max(0, j0); j <= Math.min((G.nz || G.n) - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(G.n - 1, i1); i++) {
           const x = G.ox + i * G.cell, z = G.oz + j * G.cell, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
           const d = Math.hypot(x - ax - dx * u, z - az - dz * u), key = j * G.n + i, b = best.get(key);
           if (!b || d - core < b[0] - b[2]) best.set(key, [d, ay + (by - ay) * u - 0.9, core]);
@@ -113,7 +113,7 @@ export function applyRail(terrain, rail, mounds = []) {
     for (const [mx, mz, top, lift, R0] of mounds) {
       const R = Math.max(R0, G.cell * 1.2);
       const i0 = Math.max(0, Math.floor((mx - R - G.ox) / G.cell)), i1 = Math.min(G.n - 1, Math.ceil((mx + R - G.ox) / G.cell));
-      const j0 = Math.max(0, Math.floor((mz - R - G.oz) / G.cell)), j1 = Math.min(G.n - 1, Math.ceil((mz + R - G.oz) / G.cell));
+      const j0 = Math.max(0, Math.floor((mz - R - G.oz) / G.cell)), j1 = Math.min((G.nz || G.n) - 1, Math.ceil((mz + R - G.oz) / G.cell));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const key = j * G.n + i, d = Math.hypot(G.ox + i * G.cell - mx, G.oz + j * G.cell - mz); if (d > R) continue;
         const b = best.get(key); if (b && b[0] < b[2] + G.cell) continue; // que la malla interpolada no tape la vía
@@ -195,7 +195,7 @@ export class Rail {
       for (let k = 0; k < N - 1; k++) {
         if (A.f[k] !== 'b' && A.f[k + 1] !== 'b') continue;
         let off = 0, wd = 7; // si hay otra vía al lado, el tablero cubre las dos
-        if (B) { const q = B.p[nearestIdx(B, P[k][0], P[k][1])], s = (q[0] - P[k][0]) * A.nrm[k][0] + (q[1] - P[k][1]) * A.nrm[k][1]; off = s / 2; wd = 7 + Math.abs(s); }
+        if (B) { const q = B.p[nearestIdx(B, P[k][0], P[k][1])], s = (q[0] - P[k][0]) * A.nrm[k][0] + (q[1] - P[k][1]) * A.nrm[k][1]; if (Math.abs(s) < 14 && Math.hypot(q[0] - P[k][0], q[1] - P[k][1]) < 20) { off = s / 2; wd = 7 + Math.abs(s); } } // (3.3) solo si la otra vía va al lado
         const c = (kk, o, dy) => [P[kk][0] + A.nrm[kk][0] * (off + o), P[kk][2] + dy, P[kk][1] + A.nrm[kk][1] * (off + o)], hw = wd / 2;
         conc.quad(c(k, hw, -0.75), c(k, -hw, -0.75), c(k + 1, -hw, -0.75), c(k + 1, hw, -0.75), [0, 0], [1, 0], [1, 1], [0, 1]);   // losa (bajo el balasto)
         conc.quad(c(k, -hw, -3.2), c(k, hw, -3.2), c(k + 1, hw, -3.2), c(k + 1, -hw, -3.2), [0, 0], [1, 0], [1, 1], [0, 1]);       // panza
@@ -383,9 +383,11 @@ export class Rail {
     this.group.add(pm, lm, lb, ls);
     // composiciones: la mitad sale de cada extremo, escalonadas; se simula una hora para empezar en marcha normal
     const last = this.stations.length + 1; this.regNodes = [-600, ...this.stations.map(st => st.s), T.len + 600];
-    this.regTrains = Array.from({ length: REG.N }, (_, k) => { const dir = k % 2 ? -1 : 1, node = dir > 0 ? 0 : last;
-      return { k, dir, node, s: this.regNodes[node], v: 0, mode: 'turn', timer: 20 + (k >> 1) * 650, blk: -1, target: -1, cars: null }; });
-    for (let i = 0; i < 3600; i++) this.regStep(this.regTrains, 1);
+    // (3.3) con la línea entera de Zamora a la raya (118 km) van más composiciones, repartidas a lo largo de un viaje
+    const NT = Math.max(REG.N, 2 * Math.round(T.len / 40000)), trip = T.len / REG.V * 1.15 + REG.DWELL * this.stations.length, gap = T.len > 50000 ? trip / (NT / 2) : 650;
+    this.regTrains = Array.from({ length: NT }, (_, k) => { const dir = k % 2 ? -1 : 1, node = dir > 0 ? 0 : last;
+      return { k, dir, node, s: this.regNodes[node], v: 0, mode: 'turn', timer: 20 + (k >> 1) * gap, blk: -1, target: -1, cars: null }; });
+    for (let i = 0; i < Math.max(3600, trip * 1.2); i++) this.regStep(this.regTrains, 1);
   }
   regStep(Q, dt) {
     const N = this.regNodes, last = N.length - 1;
@@ -413,11 +415,11 @@ export class Rail {
     const now = performance.now(), key = i + '_' + dir, c = (this.regCache ||= {})[key];
     if (c && now - c.at < 2000) return { ...c.r, wait: Math.max(0, c.r.wait - (now - c.at) / 1000) };
     const Q = this.regTrains.map(q => ({ ...q, cars: null })); let r = null;
-    for (let t = 0; t <= 4000; t += 2) {
+    for (let t = 0; t <= 9000; t += 2) {
       const q = Q.find(q => this.regAt(q, i) && (!dir || q.dir === dir)); if (q) { r = { k: q.k, wait: t, dir: q.dir }; break; }
       this.regStep(Q, 2);
     }
-    this.regCache[key] = { at: now, r: r || { wait: 4000, dir }, }; return r;
+    this.regCache[key] = { at: now, r: r || { wait: 9000, dir }, }; return r;
   }
   // desplazamiento lateral del tren en s: los que van hacia Zamora (dir -1) pasan por la vía de cruce de cada estación
   regLat(s, dir) {

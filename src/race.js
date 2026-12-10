@@ -153,7 +153,8 @@ export class Race {
     // y entre pueblos vecinos: cada uno con el más cercano que no sea el principal
     for (const v of big) { let o = null, od = Infinity; for (const w of big) { const d = Math.hypot(w.c[0] - v.c[0], w.c[1] - v.c[1]); if (w !== v && d < od) { od = d; o = w; } } if (o && !pairs.some(([a, b]) => a === o && b === v)) pairs.push([v, o]); }
     for (const [a, b] of pairs) {
-      const pts = region.path(a.node, b.node); if (!pts) continue;
+      if (Math.hypot(a.c[0] - b.c[0], a.c[1] - b.c[1]) > 14000) continue;
+      const pts = region.path(a.node, b.node, 26000); if (!pts) continue; // (3.3) sin recorrer todo el mapa
       let path = new Path(pts); if (path.length < 1200 || path.length > 14000) continue;
       // la salida, a las afueras del pueblo de origen y separada de las demás
       let s0 = a.main ? 160 : 60, m;

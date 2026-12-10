@@ -36,25 +36,45 @@ def classify(img, px_m):
     for k in range(4): w4[..., k] = blur(w4[..., k], max(0.6, 0.8 / px_m))
     return w4 / (w4.sum(-1, keepdims=True) + 1e-6)
 
+def _mid(job):
+    """una tesela media: (fichero, salida, lado de la tesela en m, px de salida)"""
+    f, out, tile, px = job
+    im = Image.open(f); a = np.asarray(im.convert('RGB'))
+    if a.std() < 2: return 0  # (3.3) en blanco (Portugal, sin foto del PNOA)
+    w = classify(im, tile / im.size[0])
+    Image.fromarray((w[..., :3] * 255 + 0.5).clip(0, 255).astype(np.uint8)).resize((px, px), Image.BILINEAR).save(out, quality=88 if px > 256 else 82, subsampling=0)
+    return 1
+
+def _det(job):
+    f, out, b, px = job
+    img = Image.open(f); img = img.resize((min(2048, img.size[0]),) * 2, Image.LANCZOS); w = classify(img, (b[2] - b[0]) / img.size[0])
+    Image.fromarray((w[..., :3] * 255 + 0.5).clip(0, 255).astype(np.uint8)).resize((px, px), Image.BILINEAR).save(out, quality=88, subsampling=0)
+    return 1
+
 def outer(D):
-    """La comarca: cada tesela de la ortofoto media (2 km) y el centro de cada pueblo; apunta los mapas en outer.json."""
+    """La comarca: cada tesela de la ortofoto media (2 km) y el centro de cada pueblo; apunta los mapas en outer.json.
+    (3.3) Con la caja de 96 x 80 km: rejilla nx x nz, fuera del cuadrado de 22 km a 256 px (memoria y descarga), en paralelo"""
     import os
+    from multiprocessing import Pool
     O = json.load(open(D + 'outer.json'))
-    m = O.get('mid')
+    m = O.get('mid'); OLD = O.get('old', 1e9); jobs = []
     if m:
-        for i in range(m['n']):
-            for j in range(m['n']):
+        nx, nz = m.get('nx', m['n']), m.get('nz', m['n'])
+        for i in range(nx):
+            for j in range(nz):
                 f = D + m['file'].format(i=i, j=j)
                 if not os.path.exists(f): continue
-                w = classify(Image.open(f), m['tile'] / Image.open(f).size[0])
-                Image.fromarray((w[..., :3] * 255 + 0.5).clip(0, 255).astype(np.uint8)).resize((512, 512), Image.BILINEAR).save(D + f'suelo_m_{i}_{j}.jpg', quality=88, subsampling=0)
-        m['suelo'] = 'suelo_m_{i}_{j}.jpg'
+                cx, cz = m['x0'] + (i + 0.5) * m['tile'], m['z0'] + (j + 0.5) * m['tile']
+                jobs.append((f, D + f'suelo_m_{i}_{j}.jpg', m['tile'], 512 if max(abs(cx), abs(cz)) < OLD else 256))
+    djobs = []
     for d in O.get('detail', []):
-        b = d['bounds']; img = Image.open(D + d['file']); img = img.resize((min(2048, img.size[0]),) * 2, Image.LANCZOS); w = classify(img, (b[2] - b[0]) / img.size[0])
         d['suelo'] = d['file'].replace('ortho_', 'suelo_')
-        Image.fromarray((w[..., :3] * 255 + 0.5).clip(0, 255).astype(np.uint8)).resize((1024, 1024), Image.BILINEAR).save(D + d['suelo'], quality=88, subsampling=0)
+        djobs.append((D + d['file'], D + d['suelo'], d['bounds'], 1024 if max(abs(d['c'][0]), abs(d['c'][1])) < OLD else 512))
+    with Pool() as P:
+        nm = sum(P.map(_mid, jobs, chunksize=8)); nd = sum(P.map(_det, djobs, chunksize=4))
+    if m: m['suelo'] = 'suelo_m_{i}_{j}.jpg'
     json.dump(O, open(D + 'outer.json', 'w'), separators=(',', ':'))
-    print('comarca:', m and m['n'] ** 2, 'teselas y', len(O.get('detail', [])), 'pueblos')
+    print('comarca:', nm, 'teselas y', nd, 'pueblos')
 
 if __name__ == '__main__':
     m = sys.argv[1] if len(sys.argv) > 1 else 'valde'; D = f'public/world/{m}/'

@@ -14,7 +14,7 @@ export class Outer {
     this.shared = new Map(); this.surfaces = []; this.U = null;
     this.places = data.places || [];
     // ---- relieve por trozos de 32 x 32 celdas
-    const t = data.terrain, n = t.n, cell = t.cell, o = t.origin[0], E = t.edge, h = terrain.o.h, C = OUT_C;
+    const t = data.terrain, n = t.nx || t.n, nz = t.nz || t.n, cell = t.cell, o = t.origin[0], oz = t.origin[1], E = t.edge, h = terrain.o.h, C = OUT_C; // (3.3) rejilla rectangular
     // ortofoto media: mosaico de 2 x 2 teselas de 2 km alrededor del jugador en un lienzo de 2048 px
     this.mid = null;
     if (data.mid) {
@@ -40,29 +40,30 @@ export class Outer {
       return { p: w.p, y, x0, x1, z0, z1 };
     });
     for (const w of this.ponds) {
-      const i0 = Math.max(0, Math.floor((w.x0 - o) / cell)), i1 = Math.min(n - 1, Math.ceil((w.x1 - o) / cell)), j0 = Math.max(0, Math.floor((w.z0 - o) / cell)), j1 = Math.min(n - 1, Math.ceil((w.z1 - o) / cell));
+      const i0 = Math.max(0, Math.floor((w.x0 - o) / cell)), i1 = Math.min(n - 1, Math.ceil((w.x1 - o) / cell)), j0 = Math.max(0, Math.floor((w.z0 - oz) / cell)), j1 = Math.min(nz - 1, Math.ceil((w.z1 - oz) / cell));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const k = j * n + i; if (h[k] <= w.y - 0.6 || h[k] > w.y + 0.6) continue;
-        const x = o + i * cell, z = o + j * cell; if (Math.max(Math.abs(x), Math.abs(z)) < E - 200) continue; // el pueblo tiene su propio relieve
+        const x = o + i * cell, z = oz + j * cell; if (Math.max(Math.abs(x), Math.abs(z)) < E - 200) continue; // el pueblo tiene su propio relieve
         if (this.waterAt(x, z) === w.y) h[k] = w.y - 0.6;
       }
     }
-    const H = (i, j) => h[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
+    const H = (i, j) => h[Math.min(nz - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
     // (2.10) más allá de 11 km del pueblo (el mundo llega ya a 22 km) los trozos van con la mitad de puntos, y con un
     // faldón que baja 25 m por su borde para tapar las rendijas con los trozos finos de al lado
-    for (let cj = 0; cj < n - 1; cj += C) for (let ci = 0; ci < n - 1; ci += C) {
-      const cw = Math.min(C, n - 1 - ci), cd = Math.min(C, n - 1 - cj);
+    // (3.3) con 96 x 80 km los trozos se hacen al acercarse (cerca de la niebla) y se liberan al alejarse
+    this.makeChunk = (ci, cj) => {
+      const cw = Math.min(C, n - 1 - ci), cd = Math.min(C, nz - 1 - cj);
       const s = terrain.outerStep(ci, cj), W = cw / s + 1, D = cd / s + 1;
       const skirt = s > 1 ? 2 * (W + D) - 4 : 0, NV = W * D + skirt;
       const pos = new Float32Array(NV * 3), nor = new Float32Array(NV * 3), idx = [];
       for (let b = 0; b < D; b++) for (let a = 0; a < W; a++) {
         const i = ci + a * s, j = cj + b * s, k = (b * W + a) * 3;
-        pos[k] = o + i * cell; pos[k + 1] = H(i, j); pos[k + 2] = o + j * cell;
+        pos[k] = o + i * cell; pos[k + 1] = H(i, j); pos[k + 2] = oz + j * cell;
         const nx = H(i - s, j) - H(i + s, j), nz = H(i, j - s) - H(i, j + s), ny = 2 * s * cell, L = Math.hypot(nx, ny, nz);
         nor[k] = nx / L; nor[k + 1] = ny / L; nor[k + 2] = nz / L;
       }
       for (let b = 0; b < D - 1; b++) for (let a = 0; a < W - 1; a++) {
-        const xc = o + (ci + (a + 0.5) * s) * cell, zc = o + (cj + (b + 0.5) * s) * cell;
+        const xc = o + (ci + (a + 0.5) * s) * cell, zc = oz + (cj + (b + 0.5) * s) * cell;
         if (Math.abs(xc) < E && Math.abs(zc) < E) continue; // ahí está el terreno detallado del pueblo
         const A = b * W + a, B = A + 1, Cc = A + W, Dd = Cc + 1;
         idx.push(A, Cc, B, B, Cc, Dd);
@@ -72,13 +73,17 @@ export class Outer {
         ring.forEach((v, q) => { const k = (W * D + q) * 3; pos[k] = pos[v * 3]; pos[k + 1] = pos[v * 3 + 1] - 25; pos[k + 2] = pos[v * 3 + 2]; nor[k] = nor[v * 3]; nor[k + 1] = nor[v * 3 + 1]; nor[k + 2] = nor[v * 3 + 2]; });
         for (let q = 0; q < ring.length; q++) { const q2 = (q + 1) % ring.length, a0 = ring[q], a1 = ring[q2], b0 = W * D + q, b1 = W * D + q2; idx.push(a0, b0, a1, a1, b0, b1, a0, a1, b0, a1, b1, b0); }
       }
-      if (!idx.length) continue;
+      if (!idx.length) return null;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(NV * 2), 2));
       g.setIndex(idx); g.computeBoundingSphere(); g.computeBoundingBox();
-      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.group.add(m);
-      this.chunks.push({ obj: m, box: g.boundingBox });
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
+    };
+    for (let cj = 0; cj < nz - 1; cj += C) for (let ci = 0; ci < n - 1; ci += C) {
+      const x0 = o + ci * cell, z0 = oz + cj * cell, x1 = o + Math.min(n - 1, ci + C) * cell, z1 = oz + Math.min(nz - 1, cj + C) * cell;
+      if (Math.abs(x0 + x1) / 2 < E - (x1 - x0) / 2 && Math.abs(z0 + z1) / 2 < E - (z1 - z0) / 2) continue; // entero dentro del pueblo
+      this.chunks.push({ ci, cj, x0, z0, x1, z1, obj: null, empty: false });
     }
     // ---- teselas de 2 km: carreteras, edificios y encinas, construidas al acercarse
     this.tiles = new Map();
@@ -120,6 +125,9 @@ export class Outer {
     }
     for (const g of data.groups) for (const b of g.b) { const c = b.p[0]; tile(c[0], c[1]).b.push(b); }
     for (const tr of data.trees) if (!treeBlock?.(tr[0], tr[1])) tile(tr[0], tr[1]).trees.push(tr); // (2.8) sin los claros del plano
+    // (3.3) fuera del cuadrado de 22 km, las casas y encinas de cada tesela están en su fichero (outer_t/<i>_<j>.json)
+    this.treeBlock = treeBlock;
+    for (const [i, j] of data.ext?.keys || []) { const T = tile((i + 0.5) * TILE, (j + 0.5) * TILE); T.ext = data.ext.dir + `${i}_${j}.json`; }
     // encina: copa ancha y achaparrada, tronco corto
     this.fams = crownFamilies(); this.wet = treeWet(data.water); this.trunk = new THREE.CylinderGeometry(0.13, 0.21, 2, 5); this.trunk.translate(0, 1, 0);
     this.leafMat = farLeafMaterial(tex); // (3.1.8) el mismo tono que los árboles de cerca
@@ -213,7 +221,7 @@ export class Outer {
     const want = [];
     for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
       const i = ci + a, j = cj + b;
-      want.push([i, j, i >= 0 && j >= 0 && i < d.n && j < d.n ? this.base + d.file.replace('{i}', i).replace('{j}', j) : null]);
+      want.push([i, j, i >= 0 && j >= 0 && i < (d.nx || d.n) && j < (d.nz || d.n) ? this.base + d.file.replace('{i}', i).replace('{j}', j) : null]);
     }
     if (M.lc) for (const w of want.slice(0, 4)) want.push([w[0], w[1], w[2] && this.base + d.suelo.replace('{i}', w[0]).replace('{j}', w[1])]);
     const load = (url) => {
@@ -297,14 +305,46 @@ export class Outer {
     this.colliders.removeRecorded(T.cols);
     T.obj = null; T.built = false; T.cols = null; T.treeCells = null; T.steps = null;
   }
+  // (3.3) casas y encinas de una tesela de fuera: se piden una vez y se quedan (aunque la tesela se libere)
+  #fetchExt(T) {
+    if (T.loading) return; T.loading = true;
+    fetch(this.base + T.ext).then(r => r.ok ? r.json() : { b: [], trees: [] }).catch(() => null).then(d => {
+      if (!d) { T.loading = false; return; } // sin red: se reintenta en la próxima pasada
+      T.b.push(...(d.b || [])); for (const tr of d.trees || []) if (!this.treeBlock?.(tr[0], tr[1])) T.trees.push(tr);
+      T.ext = null; T.loading = false;
+    });
+  }
+  // (3.3) relieve por trozos: se hacen los que entran en la vista (los más cercanos primero, unos pocos por fotograma)
+  // y se liberan los que quedan muy atrás
+  #chunks(pos, R, budget) {
+    const want = [];
+    for (const c of this.chunks) {
+      const dx = Math.max(c.x0 - pos.x, 0, pos.x - c.x1), dz = Math.max(c.z0 - pos.z, 0, pos.z - c.z1), d2 = dx * dx + dz * dz;
+      if (c.obj) { c.obj.visible = d2 < R * R; if (d2 > (R + 2500) ** 2) { this.group.remove(c.obj); c.obj.geometry.dispose(); c.obj = null; } }
+      else if (!c.empty && d2 < (R + 400) ** 2) want.push([d2, c]);
+    }
+    want.sort((a, b) => a[0] - b[0]);
+    for (const [, c] of want.slice(0, budget)) { const m = this.makeChunk(c.ci, c.cj); if (!m) { c.empty = true; continue; } c.obj = m; this.group.add(m); m.visible = true; }
+    return want.length > budget;
+  }
+  // (3.3) ¿se puede estar aquí? Dentro de la caja del mapa y de este lado de la raya con Portugal
+  inside(x, z, pad = 0) {
+    const B = this.data.box; if (B && (x < B[0] + pad || x > B[1] - pad || z < B[2] + pad || z > B[3] - pad)) return false;
+    if (!B) { const h = this.data.half - pad; if (Math.abs(x) > h || Math.abs(z) > h) return false; }
+    const S = this.data.spain; if (!S) return true;
+    const t = this.data.terrain, n = t.nx || t.n, nz = t.nz || t.n;
+    if (!this.mask) { // filas en RLE (empieza por España): una vez, a un byte por celda
+      this.mask = new Uint8Array(n * nz);
+      S.forEach((row, j) => { let k = j * n, v = 1; for (const len of row) { if (v) this.mask.fill(1, k, k + len); k += len; v ^= 1; } });
+    }
+    const i = Math.round((x - t.origin[0]) / t.cell), j = Math.round((z - t.origin[1]) / t.cell);
+    return i >= 0 && j >= 0 && i < n && j < nz && this.mask[j * n + i] === 1;
+  }
   // visibilidad por distancia (la niebla tapa lo de más allá) y construcción progresiva
   update(pos, far) {
     this.waterU.uT.value = performance.now() / 1000 % 3600; this.waterU.uSky.value.copy(this.scene.fog.color);
     const R = far + 150; this.lastPos = { x: pos.x, z: pos.z }; this.lastFar = far;
-    for (const c of this.chunks) {
-      const b = c.box, dx = Math.max(b.min.x - pos.x, 0, pos.x - b.max.x), dz = Math.max(b.min.z - pos.z, 0, pos.z - b.max.z);
-      c.obj.visible = dx * dx + dz * dz < R * R;
-    }
+    if (!this._c || ((this._c + 1) & 3) === 0 || this._cMore) this._cMore = this.#chunks(pos, R, this._c ? 2 : 999); this._c = (this._c || 0) + 1; // la primera vez, todo lo que se ve
     const q = this.queue;
     if ((this._t = (this._t || 0) + 1) % 10) { if (q.length && (this._t & 1) === 0 && this.buildStep(q[0])) q.shift(); return; }
     this.scan(pos, Math.min(R, far * 0.6 + 150)); this.detail(pos); this.midUpdate(pos); // (1.91) calles, casas y encinas: hasta ~60 % de la niebla (el relieve con la foto, hasta el final)
@@ -316,6 +356,7 @@ export class Outer {
       // (1.91) se construye a menos de 100 m del límite de la vista (antes 300) y se libera a 700 m (antes 1,5 km):
       // menos teselas cargadas a la vez, y lo que queda atrás deja sitio a lo que viene
       if (T.built) { T.obj.visible = d < R; if (d > R + (this.freeAt ?? 700)) this.free(T); /* (3.2.33) en iPhone se liberan antes */ else if (T.obj.visible) this.treeVis(T, pos, this.lastFar); }
+      else if (d < R + 100 && T.ext) this.#fetchExt(T);
       else if (d < R + 100 && !this.queue.includes(T)) want.push([d, T]);
     }
     // lo que ya no hace falta sale de la cola (una tesela a medias se termina para no dejar trozos sueltos)
@@ -326,7 +367,7 @@ export class Outer {
   #dist(T, pos) { return Math.hypot(Math.max(Math.abs(pos.x - T.cx) - TILE / 2, 0), Math.max(Math.abs(pos.z - T.cz) - TILE / 2, 0)); }
   #near(T, pos, R) { return this.#dist(T, pos) < R; }
   // construir ya lo que rodea al jugador (al cargar una partida lejos del pueblo)
-  prime(pos, far) { this.update(pos, far); this.scan(pos, Math.min(far + 150, far * 0.6 + 150)); while (this.queue.length) this.build(this.queue.shift()); }
+  prime(pos, far) { while (this.#chunks(pos, far + 150, 64)); this.update(pos, far); this.scan(pos, Math.min(far + 150, far * 0.6 + 150)); while (this.queue.length) this.build(this.queue.shift()); }
   placeName(x, z) {
     let best = null, bd = 1400;
     for (const p of this.places) { const d = Math.hypot(p.c[0] - x, p.c[1] - z); if (d < bd && p.kind !== 'locality' && p.kind !== 'isolated_dwelling') { bd = d; best = p; } }

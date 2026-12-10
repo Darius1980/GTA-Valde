@@ -41,9 +41,13 @@ export class Region {
       }
       if (best >= 0) link(n, best, bd * 1.2 + 2);
     }
-    Object.assign(this, { X, Z, adj, grid, G });
+    // (3.3) con el mapa de 96 x 80 km (unos 150.000 nodos) los vecinos van en arrays compactos (CSR) y la rejilla con claves numéricas
+    const N = X.length, off = new Int32Array(N + 1); for (let n = 0; n < N; n++) off[n + 1] = off[n] + adj[n].length;
+    const to = new Int32Array(off[N]), wt = new Float32Array(off[N]); for (let n = 0; n < N; n++) adj[n].forEach(([m, w], q) => { to[off[n] + q] = m; wt[off[n] + q] = w; });
+    const grid2 = new Map(); for (const [k, l] of grid) { const [a, b] = k.split(',').map(Number); grid2.set(a * 100003 + b, Int32Array.from(l)); }
+    Object.assign(this, { X: Float64Array.from(X), Z: Float64Array.from(Z), off, to, wt, grid: grid2, G });
     // pueblos: el principal y los de alrededor (con su punto de llegada en una calle asfaltada cerca del centro)
-    this.villages = [{ name: title, short: 'Valde', c: center, main: true, big: true }, ...places.filter(p => p.kind === 'village' || p.kind === 'hamlet' || p.kind === 'town').map(p => ({ name: p.name, c: p.c, big: p.kind !== 'hamlet' }))];
+    this.villages = [{ name: title, short: 'Valde', c: center, main: true, big: true }, ...places.filter(p => p.kind === 'village' || p.kind === 'hamlet' || p.kind === 'town' || p.kind === 'city').map(p => ({ name: p.name, c: p.c, big: p.kind !== 'hamlet', town: p.kind === 'town' || p.kind === 'city' }))];
     for (const v of this.villages) v.node = this.nearest(v.c[0], v.c[1], 400, k => k !== 'track' && k !== 'service' && k !== 'motorway' && k !== 'motorway_link');
     this.villages = this.villages.filter(v => v.node >= 0);
     this.cache = new Map();
@@ -51,21 +55,23 @@ export class Region {
   nearest(x, z, maxD = 400, ok = () => true) {
     let best = -1, bd = maxD;
     const R = Math.ceil(maxD / this.G), gx = Math.floor(x / this.G), gz = Math.floor(z / this.G);
-    for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (const m of this.grid.get(`${gx + a},${gz + b}`) || []) {
+    for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (const m of this.grid.get((gx + a) * 100003 + gz + b) || []) {
       if (!ok(this.kindOf[m])) continue; const d = Math.hypot(this.X[m] - x, this.Z[m] - z); if (d < bd) { bd = d; best = m; }
     }
     return best;
   }
   // camino más corto (Dijkstra) entre dos nodos: lista de puntos [x, z]
-  path(a, b) {
+  neighbor(n) { return this.off[n + 1] > this.off[n] ? this.to[this.off[n]] : n; }
+  // maxD: se deja de buscar pasado ese coste (las carreras largas no pasan de 14 km)
+  path(a, b, maxD = Infinity) {
     const k = `${a}>${b}`; if (this.cache.has(k)) return this.cache.get(k);
     const N = this.X.length, dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), h = new Heap();
     dist[a] = 0; h.push(0, a);
     while (h.size) {
-      const [d, n] = h.pop(); if (n === b) break; if (d > dist[n]) continue;
-      for (const [m, w] of this.adj[n]) { const nd = d + w; if (nd < dist[m]) { dist[m] = nd; prev[m] = n; h.push(nd, m); } }
+      const [d, n] = h.pop(); if (n === b || d > maxD) break; if (d > dist[n]) continue;
+      for (let q = this.off[n]; q < this.off[n + 1]; q++) { const m = this.to[q], nd = d + this.wt[q]; if (nd < dist[m]) { dist[m] = nd; prev[m] = n; h.push(nd, m); } }
     }
-    if (!isFinite(dist[b])) { this.cache.set(k, null); return null; }
+    if (!isFinite(dist[b])) { if (maxD === Infinity) this.cache.set(k, null); return null; }
     const pts = []; for (let n = b; n >= 0; n = prev[n]) pts.push([this.X[n], this.Z[n]]);
     pts.reverse(); this.cache.set(k, pts); return pts;
   }
@@ -74,7 +80,7 @@ export class Region {
     const a = this.nearest(from[0], from[1], 300, k => k !== 'track'); if (a < 0) return [];
     const N = this.X.length, dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), h = new Heap();
     dist[a] = 0; h.push(0, a);
-    while (h.size) { const [d, n] = h.pop(); if (d > dist[n]) continue; for (const [m, w] of this.adj[n]) { const nd = d + w; if (nd < dist[m]) { dist[m] = nd; prev[m] = n; h.push(nd, m); } } }
+    while (h.size) { const [d, n] = h.pop(); if (d > dist[n]) continue; for (let q = this.off[n]; q < this.off[n + 1]; q++) { const m = this.to[q], nd = d + this.wt[q]; if (nd < dist[m]) { dist[m] = nd; prev[m] = n; h.push(nd, m); } } }
     const out = [];
     for (const v of this.villages) {
       if (!isFinite(dist[v.node])) continue;
@@ -94,7 +100,7 @@ export class Region {
   // puntos de calle (vértices de vías de pueblo) entre rmin y rmax metros de (x, z)
   spotsNear(x, z, rmin, rmax) {
     const out = [], R = Math.ceil(rmax / this.G), gx = Math.floor(x / this.G), gz = Math.floor(z / this.G), ok = new Set(['residential', 'living_street', 'unclassified', 'tertiary']);
-    for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (const m of this.grid.get(`${gx + a},${gz + b}`) || []) {
+    for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (const m of this.grid.get((gx + a) * 100003 + gz + b) || []) {
       if (!ok.has(this.kindOf[m])) continue; const d = Math.hypot(this.X[m] - x, this.Z[m] - z); if (d > rmin && d < rmax) out.push([this.X[m], this.Z[m]]);
     }
     return out;

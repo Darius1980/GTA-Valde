@@ -504,3 +504,22 @@ body.touch #actfeed div { font-size: 13px; padding: 5px 10px; }
 .actlog { list-style: none; margin: 0; padding: 0; max-height: 55vh; overflow: auto; text-align: left; }
 .actlog li { padding: 6px 4px; border-bottom: 1px solid #ffffff1a; font-size: 14px; }
 .actlog b { color: #f5c542; } .actlog small { opacity: .6; margin-left: 4px; }
+/* (3.3) guía de cruces siguiendo una ruta, a lo Garmin (src/guia.js) */
+#guia { position: fixed; left: 16px; bottom: 82px; z-index: 2; pointer-events: none; display: flex; align-items: center; gap: 12px; max-width: min(46vw, 440px);
+  background: #f4f4f0; color: #111; border: 3px solid #111; border-radius: 12px; padding: 8px 14px 8px 10px; box-shadow: 0 3px 12px #0007; font-family: Valde, system-ui, sans-serif; }
+#guia.blue { background: #1f56b8; color: #fff; border-color: #fff; }
+#guia[hidden] { display: none; }
+#guia .ar { font: 900 44px/1 Valde, system-ui, sans-serif; }
+#guia .tx { display: flex; flex-direction: column; min-width: 0; }
+#guia .tx b { font: 800 22px/1.1 "Valde Titulo", Valde, system-ui, sans-serif; }
+#guia .tx span { font: 600 13px/1.2 Valde, system-ui, sans-serif; opacity: .8; }
+#guia .tx em { font: 700 17px/1.25 "Valde Titulo", Valde, system-ui, sans-serif; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#guia .tx em small { font-weight: 600; opacity: .8; }
+#guia .ref { font: 800 12px/1 Valde, system-ui, sans-serif; font-style: normal; padding: 2px 5px; border-radius: 4px; background: #d22b22; color: #fff; margin-right: 6px; vertical-align: 2px; }
+#guia .lanes { display: flex; gap: 3px; align-self: stretch; align-items: flex-end; }
+#guia .lanes span { font: 800 18px/1 Valde, system-ui, sans-serif; padding: 4px 3px; border-radius: 4px; opacity: .35; background: #0002; }
+#guia .lanes span.on { opacity: 1; background: #f5c542; color: #111; }
+body.touch #guia { left: 50%; transform: translateX(-50%); bottom: auto; top: max(64px, env(safe-area-inset-top)); max-width: calc(100vw - 300px); padding: 5px 10px; }
+body.touch #guia .ar { font-size: 32px; }
+#guia .ref.ra { background: #1f56b8; color: #fff; } #guia .ref.rn { background: #d22b22; color: #fff; }
+#guia .ref.rc { background: #f08a12; color: #111; } #guia .ref.rp { background: #f3d01b; color: #111; }

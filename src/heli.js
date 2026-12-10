@@ -184,7 +184,7 @@ export class Heli {
       const gy = T.height(this.pos.x, this.pos.z, this.pos.y);
       if (this.pos.y - gy > 700) { this.pos.y = gy + 700; this.vy = Math.min(0, this.vy); }
       const lim = (this.world.edge || 9000);
-      if (Math.max(Math.abs(this.pos.x), Math.abs(this.pos.z)) > lim) {
+      if (this.world.outside ? this.world.outside(this.pos.x, this.pos.z) : Math.max(Math.abs(this.pos.x), Math.abs(this.pos.z)) > lim) {
         const wantH = Math.atan2(-this.pos.x, -this.pos.z); let d = wantH - this.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
         this.heading += Math.sign(d) * Math.min(Math.abs(d), dt * 0.9);
         if (!this.edgeWarn) { this.edgeWarn = true; toast?.('Fin del mapa', 'El helicóptero da la vuelta hacia Val de Santa María'); }

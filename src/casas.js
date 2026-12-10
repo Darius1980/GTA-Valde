@@ -73,12 +73,12 @@ export class Casas {
     // en cada pueblo de alrededor: 3 casas y un garaje (1.40; en la 1.39 había una casa). Los pueblos que caen dentro
     // del mapa de Val (Villanueva de Valrojo...) usan sus edificios y calles
     if (outer?.data) {
-      const groups = outer.data.groups || [], ctr = data.plaza?.start || data.spawn || [0, 0], E = data.half || 1796;
+      const groups = outer.data.groups || [], ctr = data.plaza?.start || data.spawn || [0, 0], E = data.half || 1796, OLD = outer.data.old || Infinity, gb = groups.flatMap(g => g.b || []);
       for (const pl of outer.places || []) {
-        if (!['village', 'town', 'hamlet'].includes(pl.kind)) continue;
+        if (!['village', 'town', 'hamlet'].includes(pl.kind) || Math.max(Math.abs(pl.c[0]), Math.abs(pl.c[1])) > OLD - 300) continue; // (3.3) más allá, las casas van por teselas
         const [px, pz] = pl.c; if (Math.hypot(px - ctr[0], pz - ctr[1]) < 600) continue;
         const inner = Math.max(Math.abs(px), Math.abs(pz)) < E + 300, rnd = rng(hash(pl.name)), rg = rng(hash(pl.name) + 7); // cerca del borde del mapa de Val: edificios de los dos
-        const blds = [...groups.flatMap(g => g.b || []), ...(inner ? data.buildings.map(b => ({ p: b.p, use: b.use, id: b.id })) : [])];
+        const blds = [...gb, ...(inner ? data.buildings.map(b => ({ p: b.p, use: b.use, id: b.id })) : [])];
         const roadsAll = inner ? [...outer.data.roads, ...data.roads] : outer.data.roads, near = roadsAll.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < 450));
         const cand = [], cg = [];
         for (const b of blds) { const c = cen(b.p); if (Math.hypot(c[0] - px, c[1] - pz) > 300 || !free(c)) continue; const a = area(b.p);
@@ -100,10 +100,11 @@ export class Casas {
     {
       const ctr = data.plaza?.start || data.spawn || [0, 0], E = data.half || 1796;
       const spots = [{ name: 'Valde', c: ctr, n: 2, R: 260, roads: data.roads, blds: data.buildings }];
+      const OLD = outer?.data?.old || Infinity, gb = (outer?.data?.groups || []).flatMap(g => g.b || []);
       for (const pl of outer?.places || []) {
-        if (!['village', 'town', 'hamlet'].includes(pl.kind) || Math.hypot(pl.c[0] - ctr[0], pl.c[1] - ctr[1]) < 600) continue;
+        if (!['village', 'town', 'hamlet'].includes(pl.kind) || Math.hypot(pl.c[0] - ctr[0], pl.c[1] - ctr[1]) < 600 || Math.max(Math.abs(pl.c[0]), Math.abs(pl.c[1])) > OLD - 300) continue;
         const inner = Math.max(Math.abs(pl.c[0]), Math.abs(pl.c[1])) < E + 300;
-        spots.push({ name: pl.name, c: pl.c, n: 1, R: 220, roads: inner ? [...outer.data.roads, ...data.roads] : outer.data.roads, blds: [...(outer.data.groups || []).flatMap(g => g.b || []), ...(inner ? data.buildings : [])] });
+        spots.push({ name: pl.name, c: pl.c, n: 1, R: 220, roads: inner ? [...outer.data.roads, ...data.roads] : outer.data.roads, blds: [...gb, ...(inner ? data.buildings : [])] });
       }
       for (const sp of spots) {
         const rnd = rng(hash('local' + sp.name)), [px, pz] = sp.c, near = sp.roads.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < sp.R + 150));

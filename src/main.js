@@ -51,6 +51,8 @@ import { Interiors } from './interiors.js';
 import { Outer } from './outer.js';
 import { Boat, BOAT_SPOTS } from './boat.js';
 import { Region, RegionTraffic, rerouteIfOff } from './region.js';
+import { Senales } from './senales.js';
+import { Guia } from './guia.js';
 import { Deposito, DEPOSIT_AFTER } from './deposito.js';
 import { Rodadas } from './rodadas.js';
 import { buildPresas, presaPuentes } from './presas.js';
@@ -141,7 +143,16 @@ async function load(map) {
   const railP = fetch(base + 'rail.json' + WV).then(r => r.ok ? r.json() : null).catch(() => null); // vía del AVE
   const camposP = fetch(base + 'campos.json' + WV).then(r => r.ok ? r.json() : []).catch(() => []); // (1.47) campos de cultivo
   const fieldsP = fetch(base + 'aerodromos.json' + WV).then(r => r.ok ? r.json() : []).catch(() => []); // pistas junto a los otros pueblos
-  const outerP = Promise.all([fetch(base + 'outer.json' + WV).then(r => r.ok ? r.json() : null), fetch(base + 'terrain_outer.json' + WV).then(r => r.ok ? r.json() : null)]).catch(() => [null, null]);
+  // (3.3) relieve lejano en binario (int16 en decímetros, filas en diferencias, gzip); los mapas de antes, en JSON
+  const outerP = fetch(base + 'outer.json' + WV).then(r => r.ok ? r.json() : null).then(async od => {
+    if (!od) return [null, null];
+    const t = od.terrain; if (!t.bin) return [od, await fetch(base + 'terrain_outer.json' + WV).then(r => r.ok ? r.json() : null)];
+    let buf = new Uint8Array(await (await fetch(base + t.bin + WV)).arrayBuffer());
+    if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); // (el servidor puede haberlo descomprimido ya)
+    const nx = t.nx || t.n, nz = t.nz || t.n, q = new Int16Array(buf.buffer, buf.byteOffset, nx * nz), h = new Float32Array(nx * nz);
+    const acc = new Int32Array(nx); for (let k = 0; k < nx * nz; k++) { const i = k % nx; acc[i] += q[k]; h[k] = acc[i] * t.scale; }
+    return [od, { h, scale: 1, f32: true }];
+  }).catch(() => [null, null]);
   const [oFull, oCenter] = await Promise.all([loadTex(data.ortho.full.file), loadTex(data.ortho.center.file)]);
   // mapa de suelo (tierra/hierba/monte/bosque) sacado de la ortofoto con tools/landcover.py; son datos, no color
   const loadData = (f) => new Promise(res => tl.load(base + f, t => { t.anisotropy = 4; res(t); }, undefined, () => res(null)));
@@ -154,7 +165,7 @@ async function load(map) {
   await fontsP; // (3.2.54) los letreros en canvas se dibujan ya con la tipografía del juego
   const tex = makeTextures(renderer, await photosP);
   const terrain = new Terrain(data.terrain, Float32Array.from(hbuf.h, v => v * hbuf.scale));
-  if (oOuter) terrain.setOuter(odata.terrain, Float32Array.from(ohbuf.h, v => v * ohbuf.scale));
+  if (oOuter) terrain.setOuter(odata.terrain, ohbuf.f32 ? ohbuf.h : Float32Array.from(ohbuf.h, v => v * ohbuf.scale));
   const airfield = plano?.aerodromo ? flattenAirfield(terrain, plano.aerodromo) : null; // pista de la avioneta (antes de dibujar el suelo)
   const airfields = [airfield, ...(oOuter ? (await fieldsP).map(af => flattenAirfieldOuter(terrain, af)) : [])].filter(Boolean);
   data.terrain.ortho = data.ortho; // límites para el shader
@@ -260,7 +271,7 @@ const hud = { mode: document.getElementById('mode'), speed: document.getElementB
 waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, trees, oFull, lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, airfields, molinos, plano, rail, campos: camposList }) => {
   const world = { terrain, colliders, scene, personScale: data.personScale || 1 };
   const player = new Player(world); scene.add(player.mesh);
-  if (outer) world.edge = outer.data.half - 250;
+  if (outer) { world.edge = outer.data.half - 250; world.outside = (x, z) => !outer.inside(x, z, 250); } // (3.3) caja de 96 x 80 km y raya con Portugal
   if (outer) world.waterY = (x, z) => { const wy = outer.waterAt(x, z); return wy != null && terrain.meshGround(x, z) < wy - 0.25 ? wy : null; }; // (1.73) agua de verdad (como las lanchas)
   world.molinos = molinos; if (molinos.list.length) { camera.far = 9000; camera.updateProjectionMatrix(); } // los molinos se ven desde lejos
   const planes = airfields.map(f => new Plane({ world, f })); for (const pl of planes) scene.add(pl.mesh); for (const pl of planes) pl.fields = airfields; // una avioneta en cada pista
@@ -297,7 +308,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   }
   // red de carreteras de toda la comarca y tráfico en los otros pueblos y carreteras
   const region = outer ? new Region({ roads: data.roads, outerRoads: outer.data.roads, places: outer.places, center: data.plaza?.start || data.spawn, title: data.title }) : null;
-  const vias = region ? new Vias({ region }) : null; // (3.2.41) nombre de la vía y señal de velocidad
+  const senales = outer ? new Senales({ scene, terrain, colliders, base, outer, v: VERSION }) : null; // (3.3) señales de tráfico
+  const vias = region ? new Vias({ region }) : null; const guia = vias ? new Guia({ region, senales, vias }) : null; // (3.2.41) nombre de la vía y señal de velocidad
   const regionTraffic = region ? new RegionTraffic({
     region, outerRoads: outer.data.roads, innerRoads: data.roads, inner: 1500, count: lite0 ? 2 : isMobile ? 4 : 7, parked: lite0 ? 4 : isMobile ? 8 : 14,
     makeCar: (i, park) => { const j = park ? i + 5 : i; /* (3.2) el modelo y el color solo dependen del número: iguales en todos los juegos */ const c = new Car(world, aiColors[(j + 2) % aiColors.length], ['sedan', 'pickup', 'camion', 'sedan', 'suv', 'van', 'bus', 'sedan', 'sport'][j % 9], data.carScale || 1); scene.add(c.mesh); cars.push(c); return c; },
@@ -744,7 +756,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   // salida: se elige el pueblo donde empezar (con un coche aparcado al lado)
   const startAt = (v) => {
     if (!v.main) {
-      const n = v.node, nb = region.adj[n][0]?.[0] ?? n, [x, z] = region.nodePos(n), [x2, z2] = region.nodePos(nb);
+      const n = v.node, nb = region.neighbor(n), [x, z] = region.nodePos(n), [x2, z2] = region.nodePos(nb);
       const h = Math.atan2(x2 - x, z2 - z), sx = Math.cos(h), sz = -Math.sin(h); // a la derecha de la calle
       const cx = x + sx * 2, cz = z + sz * 2, px = x - sx * 2.5, pz = z - sz * 2.5;
       player.pos.set(px, terrain.height(px, pz), pz); player.heading = h;
@@ -758,7 +770,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   };
   const menu = document.getElementById('maps');
   // vuelta tras cerrarse en segundo plano (o recargar) hace menos de 30 min: se sigue donde estaba
-  const resume = (() => { try { const r = JSON.parse(localStorage.getItem('valde.resume') || 'null'); return r && Date.now() - r.t < 30 * 60e3 && Number.isFinite(r.x) && Number.isFinite(r.z) && Math.max(Math.abs(r.x), Math.abs(r.z)) < 23000 ? r : null; } catch (_) { return null; } })();
+  const resume = (() => { try { const r = JSON.parse(localStorage.getItem('valde.resume') || 'null'); return r && Date.now() - r.t < 30 * 60e3 && Number.isFinite(r.x) && Number.isFinite(r.z) && (outer ? outer.inside(r.x, r.z) : Math.max(Math.abs(r.x), Math.abs(r.z)) < 23000) ? r : null; } catch (_) { return null; } })();
   // (1.48) al empezar, tus coches que se quedaron en la calle aparecen en tu garaje si tienes uno con sitio (menos el que
   // llevabas si la partida sigue donde la dejaste)
   if (!mundo.on) { let n = 0, where = null; // (1.82) con mundo compartido se quedan en la calle, donde los dejaste, para todos
@@ -769,7 +781,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (n) { setTimeout(() => toast('🏠 Tus coches', n > 1 ? `${n} coches tuyos están en tus garajes` : `Tu coche está en tu garaje (${where.name})`), 2500); save(); } }
   // ?ir=x,z[,rumbo]: empieza a pie en ese sitio (lo usan los enlaces «Ver en el juego» de los reportes de fallos)
   const ir = (new URLSearchParams(location.search).get('ir') || '').split(',').map(Number);
-  if (ir.length >= 2 && ir.every(Number.isFinite) && Math.max(Math.abs(ir[0]), Math.abs(ir[1])) < 23000) {
+  if (ir.length >= 2 && ir.every(Number.isFinite) && (outer ? outer.inside(ir[0], ir[1]) : Math.max(Math.abs(ir[0]), Math.abs(ir[1])) < 23000)) {
     const [x, z, h = 0] = ir;
     player.pos.set(x, terrain.height(x, z), z); player.heading = h;
     outer?.prime(player.pos, dayNight.far);
@@ -792,7 +804,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     setTimeout(() => toast('▶ Partida', 'Sigues donde lo dejaste'), 1500);
   } else if (region && region.villages.length > 1) {
     let last = null; try { last = localStorage.getItem('valde.start'); } catch (_) {}
-    const home = region.villages.find(v => v.main), list = [...region.villages].sort((a, b) => (!!b.main - !!a.main) || (!!b.big - !!a.big) || a.name.localeCompare(b.name, 'es'));
+    const home = region.villages.find(v => v.main), list = [...region.villages].sort((a, b) => (!!b.main - !!a.main) || (!!b.town - !!a.town) || (!!b.big - !!a.big) || a.name.localeCompare(b.name, 'es'));
     menu.innerHTML = ''; menu.classList.add('starts'); menu.hidden = false;
     document.querySelector('#loading .track').style.display = 'none';
     document.getElementById('lmsg').textContent = '¿En qué pueblo empiezas?';
@@ -814,7 +826,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
 
   const clock = new THREE.Clock(); const farHidden = [];
   const farStatic = airfields.flatMap(f => (f.objs || []).map(m => ({ mesh: m, c: new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()), D: isMobile ? 1400 : 2000 })));
-  const tmp = new THREE.Vector3(); let frameNo = 0;
+  const tmp = new THREE.Vector3(); let frameNo = 0; const edgeOk = { m: null, x: 0, z: 0 }; // (3.3) último sitio dentro del mapa
   function step() {
     const rawDt = rafDt, dt = Math.min(0.05, rawDt); // tiempo entre fotogramas según la pantalla (más regular que el reloj)
     // calidad automática: si en 2 s la media baja de ~40 fps, menos resolución (y al final sin sombras)
@@ -1122,14 +1134,17 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
 
     trees.update(target, dayNight.far); trees.rocks?.userData.update?.(target, dayNight.far); trees.setos?.userData.update?.(target, dayNight.far); // (1.91) solo las zonas cercanas
     if (outer) {
-      outer.update(target, dayNight.far);
+      outer.update(target, dayNight.far); senales?.update(target);
       // borde del mundo: 10 km desde el pueblo
-      const lim = outer.data.half - 60, mover = driving || player, p = mover.pos;
-      if (!flying)
-      if (Math.abs(p.x) > lim || Math.abs(p.z) > lim) {
-        p.x = THREE.MathUtils.clamp(p.x, -lim, lim); p.z = THREE.MathUtils.clamp(p.z, -lim, lim);
-        if (driving) driving.speed *= -0.3;
-        if ((frameNo & 63) === 0) toast('Fin del mapa', 'Hasta aquí llegan los 10 km alrededor de Val de Santa María');
+      // (3.3) el mapa acaba en la caja y en la raya con Portugal: se vuelve al último sitio bueno
+      const mover = driving || player, p = mover.pos;
+      if (!flying) {
+        if (outer.inside(p.x, p.z, 60)) { (edgeOk.m === mover ? edgeOk : Object.assign(edgeOk, { m: mover })).x = p.x; edgeOk.z = p.z; }
+        else {
+          if (edgeOk.m === mover) { p.x = edgeOk.x; p.z = edgeOk.z; } else { const k = Math.hypot(p.x, p.z) || 1; p.x -= p.x / k * 3; p.z -= p.z / k * 3; }
+          if (driving) driving.speed *= -0.3;
+          if ((frameNo & 63) === 0) toast('Fin del mapa', outer.inside(p.x, p.z, -400) ? 'Aquí empieza Portugal: el mapa acaba en la raya' : 'Hasta aquí llega el mapa');
+        }
       }
       // en el agua el coche se hunde y frena
       if (driving && !driving.boat && (frameNo & 3) === 0) { const wy = outer.waterAt(p.x, p.z); if (wy != null && p.y < wy + 0.3) { driving.speed *= 0.7; if (Math.abs(driving.speed) < 0.5 && (frameNo & 127) === 0) toast('¡Al agua!', 'Los coches no flotan: sal marcha atrás'); } }
@@ -1304,7 +1319,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     hud.speed.textContent = flying ? `${Math.round(Math.abs(flying.speed) * 3.6)} km/h` : driving ? `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` : '';
     // (3.2.41) calle o carretera por la que vas y su velocidad máxima
     if (vias) { const car = driving && !driving.boat ? driving : null, kmh = car ? Math.abs(car.speed) * 3.6 : 0;
-      vias.update(flying || (riding && riding.m !== 'coche') || interiors.inside || drone.active || (driving && !car) ? null : car ? { x: car.pos.x, z: car.pos.z, heading: car.heading, kmh, car: true } : { x: target.x, z: target.z, car: !!riding }, dt); }
+      vias.update(flying || (riding && riding.m !== 'coche') || interiors.inside || drone.active || (driving && !car) ? null : car ? { x: car.pos.x, z: car.pos.z, heading: car.heading, kmh, car: true } : { x: target.x, z: target.z, car: !!riding }, dt);
+      guia?.update(car && !interiors.inside && !flying ? { x: car.pos.x, z: car.pos.z } : null, mapState?.route, dt); } // (3.3) próximo cruce de la ruta
     const rideNear = !driving && !flying && !riding && (frameNo & 7) === 0 ? (rideCache = online.rideOffer(player.pos, rideGround)) : !driving && !flying && !riding ? rideCache : (rideCache = null);
     const near = !driving && (cars.some(c => !(c.police && Math.abs(c.speed) > 1.5) && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5) || !!rideNear);
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
@@ -1694,7 +1710,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

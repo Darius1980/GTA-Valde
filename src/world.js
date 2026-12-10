@@ -8,10 +8,10 @@ export class Terrain {
     this.n = meta.n; this.cell = meta.cell; this.ox = meta.origin[0]; this.oz = meta.origin[1]; this.h = heights;
   }
   // entorno lejano (radio de 10 km): rejilla gruesa cuyas líneas caen justo en el borde de esta
-  setOuter(meta, h) { this.o = { n: meta.n, cell: meta.cell, ox: meta.origin[0], oz: meta.origin[1], h }; this.E = -this.ox; }
+  setOuter(meta, h) { this.o = { n: meta.nx || meta.n, nz: meta.nz || meta.n, cell: meta.cell, ox: meta.origin[0], oz: meta.origin[1], h }; this.E = -this.ox; }
   outerHeight(x, z) {
     const o = this.o, n = o.n, h = o.h;
-    const fx = Math.max(0, Math.min(n - 1.0001, (x - o.ox) / o.cell)), fz = Math.max(0, Math.min(n - 1.0001, (z - o.oz) / o.cell));
+    const fx = Math.max(0, Math.min(n - 1.0001, (x - o.ox) / o.cell)), fz = Math.max(0, Math.min(o.nz - 1.0001, (z - o.oz) / o.cell));
     let i = Math.floor(fx), j = Math.floor(fz);
     // (3.1.1) los trozos lejanos (outerStep) se dibujan con un punto de cada dos: el suelo sigue esos mismos triángulos
     // de 80 m; antes se tomaba la rejilla de 40 m y en los lomos el coche iba hasta metros por debajo de la malla
@@ -23,7 +23,7 @@ export class Terrain {
   }
   // paso de la malla lejana en el trozo de OUT_C x OUT_C celdas que contiene la celda (i, j): 2 más allá de 11 km
   outerStep(i, j) {
-    const o = this.o, n = o.n, ci = i - (i % OUT_C), cj = j - (j % OUT_C), cw = Math.min(OUT_C, n - 1 - ci), cd = Math.min(OUT_C, n - 1 - cj);
+    const o = this.o, n = o.n, ci = i - (i % OUT_C), cj = j - (j % OUT_C), cw = Math.min(OUT_C, n - 1 - ci), cd = Math.min(OUT_C, o.nz - 1 - cj);
     const far = Math.max(Math.abs(o.ox + (ci + cw / 2) * o.cell), Math.abs(o.oz + (cj + cd / 2) * o.cell)) > OUT_FAR;
     if (this.railChunks?.has(ci * 100003 + cj)) return 1; // (3.1.13) por donde pasa el tren, malla fina: con la de 80 m la vía quedaba enterrada o en el aire
     return far && cw % 2 === 0 && cd % 2 === 0 ? 2 : 1;
@@ -58,10 +58,11 @@ export class Terrain {
     const m = Math.max(Math.abs(x), Math.abs(z));
     if (this.o && m > 500 && m < this.E) {
       const list = this.rl.get(Math.floor(x / RL_C) * 100003 + Math.floor(z / RL_C));
-      if (list) for (const s of list) {
-        const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)));
-        const e = Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) - s.hw; if (e <= 0 || e > SHOULDER + CUT) continue;
-        g = Math.min(g, s.ya + (s.yb - s.ya) * t + 0.04 * e + Math.max(0, e - CUT) * 1.5);
+      const S = this.SG;
+      if (list) for (const q of list) {
+        const ax = S[q], az = S[q + 1], dx = S[q + 2] - ax, dz = S[q + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        const e = Math.hypot(x - ax - dx * t, z - az - dz * t) - S[q + 6]; if (e <= 0 || e > SHOULDER + CUT) continue;
+        g = Math.min(g, S[q + 4] + (S[q + 5] - S[q + 4]) * t + 0.04 * e + Math.max(0, e - CUT) * 1.5);
       }
     }
     const r = this.roadAt(x, z); if (!r) return g;
@@ -71,11 +72,11 @@ export class Terrain {
   // la carretera nivelada más cercana: { y (altura de su eje), d (distancia al eje), hw }
   roadAt(x, z) {
     const list = this.rl.get(Math.floor(x / RL_C) * 100003 + Math.floor(z / RL_C)); if (!list) return null;
-    let best = null, bd = Infinity;
-    for (const s of list) {
-      const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)));
-      const d = Math.hypot(x - s.ax - dx * t, z - s.az - dz * t); if (d > s.hw + SHOULDER) continue;
-      const e = d - s.hw; if (e < bd) { bd = e; best = { y: s.ya + (s.yb - s.ya) * t, d, hw: s.hw }; }
+    let best = null, bd = Infinity; const S = this.SG;
+    for (const q of list) {
+      const ax = S[q], az = S[q + 1], dx = S[q + 2] - ax, dz = S[q + 3] - az, hw = S[q + 6], t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d > hw + SHOULDER) continue;
+      const e = d - hw; if (e < bd) { bd = e; best = { y: S[q + 4] + (S[q + 5] - S[q + 4]) * t, d, hw }; }
     }
     return best;
   }
@@ -115,12 +116,13 @@ export class Terrain {
 // Donde la rejilla del relieve (8 m cerca, 40 m lejos) asoma por encima de la calzada se rebaja lo justo (como mucho
 // 1,5 m), y Terrain.ground devuelve la altura de la calzada encima de ella; los arcenes (buildRoads) tapan el escalón.
 const SHOULDER = 4.5, CUT = 8.5, RL_C = 20, NO_LEVEL = new Set(['path', 'track', 'footway', 'steps', 'cycleway', 'bridleway', 'pedestrian']);
+const BIG_LEVEL = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary']);
 export function levelRoads(terrain, roadSets) {
-  const segs = [], add = (s) => {
-    const R = s.hw + SHOULDER + CUT; // CUT: el arcén a nivel de las laderas (ground)
+  const segs = [], add = (s, q) => {
+    const R = s.hw + SHOULDER + (Math.max(Math.abs(s.ax), Math.abs(s.az)) < (terrain.E ?? Infinity) + 60 ? CUT : 0); // CUT: el arcén a nivel de las laderas (ground), que solo cuenta dentro del pueblo (3.3: fuera, menos celdas)
     for (let i = Math.floor((Math.min(s.ax, s.bx) - R) / RL_C); i <= Math.floor((Math.max(s.ax, s.bx) + R) / RL_C); i++)
       for (let j = Math.floor((Math.min(s.az, s.bz) - R) / RL_C); j <= Math.floor((Math.max(s.az, s.bz) + R) / RL_C); j++) {
-        const k = i * 100003 + j; let l = map.get(k); if (!l) map.set(k, l = []); l.push(s);
+        const k = i * 100003 + j; let l = map.get(k); if (!l) map.set(k, l = []); l.push(q);
       }
   };
   const map = new Map();
@@ -134,7 +136,8 @@ export function levelRoads(terrain, roadSets) {
   const list = [];
   for (const roads of roadSets) for (const r of roads) {
     if (r.bridge || NO_LEVEL.has(r.k) || r.p.length < 2) continue;
-    const ring = Math.max(Math.abs(r.p[0][0]), Math.abs(r.p[0][1])) > 10500, P = densify(r.p, ring ? 10 : 4), Y = P.map(([x, z]) => terrain.meshGround(x, z)), far = Math.max(Math.abs(P[0][0]), Math.abs(P[0][1])) > (terrain.E ?? Infinity) - 150; /* (2.10) en el anillo de 10 a 22 km, el relieve es de 40 m: puntos cada 10 m (memoria) */
+    const m0 = Math.max(Math.abs(r.p[0][0]), Math.abs(r.p[0][1])); if (m0 > 22000 && !BIG_LEVEL.has(r.k)) continue; // (3.3) más allá de 22 km solo las carreteras grandes (memoria); las calles siguen el relieve
+    const ring = m0 > 10500, P = densify(r.p, m0 > 22000 ? 20 : ring ? 10 : 4), /* (3.3) más allá de 22 km, cada 20 m */ Y = P.map(([x, z]) => terrain.meshGround(x, z)), far = Math.max(Math.abs(P[0][0]), Math.abs(P[0][1])) > (terrain.E ?? Infinity) - 150; /* (2.10) en el anillo de 10 a 22 km, el relieve es de 40 m: puntos cada 10 m (memoria) */
     // Y: el suelo en el eje, pero nunca por debajo del de los bordes (sin peralte, la calzada no se mete bajo tierra por el lado alto)
     for (let i = 0; i < P.length; i++) { const j = Math.min(i, P.length - 2), dx = P[j + 1][0] - P[j][0], dz = P[j + 1][1] - P[j][1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * r.w / 2, nz = dx / l * r.w / 2;
       Y[i] = Math.max(Y[i], terrain.meshGround(P[i][0] + nx, P[i][1] + nz) - 0.05, terrain.meshGround(P[i][0] - nx, P[i][1] - nz) - 0.05); }
@@ -152,7 +155,7 @@ export function levelRoads(terrain, roadSets) {
   // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
   for (const f of terrain.fs || []) grids.push({ h: f.h, n: f.nx, nz: f.nz, cell: f.cell, ox: f.x0, oz: f.z0, fine: f });
-  if (terrain.o) grids.push({ h: terrain.o.h, n: terrain.o.n, cell: terrain.o.cell, ox: terrain.o.ox, oz: terrain.o.oz, outer: true });
+  if (terrain.o) grids.push({ h: terrain.o.h, n: terrain.o.n, nz: terrain.o.nz, cell: terrain.o.cell, ox: terrain.o.ox, oz: terrain.o.oz, outer: true });
   const E = terrain.E ?? Infinity;
   const lower = (G, x, z, e) => {
     const n = G.n, nz = G.nz || n, i = Math.floor((x - G.ox) / G.cell), j = Math.floor((z - G.oz) / G.cell);
@@ -175,8 +178,11 @@ export function levelRoads(terrain, roadSets) {
       }
     }
   }
-  for (const s of segs) add(s);
-  terrain.rl = map;
+  // (3.3) los tramos van en un Float32Array (7 números cada uno: ax, az, bx, bz, ya, yb, hw) y las celdas con sus índices:
+  // con el mapa grande, un objeto por tramo eran ~80 MB
+  const SG = new Float32Array(segs.length * 7);
+  segs.forEach((s, q) => { SG.set([s.ax, s.az, s.bx, s.bz, s.ya, s.yb, s.hw], q * 7); add(s, q * 7); });
+  terrain.rl = map; terrain.SG = SG;
 }
 
 // Rejilla espacial de segmentos para colisiones 2D (planta)
@@ -775,7 +781,7 @@ export function buildRoads(data, terrain, tex, colliders) {
   let blend = null;
   // ¿cae (x, z) sobre la calzada de otra carretera? Ahí no se pinta arcén: la calzada manda
   const onRoad = (x, z) => { const l = terrain.rl?.get(Math.floor(x / RL_C) * 100003 + Math.floor(z / RL_C)); if (!l) return false;
-    for (const s of l) { const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.hw - 0.1) return true; } return false; };
+    const S = terrain.SG; for (const q of l) { const ax = S[q], az = S[q + 1], dx = S[q + 2] - ax, dz = S[q + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < S[q + 6] - 0.1) return true; } return false; };
   // el talud que cae fuera del terreno del pueblo (calles que siguen por la comarca) va aparte: con el material del pueblo
   // la foto se salía de sus límites y se estiraba en rayas (main.js le pone luego el material del terreno de fuera)
   let blendOut = null; const outside = (q) => { const E = terrain.E ?? Infinity, cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cz = (q[0][2] + q[1][2] + q[2][2] + q[3][2]) / 4; return Math.max(Math.abs(cx), Math.abs(cz)) > E - 4; };
