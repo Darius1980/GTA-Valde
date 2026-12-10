@@ -275,10 +275,102 @@ for vid, e_, n_, t in vill:
         else: ok = False
     if ok: b = _io.BytesIO(); full.save(b, "JPEG", quality=82); save(f, b.getvalue()); print("hd", vid, px, "px", flush=True)
 
+def catastro_atom(need, T):
+    """Descarga por municipio (servicio ATOM del Catastro) y escribe cb_/cbp_<trozo>.gml de los trozos de `need`."""
+    import io, re, zipfile
+    atom = "https://www.catastro.hacienda.gob.es/INSPIRE/buildings/"
+    cell = {}
+    for key, (bx, by) in need.items():
+        for a in range(int(bx // 1500), int((bx + T) // 1500) + 1):
+            for b in range(int(by // 1500), int((by + T) // 1500) + 1): cell.setdefault((a, b), []).append(key)
+    def tiles_at(x, y):
+        return [k for k in cell.get((int(x // 1500), int(y // 1500)), ()) if need[k][0] <= x < need[k][0] + T and need[k][1] <= y < need[k][1] + T]
+    munis = []
+    for prov in ("49", "24", "32", "37", "47"):
+        txt = None
+        for k in range(3):
+            try: txt = get(f"{atom}{prov}/ES.SDGC.bu.atom_{prov}.xml", timeout=120).decode("latin-1"); break
+            except Exception as e: print("atom feed fail", prov, e, flush=True); time.sleep(20)
+        if txt is None: print("atom: sin la provincia", prov, "-> se deja al WFS", flush=True); return
+        for ent in re.findall(r"<entry>(.*?)</entry>", txt, re.S):
+            href = re.search(r'rel="enclosure" href="([^"]+)"', ent); poly = re.search(r"<georss:polygon>([^<]+)<", ent)
+            if not href or not poly: continue
+            v = list(map(float, poly.group(1).split())); la, lo = v[0::2], v[1::2]
+            cs = [to_utm.transform(x, y) for y in (min(la), max(la)) for x in (min(lo), max(lo))]
+            ex = (min(c[0] for c in cs) - 300, max(c[0] for c in cs) + 300, min(c[1] for c in cs) - 300, max(c[1] for c in cs) + 300)
+            hit = [k for k, (bx, by) in need.items() if bx < ex[1] and bx + T > ex[0] and by < ex[3] and by + T > ex[2]]
+            if hit:
+                crs = re.search(r"EPSG/0/(\d+)", ent)
+                munis.append((href.group(1), crs.group(1) if crs else "25830", hit))
+    print("atom:", len(munis), "municipios tocan los trozos que faltan", flush=True)
+    bad = set(); out = {}
+    tr29 = Transformer.from_crs(25829, 25830, always_xy=True)
+    def fetch(url):
+        for k in range(4):
+            try:
+                blob = get(urllib.parse.quote(url, safe=":/?=&.-_", encoding="latin-1"), timeout=300)
+                if blob[:2] == b"PK": return blob
+                m = re.search(rb'href="([^"]+\.zip)"', blob)  # el enlace puede ser otro atom con el zip dentro
+                if m: url = m.group(1).decode("latin-1"); continue
+                raise ValueError("ni zip ni enlace")
+            except Exception as e: print("atom zip fail", url, e, flush=True); time.sleep(15 * (k + 1))
+        return None
+    for n, (url, crs, hit) in enumerate(munis):
+        blob = fetch(url)
+        if blob is None: bad.update(hit); continue
+        try:
+            z = zipfile.ZipFile(io.BytesIO(blob))
+            for name in z.namelist():
+                low = name.lower()
+                prefix = "cbp" if low.endswith("buildingpart.gml") else "cb" if low.endswith("building.gml") else None
+                if not prefix: continue
+                txt = z.read(name).decode("latin-1")
+                for m in re.finditer(r"<(gml:featureMember|wfs:member|member)>(.*?)</\1>", txt, re.S):
+                    f = m.group(2)
+                    pl = re.search(r"<gml:posList[^>]*>([^<]+)<", f)
+                    if not pl: continue
+                    v = pl.group(1).split()
+                    x, y = float(v[0]), float(v[1])
+                    if crs == "25829":
+                        x, y = tr29.transform(x, y)
+                        def rep(mm):
+                            w = list(map(float, mm.group(2).split()))
+                            q = [c for i in range(0, len(w) - 1, 2) for c in tr29.transform(w[i], w[i + 1])]
+                            return mm.group(1) + " ".join(f"{c:.2f}" for c in q) + "<"
+                        f = re.sub(r"(<gml:posList[^>]*>)([^<]+)<", rep, f)
+                    for k in tiles_at(x, y): out.setdefault((prefix, k), []).append(f)
+        except Exception as e: print("atom zip roto", url, e, flush=True); bad.update(hit)
+        if n % 10 == 9: print("atom:", n + 1, "/", len(munis), flush=True)
+    done = 0
+    for key in need:
+        if key in bad: continue
+        for prefix in ("cb", "cbp"):
+            if have(f"{prefix}_{key}.gml"): continue
+            body = "".join(f"<gml:featureMember>{f}</gml:featureMember>\n" for f in out.get((prefix, key), ()))
+            save(f"{prefix}_{key}.gml", ('<?xml version="1.0" encoding="ISO-8859-1"?>\n<FeatureCollection xmlns:gml="http://www.opengis.net/gml/3.2">\n'
+                                          + body + "</FeatureCollection>\n").encode("latin-1"))
+        done += 1
+    print("atom: escritos", done, "trozos;", len(bad), "quedan para el WFS", flush=True)
+
 # --- Catastro en torno a cada pueblo: 1,5 km los pueblos, 3 km las villas y 6 km las ciudades, en trozos de 750 m
 if CFG.get("catastro"):  # (2.10) por pueblo: se piden los trozos que falten
     base = "https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?"
     T = 750; RC = {"city": 3000, "town": 1500}
+    # (3.3) el WFS corta las conexiones de GitHub tras unas horas: lo que falte se saca antes de las descargas por
+    # municipio del Catastro (ATOM, un zip por municipio con todos sus edificios), repartido en los mismos trozos de 750 m
+    need = {}
+    for vid, pe, pn, t in vill:
+        if abs(pe - cx) < INNER and abs(pn - cy) < INNER: continue
+        R = RC.get(t, 750); N = int(2 * R // T)
+        for i in range(N):
+            for j in range(N):
+                bx, by = pe - R + i * T, pn - R + j * T
+                key = f"{int(bx // 10)}_{int(by // 10)}"
+                if not (have(f"cb_{key}.gml") and have(f"cbp_{key}.gml")): need[key] = (bx, by)
+    print("catastro: faltan", len(need), "trozos", flush=True)
+    if need and "--sin-atom" not in sys.argv:
+        try: catastro_atom(need, T)
+        except Exception as e: print("atom fail", e, flush=True)
     fails = [0]
     for vid, pe, pn, t in sorted(vill, key=lambda v: {"city": 0, "town": 1}.get(v[3], 2)):  # ciudades y villas primero
         if abs(pe - cx) < INNER and abs(pn - cy) < INNER: continue
