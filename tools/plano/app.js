@@ -40,13 +40,14 @@ function inside([x, z], p) { let c = false; for (let i = 0, j = p.length - 1; i 
 const wkey = w => 'w' + Math.round(w.p[0][0] * 10) + '_' + Math.round(w.p[0][1] * 10) + '_' + Math.round(w.p[w.p.length - 1][0] * 10) + '_' + Math.round(w.p[w.p.length - 1][1] * 10);
 const tkey = (x, z) => 't' + Math.round(x * 10) + '_' + Math.round(z * 10);
 // ortofoto media del juego (ortho_m_i_j.jpg: 10 x 10 teselas de 2 km desde -10 km, la fila de arriba es el norte); se cargan al verlas
-const MT = 2000, midTiles = new Map();
+// (3.3) el juego numera sus teselas desde el borde de la caja de 96 x 80 km (x -46 km, z -24 km): desplazamiento hasta los -22 km del plano
+const MT = 2000, midTiles = new Map(), MI = (FAR - 46000) / -MT, MJ = (FAR - 24000) / -MT;
 function drawMidTiles() {
   const vx0 = view.cx - W() / 2 / view.s, vx1 = view.cx + W() / 2 / view.s, vz0 = view.cz - H() / 2 / view.s, vz1 = view.cz + H() / 2 / view.s;
   for (let i = Math.max(0, Math.floor((vx0 + FAR) / MT)); i <= Math.min(2 * FAR / MT - 1, Math.floor((vx1 + FAR) / MT)); i++)
     for (let j = Math.max(0, Math.floor((vz0 + FAR) / MT)); j <= Math.min(2 * FAR / MT - 1, Math.floor((vz1 + FAR) / MT)); j++) {
       const x0 = -FAR + i * MT, z0 = -FAR + j * MT; if (x0 >= -PLANO && x0 + MT <= PLANO && z0 >= -PLANO && z0 + MT <= PLANO) continue; // ya la cubre la del plano
-      const k = i + '_' + j; let im = midTiles.get(k); if (!im) { im = new Image(); im.onload = draw; im.src = (window.PLANO_TILES || '') + 'ortho_m_' + k + '.jpg'; midTiles.set(k, im); }
+      const k = (i + MI) + '_' + (j + MJ); let im = midTiles.get(k); if (!im) { im = new Image(); im.onload = draw; im.src = (window.PLANO_TILES || '') + 'ortho_m_' + k + '.jpg'; midTiles.set(k, im); }
       if (im.complete && im.naturalWidth) { const [a, b] = toS(x0, z0); g.drawImage(im, a, b, MT * view.s + 1, MT * view.s + 1); }
     }
 }

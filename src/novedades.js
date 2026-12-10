@@ -2,6 +2,15 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3', fecha: '10/12/2026', cambios: [
+    '🗺️ ¡El mapa crece! Ahora va de Puebla de Sanabria y el Lago a Benavente y Zamora capital: 96 × 80 km con más de 360 pueblos. Valde sigue en su sitio y el resto se carga a medida que te acercas.',
+    '🏙️ Zamora y Benavente son ciudades de verdad, casa a casa con los datos del Catastro: bloques de pisos de ladrillo y revocados, azoteas y calles con su nombre.',
+    '🇵🇹 El mapa acaba en la raya con Portugal: las carreteras se cortan en la frontera y no se puede pasar.',
+    '🚆 El regional va ya de Zamora hasta Pedralba (118 km, 10 estaciones: Zamora, Carbajales, Ferreruela, Abejera, Sarracín, Cabañas, San Pedro, Linarejos, Puebla de Sanabria y Pedralba), con más trenes. El AVE llega hasta los bordes del mapa.',
+    '🪧 Señales de tráfico: entrada y fin de poblado en cada pueblo, carteles en los cruces con los pueblos y sus km, salidas de autovía con sus destinos y placas con la matrícula de cada carretera.',
+    '🧭 Siguiendo una ruta en coche, el GPS te avisa del próximo cruce, a lo Garmin: distancia, flecha, lo que pone el cartel y los carriles buenos cuando se conocen.',
+    '⛽ Gasolineras también a las afueras de Benavente, Zamora y los pueblos nuevos.',
+  ] },
   { v: '3.2.60', fecha: '09/12/2026', cambios: [
     '🪧 Si el dueño del Bar La Plaza le cambia el nombre, el rótulo verde de siempre desaparece y solo queda el letrero nuevo (antes salían los dos solapados).',
   ] },

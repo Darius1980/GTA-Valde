@@ -305,11 +305,23 @@ export class Outer {
     this.colliders.removeRecorded(T.cols);
     T.obj = null; T.built = false; T.cols = null; T.treeCells = null; T.steps = null;
   }
+  // (3.3) en las villas y ciudades (Zamora, Benavente, Puebla), los bloques de pisos de ladrillo o revocados y los grandes
+  // con azotea; las naves y garajes de dentro del casco, como casas (el Catastro los da como agrarios)
+  #urbanize(b) {
+    const c = b.p[0], T = (this.towns ||= this.places.filter(p => p.kind === 'town' || p.kind === 'city').map(p => ({ c: p.c, R: p.kind === 'city' ? 3200 : 1500 })));
+    if (!T.some(t => Math.hypot(t.c[0] - c[0], t.c[1] - c[1]) < t.R)) return;
+    const f = b.f || 1, h = Math.abs(Math.round(c[0] * 7.3 + c[1] * 3.1)) % 10;
+    if (b.use === 'agr' && f >= 2) b.use = 'res';
+    if (f >= 3) b.style = h < 5 ? 'ladrillo' : h < 8 ? 'bloque' : 'adobe';
+    let a = 0; for (let i = 0, j = b.p.length - 1; i < b.p.length; j = i++) a += (b.p[j][0] + b.p[i][0]) * (b.p[j][1] - b.p[i][1]);
+    if (f >= 5 || Math.abs(a) / 2 > 900) b.flat = true;
+  }
   // (3.3) casas y encinas de una tesela de fuera: se piden una vez y se quedan (aunque la tesela se libere)
   #fetchExt(T) {
     if (T.loading) return; T.loading = true;
     fetch(this.base + T.ext).then(r => r.ok ? r.json() : { b: [], trees: [] }).catch(() => null).then(d => {
       if (!d) { T.loading = false; return; } // sin red: se reintenta en la próxima pasada
+      for (const b of d.b || []) this.#urbanize(b);
       T.b.push(...(d.b || [])); for (const tr of d.trees || []) if (!this.treeBlock?.(tr[0], tr[1])) T.trees.push(tr);
       T.ext = null; T.loading = false;
     });

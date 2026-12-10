@@ -247,9 +247,9 @@ export function findVillageGas(places, roads, groups, avoid = []) {
   for (const pl of places) {
     const [cx, cz] = pl.c; let best = null, bd = Infinity;
     if (avoid.some(a => Math.hypot(a[0] - cx, a[1] - cz) < 2000)) continue;
-    for (const { r, x0, x1, z0, z1 } of main) if (cx > x0 - 900 && cx < x1 + 900 && cz > z0 - 900 && cz < z1 + 900) for (let i = 0; i < r.p.length - 1; i++) {
+    for (const { r, x0, x1, z0, z1 } of main) if (cx > x0 - 3800 && cx < x1 + 3800 && cz > z0 - 3800 && cz < z1 + 3800) for (let i = 0; i < r.p.length - 1; i++) {
       const p = r.p[i], q = r.p[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 10) continue;
-      const d = Math.hypot(p[0] - cx, p[1] - cz); if (d < 60 || d > 900 || d >= bd) continue;
+      const d = Math.hypot(p[0] - cx, p[1] - cz); if (d < (pl.kind === 'city' ? 2600 : pl.kind === 'town' ? 1300 : 60) || d > (pl.kind === 'city' ? 3800 : pl.kind === 'town' ? 2200 : 900) || d >= bd) continue; // (3.3) en villas y ciudades, a las afueras (sus casas van por teselas y aquí no se ven)
       const dx = (q[0] - p[0]) / L, dz = (q[1] - p[1]) / L, off = (r.w || 6) / 2 + 8;
       for (const side of [1, -1]) {
         const x = p[0] + dx * 4 - dz * off * side, z = p[1] + dz * 4 + dx * off * side;

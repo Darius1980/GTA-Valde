@@ -406,7 +406,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const jobs = new Jobs({ scene, world, data, center, drops: deliveryPoints(data), ui, toast, sound, wallet: missions, personScale: world.personScale, sitios: plano?.sitios || {} });
   // gasolineras en los pueblos de alrededor para poder repostar en ruta
   const SIT = plano?.sitios || {}, sitRoads = [...data.roads, ...(outer?.data.roads || [])]; // (3.1.18) movidos en el plano
-  if (outer) for (const b of findVillageGas(outer.places.filter(p => p.kind === 'village' || p.kind === 'town' || p.kind === 'hamlet'), outer.data.roads, outer.data.groups, shops.gasAt ? [shops.gasAt] : []).map(b => Array.isArray(SIT['gas:' + b.name]) ? { ...siteAt(SIT['gas:' + b.name], sitRoads, w => w / 2 + 8), name: b.name } : b)) shops.addGas(b, b.name);
+  if (outer) for (const b of findVillageGas(outer.places.filter(p => p.kind === 'village' || p.kind === 'town' || p.kind === 'city' || p.kind === 'hamlet'), outer.data.roads, outer.data.groups, shops.gasAt ? [shops.gasAt] : []).map(b => Array.isArray(SIT['gas:' + b.name]) ? { ...siteAt(SIT['gas:' + b.name], sitRoads, w => w / 2 + 8), name: b.name } : b)) shops.addGas(b, b.name);
   jobs.extraDest = [shops.gasAt, jobs.farm].filter(Boolean); jobs.region = region;
   // casas y garajes en venta, y el taller de Otero de Bodas (1.39)
   const casas = new Casas({ scene, world, data, outer, plano, saved: saved?.casas, toast, sound, wallet: missions });
