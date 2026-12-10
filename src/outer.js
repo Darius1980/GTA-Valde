@@ -228,7 +228,7 @@ export class Outer {
       if (!url) return Promise.resolve(null);
       if (M.imgs.has(url)) return M.imgs.get(url);
       const p = new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
-      M.imgs.set(url, p); if (M.imgs.size > 24) M.imgs.delete(M.imgs.keys().next().value);
+      M.imgs.set(url, p); if (M.imgs.size > 12) M.imgs.delete(M.imgs.keys().next().value);
       return p;
     };
     Promise.all(want.map(w => load(w[2]))).then(ims => {
@@ -304,6 +304,8 @@ export class Outer {
     T.obj.traverse(o => { if (o.geometry && o.geometry !== this.trunk && !this.fams.some(F => F.includes(o.geometry))) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     this.colliders.removeRecorded(T.cols);
     T.obj = null; T.built = false; T.cols = null; T.treeCells = null; T.steps = null;
+    // (3.3.2) las casas y encinas de fuera también se sueltan (se vuelven a pedir si vuelves; el navegador las tiene en caché)
+    if (T.extFile && !T.loading) { T.b.length = T.b0; T.trees.length = T.tr0; T.ext = T.extFile; T.extFile = null; }
   }
   // (3.3) en las villas y ciudades (Zamora, Benavente, Puebla), los bloques de pisos de ladrillo o revocados y los grandes
   // con azotea; las naves y garajes de dentro del casco, como casas (el Catastro los da como agrarios)
@@ -322,6 +324,7 @@ export class Outer {
     fetch(this.base + T.ext).then(r => r.ok ? r.json() : { b: [], trees: [] }).catch(() => null).then(d => {
       if (!d) { T.loading = false; return; } // sin red: se reintenta en la próxima pasada
       for (const b of d.b || []) this.#urbanize(b);
+      T.extFile = T.ext; T.b0 = T.b.length; T.tr0 = T.trees.length; // (3.3.2) para soltarlo al liberar la tesela
       T.b.push(...(d.b || [])); for (const tr of d.trees || []) if (!this.treeBlock?.(tr[0], tr[1])) T.trees.push(tr);
       T.ext = null; T.loading = false;
     });
@@ -332,7 +335,7 @@ export class Outer {
     const want = [];
     for (const c of this.chunks) {
       const dx = Math.max(c.x0 - pos.x, 0, pos.x - c.x1), dz = Math.max(c.z0 - pos.z, 0, pos.z - c.z1), d2 = dx * dx + dz * dz;
-      if (c.obj) { c.obj.visible = d2 < R * R; if (d2 > (R + 2500) ** 2) { this.group.remove(c.obj); c.obj.geometry.dispose(); c.obj = null; } }
+      if (c.obj) { c.obj.visible = d2 < R * R; if (d2 > (R + 900) ** 2) { this.group.remove(c.obj); c.obj.geometry.dispose(); c.obj = null; } }
       else if (!c.empty && d2 < (R + 400) ** 2) want.push([d2, c]);
     }
     want.sort((a, b) => a[0] - b[0]);

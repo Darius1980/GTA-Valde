@@ -134,9 +134,9 @@ async function load(map) {
   progress(0.3, 'Cargando ortofoto…');
   const tl = new THREE.TextureLoader();
   const MAXT = isIOS ? 2048 : 1e9; // (3.2.30) una foto de 4096 px son ~90 MB en la tarjeta; a 2048, ~22 MB
-  const loadTex = (f) => new Promise(res => tl.load(base + f, t => {
+  const loadTex = (f, maxT = MAXT) => new Promise(res => tl.load(base + f, t => {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const im = t.image, k = im && Math.min(1, MAXT / Math.max(im.width, im.height));
+    const im = t.image, k = im && Math.min(1, maxT / Math.max(im.width, im.height));
     if (k < 1) { const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; }
     res(t);
   }));
@@ -154,13 +154,13 @@ async function load(map) {
     const acc = new Int32Array(nx); for (let k = 0; k < nx * nz; k++) { const i = k % nx; acc[i] += q[k]; h[k] = acc[i] * t.scale; }
     return [od, { h, scale: 1, f32: true }];
   }).catch(() => [null, null]);
-  const [oFull, oCenter] = await Promise.all([loadTex(data.ortho.full.file), loadTex(data.ortho.center.file)]);
+  const [oFull, oCenter] = await Promise.all([loadTex(data.ortho.full.file, 2048), loadTex(data.ortho.center.file)]); // (3.3.2) la de 3,6 km a 2048 px también en ordenador (~65 MB menos): de cerca manda la foto de detalle de cada pueblo
   // mapa de suelo (tierra/hierba/monte/bosque) sacado de la ortofoto con tools/landcover.py; son datos, no color
   const loadData = (f) => new Promise(res => tl.load(base + f, t => { t.anisotropy = 4; res(t); }, undefined, () => res(null)));
   const [lcFull, lcCenter] = await Promise.all([loadData('suelo_full.jpg'), loadData('suelo_center.jpg')]);
   const lc = lcFull && lcCenter ? { full: lcFull, center: lcCenter } : null;
   const [odata, ohbuf] = await outerP;
-  const oOuter = odata && ohbuf ? await loadTex(odata.ortho.file) : null;
+  const oOuter = odata && ohbuf ? await loadTex(odata.ortho.file, 2048) : null; // (3.3.2) la foto de toda la comarca solo se ve de lejos: a 2048 px (~75 MB menos en la tarjeta)
   progress(0.6, 'Construyendo el pueblo…');
   await new Promise(r => setTimeout(r, 20));
   await fontsP; // (3.2.54) los letreros en canvas se dibujan ya con la tipografía del juego
@@ -215,7 +215,7 @@ async function load(map) {
   }
   if (odata) odata.trees = odata.trees.filter(([x, z]) => !airfields.some(f => f !== airfield && onAirfield(f, x, z, 30)));
   const outer = oOuter ? new Outer({ data: odata, terrain, tex, colliders, ortho: oOuter, scene, base, mainMat: ground.material, paint: data.style === 'urban' ? null : outerPaint(plano?.suelo), treeBlock: ((tb, H) => (x, z) => (x > H + 520 && x < H + 960 && Math.abs(z) < 45) || tb?.(x, z))(planoTreeBlock(plano), data.half || 1000) }) : null; // (3.2.57) sin árboles donde están los cuartos de dentro (se metían en la iglesia)
-  if (outer && isIOS) outer.freeAt = 250; // (3.2.33) menos teselas guardadas en memoria
+  if (outer) outer.freeAt = isIOS ? 250 : 350; // (3.3.2, Darío) antes 700 en ordenador: con el mapa grande la pestaña llegaba a 1,4 GB // (3.2.33) menos teselas guardadas en memoria
   if (outer) buildPresas(scene, terrain, outer); // (2.0) presa de Agavanzal
   if (outer && roads.userData.blendOut) roads.userData.blendOut.material = outer.terrainMat; // taludes de las calles del pueblo que salen a la comarca
   const rail = railData ? new Rail(railData, { terrain, colliders, scene, roads: [...(data.roads || []), ...(odata?.roads || [])] }) : null;
