@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { GeoBuilder } from './world.js';
 import { textTex } from './models.js';
+import { stationKit } from './rail.js';
 import { buildInterior, FLOOR, ROWS } from './tren.js';
 
 const FARE = 15, VMAX = 75, ACC = 0.7, DEC = 0.9, HALF = 110, CAR = 25.1;
@@ -18,6 +19,7 @@ export function addAveLink(rail) {
   const A = hs[0]; let st = null;
   for (const t of rail.tracks) { if (t === A || !t.hs) continue; const [k, d] = nearest(t, ...ZAMORA); if (d < 150 && (!st || d < st.d)) st = { t, k, d }; }
   if (!st) return;
+  if (aveLinkAlongReg(rail, A, st)) return;
   const p0 = st.t.p[st.k], B = A.p[0], unit = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
   let ua = unit(st.t.p[Math.min(st.t.p.length - 1, st.k + 3)][0] - st.t.p[Math.max(0, st.k - 3)][0], st.t.p[Math.min(st.t.p.length - 1, st.k + 3)][1] - st.t.p[Math.max(0, st.k - 3)][1]);
   if (ua[0] * (B[0] - p0[0]) + ua[1] * (B[1] - p0[1]) < 0) ua = [-ua[0], -ua[1]]; // hacia el principio de la vía larga
@@ -30,6 +32,29 @@ export function addAveLink(rail) {
   for (let s = 0; s < tot - 5; s += 10) { while (acc[j + 1] < s) j++; const u = (s - acc[j]) / (acc[j + 1] - acc[j] || 1); P.push([fine[j][0] + (fine[j + 1][0] - fine[j][0]) * u, fine[j][1] + (fine[j + 1][1] - fine[j][1]) * u, 0]); }
   P.push([B[0], B[1], 0]); P.forEach((p, i) => { p[2] = p0[2] + (B[2] - p0[2]) * i / (P.length - 1); });
   rail.tracks.push({ name: 'Enlace AVE estación de Zamora', p: P, f: 'n'.repeat(P.length), hs: false, ave: true, gmax: 0 });
+}
+
+// (3.3.8, reporte de Darío: «hay casas por medio de las vías» al llegar a Zamora) el enlace era una curva inventada que
+// cruzaba el barrio. El AVE de verdad sale de la estación por la misma traza que la vía convencional hacia Puebla y se
+// separa de ella donde empieza la vía larga del mapa (la vía larga arranca justo encima de la convencional). Así que
+// el enlace sigue la vía del andén hasta su arranque y luego la convencional, punto por punto, hasta ese desvío.
+function aveLinkAlongReg(rail, A, st) {
+  const R = rail.tracks.find(t => t.reg); if (!R) return false;
+  const B = A.p[0], [jB, dB] = nearest(R, B[0], B[1]); if (dB > 15) return false;
+  const T = st.t, d0 = Math.hypot(T.p[0][0] - R.p[0][0], T.p[0][1] - R.p[0][1]), d1 = Math.hypot(T.p[T.p.length - 1][0] - R.p[0][0], T.p[T.p.length - 1][1] - R.p[0][1]);
+  if (Math.min(d0, d1) > 150) return false;
+  const Q = [], F = [];
+  if (d0 <= d1) for (let k = st.k; k >= 0; k--) { Q.push([...T.p[k]]); F.push(T.f?.[k] || 'n'); } // del andén al arranque de su vía
+  else for (let k = st.k; k < T.p.length; k++) { Q.push([...T.p[k]]); F.push(T.f?.[k] || 'n'); }
+  const g = Q[Q.length - 1], r0 = R.p[0], n = Math.max(1, Math.round(Math.hypot(r0[0] - g[0], r0[1] - g[1]) / 10)); // hueco entre las dos vías
+  for (let i = 1; i < n; i++) { const u = i / n; Q.push([g[0] + (r0[0] - g[0]) * u, g[1] + (r0[1] - g[1]) * u, g[2] + (r0[2] - g[2]) * u]); F.push('n'); }
+  for (let k = 0; k <= jB; k++) { Q.push([...R.p[k]]); F.push(R.f?.[k] || 'n'); }
+  Q[Q.length - 1] = [B[0], B[1], B[2]];
+  // la altura de la vía larga en el desvío no casa del todo con la convencional: se reparte en los últimos 400 m
+  const dy = B[2] - R.p[jB][2], m = Math.min(40, Q.length - 1);
+  for (let i = 1; i < m; i++) Q[Q.length - 1 - i][2] += dy * (1 - i / m);
+  rail.tracks.push({ name: 'Enlace AVE estación de Zamora', p: Q, f: F.join(''), hs: false, ave: true, gmax: 0 });
+  return true;
 }
 
 export class Ave {
@@ -63,19 +88,19 @@ export class Ave {
     }
     for (const e of [st.s - HALF, st.s + HALF]) plat.quad(at(e, 1.75, -1.5), at(e, 5.75, -1.5), at(e, 5.75, 0.55), at(e, 1.75, 0.55), [0, 0], [1, 0], [1, 0.3], [0, 0.3]);
     const pm = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.9 }), lm = new THREE.MeshBasicMaterial({ color: 0xf2d33a });
-    const g = new THREE.Group(); for (const [b, m] of [[plat, pm], [line, lm]]) { const mesh = new THREE.Mesh(b.build(), m); mesh.receiveShadow = true; g.add(mesh); }
+    const g = new THREE.Group(); for (const [b, m] of [[plat, pm]]) { // (3.3.8) sin la línea amarilla: la pone stationKit
+      const mesh = new THREE.Mesh(b.build(), m); mesh.receiveShadow = true; g.add(mesh); }
     // letreros con el nombre y marquesinas
     const metal = new THREE.MeshStandardMaterial({ color: 0x5d6670, metalness: 0.5, roughness: 0.5 }), roof = new THREE.MeshStandardMaterial({ color: 0x8a949c, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide });
     const tex = textTex(st.name + ' · AVE', '#5b2a7a', '#ffffff', 1024, 120), sm = new THREE.MeshBasicMaterial({ map: tex }), sdm = new THREE.MeshBasicMaterial({ color: 0x5b2a7a });
-    for (const ds of [-75, 0, 75]) {
+    for (const ds of [-75, 0, 75]) { if (!ds) continue; // (3.3.8) el del centro, bajo la marquesina
       const [x, y, z] = at(st.s + ds, 5.1, 0.55), sg = new THREE.Group(); sg.position.set(x, y, z); this.pose(st.s + ds, o); sg.rotation.y = o.h;
       for (const zz of [-1.7, 1.7]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.6, 0.08), metal); p.position.set(0, 1.3, zz); sg.add(p); }
       const sign = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 4), [sm, sm, sdm, sdm, sdm, sdm]); sign.position.set(0, 2.45, 0); sg.add(sign); g.add(sg);
     }
-    for (const ds of [-38, 38]) {
-      const [x, y, z] = at(st.s + ds, 4.2, 0.55), sg = new THREE.Group(); sg.position.set(x, y, z); this.pose(st.s + ds, o); sg.rotation.y = o.h;
-      for (const zz of [-8, 8]) for (const xx of [-1.2, 1.2]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.2, 0.12), metal); p.position.set(xx, 1.6, zz); sg.add(p); }
-      const r = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.1, 18), roof); r.position.set(0, 3.25, 0); r.castShadow = true; sg.add(r); g.add(sg);
+    { // (3.3.8) marquesina de 60 m con bancos, farolas y reloj, como en las estaciones del regional
+      const [x, y, z] = at(st.s, 3.75, 0.55), kg = new THREE.Group(); kg.position.set(x, y, z); this.pose(st.s, o); kg.rotation.y = o.h + (sd > 0 ? 0 : Math.PI); kg.updateMatrixWorld();
+      kg.add(stationKit({ len: 2 * HALF, w: 4, cLen: 60, colliders: this.colliders, place: (a, b) => { const v = new THREE.Vector3(a, 0, b).applyMatrix4(kg.matrixWorld); return [v.x, v.z]; } })); g.add(kg);
     }
     R.group.add(g);
   }

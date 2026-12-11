@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.9', fecha: '11/12/2026', cambios: [
+    '🚉 Estaciones más elegantes: los andenes tienen marquesina con pilares blancos y techo de madera, bancos, papeleras, farolas, reloj y la franja amarilla de seguridad (en las del regional y en las del AVE).',
+    '🏛️ En la estación de Zamora, las marquesinas de los andenes ya no salen como un muro de piedra con ventanas: son marquesinas abiertas.',
+    '🚄 La vía del AVE que llega a la estación de Zamora ya no pasa por encima de las casas: sale por su trazado de verdad, junto a la vía del tren de Puebla.',
+  ] },
   { v: '3.3.8', fecha: '11/12/2026', cambios: [
     '🧹 Pantalla más despejada: los carteles de la carretera, las indicaciones del GPS, la placa de la vía y los avisos (como «Destino marcado») son más pequeños; la velocidad y el dinero también ocupan menos en el móvil.',
     '🎒 Nuevo botón «Actividades» arriba: dentro van la cámara, el dron, la escopeta y la caña. Si una está en marcha, el botón lleva su icono y al tocarlo la apagas.',

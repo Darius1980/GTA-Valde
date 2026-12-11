@@ -762,7 +762,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   for (const ev of ['keydown', 'touchstart', 'touchend', 'mousedown', 'pointerup', 'click']) addEventListener(ev, wakeAudio, { capture: true, passive: true });
   const camState = { yaw: player.heading + Math.PI, pitch: 0.25, dist: 4.6, pos: new THREE.Vector3() };
   trip = trip0();
-  const trenO = { rail, player, camState, terrain, outer, dayNight, toast, sound, wallet: missions, placeEl: document.getElementById('place'), touch: () => input.touch };
+  const trenO = { rail, colliders, player, camState, terrain, outer, dayNight, toast, sound, wallet: missions, placeEl: document.getElementById('place'), touch: () => input.touch };
   const tren = rail ? new Trenes([rail.regT ? new Tren(trenO) : null, new Ave(trenO)]) : null; // (3.1.9) el regional y (3.3.5) el AVE Zamora – Sanabria AV
   camera.position.copy(player.pos).add(new THREE.Vector3(0, 3, -6));
 

@@ -428,15 +428,14 @@ export class Rail {
         const tex2 = textTex(st.name, '#14468c', '#ffffff', 1024, 120), sm2 = new THREE.MeshBasicMaterial({ map: tex2 }), sd2 = new THREE.MeshBasicMaterial({ color: 0x14468c });
         const sign = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 3.8), [sm2, sm2, sd2, sd2, sd2, sd2]); sign.position.set(0, 2.45, 0); sg.add(sign); this.group.add(sg); }
       for (const e of [st.s - 50, st.s + 50]) plat.quad(at(e, 1.75, -0.9), at(e, 4.75, -0.9), at(e, 4.75, 0.55), at(e, 1.75, 0.55), [0, 0], [1, 0], [1, 0.3], [0, 0.3]);
-      // marquesina con banco y los letreros con el nombre
+      // marquesina, bancos, farolas y reloj (stationKit) y los letreros con el nombre
       const g = new THREE.Group(), [cx, cy, cz] = at(st.s, 3.6, 0.55); g.position.set(cx, cy, cz); g.rotation.y = o.h + (sd > 0 ? 0 : Math.PI);
       // en el grupo: z a lo largo de la vía, x hacia fuera del andén (+x lejos de la vía)
       const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); return b; };
-      for (const z of [-4, 4]) box(0.12, 3, 0.12, metal, -1.2, 1.5, z), box(0.12, 3, 0.12, metal, 0.9, 1.5, z);
-      box(2.9, 0.08, 9, roofM, -0.15, 3.05, 0).rotation.z = -0.06 * Math.sign(sd || 1);
-      box(0.04, 2.2, 8, glass, 1.0, 1.3, 0);
-      box(0.5, 0.06, 3.2, wood, 0.6, 0.45, 0); box(0.08, 0.45, 3.2, wood, 0.82, 0.7, 0);
-      for (const z of [-1.4, 1.4]) box(0.4, 0.42, 0.06, metal, 0.6, 0.21, z);
+      g.updateMatrixWorld(); const place = (G, dx) => (x, z) => { const v = new THREE.Vector3(x + dx, 0, z).applyMatrix4(G.matrixWorld); return [v.x, v.z]; };
+      const kit = stationKit({ len: 100, w: 3, cLen: 24, colliders, place: place(g, 0.35) }); kit.position.x = 0.35; g.add(kit);
+      { const [x2, y2, z2] = at(st.s, lo - 3.25, 0.55), g2 = new THREE.Group(); g2.position.set(x2, y2, z2); g2.rotation.y = o.h + (sd > 0 ? Math.PI : 0); g2.updateMatrixWorld();
+        g2.add(stationKit({ len: 100, w: 3, cLen: 12, colliders, place: place(g2, 0) })); this.group.add(g2); }
       const tex = textTex(st.name, '#14468c', '#ffffff', 1024, 120), sm = new THREE.MeshBasicMaterial({ map: tex }), side = new THREE.MeshBasicMaterial({ color: 0x14468c });
       for (const z of [-28, 28]) {
         box(0.08, 2.6, 0.08, metal, 0.5, 1.3, z - 1.6); box(0.08, 2.6, 0.08, metal, 0.5, 1.3, z + 1.6);
@@ -623,6 +622,71 @@ export class Rail {
   }
 }
 const _pa = [0, 0, 0], _pb = [0, 0, 0];
+// (3.3.8, reporte de Darío: «las estaciones parecen cárceles, que sean más elegantes y tengan andenes») mobiliario de un
+// andén: marquesina en V sobre una fila de pilares blancos, bancos, papeleras, farolas, reloj y la franja amarilla.
+// Grupo local: z a lo largo de la vía (de -len/2 a len/2), x a lo ancho del andén (0 = centro, +x hacia la vía; las
+// cuentas de dentro van con +x lejos de la vía y put() las pasa en espejo).
+const KIT = {};
+export function stationKit({ len, w, cLen, colliders, place }) {
+  const M = KIT.m ||= {
+    roof: new THREE.MeshStandardMaterial({ color: 0x9aa3aa, metalness: 0.55, roughness: 0.4, side: THREE.DoubleSide }),
+    soffit: new THREE.MeshStandardMaterial({ color: 0xe6cfa8, emissive: 0x3a2c1a, roughness: 0.7, side: THREE.DoubleSide }), // tablilla de madera por debajo
+    white: new THREE.MeshStandardMaterial({ color: 0xf2f0ea, metalness: 0.25, roughness: 0.45 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x2f3438, metalness: 0.5, roughness: 0.5 }),
+    wood: new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.75 }),
+    lamp: new THREE.MeshStandardMaterial({ color: 0xfff4d6, emissive: 0xffe2a8, emissiveIntensity: 0.5, roughness: 0.3 }),
+    yellow: new THREE.MeshBasicMaterial({ color: 0xe9c93a, side: THREE.DoubleSide }),
+    face: new THREE.MeshBasicMaterial({ map: clockTex() }),
+  };
+  const parts = new Map(), put = (m, g, x, y, z, ry = 0, rz = 0) => { g.rotateZ(-rz); g.rotateY(ry); g.translate(-x, y, z); // x de abajo, en espejo (en el grupo +x mira a la vía)
+    (parts.get(m) || parts.set(m, []).get(m)).push(g); };
+  const B = (w0, h0, d0) => new THREE.BoxGeometry(w0, h0, d0), C = (r0, r1, h0, n = 10) => new THREE.CylinderGeometry(r0, r1, h0, n);
+  const half = w / 2, H = 3.5, rw = w + 0.5, cx = 0.15;
+  // marquesina en V: dos faldones que caen hacia la viga central, con canto
+  for (const sg of [-1, 1]) {
+    const k = 0.09 * sg;
+    put(M.roof, B(rw / 2, 0.06, cLen), cx + sg * rw / 4, H + 0.12 + Math.abs(k) * rw / 4, 0, 0, k);
+    put(M.soffit, B(rw / 2, 0.02, cLen - 0.1), cx + sg * rw / 4, H + 0.07 + Math.abs(k) * rw / 4, 0, 0, k);
+    put(M.white, B(0.06, 0.32, cLen), cx + sg * rw / 2, H + 0.2 + 0.09 * rw / 2, 0);
+  }
+  put(M.white, B(0.3, 0.35, cLen), cx, H - 0.05, 0); // viga
+  const nP = Math.max(2, Math.round(cLen / 7));
+  for (let i = 0; i <= nP; i++) {
+    const z = -cLen / 2 + 0.8 + (cLen - 1.6) * i / nP;
+    put(M.white, C(0.11, 0.14, H, 12), cx, H / 2, z); put(M.white, B(0.9, 0.12, 0.14), cx, H - 0.25, z, 0, 0); // pilar y su ménsula
+    if (place) { const [X, Z] = place(-cx, z); colliders?.addSegment?.(X - 0.15, Z, X + 0.15, Z, 'wall'); }
+  }
+  // bancos (mirando a la vía), papeleras y el reloj
+  for (const z of [-cLen / 3, 0, cLen / 3]) {
+    const bz = z + (z === 0 ? 2.2 : 0);
+    put(M.wood, B(0.42, 0.06, 1.9), cx + 0.55, 0.46, bz); put(M.wood, B(0.06, 0.4, 1.9), cx + 0.78, 0.72, bz, 0, -0.15);
+    for (const e of [-0.8, 0.8]) put(M.dark, B(0.4, 0.44, 0.06), cx + 0.6, 0.22, bz + e);
+    put(M.dark, C(0.2, 0.17, 0.75, 10), cx + 0.7, 0.38, bz + 1.4);
+  }
+  put(M.dark, B(0.05, 0.9, 0.05), cx - 0.3, H - 0.5, 0); put(M.white, C(0.32, 0.32, 0.1, 18), cx - 0.3, H - 1.0, 0, 0, Math.PI / 2);
+  put(M.face, C(0.29, 0.29, 0.11, 18), cx - 0.3, H - 1.0, 0, 0, Math.PI / 2);
+  // farolas a lo largo del andén
+  const nL = Math.max(2, Math.round(len / 18));
+  for (let i = 0; i <= nL; i++) {
+    const z = -len / 2 + 3 + (len - 6) * i / nL; if (Math.abs(z) < cLen / 2 + 1) continue;
+    put(M.dark, C(0.06, 0.08, 4.2, 8), half - 0.35, 2.1, z); put(M.dark, B(0.6, 0.06, 0.08), half - 0.6, 4.15, z);
+    put(M.lamp, B(0.32, 0.12, 0.22), half - 0.85, 4.08, z);
+    if (i % 2) { put(M.wood, B(0.42, 0.06, 1.8), half - 0.6, 0.46, z + 2.5); for (const e of [-0.75, 0.75]) put(M.dark, B(0.4, 0.44, 0.06), half - 0.6, 0.22, z + 2.5 + e); }
+  }
+  // franja amarilla de seguridad a 60 cm del borde
+  put(M.yellow, new THREE.PlaneGeometry(0.12, len - 0.4).rotateX(-Math.PI / 2), -half + 0.6, 0.012, 0);
+  const g = new THREE.Group();
+  for (const [m, list] of parts) { const mesh = new THREE.Mesh(list.length === 1 ? list[0] : mergeGeos(list), m); mesh.castShadow = m !== M.yellow; mesh.receiveShadow = true; g.add(mesh); }
+  return g;
+}
+function clockTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d');
+  q.fillStyle = '#fbfaf5'; q.fillRect(0, 0, 128, 128); q.strokeStyle = '#222'; q.lineWidth = 4; q.beginPath(); q.arc(64, 64, 58, 0, 7); q.stroke();
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; q.lineWidth = i % 3 ? 3 : 6; q.beginPath(); q.moveTo(64 + Math.sin(a) * 46, 64 - Math.cos(a) * 46); q.lineTo(64 + Math.sin(a) * 54, 64 - Math.cos(a) * 54); q.stroke(); }
+  q.lineWidth = 5; q.beginPath(); q.moveTo(64, 64); q.lineTo(64 + 26, 64 - 15); q.stroke(); q.lineWidth = 3; q.beginPath(); q.moveTo(64, 64); q.lineTo(64 - 8, 64 - 42); q.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 function nearestIdx(T, x, z) { let b = 0, bd = Infinity; for (let k = 0; k < T.p.length; k += 4) { const d = (T.p[k][0] - x) ** 2 + (T.p[k][1] - z) ** 2; if (d < bd) { bd = d; b = k; } }
   for (let k = Math.max(0, b - 4); k <= Math.min(T.p.length - 1, b + 4); k++) { const d = (T.p[k][0] - x) ** 2 + (T.p[k][1] - z) ** 2; if (d < bd) { bd = d; b = k; } } return b; }
 function mergeGeos(list) {

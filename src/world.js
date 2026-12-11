@@ -423,7 +423,33 @@ export function buildBuildings(data, terrain, tex, colliders) {
     return fi;
   };
   let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // (3.3.8, Darío: «las estaciones parecen cárceles») las marquesinas de los andenes (cn, tools/clear_rail.py) no son un
+  // edificio cerrado: tejadillo en V sobre una fila de pilares blancos, con su viga y el canto pintado
+  const canTop = new GeoBuilder(), canBot = new GeoBuilder(), canPost = new GeoBuilder();
+  const canopy = (pts) => {
+    const ob = obb(pts); if (!ob) return;
+    const { ux, uz } = ob, P = (u, v, y) => [u * ux - v * uz, y, u * uz + v * ux];
+    const vm = (ob.mnv + ob.mxv) / 2; let base = Infinity;
+    for (let u = ob.mnu; u <= ob.mxu + 0.1; u += 6) { const q = P(u, vm, 0); base = Math.min(base, terrain.height(q[0], q[2])); }
+    const H = base + 4.6, rise = 0.45, eps = 0.12, L = ob.mxu - ob.mnu;
+    for (const [v0, v1] of [[ob.mnv, vm], [vm, ob.mxv]]) { // dos faldones que bajan hacia la viga del centro
+      const y0 = v0 === vm ? H : H + rise, y1 = v1 === vm ? H : H + rise;
+      canTop.quad(P(ob.mnu, v0, y0 + eps), P(ob.mnu, v1, y1 + eps), P(ob.mxu, v1, y1 + eps), P(ob.mxu, v0, y0 + eps), [0, 0], [1, 0], [1, L / 4], [0, L / 4]);
+      canBot.quad(P(ob.mxu, v0, y0), P(ob.mxu, v1, y1), P(ob.mnu, v1, y1), P(ob.mnu, v0, y0), [0, 0], [1, 0], [1, L / 4], [0, L / 4]);
+    }
+    for (const v of [ob.mnv, ob.mxv]) { // canto
+      canPost.quad(P(ob.mnu, v, H + rise - 0.25), P(ob.mxu, v, H + rise - 0.25), P(ob.mxu, v, H + rise + eps + 0.05), P(ob.mnu, v, H + rise + eps + 0.05), [0, 0], [1, 0], [1, 1], [0, 1]);
+    }
+    const box = (u, v, w, d, ya, yb) => { // pilar o viga: caja de w (a lo largo) por d (a lo ancho)
+      const c = [[u - w, v - d], [u + w, v - d], [u + w, v + d], [u - w, v + d]];
+      for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; canPost.quad(P(a[0], a[1], ya), P(b[0], b[1], ya), P(b[0], b[1], yb), P(a[0], a[1], yb), [0, 0], [1, 0], [1, 1], [0, 1]); }
+    };
+    box((ob.mnu + ob.mxu) / 2, vm, L / 2, 0.18, H - 0.45, H); // viga
+    const n = Math.max(2, Math.round(L / 9));
+    for (let i = 0; i <= n; i++) { const u = ob.mnu + 1 + (L - 2) * i / n, q = P(u, vm, 0), g = terrain.height(q[0], q[2]); box(u, vm, 0.14, 0.14, g - 0.3, H - 0.4); colliders?.addSegment?.(q[0] - 0.2, q[2], q[0] + 0.2, q[2], 'wall'); }
+  };
   for (const b of data.buildings) {
+    if (b.cn) { canopy(b.p); continue; }
     let pts = b.p.slice(); if (signedArea(pts) > 0) pts.reverse(); // orden que deja la normal de los muros hacia fuera
     if (pts.length < 3) continue;
     const area = colliders ? colliders.addArea(pts) : null;
@@ -580,6 +606,9 @@ export function buildBuildings(data, terrain, tex, colliders) {
   urbanB.forEach((gb, k) => add(gb, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.urban[k], roughness: 0.9 })));
   groundB.forEach((gb, k) => add(gb, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.urbanGround[k], roughness: 0.85 })));
   add(flat, new THREE.MeshStandardMaterial({ map: tex.flatRoof, roughness: 1, vertexColors: true }));
+  add(canTop, new THREE.MeshStandardMaterial({ color: 0x8e979e, metalness: 0.5, roughness: 0.45, side: THREE.DoubleSide }));
+  add(canBot, new THREE.MeshStandardMaterial({ color: 0xd9d2c4, roughness: 0.7, side: THREE.DoubleSide }));
+  add(canPost, new THREE.MeshStandardMaterial({ color: 0xf1efe8, metalness: 0.3, roughness: 0.5, side: THREE.DoubleSide }));
   add(roof, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.roof, roughness: 0.8, side: THREE.DoubleSide }));
   add(eaves, new THREE.MeshStandardMaterial({ color: 0x5a2c1c, roughness: 0.9, side: THREE.DoubleSide }));
   add(brick, new THREE.MeshStandardMaterial({ map: tex.brick, roughness: 0.9 }));
