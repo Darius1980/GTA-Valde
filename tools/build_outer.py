@@ -288,8 +288,30 @@ if os.path.exists(wp):
             try: wd = float(wd.replace(",", ".").split()[0])
             except Exception: wd = {"river": 9, "canal": 4, "stream": 2.2}[t["waterway"]]
             water["rivers"].append({"p": P, "w": round(min(max(wd, 1.5), 40), 1), "k": t["waterway"]})
-if spain_rle:  # (3.3) solo lo de este lado de la raya
-    water["polys"] = [w for w in water["polys"] if spain(*w["p"][0])]
+# (3.3.6, Darío: «el río que pasa por Zamora parece un riachuelo») las láminas grandes y alargadas (el Duero, el Esla, el Tera
+# como polígono de orilla) llevaban una sola altura de agua para decenas de km: casi todo quedaba bajo el relieve y solo
+# se veía la línea del cauce de 9 m. Se trocean en cuadros de 1 km, cada uno con el nivel de su orilla, y se recortan a la caja
+try:
+    from shapely.geometry import Polygon, box as sbox
+    from shapely.validation import make_valid
+    split = []
+    for w in water["polys"]:
+        xs = [q[0] for q in w["p"]]; zs = [q[1] for q in w["p"]]
+        if max(max(xs) - min(xs), max(zs) - min(zs)) < 1500: split.append(w); continue
+        g = make_valid(Polygon(w["p"], [hh for hh in w.get("h", []) if len(hh) > 3]))
+        S_ = 1000
+        for i in range(int(min(xs) // S_), int(max(xs) // S_) + 1):
+            for j in range(int(min(zs) // S_), int(max(zs) // S_) + 1):
+                c = g.intersection(sbox(max(i * S_, BX0), max(j * S_, BZ0), min((i + 1) * S_, BX1), min((j + 1) * S_, BZ1)))
+                for pg in getattr(c, "geoms", [c]):
+                    if pg.geom_type != "Polygon" or pg.area < 150: continue
+                    ext = [list(map(lambda v: round(v, 1), q)) for q in pg.exterior.coords[:-1]]
+                    hs = sorted(Hg(*q) for q in densify(ext + [ext[0]], 20))
+                    split.append({"p": ext, "h": [[list(map(lambda v: round(v, 1), q)) for q in r.coords[:-1]] for r in pg.interiors], "y": round(hs[max(0, len(hs) // 10)], 2)})
+    print("agua: láminas troceadas", len(water["polys"]), "→", len(split)); water["polys"] = split
+except ImportError: print("sin shapely: las láminas grandes no se trocean (pip install shapely)")
+if spain_rle:  # (3.3) solo lo de este lado de la raya (basta con que un punto lo esté: el Duero hace de raya)
+    water["polys"] = [w for w in water["polys"] if any(spain(*q) for q in w["p"][::max(1, len(w["p"]) // 40)])]
     rv2 = []
     for rv in water["rivers"]:
         run = []

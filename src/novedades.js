@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.6', fecha: '11/12/2026', cambios: [
+    '🌊 El Duero a su paso por Zamora ya es un río de verdad (150-300 m de ancho) y no un riachuelo: los ríos anchos (Duero, Esla, Tera…) se dibujan con su lámina de agua completa, que baja tramo a tramo con el río.',
+  ] },
   { v: '3.3.5', fecha: '11/12/2026', cambios: [
     '🚄 ¡Ya se puede viajar en AVE! Entre la estación de Zamora y Sanabria AV (Otero de Sanabria), con andenes de 200 m en las dos. En el andén, E / 🚪 compra el billete (15 €) y subes: sale a los pocos segundos y va a 270 km/h; «Llegar ⏭» adelanta el viaje.',
     '🛤️ La vía del AVE llega ahora hasta la estación de Zamora (antes se cortaba a 2 km).',
