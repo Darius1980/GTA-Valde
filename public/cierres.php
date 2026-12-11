@@ -16,7 +16,7 @@ const MAX = 1500, PER_HOUR = 20;
 function txt($s, $n) { return mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]/u', '', (string)$s)), 0, $n); }
 function num($v) { return is_numeric($v) ? 0 + $v : null; }
 
-$in = json_decode(file_get_contents('php://input', false, null, 0, 20000), true);
+$in = json_decode(file_get_contents('php://input', false, null, 0, 40000), true);
 if (!is_array($in) || empty($in['v'])) out(400, ['error' => 'datos no válidos']);
 $r = [
   'id' => bin2hex(random_bytes(6)), 't' => time(),
@@ -26,6 +26,11 @@ $r = [
   'peakTex' => num($in['peakTex'] ?? null), 'peakGeo' => num($in['peakGeo'] ?? null), 'heap' => num($in['heap'] ?? null), 'lost' => num($in['lost'] ?? 0),
   'bg' => !empty($in['bg']), 'dur' => (num($in['last'] ?? null) && num($in['t0'] ?? null)) ? (int)round(($in['last'] - $in['t0']) / 1000) : null, 'gap' => num($in['gap'] ?? null),
   'errs' => array_slice(array_map(fn($e) => txt($e, 240), array_filter((array)($in['errs'] ?? []), 'is_string')), 0, 5),
+  // (3.3.10) registro ampliado: aparato, historial de los últimos ~3 min y últimos sucesos
+  'gpu' => txt($in['gpu'] ?? '', 90), 'heapTot' => num($in['heapTot'] ?? null),
+  'dev' => is_array($in['dev'] ?? null) ? array_map(fn($v) => is_numeric($v) ? 0 + $v : txt($v, 16), array_slice($in['dev'], 0, 8, true)) : null,
+  'hist' => array_values(array_map(fn($h) => array_map(fn($v) => is_numeric($v) ? 0 + $v : txt($v, 8), array_slice((array)$h, 0, 12)), array_slice(array_filter((array)($in['hist'] ?? []), 'is_array'), -40))),
+  'ev' => array_values(array_map(fn($e) => [num($e[0] ?? null), txt($e[1] ?? '', 120)], array_slice(array_filter((array)($in['ev'] ?? []), 'is_array'), -40))),
 ];
 $h = fopen(FILE, 'c+'); if (!$h || !flock($h, LOCK_EX)) out(500, ['error' => 'no se puede abrir el archivo de datos']);
 $raw = stream_get_contents($h); if (strncmp($raw, GUARD, strlen(GUARD)) === 0) $raw = substr($raw, strlen(GUARD));

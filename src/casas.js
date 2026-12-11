@@ -7,6 +7,7 @@ import { textTex, fitText } from './models.js';
 import { beam } from './missions.js';
 import { SPEC } from './car.js';
 import { act } from './actividad.js';
+import { BoxGrid, bbox } from './spatial.js';
 
 const KEY = 'valde.casas';
 const TIPO = { casa: ['Casa', 'la casa', 'a'], local: ['Local', 'el local', 'o'], garaje: ['Garaje', 'el garaje', 'o'] };
@@ -14,7 +15,16 @@ const tipoOf = (t) => TIPO[t] || TIPO.casa;
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, zi] = p[i], [xj, zj] = p[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 const ROADS_OK = (r) => r.k !== 'track' && r.k !== 'path' && r.k !== 'footway' && !r.bridge;
 const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, z0] = p[i], [x1, z1] = p[(i + 1) % p.length]; a += x0 * z1 - x1 * z0; } return Math.abs(a) / 2; };
-const cen = (p) => { let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } return [x / p.length, z / p.length]; };
+const CEN = new WeakMap(); // (3.3.10) el centro de cada casa se calcula una vez
+const cen = (p) => { let c = CEN.get(p); if (c) return c; let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } c = [x / p.length, z / p.length]; CEN.set(p, c); return c; };
+// (3.3.10) lo de una lista (casas por su centro, calles por su caja) que cae cerca de un punto, en el orden de la lista:
+// antes, por cada pueblo se recorrían todas las casas y calles del mapa (segundos de carga)
+let IDX = new WeakMap();
+function nearIn(list, x, z, R, roads) {
+  let g = IDX.get(list);
+  if (!g) { g = new BoxGrid(250); IDX.set(list, g); list.forEach((o, i) => { if (roads) { if (o.p.length) g.add(i, bbox(o.p)); } else { const c = cen(o.p); g.add(i, [c[0], c[1], c[0], c[1]]); } }); }
+  return [...g.inBox([x - R, z - R, x + R, z + R])].sort((a, b) => a - b).map(i => list[i]);
+}
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
@@ -78,8 +88,8 @@ export class Casas {
         if (!['village', 'town', 'hamlet'].includes(pl.kind) || Math.max(Math.abs(pl.c[0]), Math.abs(pl.c[1])) > OLD - 300) continue; // (3.3) más allá, las casas van por teselas
         const [px, pz] = pl.c; if (Math.hypot(px - ctr[0], pz - ctr[1]) < 600) continue;
         const inner = Math.max(Math.abs(px), Math.abs(pz)) < E + 300, rnd = rng(hash(pl.name)), rg = rng(hash(pl.name) + 7); // cerca del borde del mapa de Val: edificios de los dos
-        const blds = [...gb, ...(inner ? data.buildings.map(b => ({ p: b.p, use: b.use, id: b.id })) : [])];
-        const roadsAll = inner ? [...outer.data.roads, ...data.roads] : outer.data.roads, near = roadsAll.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < 450));
+        const blds = [...nearIn(gb, px, pz, 300), ...(inner ? nearIn(data.buildings, px, pz, 300) : [])];
+        const roadsAll = inner ? [...nearIn(outer.data.roads, px, pz, 450, true), ...nearIn(data.roads, px, pz, 450, true)] : nearIn(outer.data.roads, px, pz, 450, true), near = roadsAll.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < 450));
         const cand = [], cg = [];
         for (const b of blds) { const c = cen(b.p); if (Math.hypot(c[0] - px, c[1] - pz) > 300 || !free(c)) continue; const a = area(b.p);
           if (b.use === 'res' && a > 55 && a < 220) cand.push({ b, c, a, r: rnd() }); else if ((b.use === 'agr' || b.use === 'res') && a > 18 && a < 55) cg.push({ b, c, a, r: rg() }); }
@@ -104,7 +114,7 @@ export class Casas {
       for (const pl of outer?.places || []) {
         if (!['village', 'town', 'hamlet'].includes(pl.kind) || Math.hypot(pl.c[0] - ctr[0], pl.c[1] - ctr[1]) < 600 || Math.max(Math.abs(pl.c[0]), Math.abs(pl.c[1])) > OLD - 300) continue;
         const inner = Math.max(Math.abs(pl.c[0]), Math.abs(pl.c[1])) < E + 300;
-        spots.push({ name: pl.name, c: pl.c, n: 1, R: 220, roads: inner ? [...outer.data.roads, ...data.roads] : outer.data.roads, blds: [...gb, ...(inner ? data.buildings : [])] });
+        const [px, pz] = pl.c; spots.push({ name: pl.name, c: pl.c, n: 1, R: 220, roads: inner ? [...nearIn(outer.data.roads, px, pz, 370, true), ...nearIn(data.roads, px, pz, 370, true)] : nearIn(outer.data.roads, px, pz, 370, true), blds: [...nearIn(gb, px, pz, 220), ...(inner ? nearIn(data.buildings, px, pz, 220) : [])] });
       }
       for (const sp of spots) {
         const rnd = rng(hash('local' + sp.name)), [px, pz] = sp.c, near = sp.roads.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < sp.R + 150));
@@ -130,10 +140,11 @@ export class Casas {
     }
     const marks = [...(plano?.venta || []).filter(m => !m.ref), ...lost].filter(m => Array.isArray(m.xy) && m.xy.length >= 2);
     if (marks.length) {
-      const blds = [...data.buildings, ...(outer?.data?.groups || []).flatMap(g => g.b || [])], roads = [...data.roads, ...(outer?.data?.roads || [])];
+      const B0 = data.buildings, B1 = (outer?.data?.groups || []).flatMap(g => g.b || []), R1 = outer?.data?.roads || [];
       const places = outer?.places || [];
       for (const m of marks) {
         const [x, z] = m.xy; let b = null, bd = 40;
+        const blds = [...nearIn(B0, x, z, 81), ...nearIn(B1, x, z, 81)], roads = [...nearIn(data.roads, x, z, 251, true), ...nearIn(R1, x, z, 251, true)];
         for (const o of blds) { const c = cen(o.p); if (Math.abs(c[0] - x) > 80 || Math.abs(c[1] - z) > 80) continue; if (inPoly(x, z, o.p)) { b = o; break; } const d = Math.min(...o.p.map(q => Math.hypot(q[0] - x, q[1] - z))); if (d < bd) { bd = d; b = o; } }
         const near = roads.filter(r => ROADS_OK(r) && r.p.some(q => Math.abs(q[0] - x) < 250 && Math.abs(q[1] - z) < 250));
         const d = b && doorOf(b.p, near); if (!d) continue;
@@ -144,7 +155,7 @@ export class Casas {
         list.push({ id: 'm' + hash(Math.round(x) + ',' + Math.round(z)), tipo, name: `${tipoOf(tipo)[0]} en ${pn}`, c, ...d, price: Math.max(50, Math.round(+m.precio || 2500)), cap: tipo === 'garaje' ? 1 : 2 });
       }
     }
-    this.list = list;
+    this.list = list; IDX = new WeakMap(); // (las rejillas solo hacían falta para buscar)
     for (const p of list) this.#marks(p);
     this.hint = ''; this.offer = null; this.offers = [];
   }

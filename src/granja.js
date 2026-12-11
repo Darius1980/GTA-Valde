@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { textTex } from './models.js';
 import { beam } from './missions.js';
 import { CULTIVOS } from './campos.js';
+import { BoxGrid, bbox } from './spatial.js';
 
 const KEY = 'valde.granja';
 // semilla €/ha, minutos hasta madurar, kg/ha, €/kg
@@ -100,6 +101,7 @@ export class Granja {
       }
     }
     for (const id in this.state.own) { const f = campos.list.find(o => o.id === id); if (f && !this.sale.includes(f)) { f.gate = this.#gate(f, R) || [f.c[0], f.c[1], 0]; f.name = villageName(f.c[0], f.c[1]); f.price = 0; this.sale.push(f); } }
+    this.roadGrid = null; // (solo para buscar las puertas)
     for (const f of this.sale) this.#sign(f);
     campos.override = (f) => this.#look(f);
     // tienda agrícola en Valde y cooperativa en Rionegro del Puente
@@ -124,8 +126,10 @@ export class Granja {
   // punto de la linde más cercano a un camino: ahí va el cartel
   #gate(f, roads) {
     let best = null, bd = 30;
-    for (const [x, z] of f.p) for (const r of roads) {
-      if (Math.abs(r.p[0][0] - x) > 3000 || Math.abs(r.p[0][1] - z) > 3000) continue;
+    // (3.3.10) solo las calles cuya caja toca la de la finca (antes, todas las del mapa por cada esquina: ~3 s de carga)
+    if (!this.roadGrid || this.roadGrid.src !== roads) { this.roadGrid = new BoxGrid(250); this.roadGrid.src = roads; for (const r of roads) if (r.p.length > 1) this.roadGrid.add(r, bbox(r.p)); }
+    const near = [...this.roadGrid.inBox(bbox(f.p, 31))];
+    for (const [x, z] of f.p) for (const r of near) {
       for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
         const d = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); if (d < bd && d > (r.w || 4) / 2 + 0.5) { bd = d; best = [x, z, Math.atan2(a[0] + dx * t - x, a[1] + dz * t - z)]; } }
     }

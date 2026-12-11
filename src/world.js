@@ -1,6 +1,7 @@
 // Construye el mundo 3D a partir de public/world/world.json (generado por tools/build_world.py).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BoxGrid, SegGrid, bbox, PackedMap } from './spatial.js';
 
 export const OUT_C = 32, OUT_FAR = 11000; // trozos de la malla lejana (outer.js)
 export class Terrain {
@@ -150,7 +151,7 @@ export function levelRoads(terrain, roadSets) {
     const ends = list.map((L, li) => [L.P[0], L.P[L.P.length - 1]].map(p => at(li, p[0], p[1], L.r.w / 2)));
     list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.N); });
   }
-  for (const { r, P, Ys } of list) r.lv = { P, Ys }; // perfil propio: la calzada se dibuja con él, plana de lado a lado
+  for (const { r, P, Ys } of list) { const F = new Float32Array(P.length * 2); P.forEach((p, i) => { F[i * 2] = p[0]; F[i * 2 + 1] = p[1]; }); r.lv = { F, n: P.length, Ys: Float32Array.from(Ys) }; } // perfil propio: la calzada se dibuja con él, plana de lado a lado (3.3.10: en arrays con tipo, ~30 MB menos)
   for (const { r, P, Ys } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2 });
   // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
@@ -182,7 +183,7 @@ export function levelRoads(terrain, roadSets) {
   // con el mapa grande, un objeto por tramo eran ~80 MB
   const SG = new Float32Array(segs.length * 7);
   segs.forEach((s, q) => { SG.set([s.ax, s.az, s.bx, s.bz, s.ya, s.yb, s.hw], q * 7); add(s, q * 7); });
-  terrain.rl = map; terrain.SG = SG;
+  terrain.rl = new PackedMap(map); terrain.SG = SG; // (3.3.10) en arrays con tipo: ~35 MB menos
 }
 
 // Rejilla espacial de segmentos para colisiones 2D (planta)
@@ -753,12 +754,12 @@ function norm(v) { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1]
 // ---------- carreteras y calles: cintas sobre el terreno ----------
 // altura del perfil propio de la carretera en (x, z) (proyección sobre su eje); null si no tiene
 function profileY(r, x, z) {
-  const L = r.lv; if (!L) return null; const P = L.P; let best = null, bd = Infinity, i0 = 0, i1 = P.length - 1;
-  if (L.cur !== undefined) { i0 = Math.max(0, L.cur - 30); i1 = Math.min(P.length - 1, L.cur + 30); }
+  const L = r.lv; if (!L) return null; const F = L.F, n = L.n; let best = null, bd = Infinity, i0 = 0, i1 = n - 1;
+  if (L.cur !== undefined) { i0 = Math.max(0, L.cur - 30); i1 = Math.min(n - 1, L.cur + 30); }
   for (let pass = 0; pass < 2 && bd > 25; pass++) {
-    for (let i = i0; i < i1; i++) { const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = (x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2;
+    for (let i = i0; i < i1; i++) { const ax = F[i * 2], az = F[i * 2 + 1], dx = F[i * 2 + 2] - ax, dz = F[i * 2 + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), d = (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2;
       if (d < bd) { bd = d; best = L.Ys[i] + (L.Ys[i + 1] - L.Ys[i]) * t; L.cur = i; } }
-    i0 = 0; i1 = P.length - 1;
+    i0 = 0; i1 = n - 1;
   }
   return best;
 }
@@ -1841,12 +1842,16 @@ export function applyPlano(data, plano) {
   data.buildings.push(...nuevos);
   // árboles: fuera de los claros, de las casas nuevas y de las tapias dibujadas
   const lines = [...(plano.lineas || []), ...(plano.setos || []), ...(plano.vallas || [])].map(l => pairs(l.xy)), claros = [...(plano.claros || []), ...(plano.rocas || []).map(r => r.xy)].map(pairs);
-  const blocked = (x, z) => claros.some(P => ptInPoly(x, z, P)) || nuevos.some(b => ptInPoly(x, z, b.p)) || lines.some(P => P.some((a, i) => i && segDist(x, z, P[i - 1], a) < 1.2));
+  // (3.3.10) por cuadrícula: antes cada árbol miraba todos los claros, casas nuevas y tapias (segundos de carga)
+  const polys = new BoxGrid(64); for (const P of claros) if (P.length >= 3) polys.add(P, bbox(P)); for (const b of nuevos) polys.add(b.p, bbox(b.p));
+  const segs = new SegGrid(32); for (const P of lines) segs.addLine(P, 1.2);
+  const blocked = (x, z) => polys.some(x, z, P => ptInPoly(x, z, P)) || !!segs.near(x, z);
   data.trees = data.trees.filter(([x, z]) => !blocked(x, z));
   // arboledas: se rellenan con encinas cada 5 m, sin pisar casas ni calles
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const onRoad = (x, z) => data.roads.some(r => r.p.some((a, i) => i && segDist(x, z, r.p[i - 1], a) < r.w / 2 + 1.5));
-  const inHouse = (x, z) => data.buildings.some(b => ptInPoly(x, z, b.p));
+  let rg = null, hg = null; // (solo si hay arboledas)
+  const onRoad = (x, z) => { if (!rg) { rg = new SegGrid(32); for (const r of data.roads) rg.addLine(r.p, r.w / 2 + 1.5); } return !!rg.near(x, z); };
+  const inHouse = (x, z) => { if (!hg) { hg = new BoxGrid(32); for (const b of data.buildings) hg.add(b.p, bbox(b.p)); } return hg.some(x, z, P => ptInPoly(x, z, P)); };
   for (const xy of plano.arboledas || []) {
     const P = pairs(xy); if (P.length < 3) continue;
     const xs = P.map(p => p[0]), zs = P.map(p => p[1]), SP = 5;

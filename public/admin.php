@@ -290,12 +290,26 @@ if (isset($_GET['cie'])) { // (3.2.26) cierres inesperados: el navegador mató e
   $dev = function ($ua) { return preg_match('/iPhone/', $ua) ? 'iPhone' : (preg_match('/iPad|Macintosh.*Mobile/', $ua) ? 'iPad' : (preg_match('/Android/', $ua) ? 'Android' : (preg_match('/Windows/', $ua) ? 'Windows' : (preg_match('/Mac OS X/', $ua) ? 'Mac' : 'Otro')))); };
   $ios = function ($ua) { return preg_match('/OS (\d+)_(\d+)/', $ua, $m) ? ' iOS ' . $m[1] . '.' . $m[2] : (preg_match('/Android (\d+)/', $ua, $m) ? ' ' . $m[1] : ''); };
   $dur = fn($s) => $s === null ? '—' : ($s < 60 ? $s . ' s' : ($s < 3600 ? round($s / 60) . ' min' : round($s / 3600, 1) . ' h'));
+  // (3.3.10) registro ampliado: aparato, últimos ~3 min (un apunte cada 5 s, el último arriba) y sucesos
+  $hist = function ($r) {
+    if (empty($r['hist']) && empty($r['ev']) && empty($r['gpu'])) return '<small class="mut">—</small>';
+    $o = '<details><summary>ver</summary><div style="min-width:520px">';
+    $dv = (array)($r['dev'] ?? []);
+    $o .= '<p><small>' . h(($r['gpu'] ?? '') ?: 'tarjeta ?') . ' · ' . h(($dv['cores'] ?? '?') . ' núcleos · textura máx. ' . ($dv['maxTex'] ?? '?') . ' · límite JS ' . ($dv['heapMax'] ?? '?') . ' MB · ventana ' . ($dv['w'] ?? '?') . '×' . ($dv['h'] ?? '?') . ' a ' . ($dv['pr'] ?? '?') . ' · red ' . ($dv['net'] ?? '?')) . (isset($r['heapTot']) ? ' · JS reservado ' . (int)$r['heapTot'] . ' MB' : '') . '</small></p>';
+    if (!empty($r['ev'])) { $o .= '<p><b>Sucesos</b><br><small>'; foreach (array_reverse((array)$r['ev']) as $e) $o .= h(gmdate('H:i:s', (int)($e[0] ?? 0)) . '  ' . ($e[1] ?? '')) . '<br>'; $o .= '</small></p>'; }
+    if (!empty($r['hist'])) {
+      $o .= '<table><tr><th>t</th><th>x, z</th><th>modo</th><th>fps</th><th>JS MB</th><th>tex</th><th>geom</th><th>llamadas</th><th>miles tri</th><th>visible</th></tr>';
+      foreach (array_reverse((array)$r['hist']) as $q) $o .= '<tr><td>' . h(gmdate('H:i:s', (int)($q[0] ?? 0))) . '</td><td>' . h(($q[1] ?? '') . ', ' . ($q[2] ?? '')) . '</td><td>' . h($q[3] ?? '') . '</td><td>' . h($q[4] ?? '') . '</td><td>' . h($q[5] ?? '') . '</td><td>' . h($q[6] ?? '') . '</td><td>' . h($q[7] ?? '') . '</td><td>' . h($q[8] ?? '') . '</td><td>' . h($q[9] ?? '') . '</td><td>' . (empty($q[10]) ? 'no' : 'sí') . '</td></tr>';
+      $o .= '</table>';
+    }
+    return $o . '</div></details>';
+  };
   $por = array_count_values(array_map(fn($r) => $dev($r['ua'] ?? ''), $list)); arsort($por);
   echo '<p class="mut">Cuando el navegador cierra el juego de golpe (en iPhone suele ser por falta de memoria), al volver a abrirlo el juego manda aquí lo último que tenía apuntado. «Con el juego delante» = se cerró mientras jugaba; «en segundo plano» = el juego estaba oculto (el jugador se fue a otra app o a otra pestaña) y el sistema lo descartó para liberar memoria: en iPhone pasa enseguida con juegos pesados, y Chrome de ordenador también descarta pestañas inactivas (ahorro de memoria). Si es muy reciente, también puede ser que cerrara la pestaña sin más. Texturas y geometrías = memoria de la tarjeta gráfica (cuantas más, más memoria).</p>';
   if (!$list) { echo '<p>No hay cierres registrados.</p>'; page_end(); }
   echo '<p>' . count($list) . ' cierres · ' . implode(' · ', array_map(fn($k, $n) => h($k) . ' ' . $n, array_keys($por), $por)) . '</p>';
   echo '<form method="post" onsubmit="return confirm(\'¿Vaciar la lista de cierres?\')">' . hidden($csrf) . '<input type="hidden" name="a" value="delcie"><button class="bad">Vaciar la lista</button></form>';
-  echo '<div class="card" style="overflow:auto"><table><tr><th>Cuándo</th><th>Jugador</th><th>Dispositivo</th><th>Versión</th><th>Cómo</th><th>Jugando</th><th>Dónde</th><th>Calidad · fps</th><th>Texturas · geom. (máx.)</th><th>Errores</th></tr>';
+  echo '<div class="card" style="overflow:auto"><table><tr><th>Cuándo</th><th>Jugador</th><th>Dispositivo</th><th>Versión</th><th>Cómo</th><th>Jugando</th><th>Dónde</th><th>Calidad · fps</th><th>Texturas · geom. (máx.)</th><th>Errores</th><th>Historial</th></tr>';
   foreach ($list as $r) {
     $ua = (string)($r['ua'] ?? ''); $ir = './?ir=' . rawurlencode(($r['x'] ?? 0) . ',' . ($r['z'] ?? 0) . ',0');
     echo '<tr><td>' . h(date('d/m H:i', (int)($r['t'] ?? 0))) . '</td><td>' . h(($r['name'] ?? '') ?: '—') . '</td>'
@@ -305,7 +319,7 @@ if (isset($_GET['cie'])) { // (3.2.26) cierres inesperados: el navegador mató e
       . '<td>' . h($r['place'] ?? '') . '<br><small><a href="' . h($ir) . '" target="_blank" rel="noopener">' . h(($r['x'] ?? '') . ', ' . ($r['z'] ?? '')) . '</a> · ' . h($r['mode'] ?? '') . '</small></td>'
       . '<td>' . h(($r['q'] ?? '') . ' · ' . ($r['fps'] ?? '—')) . (isset($r['heap']) && $r['heap'] !== null ? '<br><small>JS ' . (int)$r['heap'] . ' MB</small>' : '') . '</td>'
       . '<td>' . h(($r['tex'] ?? '—') . ' · ' . ($r['geo'] ?? '—')) . '<br><small class="mut">máx. ' . h(($r['peakTex'] ?? '—') . ' · ' . ($r['peakGeo'] ?? '—')) . '</small></td>'
-      . '<td><small>' . implode('<br>', array_map('h', (array)($r['errs'] ?? []))) . '</small></td></tr>';
+      . '<td><small>' . implode('<br>', array_map('h', (array)($r['errs'] ?? []))) . '</small></td><td>' . $hist($r) . '</td></tr>';
   }
   echo '</table></div>'; page_end();
 }

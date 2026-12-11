@@ -32,7 +32,9 @@ export function sellPrice(car) {
 }
 
 const mat = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-function boxAt(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; }
+// (3.3.10, memoria) las cajas de las mismas medidas comparten geometría (hay una gasolinera en cada pueblo grande)
+const BOXES = new Map(), boxGeo = (w, h, d) => { const k = w + ',' + h + ',' + d; let b = BOXES.get(k); if (!b) BOXES.set(k, b = new THREE.BoxGeometry(w, h, d)); return b; };
+function boxAt(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(boxGeo(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; }
 function sign(text, bg, fg, w, h) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: textTex(text, bg, fg, 512, Math.round(512 * h / w)), roughness: 0.6, side: THREE.DoubleSide }));
   m.castShadow = true; return m;
@@ -114,11 +116,11 @@ export class Shops {
   addGas(b, name = 'Gasolinera') {
     const T = this.world.terrain, scene = this.scene, colliders = this.world.colliders;
     const g = new THREE.Group(); g.position.set(b.x, T.height(b.x, b.z), b.z); g.rotation.y = b.h;
-    const white = mat(0xf2f2f0, 0.6), red = mat(0xc8261e, 0.5), gray = mat(0x7d8288, 0.5, 0.4);
+    const M = this.gasMats ||= { white: mat(0xf2f2f0, 0.6), red: mat(0xc8261e, 0.5), gray: mat(0x7d8288, 0.5, 0.4), screen: mat(0x103020, 0.2) }, { white, red, gray } = M; // (3.3.10) los mismos materiales y letrero para todas
     boxAt(g, 7, 0.35, 11, white, 0, 4.6, 0); boxAt(g, 7.1, 0.25, 11.1, red, 0, 4.35, 0);
     for (const [x, z] of [[-3, -4.5], [3, -4.5], [-3, 4.5], [3, 4.5]]) { boxAt(g, 0.3, 4.4, 0.3, white, x, 2.2, z); }
-    for (const z of [-2, 2]) { boxAt(g, 0.7, 1.6, 0.5, gray, 0, 0.8, z); boxAt(g, 0.5, 0.3, 0.52, mat(0x103020, 0.2), 0, 1.3, z); }
-    const pole = boxAt(g, 0.25, 6, 0.25, gray, -4.5, 3, 6); const s = sign('⛽ GASOLINERA', '#c8261e', '#ffffff', 3, 0.8); s.position.set(-4.5, 5.6, 6); s.rotation.y = Math.PI / 2; g.add(s);
+    for (const z of [-2, 2]) { boxAt(g, 0.7, 1.6, 0.5, gray, 0, 0.8, z); boxAt(g, 0.5, 0.3, 0.52, M.screen, 0, 1.3, z); }
+    const pole = boxAt(g, 0.25, 6, 0.25, gray, -4.5, 3, 6); const s = (this.gasSign ||= sign('⛽ GASOLINERA', '#c8261e', '#ffffff', 3, 0.8)).clone(); s.position.set(-4.5, 5.6, 6); s.rotation.y = Math.PI / 2; g.add(s);
     scene.add(g);
     for (const [x, z] of [[-3, -4.5], [3, -4.5], [-3, 4.5], [3, 4.5], [0, -2], [0, 2]]) {
       const wx = b.x + Math.cos(b.h) * x + Math.sin(b.h) * z, wz = b.z - Math.sin(b.h) * x + Math.cos(b.h) * z;

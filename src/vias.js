@@ -1,3 +1,4 @@
+import { PackedMap } from './spatial.js';
 // (3.2.41) Por qué calle o carretera vas y a qué velocidad se puede ir por ella: cajita en pantalla con la señal de
 // velocidad máxima (redonda, borde rojo), la matrícula de la carretera (N-631, ZA-912…) y el nombre de la calle.
 // Los datos salen de OSM (tools/road_tags.py: ref, ms = velocidad máxima si OSM la tiene). Si no la tiene, la de la
@@ -15,7 +16,7 @@ function refClass(ref) {
 export class Vias {
   constructor({ region }) {
     this.region = region; this.cur = null; this.t = 0; this.shown = '';
-    const roads = this.roads = region.all, G = this.G = 40, grid = this.grid = new Map();
+    const roads = this.roads = region.all, G = this.G = 40; let grid = new Map();
     const key = (i, j) => i * 100003 + j;
     roads.forEach((r, ri) => {
       const P = r.p;
@@ -29,7 +30,7 @@ export class Vias {
         }
       }
     });
-    this.key = key;
+    this.key = key; this.grid = new PackedMap(grid); grid = null; // (3.3.10) en arrays con tipo (memoria; el Map lo retenía el cierre de key)
     const el = this.el = document.createElement('div'); el.id = 'roadbox'; el.hidden = true;
     el.innerHTML = '<i class="lim"></i><span class="ref"></span><b class="nm"></b>';
     document.body.appendChild(el);

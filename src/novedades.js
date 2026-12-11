@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.10', fecha: '11/12/2026', cambios: [
+    '⚡ El juego carga antes: varios cálculos del arranque (el plano, las casas en venta, las fincas, los viaductos del AVE) recorrían todo el mapa por cada punto y ahora buscan solo lo de alrededor. En nuestras pruebas, unos 12 segundos menos de espera.',
+    '🧠 Usa menos memoria (unos 75 MB menos al empezar), para que en el móvil se cierre menos.',
+    '📝 Si el juego se cierra de golpe, el aviso que nos llega es mucho más completo (los últimos minutos de partida), para encontrar la causa.',
+  ] },
   { v: '3.3.9', fecha: '11/12/2026', cambios: [
     '🚉 Estaciones más elegantes: los andenes tienen marquesina con pilares blancos y techo de madera, bancos, papeleras, farolas, reloj y la franja amarilla de seguridad (en las del regional y en las del AVE).',
     '🏛️ En la estación de Zamora, las marquesinas de los andenes ya no salen como un muro de piedra con ventanas: son marquesinas abiertas.',

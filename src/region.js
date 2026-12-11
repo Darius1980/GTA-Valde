@@ -1,3 +1,4 @@
+import { PackedMap } from './spatial.js';
 // Comarca: red de carreteras completa (pueblo + entorno de 10 km) para ir de un pueblo a otro,
 // y tráfico que circula por el pueblo o la carretera más cercana al jugador.
 import { RoadNet, Driver } from './traffic.js';
@@ -44,7 +45,7 @@ export class Region {
     // (3.3) con el mapa de 96 x 80 km (unos 150.000 nodos) los vecinos van en arrays compactos (CSR) y la rejilla con claves numéricas
     const N = X.length, off = new Int32Array(N + 1); for (let n = 0; n < N; n++) off[n + 1] = off[n] + adj[n].length;
     const to = new Int32Array(off[N]), wt = new Float32Array(off[N]); for (let n = 0; n < N; n++) adj[n].forEach(([m, w], q) => { to[off[n] + q] = m; wt[off[n] + q] = w; });
-    const grid2 = new Map(); for (const [k, l] of grid) { const [a, b] = k.split(',').map(Number); grid2.set(a * 100003 + b, Int32Array.from(l)); }
+    const grid1 = new Map(); for (const [k, l] of grid) { const [a, b] = k.split(',').map(Number); grid1.set(a * 100003 + b, l); } const grid2 = new PackedMap(grid1); // (3.3.10) una sola tabla con tipo (antes un Int32Array por celda)
     Object.assign(this, { X: Float64Array.from(X), Z: Float64Array.from(Z), off, to, wt, grid: grid2, G });
     // pueblos: el principal y los de alrededor (con su punto de llegada en una calle asfaltada cerca del centro)
     this.villages = [{ name: title, short: 'Valde', c: center, main: true, big: true }, ...places.filter(p => p.kind === 'village' || p.kind === 'hamlet' || p.kind === 'town' || p.kind === 'city').map(p => ({ name: p.name, c: p.c, big: p.kind !== 'hamlet', town: p.kind === 'town' || p.kind === 'city' }))];

@@ -123,7 +123,10 @@ const hemi = new THREE.HemisphereLight(0xbfd4ee, 0x6b5a40, 0.9); scene.add(hemi)
 const indoorLight = new THREE.AmbientLight(0xfff0dc, 0); scene.add(indoorLight);
 
 const loading = document.getElementById('loading'), bar = document.getElementById('bar');
-const progress = (f, msg) => { bar.style.width = `${Math.round(f * 100)}%`; if (msg) document.getElementById('lmsg').textContent = msg; };
+// (3.3.10) el registro de cierres empieza ya durante la carga (un cierre cargando también queda apuntado, con la fase)
+let crashInfo = null, crashName = () => '', loadPhase = 'cargando';
+startCrashLog({ info: () => crashInfo ? crashInfo() : { x: 0, z: 0, place: loadPhase, mode: 'carga', quality, fps: null }, renderer, name: () => crashName(), canvas: renderer.domElement });
+const progress = (f, msg) => { bar.style.width = `${Math.round(f * 100)}%`; if (msg) { document.getElementById('lmsg').textContent = msg; loadPhase = msg; window.__crashEv?.('carga: ' + msg); } };
 
 async function load(map) {
   const base = import.meta.env.BASE_URL + 'world/' + map + '/', WV = '?v=' + VERSION; // (3.1.10) con la versión: el navegador no reutiliza datos del mapa de una versión vieja
@@ -779,7 +782,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       camState.yaw = h + Math.PI; camera.position.copy(player.pos).add(new THREE.Vector3(-Math.sin(h) * 6, 3, -Math.cos(h) * 6));
       placeEl.textContent = v.name;
     }
-    loading.classList.add('done');
+    loading.classList.add('done'); window.__crashEv?.('empieza en ' + v.name);
     try { localStorage.setItem('valde.start', v.name); } catch (_) {}
   };
   const menu = document.getElementById('maps');
@@ -862,7 +865,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
       if (fps < 40 && prScale > 0.6) { prScale = Math.max(0.6, prScale - 0.15); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); }
       else if (fps < 30 && renderer.shadowMap.enabled && prScale <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
-      else if (fps < 24 && !renderer.shadowMap.enabled && !lite) setLite(true); // (3.1.7) y si aún va lento, modo ligero
+      else if (fps < 24 && !renderer.shadowMap.enabled && !lite) { setLite(true); window.__crashEv?.('auto: modo ligero'); } // (3.1.7) y si aún va lento, modo ligero
     }
     input.padYaw = !!flying; // (3.1.8) volando con mando, el stick derecho es del aparato (giro), no de la cámara
     const look = input.consumeLook();
@@ -1534,6 +1537,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const viewFar0 = dayNight.viewFar;
   const setLite = (on) => { lite = on; trees.lite = on; dayNight.viewFar = on ? Math.min(viewFar0, 1100) : viewFar0; };
   const setQuality = (q) => {
+    if (q !== quality) window.__crashEv?.('calidad: ' + q);
     quality = q; try { localStorage.setItem('valde.quality', q); } catch (_) {}
     prScale = { alta: 1, media: 0.75, baja: 0.5 }[q] || 1; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
     setLite(q === 'baja' || isIOS);
@@ -1640,7 +1644,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       return out.toDataURL('image/jpeg', 0.72);
     },
   });
-  startCrashLog({ info: report.info, renderer, name: () => ranking.s.name, canvas: renderer.domElement }); // (3.2.26) cierres inesperados
+  crashInfo = report.info; crashName = () => ranking.s.name; // (3.2.26) cierres inesperados (registro empezado al cargar)
   startSession({ account: () => ranking.session, pause: () => setPause(true) }); // (3.2.40) una partida, un solo sitio a la vez
   { const bb = document.getElementById('bugb'); if (bb) { const go = () => { document.exitPointerLock?.(); report.show(); }; bb.addEventListener('click', go); bb.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); go(); }, { passive: false }); } }
   for (const b of pauseEl.querySelectorAll('[data-p]')) {

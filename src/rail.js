@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GeoBuilder, OUT_C } from './world.js';
 import { textTex } from './models.js';
+import { SegGrid } from './spatial.js';
 
 const GAUGE = 1.435, SPEED = 75; // ancho internacional; ~270 km/h
 // (3.1.9) el regional de la convencional: 2 coches, hasta 120 km/h, para en cada estación del mapa; 6 composiciones
@@ -256,8 +257,8 @@ export class Rail {
     if (hs.length) {
       const A = hs[0], B = hs[1], P = A.p, N = P.length;
       // pilas cada ~50 m, pero no en medio de un camino o carretera: se corren unos metros por el tablero
-      const near = []; for (const r of roads) for (let i = 0; i < r.p.length - 1; i++) near.push([r.p[i], r.p[i + 1], (r.w || 4) / 2 + 6]);
-      const onRoad = (k) => near.some(([a, b, cl]) => { const x = P[k][0], z = P[k][1], dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < cl; });
+      const near = new SegGrid(64); for (const r of roads) near.addLine(r.p, (r.w || 4) / 2 + 6); // (3.3.10) por cuadrícula (antes, todas las calles por cada pila: ~2 s)
+      const onRoad = (k) => !!near.near(P[k][0], P[k][1]);
       const pierAt = new Set();
       for (let k = 0; k < N - 1; k++) if (Math.floor(A.acc[k + 1] / 50) > Math.floor(A.acc[k] / 50)) {
         for (const dk of [0, 1, -1, 2, -2, 3, -3]) { const kk = k + dk; if (kk >= 0 && kk < N - 1 && A.f[kk] === 'b' && A.f[kk + 1] === 'b' && !onRoad(kk)) { pierAt.add(kk); break; } }
