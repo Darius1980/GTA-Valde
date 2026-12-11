@@ -65,6 +65,7 @@ import { Drone } from './drone.js';
 import { VideoRec } from './video.js';
 import { Trip } from './trip.js';
 import { Tren } from './tren.js';
+import { Ave, Trenes, addAveLink } from './ave.js';
 import { Campos } from './campos.js';
 import { Fumiga } from './fumiga.js';
 import { Bombero } from './bombero.js';
@@ -177,6 +178,7 @@ async function load(map) {
   const railData = await railP;
   smoothRail(railData); // (3.2.42) curvas sin quiebros y rasante sin escalones
   if (railData) { // terraplenes y trincheras de la vía
+    addAveLink(railData); // (3.3.5) vía del AVE hasta la estación de Zamora
     const rl = [data.roads || [], odata?.roads || []];
     railUnderpasses(railData, rl, terrain); // (3.3.3) sin muros donde la vía cruzaba una carretera a ras
     const mounds = fitRailBridges(railData, [...rl[0], ...rl[1]], terrain);
@@ -756,7 +758,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   for (const ev of ['keydown', 'touchstart', 'touchend', 'mousedown', 'pointerup', 'click']) addEventListener(ev, wakeAudio, { capture: true, passive: true });
   const camState = { yaw: player.heading + Math.PI, pitch: 0.25, dist: 4.6, pos: new THREE.Vector3() };
   trip = trip0();
-  const tren = rail?.regT ? new Tren({ rail, player, camState, terrain, outer, dayNight, toast, sound, wallet: missions, placeEl: document.getElementById('place'), touch: () => input.touch }) : null; // (3.1.9) el regional
+  const trenO = { rail, player, camState, terrain, outer, dayNight, toast, sound, wallet: missions, placeEl: document.getElementById('place'), touch: () => input.touch };
+  const tren = rail ? new Trenes([rail.regT ? new Tren(trenO) : null, new Ave(trenO)]) : null; // (3.1.9) el regional y (3.3.5) el AVE Zamora – Sanabria AV
   camera.position.copy(player.pos).add(new THREE.Vector3(0, 3, -6));
 
   const placeEl = document.getElementById('place'); placeEl.textContent = data.title;
@@ -1235,7 +1238,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (missions.money !== rankMoney) { ranking.earn(missions.money - rankMoney); rankMoney = missions.money; } ranking.update();
     ambient.update(dt, { lis: _lis, animals, cabin: driving || flying ? 1 : 0, day: 1 - dayNight.n, night: dayNight.n, rain: interiors.inside ? 0 : weather.cur.rain, wind: interiors.inside ? 0 : Math.max(weather.cur.snow, weather.cur.fog * 0.5, Math.min(1, Math.max(0, weather.wind.speed - 4) / 14)), siren: police.siren, music: plaza.musicLevel, inside: !!interiors.inside , hour: dayNight.hour, open: !!outer && Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 500 && !(region?.villageAt(target.x, target.z, 450)), edge: Math.hypot(target.x - (data.plaza?.start || data.spawn)[0], target.z - (data.plaza?.start || data.spawn)[1]) > 250 });
     if (rail) { // el AVE: sale cada dos horas en cada sentido
-      rail.update(dt, dayNight.hour, target, dayNight.n, cars, driving); tren?.update(); if (tren?.riding) tren.camera(camera, camState, terrain, fp, (player.mesh.userData.eye || 1.75) * player.scale); /* (3.1.9) ya con el tren en su sitio de este fotograma */ trainSound.update(rail, driving || flying || tren?.riding ? 1 : 0);
+      rail.update(dt, dayNight.hour, target, dayNight.n, cars, driving); tren?.update(dt); if (tren?.riding) tren.camera(camera, camState, terrain, fp, (player.mesh.userData.eye || 1.75) * player.scale); /* (3.1.9) ya con el tren en su sitio de este fotograma */ trainSound.update(rail, driving || flying || tren?.riding ? 1 : 0);
       railHitCd -= dt;
       for (const c of cars) if (c.trainHit > 0) c.trainHit -= dt;
       for (const { car: c, h, side } of rail.carHits) { // coche vacío arrollado: sale despedido a un lado y queda destrozado
@@ -1668,7 +1671,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     if (document.hidden) { hiddenAt = performance.now(); if (!paused) setPause(true); else radio.setPaused(true, true); return; } // al cambiar de pestaña o de app
     const away = hiddenAt ? (performance.now() - hiddenAt) / 1000 : 0; hiddenAt = 0; if (away < 2) return;
     try { if (!dayNight.shared) for (let t = away; t > 0; t -= 1) dayNight.tick(Math.min(1, t)); weather.tick(away, dayNight);
-      if (rail && tren?.riding) for (let t = Math.min(away, 600); t > 0; t -= 0.5) { rail.update(Math.min(0.5, t), dayNight.hour, player.pos, dayNight.n, null, driving); tren.update(); if (!tren.riding) break; }
+      if (rail && tren?.riding) for (let t = Math.min(away, 600); t > 0; t -= 0.5) { rail.update(Math.min(0.5, t), dayNight.hour, player.pos, dayNight.n, null, driving); tren.update(Math.min(0.5, t)); if (!tren.riding) break; }
     } catch (e) { console.error(e); }
   });
   // contador de FPS (se activa en el menú de pausa): fotogramas por segundo, el peor salto y lo que tarda el juego en cada uno
@@ -1692,7 +1695,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     dayNight.tick(dt); weather.tick(dt, dayNight);
     const tripLock = trip?.update(dt);
     const at = flying ? flying.pos : driving ? driving.pos : player.pos;
-    if (rail) { rail.update(dt, dayNight.hour, at, dayNight.n, null, driving); tren?.update(); }
+    if (rail) { rail.update(dt, dayNight.hour, at, dayNight.n, null, driving); tren?.update(dt); }
     for (const c of cars) if (c.ai && c !== driving && !c.police && !c.racer && c.pos.distanceToSquared(at) < 1.6e5) c.update(dt, c.auto || null); // a menos de 400 m
     if (tripLock || tren?.riding) { /* te lleva el taxi o el tren */ } else
     if (flying) {

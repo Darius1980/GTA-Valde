@@ -8,11 +8,11 @@ import * as THREE from 'three';
 const FARE = 2;
 // (3.1.14) interior del coche (en sus coordenadas: x a lo ancho, y arriba, z a lo largo): suelo, techo con luces, paredes con
 // las ventanas abiertas (la carrocería por fuera no se ve desde dentro, así que se ve el paisaje), testeros y filas de asientos 2+2
-const FLOOR = 1.15, WIN0 = 2.05, WIN1 = 3.0, ROOF = 3.5, HW = 1.36, ZE = 11.4;
+export const FLOOR = 1.15; const WIN0 = 2.05, WIN1 = 3.0, ROOF = 3.5, HW = 1.36, ZE = 11.4;
 const WINS = []; for (let x = 150; x < 880; x += 62) WINS.push([-12.1 + x / 1024 * 23.2, -12.1 + (x + 50) / 1024 * 23.2]); // como en la textura de fuera
-const ROWS = []; for (let z = -8.6; z <= 8.7; z += 0.95) ROWS.push(z);
+export const ROWS = []; for (let z = -8.6; z <= 8.7; z += 0.95) ROWS.push(z);
 let interiorGeo = null;
-function buildInterior() {
+export function buildInterior() {
   const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o });
   if (!interiorGeo) interiorGeo = { wall: M(0xd9d6cf, { side: THREE.DoubleSide, emissive: 0x2a2926 }), floor: M(0x4b4f55), roof: M(0xe8e6e0, { side: THREE.DoubleSide, emissive: 0x77746c }), seat: M(0x2c4f86), seatB: M(0x3a3f47), lamp: new THREE.MeshBasicMaterial({ color: 0xfffbe8 }), frame: M(0x9aa0a6, { metalness: 0.4, roughness: 0.4 }) };
   const G = interiorGeo, g = new THREE.Group(), box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };

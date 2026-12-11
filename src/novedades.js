@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.5', fecha: '11/12/2026', cambios: [
+    '🚄 ¡Ya se puede viajar en AVE! Entre la estación de Zamora y Sanabria AV (Otero de Sanabria), con andenes de 200 m en las dos. En el andén, E / 🚪 compra el billete (15 €) y subes: sale a los pocos segundos y va a 270 km/h; «Llegar ⏭» adelanta el viaje.',
+    '🛤️ La vía del AVE llega ahora hasta la estación de Zamora (antes se cortaba a 2 km).',
+  ] },
   { v: '3.3.4', fecha: '11/12/2026', cambios: [
     '🪧 Las señales que quedaban dentro de la calzada (en cruces, ramales y autovías) se apartan al arcén; las que no cabían entre dos calzadas se quitan.',
     '🚄 Donde el AVE o el tren pasaban a ras de una carretera había un muro: ahora la carretera cruza por un paso superior o la vía va en puente con hueco (Mombuey, Valcabado, la N-630 y otros cruces).',
