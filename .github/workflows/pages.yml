@@ -1,7 +1,7 @@
 name: Deploy to GitHub Pages
 on:
   push:
-    paths-ignore: [data/**, tools/fetch_data.py]
+    paths-ignore: [data/**, tools/fetch_data.py, tools/fetch_outer.py]
   workflow_dispatch:
   workflow_call: # (3.1.18) la usa plano.yml para publicar lo que acaba de generar
     inputs:

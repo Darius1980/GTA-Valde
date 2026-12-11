@@ -122,6 +122,13 @@ if not have("rail.json"): overpass(qr, "rail.json")
 # (3.3) la raya con Portugal (límite de país): build_outer.py corta el mapa por ella
 qb = f"[out:json][timeout:300];way({bb})[boundary=administrative][admin_level=2];out geom;"
 if not have("border.json"): overpass(qb, "border.json")
+# (3.3.7) negocios y servicios con sus coordenadas (bares, tiendas, farmacias, bancos, hoteles…), para ponerlos en los pueblos
+qp = (f"[out:json][timeout:900];(nwr({bb})[shop];nwr({bb})[amenity~\"^(bar|cafe|pub|restaurant|fast_food|ice_cream|pharmacy|bank|"
+      f"fuel|post_office|police|townhall|school|kindergarten|doctors|clinic|hospital|dentist|veterinary|library|marketplace|cinema|"
+      f"theatre|nightclub|car_wash|bus_station|taxi|fire_station|courthouse|community_centre|social_facility|place_of_worship)$\"];"
+      f"nwr({bb})[tourism~\"^(hotel|hostel|guest_house|motel|museum|camp_site|apartment|attraction|information)$\"];"
+      f"nwr({bb})[craft];nwr({bb})[office];nwr({bb})[leisure~\"^(sports_centre|fitness_centre|swimming_pool|stadium)$\"];);out center tags;")
+if not have("poi.json"): overpass(qp, "poi.json")
 def osm_all():
     els, seen = [], set()
     for f in sorted(glob.glob(os.path.join(OUT, "osm_*.json"))) or [os.path.join(OUT, "osm.json")]:
