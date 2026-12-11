@@ -597,7 +597,7 @@ body.touch #guia .ref { font-size: 11px; padding: 2px 4px; }
 #encb i[hidden] { display: none; }
 #encb.new i { background: #e0352b; color: #fff; animation: encpulse 1s ease-in-out 4; }
 @keyframes encpulse { 50% { transform: scale(1.35); } }
-.hmenu { position: fixed; z-index: 16; display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 12px; background: rgba(10,14,20,.86); box-shadow: 0 6px 20px #0008; color: #fff; font: 600 13px Valde, system-ui, sans-serif; text-shadow: none; max-width: min(320px, 70vw); pointer-events: auto; }
+.hmenu { position: fixed; z-index: 16; display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 12px; background: rgba(10,14,20,.96); box-shadow: 0 6px 20px #0008; color: #fff; font: 600 13px Valde, system-ui, sans-serif; text-shadow: none; max-width: min(320px, 70vw); pointer-events: auto; }
 .hmenu[hidden] { display: none; }
 .hmenu > b { font: 800 14px Valde, system-ui, sans-serif; color: #f5c542; padding: 0 2px 2px; }
 .hmenu p { margin: 2px; font-size: 12px; opacity: .8; line-height: 1.35; }
