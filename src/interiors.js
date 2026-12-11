@@ -282,6 +282,16 @@ export class Interiors {
     }
   }
   addRoom(...a) { this.#addRoom(...a); } // (1.80) los locales que compras
+  // (3.3.7) negocios de OSM (comercios.js): se ponen y se quitan al acercarse y alejarse
+  addDyn(name, icon, door, kind, tipo) {
+    const In = kind === 'bar' ? this.barIn : this.shopIn; if (!In) return null;
+    this.#addRoom(name, icon, door, In.spawn, In.box, kind, In); const r = this.rooms.at(-1); r.tipo = tipo; r.dyn = true; return r;
+  }
+  removeDyn(r) {
+    const i = this.rooms.indexOf(r); if (i < 0) return; this.rooms.splice(i, 1);
+    for (const o of [r.out, r.inn]) { this.scene.remove(o); o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); }
+    if (this.last === r && this.inside !== r) this.last = null; if (this.away === r) this.away = null;
+  }
   #addRoom(name, icon, door, spawn, box, kind, In) {
     const out = beam(0xffffff); out.scale.set(0.55, 0.08, 0.55); out.position.set(door[0], this.world.terrain.height(door[0], door[1]), door[1]); out.visible = true; this.scene.add(out);
     const inn = beam(0xffffff); inn.scale.set(0.55, 0.08, 0.55); inn.position.set(spawn[0], 0, spawn[1] + 0.6); inn.visible = true; this.scene.add(inn);

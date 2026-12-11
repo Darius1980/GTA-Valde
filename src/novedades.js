@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.7', fecha: '11/12/2026', cambios: [
+    '🏪 Los negocios de verdad, en su sitio: más de 2.200 bares, restaurantes, cafeterías, tiendas, supermercados, panaderías, farmacias, bancos, hoteles, ayuntamientos, colegios, centros de salud, talleres… de Zamora, Benavente, Puebla de Sanabria y los pueblos, sacados de OpenStreetMap con sus coordenadas.',
+    '🪧 Cada uno con su nombre en un letrero sobre la puerta y el escaparate de lo que vende. En los bares, cafeterías, restaurantes y tiendas puedes entrar.',
+  ] },
   { v: '3.3.6', fecha: '11/12/2026', cambios: [
     '🌊 El Duero a su paso por Zamora ya es un río de verdad (150-300 m de ancho) y no un riachuelo: los ríos anchos (Duero, Esla, Tera…) se dibujan con su lámina de agua completa, que baja tramo a tramo con el río.',
   ] },

@@ -52,6 +52,7 @@ import { Outer } from './outer.js';
 import { Boat, BOAT_SPOTS } from './boat.js';
 import { Region, RegionTraffic, rerouteIfOff } from './region.js';
 import { Senales } from './senales.js';
+import { Comercios } from './comercios.js';
 import { Guia } from './guia.js';
 import { Deposito, DEPOSIT_AFTER } from './deposito.js';
 import { Rodadas } from './rodadas.js';
@@ -694,6 +695,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   missions.line = () => bombero.line() || fumiga.line() || granja.line() || fly.line() || album.line();
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
   const interiors = new Interiors({ scene, world, data, center, tex, bellTower, plano }); interiors.addNegocios(negocios.list, [...data.buildings, ...(outer?.data?.groups || []).flatMap(g => g.b)]);
+  const comercios = outer ? new Comercios({ scene, terrain, base, v: VERSION, interiors }) : null; // (3.3.7) negocios reales de OSM
   // (1.80) bares, tiendas y locales que se compran y se reforman por dentro
   const locales = new Locales({ scene, world, data, interiors, casas, negocios, saved: saved?.locales, toast, sound, wallet: missions, playerName: () => ranking.s.name,
     extra: (r) => ['carniceria', 'restaurante', 'tienda'].includes(r.own?.room?.tipo || r.tipo) ? { label: '🦌 Vender caza y pesca', go: () => caza.shop(r, null) } : null });
@@ -1157,7 +1159,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
 
     trees.update(target, dayNight.far); trees.rocks?.userData.update?.(target, dayNight.far); trees.setos?.userData.update?.(target, dayNight.far); // (1.91) solo las zonas cercanas
     if (outer) {
-      outer.update(target, dayNight.far); senales?.update(target);
+      outer.update(target, dayNight.far); senales?.update(target); comercios?.update(target);
       // borde del mundo: 10 km desde el pueblo
       // (3.3) el mapa acaba en la caja y en la raya con Portugal: se vuelve al último sitio bueno
       const mover = driving || player, p = mover.pos;
@@ -1733,7 +1735,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     requestAnimationFrame(frame);
   }
-  window.__game = { senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 
