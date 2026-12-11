@@ -1334,7 +1334,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // (3.2.41) calle o carretera por la que vas y su velocidad máxima
     if (vias) { const car = driving && !driving.boat ? driving : null, kmh = car ? Math.abs(car.speed) * 3.6 : 0;
       vias.update(flying || (riding && riding.m !== 'coche') || interiors.inside || drone.active || (driving && !car) ? null : car ? { x: car.pos.x, z: car.pos.z, heading: car.heading, kmh, car: true } : { x: target.x, z: target.z, car: !!riding }, dt);
-      guia?.update(car && !interiors.inside && !flying ? { x: car.pos.x, z: car.pos.z } : null, mapState?.route, dt); } // (3.3) próximo cruce de la ruta
+      guia?.update(car && !interiors.inside && !flying ? { x: car.pos.x, z: car.pos.z, heading: car.heading + (car.speed < -0.5 ? Math.PI : 0) } : null, mapState?.route, dt); } // (3.3) próximo cruce de la ruta
     const rideNear = !driving && !flying && !riding && (frameNo & 7) === 0 ? (rideCache = online.rideOffer(player.pos, rideGround)) : !driving && !flying && !riding ? rideCache : (rideCache = null);
     const near = !driving && (cars.some(c => !(c.police && Math.abs(c.speed) > 1.5) && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5) || !!rideNear);
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)

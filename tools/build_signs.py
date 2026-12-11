@@ -105,7 +105,29 @@ def walk_back(n, m, dist):
         prev, cur = cur, nxt[0]
 
 # ---- carteles en los cruces
+# (3.3.3, Darío: «son un poco confusas») cada pueblo sale solo por la salida por la que de verdad se va antes (un camino
+# más corto global desde el cruce), con sus km de verdad; la flecha, por el rumbo de la salida a 30 m del cruce; sin
+# carteles dentro de las villas y ciudades ni carteles que solo dicen «recto», y uno solo por cruce y sentido.
 def ang(dx, dz): return math.atan2(dx, -dz)
+def from_junction(j, maxd=45000):
+    """camino más corto desde el cruce j: para cada pueblo, (índice de la salida, km)"""
+    best = {}; dist = {j: 0.0}; cost = {j: 0.0}; ex = {j: -1}; h = [(0.0, j)]; seen = set()
+    while h:
+        c, n = heapq.heappop(h)
+        if n in seen: continue
+        seen.add(n); d = dist[n]
+        if d > maxd: break
+        if n != j:
+            for p in pnode.get(n, ()):
+                if p["name"] in best or math.hypot(p["c"][0] - X[j], p["c"][1] - Z[j]) < p["r"]: continue
+                best[p["name"]] = (ex[n], d, p)
+        for i, (m, wc, wl, r) in enumerate(adj[n]):
+            if m in seen: continue
+            nc = c + wc
+            if nc < cost.get(m, 1e18): cost[m] = nc; dist[m] = d + wl; ex[m] = i if n == j else ex[n]; heapq.heappush(h, (nc, m))
+    return best
+IN_BIG = [p for p in places if p["kind"] in ("town", "city")]
+def in_big(x, z): return any(math.hypot(x - p["c"][0], z - p["c"][1]) < p["r"] for p in IN_BIG)
 done_j = set()
 for j in range(N):
     br = [e for e in adj[j]]
@@ -113,31 +135,38 @@ for j in range(N):
     kinds = [e[3]["k"] for e in br]
     if sum(k in SIGNED for k in kinds) < 2 and not (sum(k in SIGNED for k in kinds) >= 1 and sum(k in ("unclassified",) for k in kinds) >= 1): continue
     if any(math.hypot(X[j] - X[o], Z[j] - Z[o]) < 60 for o in done_j): continue  # dobles nodos del mismo cruce
+    if in_big(X[j], Z[j]): continue
     done_j.add(j)
+    best = from_junction(j)
+    per = defaultdict(list)  # salida → [(km, pueblo)]
+    for nm, (i, d, p) in best.items(): per[i].append((d, p))
     outs = []
-    for e in br:
-        nb, wc, wl, r = e; ne, bg_ = dests(j, (nb, wc, wl))
-        outs.append((e, ne, bg_))
-    for e, ne, bg_ in outs:  # un cartel para quien llega por cada rama
+    for i, e in enumerate(br):
+        L = sorted(per.get(i, []), key=lambda t: t[0]); dl = []
+        near_ = next((t for t in L if t[0] < 25000), None); big = next((t for t in L if t[1]["kind"] in ("town", "city")), None)
+        for t in (near_, big):
+            if t and t not in dl: dl.append(t)
+        ax, az, _, _ = walk_back(j, e[0], 30)
+        outs.append((e, dl, ang(ax - X[j], az - Z[j])))
+    for e, _, ae in outs:  # un cartel para quien llega por cada rama
         r = e[3]
         if r["k"] not in SIGNED and r["k"] != "unclassified": continue
         if r.get("ow") and r["p"][0] == [X[j], Z[j]]: continue
         x, z, dx, dz = walk_back(j, e[0], 70 if r["k"] in ("motorway", "trunk") else 45)
-        a0 = ang(dx, dz); rows = []
-        for e2, ne2, bg2 in outs:
+        a0 = ae + math.pi; rows = []  # rumbo con el que se llega al cruce (los últimos 30 m)
+        for e2, dl, a in outs:
             if e2 is e: continue
-            a = ang(X[e2[0]] - X[j], Z[e2[0]] - Z[j]); turn = (a - a0 + math.pi) % (2 * math.pi) - math.pi
-            arrow = "s" if abs(turn) < 0.45 else "r" if turn > 0 else "l"
+            turn = (a - a0 + math.pi) % (2 * math.pi) - math.pi
+            if abs(turn) > 2.7: continue  # volver por donde vienes
+            arrow = "s" if abs(turn) < 0.5 else "r" if turn > 0 else "l"
             ref = e2[3].get("ref", "")
-            for p, d in [t for t in (ne2, bg2) if t]:
-                txt = p["name"]
-                if any(rw[1] == txt for rw in rows): continue
-                rows.append([arrow, txt, max(1, round(d / 1000)), ref])
-        if not rows: continue
-        rows.sort(key=lambda rw: "lsr".index(rw[0]))
+            for d, p in dl: rows.append([arrow, p["name"], max(1, round(d / 1000)), ref.split(";")[0] if ref else ""])
+        if not rows or all(rw[0] == "s" for rw in rows): continue
+        rows.sort(key=lambda rw: ("lsr".index(rw[0]), rw[2]))
         blue = r["k"] in ("motorway", "motorway_link") or str(r.get("ref", "")).startswith(("A-", "AP-"))  # azul en autovías; blanco en las convencionales
-        px, pz = side_pt(x, z, dx, dz, (r.get("w") or 6) / 2 + 2.2)
-        signs.append(["D", round(px, 1), round(pz, 1), face(dx, dz), "b" if blue else "w", rows[:4]])
+        px, pz = side_pt(x, z, dx, dz, (r.get("w") or 6) / 2 + 2.2); hd = face(dx, dz)
+        if any(o[0] == "D" and math.hypot(o[1] - px, o[2] - pz) < 40 and abs((o[3] - hd + math.pi) % (2 * math.pi) - math.pi) < 0.8 for o in signs): continue
+        signs.append(["D", round(px, 1), round(pz, 1), hd, "b" if blue else "w", rows[:4]])
 
 # ---- salidas de autovía: el ramal con destination
 for r in roads:

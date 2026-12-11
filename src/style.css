@@ -504,25 +504,47 @@ body.touch #actfeed div { font-size: 13px; padding: 5px 10px; }
 .actlog { list-style: none; margin: 0; padding: 0; max-height: 55vh; overflow: auto; text-align: left; }
 .actlog li { padding: 6px 4px; border-bottom: 1px solid #ffffff1a; font-size: 14px; }
 .actlog b { color: #f5c542; } .actlog small { opacity: .6; margin-left: 4px; }
-/* (3.3) guía de cruces siguiendo una ruta, a lo Garmin (src/guia.js) */
-#guia { position: fixed; left: 16px; bottom: 82px; z-index: 2; pointer-events: none; display: flex; align-items: center; gap: 12px; max-width: min(46vw, 440px);
-  background: #f4f4f0; color: #111; border: 3px solid #111; border-radius: 12px; padding: 8px 14px 8px 10px; box-shadow: 0 3px 12px #0007; font-family: Valde, system-ui, sans-serif; }
-#guia.blue { background: #1f56b8; color: #fff; border-color: #fff; }
+/* (3.3) guía de cruces y carteles, abajo en el centro (src/guia.js) */
+#guia { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 2; pointer-events: none; display: flex; align-items: flex-end; gap: 8px;
+  max-width: min(620px, calc(100vw - 560px)); font-family: Valde, system-ui, sans-serif; }
 #guia[hidden] { display: none; }
-#guia .ar { font: 900 44px/1 Valde, system-ui, sans-serif; }
-#guia .tx { display: flex; flex-direction: column; min-width: 0; }
-#guia .tx b { font: 800 22px/1.1 "Valde Titulo", Valde, system-ui, sans-serif; }
-#guia .tx span { font: 600 13px/1.2 Valde, system-ui, sans-serif; opacity: .8; }
-#guia .tx em { font: 700 17px/1.25 "Valde Titulo", Valde, system-ui, sans-serif; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#guia .tx em small { font-weight: 600; opacity: .8; }
-#guia .ref { font: 800 12px/1 Valde, system-ui, sans-serif; font-style: normal; padding: 2px 5px; border-radius: 4px; background: #d22b22; color: #fff; margin-right: 6px; vertical-align: 2px; }
+#guia .man { flex: none; display: flex; align-items: center; gap: 10px; background: #f4f4f0; color: #111; border: 3px solid #111; border-radius: 12px; padding: 6px 12px 6px 8px; box-shadow: 0 3px 12px #0007; }
+#guia .ar { font: 900 42px/1 Valde, system-ui, sans-serif; }
+#guia .tx { display: flex; flex-direction: column; }
+#guia .tx b { font: 800 24px/1.05 "Valde Titulo", Valde, system-ui, sans-serif; white-space: nowrap; }
+#guia .tx span { font: 600 14px/1.2 Valde, system-ui, sans-serif; opacity: .8; white-space: nowrap; }
 #guia .lanes { display: flex; gap: 3px; align-self: stretch; align-items: flex-end; }
 #guia .lanes span { font: 800 18px/1 Valde, system-ui, sans-serif; padding: 4px 3px; border-radius: 4px; opacity: .35; background: #0002; }
 #guia .lanes span.on { opacity: 1; background: #f5c542; color: #111; }
-body.touch #guia { left: 50%; transform: translateX(-50%); bottom: auto; top: max(64px, env(safe-area-inset-top)); max-width: calc(100vw - 300px); padding: 5px 10px; }
-body.touch #guia .ar { font-size: 32px; }
+/* el cartel, como el de la carretera: blanco con orla negra (azul en autovías) */
+#guia .card { min-width: 0; flex: 0 1 auto; background: #fff; color: #111; border: 3px solid #111; outline: 3px solid #fff; border-radius: 6px; padding: 2px 10px; box-shadow: 0 4px 14px #0008; }
+#guia .card.blue { background: #1f5fbf; color: #fff; border-color: #fff; outline-color: #1f5fbf; }
+#guia .row { display: flex; align-items: center; gap: 9px; padding: 4px 0; min-width: 0; }
+#guia .row + .row { border-top: 2px solid currentColor; }
+#guia .row .sa { flex: none; width: 26px; height: 26px; }
+#guia .row b { flex: 1 1 auto; min-width: 0; font: 700 22px/1.1 "Valde Titulo", Valde, system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#guia .row .km { flex: none; font: 700 22px/1 "Valde Titulo", Valde, system-ui, sans-serif; min-width: 1.4em; text-align: right; }
+#guia .row.off { opacity: .32; }
+#guia .row.on, body.touch #guia .row.on { background: #f5c54240; box-shadow: 6px 0 0 #f5c542 inset; margin: 0 -10px; padding-left: 10px; padding-right: 10px; }
+#guia .card.blue .row.on { background: #ffffff33; }
+#guia .exit small { font: 700 15px/1 Valde, system-ui, sans-serif; letter-spacing: .08em; flex: 1; }
+#guia .exit .jn { font: 800 18px/1 "Valde Titulo", Valde, system-ui, sans-serif; font-style: normal; background: #fff; color: #1f5fbf; padding: 3px 8px; border-radius: 3px; }
+#guia .ref { flex: none; font: 800 13px/1 Valde, system-ui, sans-serif; font-style: normal; padding: 3px 5px; border-radius: 3px; border: 2px solid #fff; }
 #guia .ref.ra { background: #1f56b8; color: #fff; } #guia .ref.rn { background: #d22b22; color: #fff; }
-#guia .ref.rc { background: #f08a12; color: #111; } #guia .ref.rp { background: #f3d01b; color: #111; }
+#guia .ref.rc { background: #f08a12; color: #111; border-color: #111; } #guia .ref.rp { background: #f3d01b; color: #111; border-color: #111; }
+/* móvil: entre el mando y los botones de la derecha, encima de la placa de la vía */
+body.touch #guia { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 50px); max-width: calc(100vw - 420px); gap: 6px; }
+body.touch #guia .man { padding: 4px 9px 4px 6px; gap: 7px; }
+body.touch #guia .ar { font-size: 30px; }
+body.touch #guia .tx b { font-size: 19px; } body.touch #guia .tx span { font-size: 12px; }
+body.touch #guia .row { padding: 3px 0; gap: 7px; } body.touch #guia .row .sa { width: 20px; height: 20px; }
+body.touch #guia .row b, body.touch #guia .row .km { font-size: 17px; }
+body.touch #guia .ref { font-size: 11px; padding: 2px 4px; }
+/* móvil en vertical: entre el mando y los botones solo cabe la maniobra; el cartel va encima, ancho y centrado */
+@media (orientation: portrait) {
+  body.touch #guia { left: 0; right: 0; transform: none; max-width: none; flex-direction: column-reverse; align-items: center; gap: 0; }
+  body.touch #guia .card { margin-bottom: 64px; max-width: 92vw; }
+}
 /* (3.3.1) aviso grande del mapa nuevo en la portada y mapa para elegir dónde empezar */
 #aviso { position: absolute; left: max(3vw, 16px); bottom: max(30px, env(safe-area-inset-bottom)); max-width: min(430px, 34vw); padding: 14px 18px 16px; border-radius: 14px; background: rgba(20,10,6,.82); border: 2px solid #f5c542; box-shadow: 0 6px 24px rgba(0,0,0,.55); transform: rotate(-1.5deg); text-align: left; }
 #aviso .nuevo { position: absolute; top: -14px; left: 14px; background: #e0322b; color: #fff; font: 900 15px "Valde Titulo", Valde, system-ui, sans-serif; letter-spacing: 1.5px; padding: 3px 10px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
@@ -560,3 +582,10 @@ body.touch #guia .ar { font-size: 32px; }
   #msal .mt { font-size: 20px; } #msal .mfind { max-width: none; }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) { #msal { width: min(980px, 72vw); padding: 8px; gap: 5px; } #msal .mt { font-size: 18px; } #msal .go { padding: 8px 12px; font-size: 15px; } #aviso { max-width: 25vw; padding: 10px 12px; } #aviso .ab { font-size: 12px; } }
+/* móvil en horizontal (poca altura): cartel más compacto para no tapar el coche */
+@media (orientation: landscape) and (max-height: 480px) {
+  body.touch #guia .row { padding: 1px 0; } body.touch #guia .row .sa { width: 16px; height: 16px; }
+  body.touch #guia .row b, body.touch #guia .row .km { font-size: 14px; }
+  body.touch #guia .ref { font-size: 9px; padding: 1px 3px; }
+  body.touch #guia .ar { font-size: 24px; } body.touch #guia .tx b { font-size: 16px; }
+}
