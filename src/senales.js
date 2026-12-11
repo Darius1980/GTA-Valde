@@ -68,7 +68,7 @@ export class Senales {
   #build(z) {
     const g = new THREE.Group(); this.colliders.record(true);
     for (const s of z.s) {
-      const F = face(s); if (!F) continue; const [cv, w, h, y0] = F, [, x, zz, hd] = s, y = this.terrain.height(x, zz);
+      const F = face(s); if (!F) continue; const [cv, w, h, y0] = F, hd = s[3], [x, zz] = this.#clear(s[1], s[2], hd, w), y = this.terrain.height(x, zz);
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       const front = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12 }); // un poco reflectante
       const panel = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), [this.backMat, this.backMat, this.backMat, this.backMat, front, this.backMat]);
@@ -80,6 +80,26 @@ export class Senales {
       g.add(sign);
     }
     z.cols = this.colliders.record(false); z.obj = g; this.group.add(g);
+  }
+  // (3.3.3, Darío: «hay muchas señales en medio de la carretera») el cartel entero (los dos extremos y el centro) tiene
+  // que quedar fuera de la calzada tal como se dibuja, a 0,8 m del borde: si no, se aparta hacia el arcén
+  #clear(x, z, hd, w) {
+    const T = this.terrain, S = T.SG, RL = T.rl; if (!S || !RL) return [x, z];
+    const c = Math.cos(hd), sn = Math.sin(hd), offs = [-w / 2, 0, w / 2];
+    for (let it = 0; it < 10; it++) {
+      let best = 0, bx = 0, bz = 0;
+      for (const px of offs) {
+        const X = x + c * px, Z = z - sn * px, ci = Math.floor(X / 20), cj = Math.floor(Z / 20);
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of RL.get((ci + a) * 100003 + cj + b) || []) {
+          const ax = S[q], az = S[q + 1], dx = S[q + 2] - ax, dz = S[q + 3] - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((X - ax) * dx + (Z - az) * dz) / L));
+          const ex = X - ax - dx * t, ez = Z - az - dz * t, d = Math.hypot(ex, ez), pen = S[q + 6] + 0.8 - d; if (pen <= best) continue;
+          best = pen; if (d > 0.05) { bx = ex / d; bz = ez / d; } else { const l = Math.sqrt(L); bx = -dz / l; bz = dx / l; }
+        }
+      }
+      if (best <= 0) break;
+      x += bx * (best + 0.05); z += bz * (best + 0.05);
+    }
+    return [x, z];
   }
   #free(z) {
     this.group.remove(z.obj); z.obj.traverse(o => { if (o.isMesh && o.geometry !== this.postGeo) { o.geometry.dispose(); const m = o.material; if (Array.isArray(m)) { m[4].map.dispose(); m[4].dispose(); } } });

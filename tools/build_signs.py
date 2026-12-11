@@ -225,6 +225,39 @@ for r in roads:
             nxt += 3000
         acc += L
 
+# (3.3.3, Darío: «hay muchas señales en medio de la carretera») el panel entero, fuera de todas las calzadas (de esta
+# vía y de las de al lado: ramales, la otra calzada de la autovía, calles del cruce), a 0,8 m del borde
+SKW = {"path", "footway", "cycleway", "steps", "pedestrian", "bridleway"}
+GC = 25.0; rgrid = defaultdict(list)
+for r in roads:
+    if r.get("k") in SKW or r.get("tunnel") or r.get("bridge"): continue
+    hw = (r.get("w") or 6) / 2; P = r["p"]
+    for i in range(len(P) - 1):
+        a, b = P[i], P[i + 1]
+        for gi in range(int(min(a[0], b[0]) // GC) - 1, int(max(a[0], b[0]) // GC) + 2):
+            for gj in range(int(min(a[1], b[1]) // GC) - 1, int(max(a[1], b[1]) // GC) + 2):
+                rgrid[(gi, gj)].append((a, b, hw))
+PW = {"E": 1.5, "F": 1.5, "R": 0.75, "D": 3.0, "S": 3.6}
+moved = 0
+for s_ in signs:
+    x, z, hd = s_[1], s_[2], s_[3]; w = PW.get(s_[0], 2.0); c, sn = math.cos(hd), math.sin(hd); x0, z0 = x, z
+    for _ in range(30):
+        best, bx, bz = 0.0, 0.0, 0.0
+        for px in (-w / 2, 0, w / 2):
+            X, Z = x + c * px, z - sn * px
+            for (a, b, hw) in rgrid.get((int(X // GC), int(Z // GC)), ()):
+                dx, dz = b[0] - a[0], b[1] - a[1]; L = dx * dx + dz * dz or 1e-9; t = max(0, min(1, ((X - a[0]) * dx + (Z - a[1]) * dz) / L))
+                ex, ez = X - a[0] - dx * t, Z - a[1] - dz * t; d = math.hypot(ex, ez); pen = hw + 0.8 - d
+                if pen <= best: continue
+                best = pen
+                if d > 0.05: bx, bz = ex / d, ez / d
+                else: l = math.sqrt(L); bx, bz = -dz / l, dx / l
+        if best <= 0: break
+        x += bx * (best + 0.05); z += bz * (best + 0.05)
+    if best > 0 or math.hypot(x - x0, z - z0) > 25: s_[0] = None; continue  # encajonada entre calzadas: mejor sin cartel
+    if (x, z) != (x0, z0): moved += 1; s_[1], s_[2] = round(x, 1), round(z, 1)
+print("señales apartadas de la calzada:", moved, "quitadas:", sum(1 for s_ in signs if s_[0] is None))
+signs = [s_ for s_ in signs if s_[0] is not None]
 json.dump({"s": signs}, open(os.path.join(OUT, "senales.json"), "w"), separators=(",", ":"), ensure_ascii=False)
 from collections import Counter
 print("señales", Counter(s[0] for s in signs), os.path.getsize(os.path.join(OUT, "senales.json")) // 1024, "KB")

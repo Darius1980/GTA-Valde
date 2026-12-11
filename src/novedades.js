@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.4', fecha: '11/12/2026', cambios: [
+    '🪧 Las señales que quedaban dentro de la calzada (en cruces, ramales y autovías) se apartan al arcén; las que no cabían entre dos calzadas se quitan.',
+    '🚄 Donde el AVE o el tren pasaban a ras de una carretera había un muro: ahora la carretera cruza por un paso superior o la vía va en puente con hueco (Mombuey, Valcabado, la N-630 y otros cruces).',
+    '🏚️ Fuera las casas y naves del Catastro que había en medio de la autovía y de las carreteras (como la de Valdemerilla).',
+    '👥 Lejos de Valde (más de 20-30 km, como en Zamora) los demás jugadores, los coches aparcados y los reportes de fallos aparecían en un sitio equivocado: arreglado.',
+  ] },
   { v: '3.3.3', fecha: '11/12/2026', cambios: [
     '🧭 Las indicaciones del GPS bajan al centro de la pantalla, entre el mando y los botones (en el móvil ya no tapan la carretera de arriba). Te dicen cuánto falta para el próximo cruce y hacia dónde girar.',
     '🪧 Al acercarte a un cruce, el cartel de la carretera aparece también abajo en grande, con tiempo para leerlo: pueblos, kilómetros y número de carretera. Si llevas ruta, se resalta la fila que tienes que seguir.',

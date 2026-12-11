@@ -26,7 +26,7 @@ $q = array_map(fn($v) => round(max(-1, min(1, (float)$v)), 3), array_slice(array
 $modes = ['pie', 'coche', 'avion', 'heli', 'pasajero']; // (3.2) pasajero: va en el coche del jugador k
 $row = [
   'name' => $name !== '' ? $name : 'Anónimo',
-  'x' => $f($in['x'] ?? 0, 30000), 'y' => $f($in['y'] ?? 0, 5000), 'z' => $f($in['z'] ?? 0, 30000),
+  'x' => $f($in['x'] ?? 0, 100000), 'y' => $f($in['y'] ?? 0, 5000), 'z' => $f($in['z'] ?? 0, 100000),
   'q' => $q, 'v' => $f($in['v'] ?? 0, 200),
   'm' => in_array($in['m'] ?? '', $modes, true) ? $in['m'] : 'pie',
   'k' => substr(preg_replace('/[^a-z0-9]/', '', (string)($in['k'] ?? '')), 0, 40),
@@ -40,13 +40,13 @@ $al = fn($v, $n) => substr(preg_replace('/[^a-z0-9]/', '', strtolower((string)$v
 if (isset($in['n']) && is_array($in['n'])) {
   $n = ['w' => [], 'c' => []];
   foreach (array_slice((array)($in['n']['w'] ?? []), 0, 30) as $a) if (is_array($a) && count($a) >= 7)
-    $n['w'][] = [(int)$a[0], $f($a[1], 30000), $f($a[2], 5000), $f($a[3], 30000), $f($a[4], 7), $f($a[5], 20), $f($a[6], 7)];
+    $n['w'][] = [(int)$a[0], $f($a[1], 100000), $f($a[2], 5000), $f($a[3], 100000), $f($a[4], 7), $f($a[5], 20), $f($a[6], 7)];
   foreach (array_slice((array)($in['n']['c'] ?? []), 0, 48) as $a) if (is_array($a) && count($a) >= 8)
-    $n['c'][] = [$al($a[0], 8), $al($a[1], 12), max(0, min(0xffffff, (int)$a[2])), $f($a[3], 30000), $f($a[4], 5000), $f($a[5], 30000), $f($a[6], 7), $f($a[7], 80)];
+    $n['c'][] = [$al($a[0], 8), $al($a[1], 12), max(0, min(0xffffff, (int)$a[2])), $f($a[3], 100000), $f($a[4], 5000), $f($a[5], 100000), $f($a[6], 7), $f($a[7], 80)];
   $row['n'] = $n;
 }
 // (3.2.45) su dron en vuelo: [x, y, z, rumbo, largo alcance]
-if (isset($in['dr']) && is_array($in['dr']) && count($in['dr']) >= 4) $row['dr'] = [$f($in['dr'][0], 30000), $f($in['dr'][1], 5000), $f($in['dr'][2], 30000), $f($in['dr'][3], 7), !empty($in['dr'][4]) ? 1 : 0];
+if (isset($in['dr']) && is_array($in['dr']) && count($in['dr']) >= 4) $row['dr'] = [$f($in['dr'][0], 100000), $f($in['dr'][1], 5000), $f($in['dr'][2], 100000), $f($in['dr'][3], 7), !empty($in['dr'][4]) ? 1 : 0];
 if (isset($in['tk']) && is_array($in['tk'])) $row['tk'] = array_values(array_map(fn($v) => $al($v, 8), array_slice($in['tk'], 0, 6)));
 if (isset($in['hw']) && is_array($in['hw'])) { $row['hw'] = [];
   foreach (array_slice($in['hw'], 0, 6) as $a) if (is_array($a) && count($a) >= 5) $row['hw'][] = [(int)$a[0], $f($a[1], 60), $f($a[2], 60), $f($a[3], 30), (int)$a[4]]; }

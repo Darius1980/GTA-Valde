@@ -36,6 +36,76 @@ export function smoothRail(rail) {
   }
 }
 export const CLEAR = 7.6;
+// (3.3.3, reportes de Darío en Mombuey y cerca de Zamora: «un muro en medio de la carretera») donde la vía va en un
+// puente corto sobre una carretera pero el perfil del AVE pasa casi a ras de suelo, el tablero era un muro. Ahí la
+// carretera pasa por encima en un paso superior (como en los demás cruces): se corta un tramo de 30 m como puente y la
+// vía vuelve a ir por tierra (fitRailBridges la baja y levanta los estribos)
+export function railUnderpasses(rail, roadLists, terrain, liftOnly = false) {
+  if (!rail?.tracks?.length) return 0;
+  const SKIP = { path: 1, footway: 1, cycleway: 1, steps: 1, pedestrian: 1, bridleway: 1 }; let n = 0;
+  // rejilla de 100 m con los tramos de puente de la vía (con el mapa grande son ~500.000 tramos de carretera)
+  const GC = 100, grid = new Map(), gk = (i, j) => i * 100003 + j;
+  for (const t of rail.tracks) for (let k = 0; k < t.p.length - 1; k++) {
+    if (t.f[k] !== 'b' && t.f[k + 1] !== 'b') continue;
+    const c = t.p[k], d = t.p[k + 1];
+    for (let i = Math.floor(Math.min(c[0], d[0]) / GC); i <= Math.floor(Math.max(c[0], d[0]) / GC); i++) for (let j = Math.floor(Math.min(c[1], d[1]) / GC); j <= Math.floor(Math.max(c[1], d[1]) / GC); j++) {
+      const key = gk(i, j); let l = grid.get(key); if (!l) grid.set(key, l = []); l.push([t, k]); }
+  }
+  if (!grid.size) return 0;
+  for (const roads of roadLists) for (let ri = 0; ri < roads.length; ri++) {
+    const r = roads[ri]; if (r.bridge || r.tunnel || SKIP[r.k] || r.p.length < 2) continue;
+    const P = r.p; let cut = null;
+    for (let i = 0; i < P.length - 1 && !cut; i++) {
+      const a = P[i], b = P[i + 1], rx = b[0] - a[0], rz = b[1] - a[1];
+      const cand = new Set();
+      for (let gi = Math.floor(Math.min(a[0], b[0]) / GC); gi <= Math.floor(Math.max(a[0], b[0]) / GC); gi++) for (let gj = Math.floor(Math.min(a[1], b[1]) / GC); gj <= Math.floor(Math.max(a[1], b[1]) / GC); gj++) for (const e of grid.get(gk(gi, gj)) || []) cand.add(e);
+      for (const [t, k] of cand) { const Q = t.p; {
+        if (t.f[k] !== 'b' && t.f[k + 1] !== 'b') continue;
+        const c = Q[k], d = Q[k + 1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx; if (Math.abs(den) < 1e-9) continue;
+        const u = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, v = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den;
+        if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+        const x = a[0] + rx * u, z = a[1] + rz * u, ry = c[2] + (d[2] - c[2]) * v;
+        const g0 = terrain.ground(x, z), clr0 = ry - 3.2 - g0;
+        // el terraplén de la vía (applyRail: explanada de 7 m y talud 0,6 a cada lado de lo que va por tierra) también sube
+        // la carretera si el puente acaba cerca: se cuenta para ver si de verdad queda hueco
+        let k0 = k, k1 = k + 1; while (k0 > 0 && t.f[k0] === 'b') k0--; while (k1 < Q.length - 1 && t.f[k1] === 'b') k1++;
+        const dist = (q) => Math.hypot(Q[q][0] - x, Q[q][1] - z), dn = Math.min(t.f[k0] === 'b' ? 1e9 : dist(k0), t.f[k1] === 'b' ? 1e9 : dist(k1));
+        const est = Math.max(g0, ry - 0.9 - Math.max(0, dn - 7 - 40) * 0.6); // 40: lo que reparte la malla de fuera (celdas de 40 m)
+        if (ry - 3.2 - est > 4.5) continue; // hay hueco de verdad: se queda el puente de la vía
+        let len = 0; for (let q = k0; q < k1; q++) len += Math.hypot(Q[q + 1][0] - Q[q][0], Q[q + 1][1] - Q[q][1]);
+        if (len > 80 || clr0 > 4.5) { // viaducto: se alarga hasta 60 m a cada lado de la carretera (que el terraplén no la suba)
+          if (typeof t.f === 'string') t.f = t.f.split('');
+          for (let q = Math.max(0, k - 6); q <= Math.min(Q.length - 1, k + 7); q++) if (t.f[q] === 'n') t.f[q] = 'b';
+          if (clr0 < 4.5) (t.lifts = t.lifts || []).push([k, v, 4.6 - clr0]); // y si el perfil va bajo, se sube la vía en ese tramo
+          continue; }
+        if (liftOnly) { (t.lifts = t.lifts || []).push([k, v, 4.6 - clr0]); continue; } // 2.ª pasada (tras bajar la vía en los pasos superiores): solo se sube
+        if (typeof t.f === 'string') t.f = t.f.split(''); // viene como texto de rail.json
+        for (let q = k0; q <= k1; q++) if (t.f[q] === 'b') t.f[q] = 'n';
+        if (!cut) cut = { i, u };
+      } }
+    }
+    if (!cut) continue;
+    // la carretera se parte en tres: antes, el puente (30 m centrado en el cruce) y después
+    const acc = [0]; for (let i = 1; i < P.length; i++) acc.push(acc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const tot = acc[P.length - 1], sc = acc[cut.i] + (acc[cut.i + 1] - acc[cut.i]) * cut.u;
+    const s0 = Math.max(0, sc - 15), s1 = Math.min(tot, sc + 15); if (s1 - s0 < 12) continue;
+    const at = (s) => { let i = 0; while (i < P.length - 2 && acc[i + 1] < s) i++; const f = (s - acc[i]) / Math.max(1e-9, acc[i + 1] - acc[i]); return [P[i][0] + (P[i + 1][0] - P[i][0]) * f, P[i][1] + (P[i + 1][1] - P[i][1]) * f]; };
+    const A = at(s0), B = at(s1), mid = P.filter((_, i) => acc[i] > s0 + 0.5 && acc[i] < s1 - 0.5);
+    const before = P.filter((_, i) => acc[i] < s0 - 0.5), after = P.filter((_, i) => acc[i] > s1 + 0.5);
+    const parts = [];
+    if (s0 > 0.5) parts.push({ ...r, p: [...before, A] });
+    parts.push({ ...r, p: [A, ...mid, B], bridge: true, railOver: true });
+    if (s1 < tot - 0.5) parts.push({ ...r, p: [B, ...after] });
+    roads.splice(ri, 1, ...parts); ri += parts.length - 1; n++;
+  }
+  for (const t of rail.tracks) if (t.lifts) {
+    const Q = t.p, acc = [0]; for (let k = 1; k < Q.length; k++) acc.push(acc[k - 1] + Math.hypot(Q[k][0] - Q[k - 1][0], Q[k][1] - Q[k - 1][1]));
+    const L = t.lifts.map(([k, v, up]) => [acc[k] + (acc[k + 1] - acc[k]) * v, up]);
+    for (let k = 0; k < Q.length; k++) { let d = 0; for (const [ac, up] of L) { const x = Math.abs(acc[k] - ac); if (x < 300) d = Math.max(d, up * 0.5 * (1 + Math.cos(Math.PI * x / 300))); } Q[k][2] += d; }
+    delete t.lifts;
+  }
+  return n;
+}
 export function fitRailBridges(rail, roads, terrain) {
   const mounds = []; if (!rail?.tracks?.length) return mounds;
   for (const t of rail.tracks) { t.acc = [0]; for (let k = 1; k < t.p.length; k++) t.acc.push(t.acc[k - 1] + Math.hypot(t.p[k][0] - t.p[k - 1][0], t.p[k][1] - t.p[k - 1][1])); t.drops = []; }

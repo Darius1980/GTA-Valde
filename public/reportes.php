@@ -79,7 +79,7 @@ $num = fn($v, $lim) => round(max(-$lim, min($lim, (float)$v)), 1);
 $row = [
   'id' => bin2hex(random_bytes(6)), 't' => time(), 'tipo' => $tipo, 'motivo' => $motivo,
   'nombre' => txt($in['nombre'] ?? '', 20), 'lugar' => txt($in['lugar'] ?? '', 60),
-  'x' => $num($in['x'] ?? 0, 20000), 'y' => $num($in['y'] ?? 0, 5000), 'z' => $num($in['z'] ?? 0, 20000), 'rumbo' => round((float)($in['rumbo'] ?? 0), 2),
+  'x' => $num($in['x'] ?? 0, 100000), 'y' => $num($in['y'] ?? 0, 5000), 'z' => $num($in['z'] ?? 0, 100000), 'rumbo' => round((float)($in['rumbo'] ?? 0), 2),
   'modo' => in_array($in['modo'] ?? '', ['pie', 'coche', 'avion', 'heli'], true) ? $in['modo'] : 'pie',
   'origen' => txt($in['origen'] ?? '', 40), 'dispositivo' => ($in['dispositivo'] ?? '') === 'pc' ? 'pc' : 'móvil',
   'version' => txt($in['version'] ?? '', 12), 'pantalla' => txt($in['pantalla'] ?? '', 20), 'calidad' => txt($in['calidad'] ?? '', 10),

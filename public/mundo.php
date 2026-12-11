@@ -99,7 +99,7 @@ function clean_car($c, $num) {
   $k = (string)($c['k'] ?? 'sedan'); if (!in_array($k, KINDS, true)) $k = 'sedan';
   $d = null;
   if (is_array($c['d'] ?? null)) $d = ['t' => mb_substr(preg_replace('/[^a-z]/', '', (string)($c['d']['t'] ?? '')), 0, 12), 'c' => max(0, min(0xffffff, (int)($c['d']['c'] ?? 0))), 'n' => mb_substr(preg_replace('/[^0-9A-Za-z]/', '', (string)($c['d']['n'] ?? '')), 0, 3)];
-  return ['k' => $k, 'x' => $num($c['x'] ?? 0, 20000), 'y' => $num($c['y'] ?? 0, 5000), 'z' => $num($c['z'] ?? 0, 20000), 'h' => $num($c['h'] ?? 0, 10),
+  return ['k' => $k, 'x' => $num($c['x'] ?? 0, 100000), 'y' => $num($c['y'] ?? 0, 5000), 'z' => $num($c['z'] ?? 0, 100000), 'h' => $num($c['h'] ?? 0, 10),
     'c' => max(0, min(0xffffff, (int)($c['c'] ?? 0))), 'f' => round(max(0, min(1, (float)($c['f'] ?? 1))), 3), 'hp' => (int)max(0, min(100, (float)($c['hp'] ?? 100))),
     'tu' => (int)max(0, min(3, (int)($c['tu'] ?? 0))), 'pp' => empty($c['pp']) ? 0 : 1, 'd' => $d,
     'r' => isset($c['r']) ? mb_substr(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$c['r']), 0, 60) : null]; // (1.92) la emisora que lleva puesta ('' = apagada)
@@ -163,7 +163,7 @@ foreach (array_slice((array)($in['ops'] ?? []), 0, MAX_OPS) as $op) {
   } elseif ($o === 'hold') {
     $vid = (string)($op['vid'] ?? ''); $cur = $W['v'][$vid] ?? null;
     if (!$cur || ($cur['u'] ?? '') !== $id) { $res[] = ['gone' => 1]; continue; }
-    foreach (['x' => 20000, 'y' => 5000, 'z' => 20000, 'h' => 10] as $k => $lim) if (isset($op[$k])) $cur[$k] = $num($op[$k], $lim);
+    foreach (['x' => 100000, 'y' => 5000, 'z' => 100000, 'h' => 10] as $k => $lim) if (isset($op[$k])) $cur[$k] = $num($op[$k], $lim);
     $cur['ut'] = $now; $W['v'][$vid] = $cur; $dirty = true; $res[] = ['ok' => 1]; // no cambia lo que ven los demás (lo lleva él)
   } elseif ($o === 'gone') {
     $vid = (string)($op['vid'] ?? ''); $cur = $W['v'][$vid] ?? null;
