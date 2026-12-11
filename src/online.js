@@ -26,6 +26,10 @@ export class Online {
     this._q = new THREE.Quaternion();
     // panel a la izquierda con quién está jugando ahora
     this.panel = document.createElement('div'); this.panel.id = 'online'; this.panel.hidden = true; document.body.appendChild(this.panel); this.pt = 0;
+    // (3.3.8, Darío) plegado: solo «👥 N»; se despliega un rato cuando alguien entra o sale, o al tocarlo
+    this.panel.className = 'mini'; this.unfold = 0; this.who = '';
+    const flip = (e) => { e.preventDefault(); e.stopPropagation(); this.unfold = this.panel.classList.contains('mini') ? 30 : 0; this.panel.classList.toggle('mini', !this.unfold); };
+    this.panel.addEventListener('click', flip); this.panel.addEventListener('touchstart', flip, { passive: false });
     if (this.url) addEventListener('pagehide', () => { try { navigator.sendBeacon?.(this.url, JSON.stringify({ ...ranking.cred, bye: 1 })); } catch (_) {} });
   }
   get on() { return !!this.url && !!this.ranking.cred; }
@@ -153,10 +157,14 @@ export class Online {
     const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     // pueblo más cercano, entre paréntesis
     const near = (x, z) => { const v = this.region?.villageAt(x, z, Infinity); return v ? ` <i>(${esc(v.short || v.name)})</i>` : ''; };
-    const html = `<b>👥 Conectados · ${n + 1}</b><div class="me">🙂 ${esc(this.ranking.name)}${near(at.x, at.z)} <small>tú</small></div>` +
+    const html = `<b>👥 <span>Conectados · </span>${n + 1}</b><div class="me">🙂 ${esc(this.ranking.name)}${near(at.x, at.z)} <small>tú</small></div>` +
       rows.map(({ r, d }) => `<div>${icon[r.m] || '🚶'} ${esc(r.name)}${r.m === 'pasajero' ? ` <i>(${r.k === this.myId ? 'contigo' : 'con ' + esc(this.remotes.get(r.k)?.name || '…')})</i>` : near(r.pos.x, r.pos.z)} <small>${d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'}</small></div>`).join('');
     if (this.panel.innerHTML !== html) this.panel.innerHTML = html;
     if (this.panel.hidden) this.panel.hidden = false;
+    const who = [...this.remotes.values()].map(r => r.name).sort().join('|'), now = performance.now() / 1000;
+    if (who !== this.who) { this.who = who; this.unfold = 8; this.t0 = now; this.panel.classList.remove('mini'); }
+    if (this.unfold && now - (this.t0 ??= now) > this.unfold) { this.unfold = 0; this.panel.classList.add('mini'); }
+    if (!this.unfold) this.t0 = now;
   }
   #apply(p) {
     let r = this.remotes.get(p.id);

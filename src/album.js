@@ -32,6 +32,8 @@ export class Album {
   get count() { return Object.keys(this.d.got).length; }
   get total() { return Object.keys(ALL).length; }
   // línea de la misión en pantalla
+  // (3.3.8) en el botón 📋 Encargos en vez de en la línea de la misión
+  encargo() { const r = this.d.req, a = r && ALL[r.k]; return a ? { id: 'foto:' + r.k, icon: '📸', title: `Foto de ${a.icon} ${a.name.toLowerCase()} para el periódico`, sub: a.hint, pay: r.pay } : null; }
   line() { const r = this.d.req; return r ? `📸 Encargo: foto de ${ALL[r.k].icon} <b>${ALL[r.k].name.toLowerCase()}</b> · ${r.pay} €` : ''; }
   update(dt) {
     if (this.d.req) return;

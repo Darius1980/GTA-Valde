@@ -48,6 +48,7 @@ export class Ave {
   }
   pose(s, o) { return s < this.L.len ? this.rail.pose(this.L, s, o) : this.rail.pose(this.A, s - this.L.len, o); }
   get riding() { return !!this.ride; }
+  get canAlight() { return !!this.ride && this.ride.tr.mode !== 'run'; }
   #build(st) {
     const R = this.rail, o = {}, plat = new GeoBuilder(), line = new GeoBuilder(), sd = st.side;
     const at = (s, off, dy) => { this.pose(s, o); const n = [-Math.cos(o.h), Math.sin(o.h)]; return [o.x + n[0] * off * sd, o.y + dy, o.z + n[1] * off * sd]; };
@@ -190,6 +191,7 @@ export class Trenes {
   constructor(list) { this.list = list.filter(Boolean); }
   get cur() { return this.list.find(t => t.riding); }
   get riding() { return !!this.cur; }
+  get canAlight() { return !!this.cur?.canAlight; }
   get here() { return this.list.find(t => t.here)?.here || null; }
   get hint() { return this.list.map(t => t.hint).find(Boolean) || ''; }
   get act() { return this.list.map(t => t.act).find(Boolean) || ''; }

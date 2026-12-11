@@ -2,6 +2,15 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.8', fecha: '11/12/2026', cambios: [
+    '🧹 Pantalla más despejada: los carteles de la carretera, las indicaciones del GPS, la placa de la vía y los avisos (como «Destino marcado») son más pequeños; la velocidad y el dinero también ocupan menos en el móvil.',
+    '🎒 Nuevo botón «Actividades» arriba: dentro van la cámara, el dron, la escopeta y la caña. Si una está en marcha, el botón lleva su icono y al tocarlo la apagas.',
+    '📋 Nuevo botón «Encargos» (o tecla J): los encargos ya no están siempre escritos en pantalla; el número te dice cuántos tienes y al tocarlo los ves.',
+    '🍽️ Encargos de los restaurantes: con licencia, de vez en cuando un restaurante te pide una pieza de caza o pesca de temporada y te paga un extra al vendérsela.',
+    '🚄 El aviso del AVE y del tren regional es ahora una píldora pequeña arriba, con «Llegar ⏭» y «Bajar».',
+    '🚪 Los botones que no se pueden usar no salen: bajar del coche en marcha, o saltar, correr y agacharse en el tren.',
+    '🌡️ La temperatura va junto a la hora, en la misma píldora. Los jugadores conectados se pliegan en «👥 N» (tócalo para ver quiénes son).',
+  ] },
   { v: '3.3.7', fecha: '11/12/2026', cambios: [
     '🏪 Los negocios de verdad, en su sitio: más de 2.200 bares, restaurantes, cafeterías, tiendas, supermercados, panaderías, farmacias, bancos, hoteles, ayuntamientos, colegios, centros de salud, talleres… de Zamora, Benavente, Puebla de Sanabria y los pueblos, sacados de OpenStreetMap con sus coordenadas.',
     '🪧 Cada uno con su nombre en un letrero sobre la puerta y el escaparate de lo que vende. En los bares, cafeterías, restaurantes y tiendas puedes entrar.',

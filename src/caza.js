@@ -67,6 +67,8 @@ export const ITEMS = [
   { id: 'cart', icon: '🧨', name: 'Caja de 25 cartuchos', desc: 'Cada disparo gasta uno', price: 12, has: () => false, buy: s => { s.ammo += 25; }, count: s => `Llevas ${s.ammo}` },
 ];
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const REST = ['El cocinero de un asador', 'Un mesón de Puebla de Sanabria', 'Un restaurante de Zamora', 'La casa de comidas de Benavente', 'Un restaurante de la comarca'];
+const art = (k) => ['perdiz', 'liebre', 'carpa', 'tenca', 'trucha', 'boga'].includes(k) ? 'una' : 'un';
 const kgTxt = (kg) => kg < 10 ? kg.toFixed(1).replace('.', ',') : String(Math.round(kg));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => { let r = Math.random() * list.reduce((s, x) => s + x[1], 0); for (const x of list) if ((r -= x[1]) <= 0) return x[0]; return list[0][0]; };
@@ -174,7 +176,23 @@ export class Caza {
   }
 
   // ---- cada fotograma. ctx: { player, driving, flying, busy (foto, dron, dentro de un local, taxi...), yaw, night, hour, rain, setView, fp }
+  // (3.3.8, Darío) encargos de los restaurantes: piden una pieza de caza o pesca que esté en temporada y pagan un
+  // extra al venderla en cualquier restaurante. Solo con licencia; salen en el botón 📋 Encargos.
+  #reqTick(dt) {
+    const s = this.s; if (s.req || (!s.lic.caza && !s.lic.pesca)) return;
+    if ((this.reqT ??= 120 + Math.random() * 120) > 0) { this.reqT -= dt; return; }
+    this.reqT = 240 + Math.random() * 240;
+    const caza = s.lic.caza && s.gear.escopeta ? ['jabali', 'corzo', 'conejo', 'venado', 'liebre', 'perdiz'].filter(k => enTemporada(k)) : [];
+    const pesca = s.lic.pesca && s.gear.cana ? (TROUT() ? ['trucha', 'trucha', 'tenca', 'barbo'] : ['carpa', 'tenca', 'barbo', 'blackbass', 'lucio']) : [];
+    const pool = [...caza, ...pesca]; if (!pool.length) return;
+    const k = pool[Math.random() * pool.length | 0], P = PRODUCTOS[k], kg = (P.kg[0] + P.kg[1]) / 2;
+    const pay = Math.max(30, Math.round((P.eur * kg * 0.5 + 25) / 10) * 10), who = REST[Math.random() * REST.length | 0];
+    s.req = { k, pay, who }; this.save();
+    this.toast(`🍽️ Encargo: ${P.icon} ${P.name.toLowerCase()}`, `${who} pide ${art(k)} ${P.name.toLowerCase()}: ${pay} € de más al vendérselo en cualquier restaurante`);
+  }
+  encargo() { const r = this.s.req, P = r && PRODUCTOS[r.k]; return P ? { id: 'rest:' + r.k, icon: '🍽️', title: `${P.icon} ${P.name} para un restaurante`, sub: `${r.who} lo pide: véndeselo en cualquier restaurante y te pagan el extra`, pay: r.pay } : null; }
   update(dt, ctx) {
+    this.#reqTick(dt);
     const inp = this.input, { player, driving, busy } = ctx, boat = driving?.boat ? driving : null, onFoot = !driving && !ctx.flying;
     this.hint = ''; this.lock = false;
     const wantHunt = this.wantHunt || inp.wasPressed('KeyH') || (onFoot && inp.wasPressed('pad:left')); this.wantHunt = false;
@@ -446,8 +464,13 @@ export class Caza {
         const tipo = b.dataset.sell, cat = b.dataset.cat, sold = this.s.items.filter(it => (COMPRAN[tipo] || {})[PRODUCTOS[it.k]?.cat] && (!cat || PRODUCTOS[it.k].cat === cat));
         if (!sold.length) return;
         const total = sold.reduce((a, it) => a + Math.round(precio(it, tipo) * (this.shopO?.bonus || 1)), 0);
-        this.s.items = this.s.items.filter(it => !sold.includes(it)); this.money.add(total); this.save(); this.sound?.('ok');
-        this.toast('💶 Vendido', `${sold.length} pieza${sold.length > 1 ? 's' : ''}: +${total} €`); draw();
+        this.s.items = this.s.items.filter(it => !sold.includes(it)); this.money.add(total); this.sound?.('ok');
+        const rq = this.s.req; // (3.3.8) el encargo del restaurante
+        if (rq && tipo === 'restaurante' && sold.some(it => it.k === rq.k)) {
+          this.money.add(rq.pay); this.s.req = null; this.reqT = 240 + Math.random() * 240; act('encargo', `${PRODUCTOS[rq.k].icon} ${PRODUCTOS[rq.k].name.toLowerCase()} para un restaurante`);
+          this.toast('🍽️ ¡Encargo cumplido!', `${sold.length} pieza${sold.length > 1 ? 's' : ''}: +${total} € y +${rq.pay} € del encargo`);
+        } else this.toast('💶 Vendido', `${sold.length} pieza${sold.length > 1 ? 's' : ''}: +${total} €`);
+        this.save(); draw();
       });
       box.querySelector('[data-small]')?.addEventListener('click', () => { this.onSmall?.(); box.remove(); });
     };

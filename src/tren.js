@@ -43,6 +43,7 @@ const mins = (s) => s < 60 ? 'menos de 1 min' : `${Math.round(s / 60)} min`;
 export class Tren {
   constructor(o) { Object.assign(this, o); this.ride = null; this.hint = ''; this.act = ''; }
   get riding() { return !!this.ride; }
+  get canAlight() { const m = this.ride?.tr.mode; return m === 'dwell' || m === 'ready'; } // (3.3.8) el botón 🚪 solo con el tren parado
   get stations() { return this.rail?.stations || []; }
   // estación cuyo andén (o la vía junto a él) pisa el jugador: [índice, a lo largo, al través desde el eje de la vía]
   stationAt(p) {

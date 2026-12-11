@@ -589,3 +589,74 @@ body.touch #guia .ref { font-size: 11px; padding: 2px 4px; }
   body.touch #guia .ref { font-size: 9px; padding: 1px 3px; }
   body.touch #guia .ar { font-size: 24px; } body.touch #guia .tx b { font-size: 16px; }
 }
+/* (3.3.8, Darío) interfaz más despejada: carteles más pequeños, menús plegables y la temperatura dentro del reloj */
+.hpill { display: inline-block; position: relative; font: 700 15px/1.2 Valde, system-ui, sans-serif; pointer-events: auto; cursor: pointer; background: #00000059; padding: 3px 8px; border-radius: 12px; margin-bottom: 4px; }
+.hpill[hidden] { display: none; }
+.hpill.on { background: #f5c542b0; }
+#encb i { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #f5c542; color: #1a1306; font: 800 11px/16px Valde, system-ui, sans-serif; font-style: normal; text-align: center; text-shadow: none; }
+#encb i[hidden] { display: none; }
+#encb.new i { background: #e0352b; color: #fff; animation: encpulse 1s ease-in-out 4; }
+@keyframes encpulse { 50% { transform: scale(1.35); } }
+.hmenu { position: fixed; z-index: 16; display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 12px; background: rgba(10,14,20,.86); box-shadow: 0 6px 20px #0008; color: #fff; font: 600 13px Valde, system-ui, sans-serif; text-shadow: none; max-width: min(320px, 70vw); pointer-events: auto; }
+.hmenu[hidden] { display: none; }
+.hmenu > b { font: 800 14px Valde, system-ui, sans-serif; color: #f5c542; padding: 0 2px 2px; }
+.hmenu p { margin: 2px; font-size: 12px; opacity: .8; line-height: 1.35; }
+.hitem { display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 3px; border-radius: 10px; background: #ffffff12; cursor: pointer; white-space: nowrap; }
+.hitem[hidden] { display: none; }
+.hitem > div { margin: 0 !important; font-size: 18px !important; padding: 4px 8px !important; }
+.hmenu .enc { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #ffffff12; }
+.hmenu .enc i { font-style: normal; font-size: 18px; }
+.hmenu .enc div { display: flex; flex-direction: column; min-width: 0; }
+.hmenu .enc em { font-style: normal; font-weight: 700; }
+.hmenu .enc small { font-size: 11px; opacity: .7; font-weight: 400; white-space: normal; }
+.hmenu .enc span { margin-left: auto; color: #7ee08a; font-weight: 800; white-space: nowrap; }
+/* tiempo y hora en una sola píldora */
+.toprow #wx { border-radius: 12px 0 0 12px; padding-right: 3px; margin-right: -6px; }
+.toprow #clock { border-radius: 0 12px 12px 0; padding-left: 5px; }
+/* en el tren o de copiloto no se salta, ni se corre, ni se agacha */
+body.aboard #btns [data-btn="jump"], body.aboard #btns [data-btn="run"], body.aboard #btns [data-btn="crouch"] { display: none; }
+/* jugadores conectados: plegado, solo «👥 N» */
+#online { pointer-events: auto; cursor: pointer; }
+#online.mini { padding: 3px 9px; border-radius: 12px; }
+#online.mini b { margin: 0; font-size: 13px; }
+#online.mini b span, #online.mini div { display: none; }
+body.touch #online { top: auto; bottom: calc(max(28px, env(safe-area-inset-bottom)) + 140px); left: max(16px, env(safe-area-inset-left)); transform: none; font-size: 11px; line-height: 1.35; max-width: 180px; padding: 5px 8px; }
+/* el tren (AVE y regional): una píldora arriba en el centro, como la de los encargos */
+#trenov { flex-direction: row; gap: 8px; padding: 4px 5px 4px 12px; border-radius: 18px; font-size: 12px; white-space: nowrap; max-width: calc(100vw - 360px); top: calc(max(10px, env(safe-area-inset-top)) + 34px); }
+#trenov > b { font-size: 12px; }
+#trenov .nx { overflow: hidden; text-overflow: ellipsis; min-width: 0; opacity: .9; }
+#trenov div { gap: 4px; flex: none; }
+#trenov button { padding: 4px 9px; font-size: 12px; border-radius: 12px; }
+/* avisos (Destino marcado, etc.): más pequeños */
+#toast { padding: 6px 10px; max-width: min(36vw, 320px); }
+#toast b { font-size: clamp(15px, 2.2vw, 20px); }
+#toast span { font-size: 12px; }
+body.touch #toast { top: calc(max(12px, env(safe-area-inset-top)) + 54px); padding: 5px 9px; }
+body.touch #toast b { font-size: 15px; } body.touch #toast span { font-size: 11px; line-height: 1.3; }
+/* lado derecho en el móvil: velocidad, dinero y estado más pequeños */
+body.touch #speed { font-size: 24px; }
+body.touch #money { font-size: 17px; }
+body.touch #mode { font-size: 11px; letter-spacing: 1.2px; }
+body.touch #hint { font-size: 11px; padding: 2px 6px; }
+body.touch #place { font-size: 13px; letter-spacing: 2px; }
+/* cartel del cruce, GPS y placa de la carretera: más pequeños en el móvil */
+body.touch #guia { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 38px); gap: 5px; max-width: calc(100vw - 440px); }
+body.touch #guia .man { padding: 3px 7px 3px 5px; gap: 5px; border-width: 2px; border-radius: 9px; }
+body.touch #guia .ar { font-size: 20px; }
+body.touch #guia .tx b { font-size: 14px; } body.touch #guia .tx span { font-size: 10px; }
+body.touch #guia .card { padding: 1px 7px; border-width: 2px; outline-width: 2px; }
+body.touch #guia .row { padding: 1px 0; gap: 5px; } body.touch #guia .row + .row { border-top-width: 1px; }
+body.touch #guia .row .sa { width: 13px; height: 13px; }
+body.touch #guia .row b, body.touch #guia .row .km { font-size: 12px; }
+body.touch #guia .ref { font-size: 8px; padding: 1px 3px; border-width: 1px; }
+body.touch #guia .lanes span { font-size: 12px; padding: 2px; }
+body.touch #roadbox { bottom: max(6px, env(safe-area-inset-bottom)); padding: 2px 8px 2px 2px; gap: 6px; }
+body.touch #roadbox .lim { width: 26px; height: 26px; border-width: 3px; font-size: 11px; }
+body.touch #roadbox .ref { font-size: 10px; padding: 2px 4px; border-width: 1px; }
+body.touch #roadbox .nm { font-size: 11px; padding: 2px 0; }
+/* en el ordenador, algo más contenidos también */
+body:not(.touch) #guia .ar { font-size: 32px; }
+body:not(.touch) #guia .tx b { font-size: 19px; } body:not(.touch) #guia .tx span { font-size: 12px; }
+body:not(.touch) #guia .row b, body:not(.touch) #guia .row .km { font-size: 17px; }
+body:not(.touch) #guia .row .sa { width: 20px; height: 20px; }
+body:not(.touch) #guia .row { padding: 2px 0; }

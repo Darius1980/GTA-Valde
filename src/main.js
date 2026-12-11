@@ -44,6 +44,7 @@ import { Retos } from './retos.js';
 import { Taller, findTaller } from './taller.js';
 const SPECIES_NAME = Object.fromEntries(Object.entries(WSPECIES).map(([k, v]) => [k, v.name.toLowerCase()]));
 import { Album } from './album.js';
+import { HudMenu } from './hudmenu.js';
 import { FlySchool } from './flyschool.js';
 import { MIRADORES, buildMirador, onMirador } from './mirador.js';
 import { Plaza } from './fiesta.js';
@@ -692,7 +693,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   const granja = new Granja({ scene, world, campos, roads: [...data.roads, ...(outer?.data.roads || [])], houses, villages, villageName, saved: saved?.granja, toast, sound, wallet: missions, center, spawnVehicle, fumiga, plano });
   const showDroneB = () => { if (granja.state.aperos.dron) document.getElementById('droneb')?.style.removeProperty('display'); }; showDroneB();
   granja.onChange = () => save(); granja.onBuy = () => { save(); showDroneB(); };
-  missions.line = () => bombero.line() || fumiga.line() || granja.line() || fly.line() || album.line();
+  missions.line = () => bombero.line() || fumiga.line() || granja.line() || fly.line(); // (3.3.8) los encargos (fotos, restaurantes) van al botón 📋
+  const hudMenu = new HudMenu({ sources: [() => album.encargo(), () => caza.encargo()] }); // (3.3.8, Darío) 📋 Encargos y 🎒 Actividades
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
   const interiors = new Interiors({ scene, world, data, center, tex, bellTower, plano }); interiors.addNegocios(negocios.list, [...data.buildings, ...(outer?.data?.groups || []).flatMap(g => g.b)]);
   const comercios = outer ? new Comercios({ scene, terrain, base, v: VERSION, interiors }) : null; // (3.3.7) negocios reales de OSM
@@ -885,6 +887,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (Math.abs(look.dx) + Math.abs(look.dy) < 0.5 && Math.abs((driving || flying)?.speed ?? rideR().v) > 3) { const k = Math.exp(-dt * 1.5); fpLook.yaw *= k; fpLook.pitch *= k; } // al moverse la mirada vuelve al frente
     }
 
+    hudMenu.update(dt);
     caza.update(dt, { player, driving, flying, busy: photo.active || drone.active || !!interiors.inside || !!trip?.hidden, yaw: camState.yaw, night: dayNight.n, hour: dayNight.hour, rain: weather.cur.rain, fp, setView }); caza.night = dayNight.n;
     if (caza.kick > 0.9) shake = Math.max(shake, 0.25);
     // subir/bajar del coche
@@ -1349,7 +1352,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     const rideNear = !driving && !flying && !riding && (frameNo & 7) === 0 ? (rideCache = online.rideOffer(player.pos, rideGround)) : !driving && !flying && !riding ? rideCache : (rideCache = null);
     const near = !driving && (cars.some(c => !(c.police && Math.abs(c.speed) > 1.5) && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5) || !!rideNear);
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
-    const act = tren?.riding || riding ? '🚪' : tren?.act ? tren.act : flying ? (flying.onGround && flying.canExit ? '🚪' : bombero.canDrop ? '💧' : '') : driving ? '🚪' : caza.acting ? '✋'
+    const act = tren?.riding ? (tren.canAlight ? '🚪' : '') : riding ? '🚪' : tren?.act ? tren.act : flying ? (flying.onGround && flying.canExit ? '🚪' : bombero.canDrop ? '💧' : '') : driving ? (Math.abs(driving.speed) < (driving.boat ? 2.5 : 2) ? '🚪' : '') : caza.acting ? '✋'
       : interiors.hint ? (interiors.inside?.kind === 'bar' ? '🍺' : '🛒') : shopHint?.startsWith('Comprar') ? '🛒' : shopHint?.startsWith('🏠 Comprar') || shopHint?.startsWith('🏠 Sacar') ? '🏠' : near || nearPlane() || (!driving && nearBoat()) ? '🚪' : '';
     const hintTxt = police.bustT > 0.3 ? '🚓 ¡Te están deteniendo! Escapa'
       : riding ? `${rideIco(riding.m)} De copiloto con ${riding.name}` : tren?.riding ? '' : (flying ? bombero.hint(input.touch) : '') || interiors.hint || caza.hint || shopHint || jobs.hint
@@ -1362,12 +1365,13 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       || (!driving && !flying && !riding && rideNear ? (input.touch ? `Pulsa 🚪 para subir de copiloto con ${rideNear.name}` : `E para subir de copiloto con ${rideNear.name}`) : '') /* (3.2) */
       || (!driving && !flying ? (() => { const o = [...planes, ...helis].find(k => k.busyBy && k.pos.distanceTo(player.pos) < 9); return o ? `🔒 ${o.heli ? 'Este helicóptero' : 'Esta avioneta'} lo lleva ahora ${o.busyBy}` : ''; })() : '') /* (2.0.1) */
       || (!driving && nearBoat() ? (input.touch ? 'Pulsa 🚪 para subir a la lancha' : 'E para subir a la lancha') : '')
-      || tren?.hint || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
+      || tren?.hint || (driving?.wrecked ? 'Coche averiado: bájate y coge otro' : driving ? (Math.abs(driving.speed) > 0.5 ? '' : input.touch ? 'Pulsa 🚪 para bajar' : 'E para bajar') : near ? (input.touch ? 'Pulsa 🚪 para subir' : 'E para subir') : '');
     // (2.9.8) «(E / 🚪)» pasa a ser lo que de verdad hay que pulsar: el icono del botón, la E o la A del mando
     const hintOut = (hintTxt || '').replace('(E / 🚪)', `(${input.pad ? 'A' : input.touch ? act || '🚪' : 'E'})`);
     if (hud.hint.textContent !== hintOut) hud.hint.textContent = hintOut;
     if (actBtn && actBtn.dataset.ic !== act) { actBtn.dataset.ic = act; actBtn.textContent = act; actBtn.classList.toggle('off', !act); }
     document.body.classList.toggle('driving', !!driving || !!flying);
+    document.body.classList.toggle('aboard', !!tren?.riding || !!riding); // (3.3.8) en el tren o de copiloto: ni saltar, ni correr, ni agacharse
     document.body.classList.toggle('drone', drone.active);
     input.driving = !!driving;
     input.endFrame();
