@@ -96,7 +96,7 @@ export class Locales {
     Object.assign(this, { scene, world, interiors, casas, toast, sound, wallet, playerName, extra });
     this.state = { own: [], biz: {}, day: null };
     try { const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.own)) this.state = { own: s.own, biz: s.biz || {}, day: s.day ?? null }; } catch (_) {}
-    this.S = world.personScale; this.offers = []; this.hint = '';
+    this.S = world.personScale; this.offers = []; this.hint = ''; this.ver = 0;
     this.#buildRoom((data.half || 1000) + 780);
     // 1) traspasos: los bares, restaurantes y tiendas que ya tienen interior (el bar de Valde y los del plano)
     this.list = [];
@@ -114,11 +114,40 @@ export class Locales {
     }
     for (const it of this.list) { if (this.own(it)) this.#open(it); else this.#saleSign(it); }
   }
+  // (3.3.12, Darío: «locales en venta en todos los pueblos, en los pequeños 5 y en los grandes 10, 15, 20») los de los
+  // pueblos de fuera del cuadrado viejo vienen hechos (tools/build_locales.py → locales.json): ahí los edificios solo se
+  // bajan al acercarse. Son más de mil, así que los carteles se montan solo cerca (tick)
+  loadFar(url) {
+    return fetch(url).then(r => r.ok ? r.json() : null).then(d => {
+      if (!d?.l) return; const have = new Set(this.list.map(it => it.id));
+      for (const [id, pi, x, z, h, wall, price] of d.l) {
+        if (have.has(id)) continue; const place = d.p[pi] || '', door = [x, z, h]; door.wall = wall;
+        const it = { id, src: 'local', name: `Local en ${place}`, place, tipo: null, door, price, c: [x, z], far: true };
+        this.list.push(it); if (this.own(it)) this.#open(it);
+      }
+      this.ver++; if (this.remote) this.setOwners(this.remote, this.me);
+    }).catch(() => {});
+  }
+  // carteles de «SE VENDE» / «SE TRASPASA» solo a menos de 230 m (se quitan a más de 330): uno por local eran cientos
+  // de texturas en memoria
+  #wantSign(it) { return !this.own(it) && !(this.remoteLook(it) && (it.src === 'local' || !+this.remote?.[it.id]?.s)); }
+  #near(it, d) { const P = this.at; return !!P && Math.abs(P.x - it.door[0]) < d && Math.abs(P.z - it.door[1]) < d; }
+  #dropSign(it) {
+    if (!it.sign) return; this.scene.remove(it.sign);
+    it.sign.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); it.sign = null;
+  }
+  tick(pos) {
+    this.at = pos; const t = performance.now(); if (t - (this.tickT || 0) < 500) return; this.tickT = t;
+    for (const it of this.list) {
+      if (it.sign) { if (!this.#near(it, 330)) this.#dropSign(it); }
+      else if (this.#near(it, 230) && this.#wantSign(it)) this.#saleSign(it);
+    }
+  }
   own(it) { return this.state.own.includes(it.id); }
   // (1.82) mundo compartido (mundo.php): cada negocio o local se vende una sola vez; los demás ven de quién es
   ownerOf(it) { const r = this.remote?.[it.id]; return r && r.o !== this.me ? (r.n || 'otro jugador') : null; }
   setOwners(map, me) {
-    this.remote = map || {}; this.me = me;
+    this.remote = map || {}; this.me = me; this.ver++;
     for (const it of this.list) {
       const r = this.remote[it.id], mine = this.own(it);
       if (mine && !r) { if (!it.claimed) { it.claimed = true; this.onClaim?.(it); } }
@@ -152,7 +181,7 @@ export class Locales {
   lookOf(it) { const b = this.biz(it); return { tipo: b.tipo, name: b.name, lv: b.lv || {}, col: b.col || {}, pos: b.pos || {}, eq: b.tipo && b.eq?.[b.tipo] ? { [b.tipo]: b.eq[b.tipo] } : {}, mu: b.mu || null }; }
   pushLook(it) { if (this.own(it) && this.onLook) { clearTimeout(it.lookT); it.lookT = setTimeout(() => this.onLook(it, this.lookOf(it)), 1500); } }
   biz(it) { if (!this.own(it)) { const l = this.remoteLook(it); if (l) return l; } return this.state.biz[it.id] || (this.state.biz[it.id] = { tipo: it.tipo, name: it.name, lv: {}, got: {} }); }
-  save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); if (this.cur && this.own(this.cur)) this.pushLook(this.cur); }
+  save() { this.ver++; try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); if (this.cur && this.own(this.cur)) this.pushLook(this.cur); }
   quality(it) { const b = this.biz(it); return PARTS.reduce((a, p) => a + (b.lv[p.id] || 0), 0) / MAXQ; }
   isOpen(it) { const b = this.biz(it); return !!b.tipo && (it.src !== 'local' || ((b.lv.barra || 0) > 0 && (b.lv.mueble || 0) > 0)); }
   daily(it) { const b = this.biz(it); return this.isOpen(it) ? Math.round(BIZ[b.tipo][2] * (0.4 + 1.6 * this.quality(it)) * (1 + EQ_BONUS * this.eqCount(it)) / 5) * 5 : 0; }
@@ -443,7 +472,7 @@ export class Locales {
   }
   // --- fuera: cartel de «SE TRASPASA» y, una vez tuyo, la puerta lleva a tu sala
   #saleSign(it) {
-    if (it.sign) { this.scene.remove(it.sign); it.sign = null; }
+    this.#dropSign(it); if (!this.#near(it, 260)) return; // lejos: ya lo montará tick al acercarte
     const who = this.ownerOf(it), T = this.world.terrain, [x, z, h] = it.door, c = document.createElement('canvas'); c.width = 256; c.height = 150; const g = c.getContext('2d');
     g.fillStyle = '#1f5f8b'; g.fillRect(0, 0, 256, 150); g.fillStyle = '#fff'; g.fillRect(6, 6, 244, 138); g.fillStyle = '#1f5f8b'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const fit = (t, y, px) => { let s = px; g.font = `800 ${s}px Valde, system-ui, sans-serif`; while (g.measureText(t).width > 228 && s > 12) { s -= 2; g.font = `800 ${s}px Valde, system-ui, sans-serif`; } g.fillText(t, 128, y); };
@@ -467,7 +496,7 @@ export class Locales {
   }
   // negocio de otro jugador: su puerta lleva a la sala montada con su reforma (y su letrero, si era un local vacío)
   #openOther(it) {
-    const b = this.biz(it), In = this.In; if (it.sign && (it.src === 'local' || !+this.remote?.[it.id]?.s)) { this.scene.remove(it.sign); it.sign = null; } // (3.2.42, reporte de Darío: dos carteles solapados) con su letrero encima de la puerta no hace falta el de «traspasado»
+    const b = this.biz(it), In = this.In; if (it.sign && (it.src === 'local' || !+this.remote?.[it.id]?.s)) this.#dropSign(it); // (3.2.42, reporte de Darío: dos carteles solapados) con su letrero encima de la puerta no hace falta el de «traspasado»
     if (it.src === 'neg') { const r = it.room; if (!r.orig) r.orig = { spawn: r.spawn, box: r.box, In: r.In, kind: r.kind }; r.spawn = In.spawn; r.box = In.box; r.In = In; r.other = it; r.kind = isBar(b.tipo) ? 'bar' : 'tienda'; r.tipo = b.tipo; r.orig.name ??= r.name; r.name = b.name; if (b.name !== it.name && it.frontName !== b.name) { it.frontName = b.name; this.#frontSign(it); } }
     else {
       if (!it.room) { this.interiors.addRoom(b.name, BIZ[b.tipo]?.[0] || '🏪', it.door, In.spawn, In.box, 'tienda', In); it.room = this.interiors.rooms.at(-1); }
@@ -481,7 +510,7 @@ export class Locales {
     if (r.orig) { Object.assign(r, r.orig); r.orig = null; } if (it.src === 'neg' && it.front) { this.scene.remove(it.front); it.front = null; it.frontName = null; this.#origSign(it); }
   }
   #open(it) {
-    if (it.sign) { this.scene.remove(it.sign); it.sign = null; }
+    this.#dropSign(it); this.ver++;
     const b = this.biz(it), In = this.In;
     if (it.src === 'neg') { const r = it.room; if (!r.orig) r.orig = { spawn: r.spawn, box: r.box, In: r.In, kind: r.kind }; r.other = null; r.spawn = In.spawn; r.box = In.box; r.In = In; r.own = it; r.kind = isBar(b.tipo) ? 'bar' : 'tienda'; r.orig.name ??= r.name; r.name = b.name; if (b.name !== it.name) this.#frontSign(it); }
     else {
@@ -572,7 +601,10 @@ export class Locales {
         go: () => this.buy(it) });
     }
   }
-  get flags() { return this.list.map(it => !this.own(it) && this.ownerOf(it) ? [it.door[0], it.door[1], 'vendida', `🔒 ${it.name} · de ${this.ownerOf(it)}`] : this.own(it) ? [it.door[0], it.door[1], 'minegocio', `💼 Tu negocio: ${this.biz(it).name}${this.daily(it) ? ` · ${this.daily(it)} €/día` : ' · sin abrir'}`] : [it.door[0], it.door[1], 'traspaso', `🏪 ${it.src === 'local' ? 'Local en venta' : 'Se traspasa ' + it.name} · ${it.price} €`]); }
+  get flags() { // (3.3.12) con más de mil locales no se rehace la lista en cada fotograma, solo si algo cambia
+    if (this.flagsV === this.ver) return this.flagsL; this.flagsV = this.ver;
+    return this.flagsL = this.list.map(it => !this.own(it) && this.ownerOf(it) ? [it.door[0], it.door[1], 'vendida', `🔒 ${it.name} · de ${this.ownerOf(it)}`] : this.own(it) ? [it.door[0], it.door[1], 'minegocio', `💼 Tu negocio: ${this.biz(it).name}${this.daily(it) ? ` · ${this.daily(it)} €/día` : ' · sin abrir'}`] : [it.door[0], it.door[1], 'traspaso', `🏪 ${it.src === 'local' ? 'Local en venta' : 'Se traspasa ' + it.name} · ${it.price} €`]);;
+  }
 
   // --- el panel de tu negocio: elegir qué abres, nombre, reforma por partes y lo que da
   // --- (2.2, Darío) la música del local: el dueño elige en el tocadiscos o la máquina de discos una emisora por

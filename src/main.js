@@ -733,6 +733,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   locales.onConsume = consume;
   locales.onChange = () => save(); locales.getCar = () => driving; locales.onTaller = (car, o) => taller.show(car, o); locales.onPay = (it, amt, what) => mundo.push({ op: 'pay', pid: it.id, amt, what }); locales.onShop = (r, o) => caza.shop(r, null, o); locales.onDrop = (it) => mundo.push({ op: 'drop', pid: it.id }); locales.onSale = (it, price) => mundo.push({ op: 'sell', pid: it.id, price }); locales.onBuySale = mundo.on ? (it, price) => mundo.now({ op: 'buy', pid: it.id, price }) : null; locales.onCan = () => { if ((shops.cans || 0) >= 3) return false; shops.cans = (shops.cans || 0) + 1; save(); return true; }; /* (2.3) servicios de los negocios */ locales.camera = camera; locales.canvas = renderer.domElement; locales.input = input; /* (2.2) vista cenital */
   locales.buyRemote = casas.buyRemote; locales.onClaim = (it) => { mundo.push({ op: 'buy', pid: it.id }); locales.pushLook(it); }; locales.onLook = (it, l) => mundo.push({ op: 'look', pid: it.id, l }); /* (2.1) la reforma, para que la vean todos */ // (1.82) también se venden una sola vez
+  if (outer) locales.loadFar(base + 'locales.json?v=' + VERSION); // (3.3.12) locales en venta en todos los pueblos del mapa grande
   const offerEl = document.getElementById('offer'), offerUI = { no: new Set(), id: null, declined: false, accept: false, reject: false, txt: null }; let curOffer = null;
   for (const [sel, k] of [['.yes', 'accept'], ['.no', 'reject']]) { const b = offerEl.querySelector(sel); const f = (e) => { e.preventDefault(); e.stopPropagation(); offerUI[k] = true; }; b.addEventListener('click', f); b.addEventListener('touchstart', f, { passive: false }); }
   const wpInfo = document.createElement('div'); wpInfo.id = 'wpinfo'; wpInfo.style.display = 'none'; document.body.appendChild(wpInfo);
@@ -1179,7 +1180,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
 
     trees.update(target, dayNight.far); trees.rocks?.userData.update?.(target, dayNight.far); trees.setos?.userData.update?.(target, dayNight.far); // (1.91) solo las zonas cercanas
     if (outer) {
-      outer.update(target, dayNight.far); senales?.update(target); comercios?.update(target);
+      outer.update(target, dayNight.far); senales?.update(target); comercios?.update(target); locales.tick(target);
       // borde del mundo: 10 km desde el pueblo
       // (3.3) el mapa acaba en la caja y en la raya con Portugal: se vuelve al último sitio bueno
       const mover = driving || player, p = mover.pos;

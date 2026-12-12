@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.12', fecha: '12/12/2026', cambios: [
+    '🏪 Locales en venta en todos los pueblos del mapa: 5 en cada pueblo (menos en las aldeas muy pequeñas), 10 en los más grandes (Puebla de Sanabria, Tábara, Alcañices, Camarzana, Santibáñez de Vidriales, Villaralbo, Coreses…), 15 en Benavente y 20 en Zamora. En total, más de 1.700.',
+    '🪧 Búscalos por el cartel azul «SE VENDE LOCAL» en la fachada o por el icono en el mapa. Lo compras, eliges qué negocio abres, le pones nombre y te da dinero cada día.',
+  ] },
   { v: '3.3.11', fecha: '12/12/2026', cambios: [
     '⏳ La barra de carga avanza poco a poco todo el rato, también mientras se construye el pueblo, en vez de ir a saltos y quedarse parada.',
   ] },

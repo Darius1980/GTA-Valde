@@ -109,21 +109,29 @@ export class Casas {
     // (1.80) locales vacíos para abrir tu negocio: 2 en Valde y 1 en cada pueblo de alrededor (los lleva Locales)
     {
       const ctr = data.plaza?.start || data.spawn || [0, 0], E = data.half || 1796;
-      const spots = [{ name: 'Valde', c: ctr, n: 2, R: 260, roads: data.roads, blds: data.buildings }];
+      // (3.3.12, Darío: «en los pequeños 5 y en los grandes 10…») n0 = los de antes (se eligen primero, igual que antes,
+      // para no cambiar los que ya ha comprado alguien); luego hasta n. Los de fuera del cuadrado viejo: locales.json
+      const BIG = { 'Tábara': 10, 'Camarzana de Tera': 10, 'Santibáñez de Vidriales': 10 };
+      const spots = [{ name: 'Valde', c: ctr, n0: 2, n: 5, R: 260, roads: data.roads, blds: data.buildings }];
       const OLD = outer?.data?.old || Infinity, gb = (outer?.data?.groups || []).flatMap(g => g.b || []);
       for (const pl of outer?.places || []) {
         if (!['village', 'town', 'hamlet'].includes(pl.kind) || Math.hypot(pl.c[0] - ctr[0], pl.c[1] - ctr[1]) < 600 || Math.max(Math.abs(pl.c[0]), Math.abs(pl.c[1])) > OLD - 300) continue;
         const inner = Math.max(Math.abs(pl.c[0]), Math.abs(pl.c[1])) < E + 300;
-        const [px, pz] = pl.c; spots.push({ name: pl.name, c: pl.c, n: 1, R: 220, roads: inner ? [...nearIn(outer.data.roads, px, pz, 370, true), ...nearIn(data.roads, px, pz, 370, true)] : nearIn(outer.data.roads, px, pz, 370, true), blds: [...nearIn(gb, px, pz, 220), ...(inner ? nearIn(data.buildings, px, pz, 220) : [])] });
+        const [px, pz] = pl.c, nb = BIG[pl.name] || 5, R = nb > 5 ? 320 : 220; spots.push({ name: pl.name, c: pl.c, n0: 1, n: nb, R, roads: inner ? [...nearIn(outer.data.roads, px, pz, R + 150, true), ...nearIn(data.roads, px, pz, R + 150, true)] : nearIn(outer.data.roads, px, pz, R + 150, true), blds: [...nearIn(gb, px, pz, R), ...(inner ? nearIn(data.buildings, px, pz, R) : [])] });
       }
-      for (const sp of spots) {
-        const rnd = rng(hash('local' + sp.name)), [px, pz] = sp.c, near = sp.roads.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < sp.R + 150));
-        const cand = [];
-        for (const b of sp.blds) { if (b.id === data.church) continue; const c = cen(b.p); if (Math.hypot(c[0] - px, c[1] - pz) > sp.R || !free(c)) continue; const a = area(b.p); if (b.use === 'res' && a > 60 && a < 260) cand.push({ b, c, a, r: rnd() }); }
-        cand.sort((x, y) => x.r - y.r); let n = 0;
-        for (const o of cand.slice(0, 40)) {
-          if (n >= sp.n) break; if (!far(o.c, 30)) continue; const d = doorOf(o.b.p, near); if (!d) continue;
-          list.push({ id: 'l' + hash(sp.name + o.c.join()), tipo: 'local', name: `Local en ${sp.name}`, c: o.c, ...d, price: Math.round(Math.min(5000, Math.max(2500, o.a * 25)) / 100) * 100, cap: 2 }); n++;
+      for (const pass of [0, 1]) for (const sp of spots) {
+        if (!pass) { // la primera vez se buscan los candidatos: los de antes (radio y sorteo de antes, en el mismo orden) y los nuevos
+          const rnd = rng(hash('local' + sp.name)), rnd2 = rng(hash('local2' + sp.name)), [px, pz] = sp.c, R0 = sp.name === 'Valde' ? 260 : 220;
+          sp.near0 = sp.roads.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < R0 + 150));
+          sp.near = sp.R > R0 ? sp.roads.filter(r => ROADS_OK(r) && r.p.some(q => Math.hypot(q[0] - px, q[1] - pz) < sp.R + 150)) : sp.near0;
+          sp.cand = []; sp.got = 0;
+          for (const b of sp.blds) { if (b.id === data.church) continue; const c = cen(b.p), dd = Math.hypot(c[0] - px, c[1] - pz); if (dd > sp.R || !free(c)) continue; const a = area(b.p); if (b.use === 'res' && a > 60 && a < 260) { const old = dd <= R0; sp.cand.push({ b, c, a, r: old ? rnd() : rnd2(), old }); } }
+          sp.cand.sort((x, y) => x.r - y.r); sp.n = Math.max(sp.n0, Math.min(sp.n, Math.floor(sp.cand.length / 3))); // en una aldea de 6 casas no van 5 locales
+        }
+        const want = pass ? sp.n : sp.n0;
+        for (const o of pass ? sp.cand.slice(0, Math.max(40, sp.n * 12)) : sp.cand.filter(o => o.old).slice(0, 40)) {
+          if (sp.got >= want) break; if (o.used || !far(o.c, 30)) continue; const d = doorOf(o.b.p, pass ? sp.near : sp.near0); if (!d) continue;
+          list.push({ id: 'l' + hash(sp.name + o.c.join()), tipo: 'local', name: `Local en ${sp.name}`, c: o.c, ...d, price: Math.round(Math.min(5000, Math.max(2500, o.a * 25)) / 100) * 100, cap: 2 }); sp.got++; o.used = true;
         }
       }
     }
