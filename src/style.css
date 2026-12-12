@@ -21,7 +21,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color:
 .logo span { color: #f5c542; }
 .sub { font-size: 15px; letter-spacing: 4px; text-transform: uppercase; opacity: .8; }
 .track { width: min(320px, 80vw); height: 6px; background: rgba(255,255,255,.15); border-radius: 3px; overflow: hidden; }
-#bar { height: 100%; width: 0; background: #f5c542; transition: width .3s; }
+#bar { height: 100%; width: 100%; background: #f5c542; transform: scaleX(0); transform-origin: 0 50%; will-change: transform; }
+@keyframes barIni { from { transform: scaleX(0); } to { transform: scaleX(.03); } } #bar { animation: barIni 2.5s ease-out forwards; } /* (3.3.11) mientras llega el código */
 #lmsg { font-size: 13px; opacity: .7; }
 .credits { position: absolute; bottom: 14px; left: 16px; right: 16px; font-size: 11px; opacity: .5; }
 

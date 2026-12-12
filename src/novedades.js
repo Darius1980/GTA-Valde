@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.11', fecha: '12/12/2026', cambios: [
+    '⏳ La barra de carga avanza poco a poco todo el rato, también mientras se construye el pueblo, en vez de ir a saltos y quedarse parada.',
+  ] },
   { v: '3.3.10', fecha: '11/12/2026', cambios: [
     '⚡ El juego carga antes: varios cálculos del arranque (el plano, las casas en venta, las fincas, los viaductos del AVE) recorrían todo el mapa por cada punto y ahora buscan solo lo de alrededor. En nuestras pruebas, unos 12 segundos menos de espera.',
     '🧠 Usa menos memoria (unos 75 MB menos al empezar), para que en el móvil se cierre menos.',

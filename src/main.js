@@ -126,7 +126,20 @@ const loading = document.getElementById('loading'), bar = document.getElementByI
 // (3.3.10) el registro de cierres empieza ya durante la carga (un cierre cargando también queda apuntado, con la fase)
 let crashInfo = null, crashName = () => '', loadPhase = 'cargando';
 startCrashLog({ info: () => crashInfo ? crashInfo() : { x: 0, z: 0, place: loadPhase, mode: 'carga', quality, fps: null }, renderer, name: () => crashName(), canvas: renderer.domElement });
-const progress = (f, msg) => { bar.style.width = `${Math.round(f * 100)}%`; if (msg) { document.getElementById('lmsg').textContent = msg; loadPhase = msg; window.__crashEv?.('carga: ' + msg); } };
+// (3.3.11, Darío: «que la barra avance, que no parezca bloqueada») la barra se anima en el hilo de composición (transform):
+// sigue moviéndose aunque el juego esté ocupado construyendo. Cada fase va de su inicio hacia el de la siguiente, cada vez
+// más despacio, sin llegar nunca antes de tiempo (los tramos van según lo que tarda cada fase en un ordenador normal)
+const PHASES = { 'Cargando mapa…': [0.03, 0.12, 2], 'Cargando ortofoto…': [0.12, 0.2, 2], 'Construyendo el pueblo…': [0.2, 0.5, 8], 'Últimos detalles…': [0.5, 0.96, 9] };
+let barAnim = null;
+const progress = (f, msg) => {
+  const [a, b, secs] = PHASES[msg] || [f, f, 0.3];
+  let cur = a; try { const m = new DOMMatrixReadOnly(getComputedStyle(bar).transform); if (m.a > cur && m.a < 1) cur = m.a; } catch (_) {}
+  try { barAnim?.cancel(); barAnim = bar.animate([{ transform: `scaleX(${cur})` }, { transform: `scaleX(${b})` }], { duration: secs * 2500, easing: 'cubic-bezier(.2,.75,.35,1)', fill: 'forwards' }); }
+  catch (_) { bar.style.transform = `scaleX(${b})`; }
+  if (msg) { document.getElementById('lmsg').textContent = msg; loadPhase = msg; window.__crashEv?.('carga: ' + msg); }
+};
+// deja pintar un fotograma (para que la animación de la barra arranque antes de un tramo largo sin pausas)
+const paint = () => new Promise(r => { let d = false; const go = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 80); });
 
 async function load(map) {
   const base = import.meta.env.BASE_URL + 'world/' + map + '/', WV = '?v=' + VERSION; // (3.1.10) con la versión: el navegador no reutiliza datos del mapa de una versión vieja
@@ -168,7 +181,7 @@ async function load(map) {
   const [odata, ohbuf] = await outerP;
   const oOuter = odata && ohbuf ? await loadTex(odata.ortho.file, 2048) : null; // (3.3.2) la foto de toda la comarca solo se ve de lejos: a 2048 px (~75 MB menos en la tarjeta)
   progress(0.6, 'Construyendo el pueblo…');
-  await new Promise(r => setTimeout(r, 20));
+  await paint();
   await fontsP; // (3.2.54) los letreros en canvas se dibujan ya con la tipografía del juego
   const tex = makeTextures(renderer, await photosP);
   const terrain = new Terrain(data.terrain, Float32Array.from(hbuf.h, v => v * hbuf.scale));
@@ -233,6 +246,7 @@ async function load(map) {
   if (outer && roads.userData.blendOut) roads.userData.blendOut.material = outer.terrainMat; // taludes de las calles del pueblo que salen a la comarca
   const rail = railData ? new Rail(railData, { terrain, colliders, scene, roads: [...(data.roads || []), ...(odata?.roads || [])] }) : null;
   progress(0.95, 'Últimos detalles…');
+  await paint();
   // superficies que se mojan con la lluvia y se cubren de nieve
   const surfaces = [ground.material];
   roads.traverse(o => { if (o.isMesh && o.material?.map && !surfaces.includes(o.material)) surfaces.push(o.material); });
