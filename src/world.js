@@ -37,8 +37,33 @@ export class Terrain {
         const k = i * 100003 + j; if (!this.decks.has(k)) this.decks.set(k, []); this.decks.get(k).push(s);
       }
   }
+  // (3.3.16) túneles del tren: el suelo de dentro (balasto) para quien va por dentro, aunque encima esté el monte
+  addTunnel(ax, az, bx, bz, ya, yb, hw, top, tw = 0) { // tw: vía doble, a ±tw del eje
+    const s = { ax, az, bx, bz, ya, yb, hw, top, tw }, C = 32; this.tuns = this.tuns || new Map();
+    for (let i = Math.floor((Math.min(ax, bx) - hw) / C); i <= Math.floor((Math.max(ax, bx) + hw) / C); i++)
+      for (let j = Math.floor((Math.min(az, bz) - hw) / C); j <= Math.floor((Math.max(az, bz) + hw) / C); j++) {
+        const k = i * 100003 + j; if (!this.tuns.has(k)) this.tuns.set(k, []); this.tuns.get(k).push(s);
+      }
+  }
+  // el túnel en el que está quien va a la altura yRef (null si no): { y suelo, top bóveda, lat (lado), nx, nz (normal), hw }
+  tunnelAt(x, z, yRef) {
+    if (!this.tuns) return null; const list = this.tuns.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); if (!list) return null;
+    let best = null, bd = Infinity;
+    for (const s of list) {
+      const dx = s.bx - s.ax, dz = s.bz - s.az, L = Math.hypot(dx, dz) || 1, tr = ((x - s.ax) * dx + (z - s.az) * dz) / (L * L); if (tr < -0.03 || tr > 1.03) continue; const t = Math.max(0, Math.min(1, tr));
+      const nx = -dz / L, nz = dx / L, lat = (x - s.ax) * nx + (z - s.az) * nz; if (Math.abs(lat) > s.hw) continue;
+      const y = s.ya + (s.yb - s.ya) * t; if (yRef < y - 2.2 || yRef > y + s.top - 0.8) continue;
+      if (Math.abs(lat) < bd) { bd = Math.abs(lat); best = { y: y - Math.min(0.55, Math.max(0, Math.abs(Math.abs(lat) - s.tw) - 1.7) * 0.53), top: y + s.top, lat, nx, nz, hw: s.hw }; } // fuera del balasto, la solera
+    }
+    return best;
+  }
+  // (3.3.16) parches de 2 m en las bocas de los túneles (trinchera, muro y monte encima): mandan sobre la rejilla de 40 m
+  addPatch(f) { const C = 1000; (this.pt = this.pt || new Map());
+    for (let i = Math.floor(f.x0 / C); i <= Math.floor(f.x1 / C); i++) for (let j = Math.floor(f.z0 / C); j <= Math.floor(f.z1 / C); j++) { const k = i * 100003 + j; if (!this.pt.has(k)) this.pt.set(k, []); this.pt.get(k).push(f); } }
+  patchAt(x, z) { const l = this.pt?.get(Math.floor(x / 1000) * 100003 + Math.floor(z / 1000)); if (l) for (const f of l) if (x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1) return f; return null; }
   // yRef: altura a la que está quien pregunta; si va muy por debajo del tablero (pasa bajo el puente), el tablero no cuenta
   height(x, z, yRef = Infinity) {
+    if (this.tuns && yRef !== Infinity) { const tn = this.tunnelAt(x, z, yRef); if (tn) return tn.y; } // dentro del túnel: su suelo, no el monte
     const g = this.ground(x, z); if (!this.decks) return g;
     const list = this.decks.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); if (!list) return g;
     // un punto pasado el final de un tramo (t recortado) no cuenta si otro tramo lo cubre de verdad: si no, en una
@@ -84,6 +109,10 @@ export class Terrain {
   // el relieve tal como se dibuja (rejillas), sin las carreteras
   meshGround(x, z) {
     if (!this.o) return this.innerHeight(x, z);
+    if (this.pt) { const f = this.patchAt(x, z); if (f) { // (3.3.16) boca de túnel: los mismos triángulos que su malla
+      const fx = Math.min(f.nx - 1.0001, (x - f.x0) / f.cell), fz = Math.min(f.nz - 1.0001, (z - f.z0) / f.cell), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = f.h, n = f.nx;
+      const a = h[j * n + i], b = h[j * n + i + 1], c = h[(j + 1) * n + i], d = h[(j + 1) * n + i + 1];
+      return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v); } }
     const m = Math.max(Math.abs(x), Math.abs(z)), E = this.E;
     if (m <= E - 150) return this.innerHeight(x, z);
     const ho = this.outerHeight(x, z); if (m >= E) return ho;
@@ -1452,6 +1481,10 @@ export function buildTerrain(meta, terrain, orthoFull, orthoCenter, tex, mask = 
   }
   return mesh;
 }
+// (3.3.16) huecos en la rejilla gruesa donde se dibuja un parche de boca de túnel (los 8 más cercanos, los pone Rail)
+export const TUN_RECTS = { value: Array.from({ length: 8 }, () => new THREE.Vector4(9e5, 9e5, 9e5, 9e5)) };
+// y el hueco del tubo en las 8 bocas más cercanas: (x, z, y del carril, semiancho) y (dirección hacia dentro, largo, pendiente)
+export const TUN_P = { value: Array.from({ length: 8 }, () => new THREE.Vector4(9e5, 9e5, 0, 0)) }, TUN_D = { value: Array.from({ length: 8 }, () => new THREE.Vector4(1, 0, 0, 0)) };
 export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null, paint = null, mid = null, lc = null) {
   const mat = new THREE.MeshStandardMaterial({ map: orthoFull, roughness: 1 });
   mat.userData.tV = { value: null }; mat.userData.vB = { value: new THREE.Vector4(9e5, 9e5, 9e5 + 1, 9e5 + 1) }; // foto fina de otro pueblo (la pone Outer)
@@ -1464,10 +1497,17 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
       sh.uniforms.lcFB = lc.fullB || { value: new THREE.Vector4(...fb) }; sh.uniforms.lcCB = lc.centerB || { value: new THREE.Vector4(...cb) }; sh.uniforms.tMonte = { value: tex.monte }; sh.uniforms.tBosque = { value: tex.bosque }; }
     sh.uniforms.tVil = mat.userData.tV; sh.uniforms.vilB = mat.userData.vB;
     sh.uniforms.fullB = { value: new THREE.Vector4(...fb) }; sh.uniforms.centerB = mat.userData.cB || (mat.userData.cB = { value: new THREE.Vector4(...cb) });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWPos; uniform sampler2D tCenter; uniform sampler2D tDetail; uniform vec4 fullB; uniform vec4 centerB; uniform sampler2D tVil; uniform vec4 vilB;
+    sh.uniforms.tunR = TUN_RECTS; sh.uniforms.tunP = TUN_P; sh.uniforms.tunD = TUN_D;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying float vHoleC;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz; vHoleC = uv.x < -4.0 ? 1.0 : 0.0;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (vHoleC > 0.5) for (int i = 0; i < 8; i++) { vec4 b = tunR[i]; if (vWPos.x > b.x && vWPos.x < b.z && vWPos.z > b.y && vWPos.z < b.w) discard; }
+      for (int i = 0; i < 8; i++) { vec4 P = tunP[i]; if (P.w <= 0.0) continue; vec4 D = tunD[i]; vec2 r = vWPos.xz - P.xy; // boca de túnel: el monte no tapa el tubo
+        float a = dot(r, D.xy), l = abs(r.x * D.y - r.y * D.x); if (a < -3.0 || a > min(D.z, 70.0) || l > P.w + 0.25) continue;
+        float h = vWPos.y - (P.z + D.w * a), rv = 4.3 + (P.w - 4.3) * 0.45, q = clamp(l / (P.w + 0.25), 0.0, 1.0);
+        if (h > -0.75 && h < 2.6 + (rv + 0.25) * sqrt(1.0 - q * q)) discard; }`)
+      .replace('#include <common>', `#include <common>
+      varying vec3 vWPos; varying float vHoleC; uniform vec4 tunR[8]; uniform vec4 tunP[8]; uniform vec4 tunD[8]; uniform sampler2D tCenter; uniform sampler2D tDetail; uniform vec4 fullB; uniform vec4 centerB; uniform sampler2D tVil; uniform vec4 vilB;
       uniform sampler2D tMask; uniform sampler2D tAsph; uniform sampler2D tConc; uniform sampler2D tDirt; uniform vec4 maskB; uniform sampler2D tGrass; uniform sampler2D tGravel; uniform sampler2D tPaint; uniform vec4 paintB;${lc ? ' uniform sampler2D tLcF; uniform sampler2D tLcC; uniform vec4 lcFB; uniform vec4 lcCB; uniform sampler2D tMonte; uniform sampler2D tBosque;' : ''}${mid ? ' uniform sampler2D tMid; uniform vec4 midB;' : ''}`)
       .replace('#include <map_fragment>', `
       vec2 uvF = vec2((vWPos.x - fullB.x) / (fullB.z - fullB.x), (vWPos.z - fullB.y) / (fullB.w - fullB.y));

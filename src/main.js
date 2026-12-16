@@ -244,7 +244,7 @@ async function load(map) {
   if (outer) outer.freeAt = isIOS ? 250 : 350; // (3.3.2, Darío) antes 700 en ordenador: con el mapa grande la pestaña llegaba a 1,4 GB // (3.2.33) menos teselas guardadas en memoria
   if (outer) buildPresas(scene, terrain, outer); // (2.0) presa de Agavanzal
   if (outer && roads.userData.blendOut) roads.userData.blendOut.material = outer.terrainMat; // taludes de las calles del pueblo que salen a la comarca
-  const rail = railData ? new Rail(railData, { terrain, colliders, scene, roads: [...(data.roads || []), ...(odata?.roads || [])] }) : null;
+  const rail = railData ? new Rail(railData, { terrain, colliders, scene, roads: [...(data.roads || []), ...(odata?.roads || [])], terrainMat: outer?.terrainMat }) : null;
   progress(0.95, 'Últimos detalles…');
   await paint();
   // superficies que se mojan con la lluvia y se cubren de nieve
@@ -1085,6 +1085,8 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     // (1.50) suelo de la cámara: el tablero de un puente solo cuenta si el coche/persona va por él; si pasa por debajo,
     // la cámara se queda abajo con él (antes subía al tablero) y además no atraviesa el puente por encima
     function camGround(p, t) {
+      const tn = terrain.tunnelAt?.(t.x, t.z, t.y + 0.5); // (3.3.16) dentro de un túnel: la cámara no sale de la bóveda
+      if (tn) { const l = (p.x - t.x) * tn.nx + (p.z - t.z) * tn.nz + tn.lat, lc = Math.max(-tn.hw + 0.6, Math.min(tn.hw - 0.6, l)); p.x += (lc - l) * tn.nx; p.z += (lc - l) * tn.nz; p.y = Math.max(tn.y + 0.6, Math.min(p.y, tn.top - 1.2 - Math.max(0, Math.abs(lc) - 2.5) * 0.9)); return; }
       const gy = terrain.height(p.x, p.z, t.y + 1) + 0.6; if (p.y < gy) p.y = gy;
       const top = terrain.height(p.x, p.z);
       if (top > t.y + 2.5) p.y = Math.max(gy, Math.min(p.y, top - 1.6)); // hay un puente encima: la cámara por debajo del tablero

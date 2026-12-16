@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.16', fecha: '16/12/2026', cambios: [
+    '🚇 Túneles de tren de verdad: ahora son tubos huecos metidos en la montaña, de boca a boca. Desde fuera se ve la luz del otro lado y el tren entra en el túnel en vez de desaparecer.',
+    '🏗️ Cada boca tiene su muro de hormigón con la embocadura en arco, una trinchera que llega hasta ella y el monte por encima (antes la montaña tapaba la entrada y había un fondo negro).',
+    '🔦 Por dentro, la bóveda se va oscureciendo y tiene lámparas cada 25 m. Las dos vías del AVE van juntas en un túnel ancho.',
+    '🚶 Se puede entrar andando o en coche por la vía (¡cuidado con los trenes!) y la cámara se queda dentro del túnel.',
+  ] },
   { v: '3.3.15', fecha: '16/12/2026', cambios: [
     '🌊 Presa de Valparaíso: la carretera de la coronación va a nivel de punta a punta. Antes bajaba hacia un lado y el coche acababa metido dentro del muro de la presa.',
     '🪧 Más carteles de dirección en los cruces (unos 180 más en todo el mapa), como el de la N-631 con la ZA-912 a la entrada de Valde, que no tenía ninguno: en los cruces con ramales, el cartel se quedaba sin poner.',

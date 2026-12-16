@@ -3,7 +3,7 @@
 // convencional Zamora–A Coruña. Los trenes de alta velocidad pasan cada dos horas (de juego) en cada sentido.
 // Datos: public/world/<mapa>/rail.json (tools/build_rail.py).
 import * as THREE from 'three';
-import { GeoBuilder, OUT_C } from './world.js';
+import { GeoBuilder, OUT_C, TUN_RECTS, TUN_P, TUN_D } from './world.js';
 import { textTex } from './models.js';
 import { SegGrid } from './spatial.js';
 
@@ -146,9 +146,99 @@ export function fitRailBridges(rail, roads, terrain) {
   return mounds;
 }
 
+// ---------- (3.3.15, Darío: «que los túneles sean agujeros de verdad, cilindros huecos metidos en la montaña») ----------
+// bóveda de herradura (radio 4,3 m, arranque a 2,6 m sobre el carril, solera a -0,8) en todo el túnel; en las bocas de los
+// túneles largos, muro de hormigón con su embocadura y un parche de relieve de 2 m (trinchera delante y monte encima) que
+// sustituye a la rejilla de 40 m, que no da para una boca: antes el monte tapaba la entrada y se pintaba un fondo negro
+const BORE_R = 4.3, BORE_C = 2.6, BORE_F = -0.8, BORE_T = 0.7, HEAD_H = 10.5, LONG_T = 60, PATCH_CELL = 2;
+export function tunnelRuns(t) {
+  const runs = [], f = t.f; for (let k = 0; k < f.length; k++) if (f[k] === 't') { let j = k; while (j + 1 < f.length && f[j + 1] === 't') j++; runs.push([k, j]); k = j; }
+  return runs;
+}
+// (3.3.16) vía doble en un solo túnel: las dos vías del AVE van a 4,5-7 m dentro del mismo tubo. Para cada punto de túnel,
+// el desplazamiento a la otra vía (si está a menos de 12 m); la de índice menor dibuja un tubo ancho para las dos
+export function tunnelPairs(rail) {
+  if (rail._tp) return rail._tp;
+  const T = rail.tracks, H = new Map(), C = 12, key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
+  const nrmOf = (P, k) => { const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; };
+  const hasT = T.map(t => t.f.includes('t'));
+  T.forEach((t, ti) => { if (hasT[ti]) t.p.forEach((q, k) => { const kk = key(q[0], q[1]); if (!H.has(kk)) H.set(kk, []); H.get(kk).push(ti, k); }); });
+  const res = T.map(t => ({ off: new Float32Array(t.p.length).fill(NaN), sec: new Uint8Array(t.p.length) }));
+  T.forEach((t, ti) => t.p.forEach((q, k) => {
+    if (t.f[k] !== 't') return;
+    let bd = 12, bt = -1, bq = null; const i0 = Math.floor(q[0] / C), j0 = Math.floor(q[1] / C);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const l = H.get(i * 100003 + j); if (l) for (let m = 0; m < l.length; m += 2) { if (l[m] === ti) continue; const r = T[l[m]].p[l[m + 1]], d = Math.hypot(r[0] - q[0], r[1] - q[1]); if (d < bd) { bd = d; bt = l[m]; bq = r; } } }
+    if (bt < 0) return;
+    const n = nrmOf(t.p, k); res[ti].off[k] = (bq[0] - q[0]) * n[0] + (bq[1] - q[1]) * n[1]; res[ti].sec[k] = bt < ti ? 1 : 0;
+  }));
+  Object.defineProperty(rail, '_tp', { value: res, enumerable: false }); return res;
+}
+// ancho del tubo en un punto: centro (desplazado hacia la otra vía) y semiancho
+const boreAt = (tp, k) => { const s = tp?.off[k]; return Number.isFinite(s) && !tp.sec[k] ? [s / 2, BORE_R + Math.abs(s) / 2] : [0, BORE_R]; };
+const boreTop = (w) => BORE_C + BORE_R + (w - BORE_R) * 0.45 + BORE_T;
+const boreProf = (w, grow = 0) => { const R = w + grow, Rv = BORE_R + (w - BORE_R) * 0.45 + grow, out = [[-R, BORE_F], [-R, BORE_C]];
+  for (let i = 1; i < 14; i++) { const a = Math.PI - Math.PI * i / 14; out.push([Math.cos(a) * R, BORE_C + Math.sin(a) * Rv]); } out.push([R, BORE_C], [R, BORE_F]); return out; };
+export function railPortals(rail) {
+  const out = [], TP = tunnelPairs(rail);
+  for (const [ti, t] of (rail?.tracks || []).entries()) {
+    const P = t.p, N = P.length, acc = [0], tp = TP[ti]; for (let k = 1; k < N; k++) acc.push(acc[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+    for (const [k0, k1] of tunnelRuns(t)) {
+      const len = acc[k1] - acc[k0]; if (len < LONG_T) continue;
+      for (const [k, sg] of [[k0, 1], [k1, -1]]) {
+        if (k - sg < 0 || k - sg >= N || tp.sec[k]) continue; // la vía empieza ya dentro (borde del mapa), o la boca es de la otra vía
+        const a = P[Math.max(0, k - 1)], b = P[Math.min(N - 1, k + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L, dx = sg * tx, dz = sg * tz;
+        const kin = Math.max(0, Math.min(N - 1, k + sg * 3)), g = (P[kin][2] - P[k][2]) / (Math.abs(acc[kin] - acc[k]) || 1), [off, w] = boreAt(tp, k);
+        out.push({ ti, k, sg, x: P[k][0] - tz * off, z: P[k][1] + tx * off, y: P[k][2], dx, dz, nx: -dz, nz: dx, g, len, w, hw: w + 3.3, headH: Math.max(HEAD_H, BORE_C + BORE_R + (w - BORE_R) * 0.45 + BORE_T + 2.6) }); // ls: la normal de la vía es (nx, nz) * ls
+      }
+    }
+  }
+  return out;
+}
+const portalLocal = (p, x, z) => [(x - p.x) * p.dx + (z - p.z) * p.dz, (x - p.x) * p.nx + (z - p.z) * p.nz];
+// rectángulos de los parches (los de bocas juntas, como las dos del AVE, se unen) con el relieve natural de antes de la vía
+function portalPatches(rail, terrain) {
+  const portals = rail.portals, boxes = portals.map(p => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const a of [-75, Math.min(45, p.len * 0.5)]) for (const l of [-46 - p.w, 46 + p.w]) { const x = p.x + p.dx * a + p.nx * l, z = p.z + p.dz * a + p.nz * l; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    return { x0, x1, z0, z1, ps: [p] };
+  });
+  for (let merged = true; merged;) { merged = false;
+    for (let i = 0; i < boxes.length && !merged; i++) for (let j = i + 1; j < boxes.length; j++) { const A = boxes[i], B = boxes[j];
+      if (A.x0 < B.x1 && B.x0 < A.x1 && A.z0 < B.z1 && B.z0 < A.z1) { A.x0 = Math.min(A.x0, B.x0); A.x1 = Math.max(A.x1, B.x1); A.z0 = Math.min(A.z0, B.z0); A.z1 = Math.max(A.z1, B.z1); A.ps.push(...B.ps); boxes.splice(j, 1); merged = true; break; } } }
+  return boxes.map(b => {
+    const c = PATCH_CELL, x0 = Math.floor(b.x0 / c) * c, z0 = Math.floor(b.z0 / c) * c, nx = Math.ceil((b.x1 - x0) / c) + 1, nz = Math.ceil((b.z1 - z0) / c) + 1;
+    const hn = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) hn[j * nx + i] = terrain.meshGround(x0 + i * c, z0 + j * c);
+    return { x0, z0, x1: x0 + (nx - 1) * c, z1: z0 + (nz - 1) * c, nx, nz, cell: c, hn, ps: b.ps };
+  });
+}
+// relieve final del parche: monte por encima de la bóveda en la boca, trinchera delante y, en el borde, la rejilla de siempre
+function finishPatch(f, terrain) {
+  const { nx, nz, cell, hn, ps } = f, h = new Float32Array(nx * nz), B = 16;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = f.x0 + i * cell, z = f.z0 + j * cell, Hn = hn[j * nx + i]; let F = Hn;
+    for (const p of ps) { // monte encima de la boca (si allí el terreno era bajo, se rellena como un falso túnel)
+      const [a, l] = portalLocal(p, x, z), Lc = Math.min(45, p.len * 0.5); if (a < -0.01 || a > p.len) continue;
+      const want = p.y + p.g * a + p.headH - 0.3 - Math.max(0, Math.abs(l) - p.hw) * 0.8, w = 1 - smooth((a - (Lc - 18)) / 18);
+      if (want > F) F = F + (want - F) * w;
+      F = Math.max(F, p.y + p.g * a + boreTop(p.w) + 2 - Math.max(0, Math.abs(l) - p.w - 6)); // y nunca menos de 2 m de tierra sobre la bóveda
+    }
+    for (const p of ps) { // trinchera hasta el muro: solera a 0,9 m bajo el carril, 5,5 m a cada lado, y taludes de roca
+      const [a, l] = portalLocal(p, x, z); if (a >= 0 || a < -80 || Math.abs(l) > 60) continue;
+      const y = p.y + p.g * a - 0.9, d = Math.max(0, Math.abs(l) - p.w - 1.2);
+      if (Hn > y) F = Math.min(F, y + d * 1.4); else F = Math.max(Math.min(F, y + d * 1.4), y - d * 0.6);
+    }
+    const e = Math.min(i, j, nx - 1 - i, nz - 1 - j) * cell, w = smooth(e / B);
+    h[j * nx + i] = w < 1 ? terrain.meshGround(x, z) * (1 - w) + F * w : F;
+  }
+  f.h = h; delete f.hn;
+}
+
 // el terreno se acomoda a la vía: explanada de 14 m a la altura del balasto y taludes de desmonte y terraplén
 export function applyRail(terrain, rail, mounds = []) {
   if (!rail?.tracks?.length) return;
+  rail.portals = railPortals(rail); rail.patches = terrain.o && rail.portals.length ? portalPatches(rail, terrain) : [];
+  // (3.3.16) la explanada no se come el monte de encima de las bocas: nada más allá del plano del muro
+  const beyond = (x, z, near) => { for (const p of near) { const [a, l] = portalLocal(p, x, z); if (a > 0 && a < p.len - 5 && Math.abs(l) < 120) return true; } return false; };
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz, inner: true }];
   if (terrain.o) grids.push({ h: terrain.o.h, n: terrain.o.n, nz: terrain.o.nz, cell: terrain.o.cell, ox: terrain.o.ox, oz: terrain.o.oz });
   // (3.1.13) los trozos de la malla lejana que tocan la vía (con su explanada y taludes) se dibujan con todos los puntos
@@ -163,14 +253,33 @@ export function applyRail(terrain, rail, mounds = []) {
       for (let k = 0; k < P.length - 1; k++) {
         const segL = Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]); acc += segL;
         if (t.f[k] !== 'n' || t.f[k + 1] !== 'n') continue;
+        const nearP = rail.portals.filter(p => Math.hypot(p.x - P[k][0], p.z - P[k][1]) < 260);
         const core = core0 + (t.stations?.some(st => Math.abs(st.s - acc) < 140) ? 4.5 : 0), R = core + 30; // (3.1.11) en las estaciones, explanada para la vía de cruce y su andén
         const [ax, az, ay] = P[k], [bx, bz, by] = P[k + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
         const i0 = Math.floor((Math.min(ax, bx) - R - G.ox) / G.cell), i1 = Math.ceil((Math.max(ax, bx) + R - G.ox) / G.cell);
         const j0 = Math.floor((Math.min(az, bz) - R - G.oz) / G.cell), j1 = Math.ceil((Math.max(az, bz) + R - G.oz) / G.cell);
         for (let j = Math.max(0, j0); j <= Math.min((G.nz || G.n) - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(G.n - 1, i1); i++) {
           const x = G.ox + i * G.cell, z = G.oz + j * G.cell, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+          if (nearP.length && beyond(x, z, nearP)) continue;
           const d = Math.hypot(x - ax - dx * u, z - az - dz * u), key = j * G.n + i, b = best.get(key);
           if (!b || d - core < b[0] - b[2]) best.set(key, [d, ay + (by - ay) * u - 0.9, core]);
+        }
+      }
+    }
+    // (3.3.16) encima de los túneles largos, al menos 2 m de tierra sobre la bóveda (la rejilla de 40 m se metía en el tubo)
+    const TP = tunnelPairs(rail);
+    for (const [ti, t] of rail.tracks.entries()) for (const [k0, k1] of tunnelRuns(t)) {
+      const P = t.p; let len = 0; for (let k = k0; k < k1; k++) len += Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]); if (len < LONG_T) continue;
+      for (let k = k0; k < k1; k++) {
+        if (TP[ti].sec[k] && TP[ti].sec[k + 1]) continue;
+        const [off, w] = boreAt(TP[ti], k), [ax, az, ay] = P[k], [bx, bz, by] = P[k + 1], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+        const cx = ax + nx * off, cz = az + nz * off, core = w + 6 + G.cell * 1.15, R = core + 25, top = boreTop(w) + 2;
+        const i0 = Math.floor((Math.min(cx, bx + nx * off) - R - G.ox) / G.cell), i1 = Math.ceil((Math.max(cx, bx + nx * off) + R - G.ox) / G.cell);
+        const j0 = Math.floor((Math.min(cz, bz + nz * off) - R - G.oz) / G.cell), j1 = Math.ceil((Math.max(cz, bz + nz * off) + R - G.oz) / G.cell);
+        for (let j = Math.max(0, j0); j <= Math.min((G.nz || G.n) - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(G.n - 1, i1); i++) {
+          const x = G.ox + i * G.cell, z = G.oz + j * G.cell, u = ((x - cx) * dx + (z - cz) * dz) / (L * L); if (u < 0 || u > 1) continue;
+          const d = Math.abs((x - cx) * nx + (z - cz) * nz), key = j * G.n + i, want = ay + (by - ay) * u + top - Math.max(0, d - core);
+          if (G.h[key] < want) G.h[key] = want; best.delete(key);
         }
       }
     }
@@ -192,8 +301,19 @@ export function applyRail(terrain, rail, mounds = []) {
       }
     }
   }
+  for (const f of rail.patches) finishPatch(f, terrain);
+  for (const f of rail.patches) terrain.addPatch(f);
 }
 
+// hormigón de encofrado de tablas para los muros de las bocas
+function formworkTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#aaa59b'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 5000; i++) { const v = 150 + Math.random() * 40 | 0; g.fillStyle = `rgba(${v},${v - 3},${v - 9},0.5)`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  for (let y = 0; y < 256; y += 32) { g.fillStyle = 'rgba(70,66,60,0.28)'; g.fillRect(0, y, 256, 2); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(0, y + 2, 256, 2); } // juntas de las tablas
+  for (let i = 0; i < 14; i++) { const x = Math.random() * 256, y = Math.random() * 200, gr = g.createLinearGradient(x, y, x, y + 60); gr.addColorStop(0, 'rgba(60,58,52,0.18)'); gr.addColorStop(1, 'rgba(60,58,52,0)'); g.fillStyle = gr; g.fillRect(x, y, 6 + Math.random() * 10, 60); } // churretes
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 function ballastTex() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
   g.fillStyle = '#7d776f'; g.fillRect(0, 0, 128, 256);
@@ -203,9 +323,10 @@ function ballastTex() {
 }
 
 export class Rail {
-  constructor(rail, { terrain, colliders, scene, roads = [] }) {
+  constructor(rail, { terrain, colliders, scene, roads = [], terrainMat = null }) {
     this.group = new THREE.Group(); this.tracks = []; this.trains = []; this.terrain = terrain;
     if (!rail?.tracks?.length) return;
+    this.colliders = colliders; this.tpairs = tunnelPairs(rail); this.bores = []; this.portalB = new GeoBuilder(); this.lampB = new GeoBuilder(); this.portals = rail.portals || [];
     const conc = new GeoBuilder(), dark = new GeoBuilder(), tube = new GeoBuilder(); // tube: dentro del túnel (se oscurece hacia el fondo)
     // (3.1.9) la vía en trozos de 1,5 km, cada uno con su esfera: lo lejano no se dibuja (el mundo de 22 km tiene ~90 km de vía)
     const chunks = new Map(), chunkOf = (ti, a) => { const key = ti + '_' + Math.floor(a / 1500); let c = chunks.get(key); if (!c) chunks.set(key, c = { bal: new GeoBuilder(), steel: new GeoBuilder() }); return c; };
@@ -220,8 +341,9 @@ export class Rail {
       // van oscureciendo; más adentro no se dibuja
       const TIN = 30, portals = []; for (let k = 1; k < N; k++) if ((t.f[k] === 't') !== (t.f[k - 1] === 't')) portals.push(acc[t.f[k] === 't' ? k : k - 1]);
       const din = (k) => t.f[k] !== 't' ? 0 : Math.min(Infinity, ...portals.map(a => Math.abs(acc[k] - a)));
+      const longAt = new Uint8Array(N); for (const [k0, k1] of tunnelRuns(t)) if (acc[k1] - acc[k0] >= LONG_T) { longAt.fill(1, k0, k1 + 1); this.buildBore(T, ti, k0, k1, colliders); }
       for (let k = 0; k < N - 1; k++) {
-        if (t.f[k] === 't' && t.f[k + 1] === 't') {
+        if (t.f[k] === 't' && t.f[k + 1] === 't' && !longAt[k]) { // túneles cortos (pasos bajo una calle): como antes
           const d0 = din(k), d1 = din(k + 1); if (Math.min(d0, d1) > TIN) continue;
           const sh = (d) => { const v = Math.max(0.04, 1 - d / TIN); return [v, v, v * 0.97]; };
           const wq = (o0, y0, o1, y1) => { const A = at(k, o0, y0), B = at(k, o1, y1), C = at(k + 1, o1, y1), D = at(k + 1, o0, y0), o = tube.pos.length / 3;
@@ -230,7 +352,8 @@ export class Rail {
           if (d0 <= TIN && d1 > TIN) { const q = (o0, o1, y0, y1) => { const a = at(k + 1, o0, y0), b = at(k + 1, o1, y0); dark.quad(a, b, [b[0], P[k + 1][2] + y1, b[2]], [a[0], P[k + 1][2] + y1, a[2]], [0, 0], [1, 0], [1, 1], [0, 1]); }; q(-3.2, 3.2, -0.8, 7.2); } // fondo negro
         }
         ({ bal, steel } = chunkOf(ti, acc[k]));
-        if (t.f[k] === 'n' && t.f[k + 1] === 'n') terrain.addDeck?.(P[k][0], P[k][1], P[k + 1][0], P[k + 1][1], P[k][2] - 0.22, P[k + 1][2] - 0.22, 2.2); // se pisa el balasto, no el suelo de debajo
+        { const inT = t.f[k] === 't' && t.f[k + 1] === 't', v = inT ? 0.06 + 0.75 * Math.pow(Math.max(0, 1 - Math.min(din(k), din(k + 1)) / 45), 1.8) : 1; bal.tint = steel.tint = [v, v, v]; } // (3.3.16) dentro del túnel, a oscuras
+        if (t.f[k] === 'n' || t.f[k + 1] === 'n') terrain.addDeck?.(P[k][0], P[k][1], P[k + 1][0], P[k + 1][1], P[k][2] - 0.22, P[k + 1][2] - 0.22, 2.2); // se pisa el balasto, no el suelo de debajo
         const v0 = acc[k] / 1.2, v1 = acc[k + 1] / 1.2;
         // balasto: plataforma de 3,4 m y sus caídas
         bal.quad(at(k, 1.7, -0.22), at(k, -1.7, -0.22), at(k + 1, -1.7, -0.22), at(k + 1, 1.7, -0.22), [1, v0], [0, v0], [0, v1], [1, v1]);
@@ -246,7 +369,7 @@ export class Rail {
         }
       }
       // bocas de túnel
-      for (let k = 1; k < N; k++) if ((t.f[k] === 't') !== (t.f[k - 1] === 't')) {
+      for (let k = 1; k < N; k++) if ((t.f[k] === 't') !== (t.f[k - 1] === 't') && !longAt[t.f[k] === 't' ? k : k - 1]) {
         const kk = t.f[k] === 't' ? k : k - 1, n = nrm[kk], y = P[kk][2] - 0.8, x = P[kk][0], z = P[kk][1];
         const q = (o0, o1, y0, y1, B) => { const a = [x + n[0] * o0, y + y0, z + n[1] * o0], b = [x + n[0] * o1, y + y0, z + n[1] * o1]; B.quad(a, b, [b[0], y + y1, b[2]], [a[0], y + y1, a[2]], [0, 0], [1, 0], [1, 1], [0, 1]); };
         q(-4.5, -3.2, 0, 8.5, conc); q(3.2, 4.5, 0, 8.5, conc); q(-4.5, 4.5, 7.2, 9, conc); q(-8, -4.5, 0, 9, conc); q(4.5, 8, 0, 9, conc); // marco y muros de la boca (dentro, la bóveda)
@@ -293,7 +416,7 @@ export class Rail {
     }
     const tb = ballastTex();
     const mk = (b, mat, shadow = false) => { if (!b.pos.length) return; const m = new THREE.Mesh(b.build(), mat); m.receiveShadow = true; m.castShadow = shadow; this.group.add(m); };
-    const balMat = new THREE.MeshStandardMaterial({ map: tb, roughness: 1, side: THREE.DoubleSide }), steelMat = new THREE.MeshStandardMaterial({ color: 0x9a9894, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide });
+    const balMat = new THREE.MeshStandardMaterial({ map: tb, roughness: 1, side: THREE.DoubleSide, vertexColors: true }), steelMat = new THREE.MeshStandardMaterial({ color: 0x9a9894, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide, vertexColors: true });
     this.balMat = balMat; this.steelMat = steelMat; this.chunks = [];
     for (const c of chunks.values()) {
       if (!c.bal.pos.length) continue;
@@ -302,7 +425,9 @@ export class Rail {
       this.chunks.push({ b, st, x: sp.center.x, z: sp.center.z, r: sp.radius });
     }
     this.buildStations(rail.tracks.findIndex(t => t.reg), colliders);
-    mk(conc, new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9, side: THREE.DoubleSide }), true);
+    const concMat = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9, side: THREE.DoubleSide });
+    mk(conc, concMat, true);
+    this.buildTunnels(concMat, terrainMat, rail.patches || []);
     mk(dark, new THREE.MeshBasicMaterial({ color: 0x050505 }));
     if (tube.pos.length) mk(tube, new THREE.MeshStandardMaterial({ color: 0x8c877e, roughness: 0.95, vertexColors: true, side: THREE.DoubleSide }));
     this.buildCatenary();
@@ -314,6 +439,80 @@ export class Rail {
       this.lines = [A, B].filter(Boolean); this.lines.forEach((T, i) => { T.offset = i; T.lastSlot = null; });
     }
     this.carMats = null; scene.add(this.group);
+  }
+  // (3.3.16) bóveda de un túnel largo, de boca a boca: herradura de hormigón que se oscurece hacia dentro, con lámparas
+  buildBore(T, ti, k0, k1, colliders) {
+    const P = T.p, nrm = T.nrm, acc = T.acc, B = new GeoBuilder(), tp = this.tpairs[ti];
+    const at = (k, o, dy) => [P[k][0] + nrm[k][0] * o, P[k][2] + dy, P[k][1] + nrm[k][1] * o];
+    const shade = (k) => { const d = Math.min(acc[k] - acc[k0], acc[k1] - acc[k]), v = 0.05 + 0.6 * Math.pow(Math.max(0, 1 - d / 45), 1.8); return [v, v, v * 0.97]; }; // la boca ya está en sombra
+    const rings = []; for (let k = k0; k <= k1; k++) { const [off, w] = boreAt(tp, k); rings[k] = { off, w, pr: boreProf(w) }; }
+    for (let k = k0; k < k1; k++) {
+      if (tp.sec[k] && tp.sec[k + 1]) continue; // tramo dentro del tubo de la otra vía
+      const c0 = shade(k), c1 = shade(k + 1), v0 = acc[k] / 4, v1 = acc[k + 1] / 4, A = rings[k], Bn = rings[k + 1];
+      const ring = (k, R, i) => at(k, R.off + R.pr[i][0], R.pr[i][1]);
+      for (let i = 0; i < A.pr.length - 1; i++) { const o = B.pos.length / 3; B.pos.push(...ring(k, A, i), ...ring(k, A, i + 1), ...ring(k + 1, Bn, i + 1), ...ring(k + 1, Bn, i)); B.uv.push(i / 8, v0, (i + 1) / 8, v0, (i + 1) / 8, v1, i / 8, v1); B.col.push(...c0, ...c0, ...c1, ...c1); B.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+      { const o = B.pos.length / 3; B.pos.push(...at(k, A.off + A.w, BORE_F), ...at(k, A.off - A.w, BORE_F), ...at(k + 1, Bn.off - Bn.w, BORE_F), ...at(k + 1, Bn.off + Bn.w, BORE_F)); B.uv.push(0, v0, 1, v0, 1, v1, 0, v1); B.col.push(...c0, ...c0, ...c1, ...c1); B.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); } // solera
+      // por dentro no se atraviesan las paredes; por encima (el monte) no cuentan
+      const top = BORE_C + BORE_R + (A.w - BORE_R) * 0.45;
+      for (const sd of [1, -1]) { const a = at(k, A.off + sd * (A.w - 0.35), 0), b = at(k + 1, Bn.off + sd * (Bn.w - 0.35), 0); colliders?.addSegment(a[0], a[2], b[0], b[2], 'wall', Math.min(a[1], b[1]) - 2, Math.max(a[1], b[1]) + top - 0.5); }
+      const ma = at(k, A.off, 0), mb = at(k + 1, Bn.off, 0);
+      this.terrain.addTunnel?.(ma[0], ma[2], mb[0], mb[2], P[k][2] - 0.22, P[k + 1][2] - 0.22, A.w - 0.3, top, Math.abs(A.off));
+      // lámparas cada 25 m, a un lado y a otro
+      const s0 = acc[k] - acc[k0], li = Math.floor(s0 / 25);
+      if (Math.floor((acc[k + 1] - acc[k0]) / 25) > li && li > 0) { const sd = li % 2 ? 1 : -1, o = A.off + sd * (A.w - 0.08), a = at(k, o, 2.1), b = at(k, o, 2.35), u = [nrm[k][1] * 0.3, -nrm[k][0] * 0.3];
+        this.lampB.quad([a[0] - u[0], a[1], a[2] - u[1]], [a[0] + u[0], a[1], a[2] + u[1]], [b[0] + u[0], b[1], b[2] + u[1]], [b[0] - u[0], b[1], b[2] - u[1]], [0, 0], [1, 0], [1, 1], [0, 1]); }
+    }
+    if (!B.pos.length) return;
+    const g = B.build(); g.computeBoundingSphere(); this.bores.push({ g, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius });
+  }
+  // bocas de los túneles largos (muro con embocadura) y los parches de relieve de 2 m
+  buildTunnels(concMat, terrainMat, patches) {
+    const W = this.portalB;
+    for (const p of this.portals) {
+      const prof = boreProf(p.w), out = boreProf(p.w, BORE_T), Ro = p.w + BORE_T;
+      const L = (a, l, h) => [p.x + p.dx * a + p.nx * l, p.y + h, p.z + p.dz * a + p.nz * l];
+      const q = (A, B2, C, D) => W.quad(L(...A), L(...B2), L(...C), L(...D), [A[1] / 3, A[2] / 3], [B2[1] / 3, B2[2] / 3], [C[1] / 3, C[2] / 3], [D[1] / 3, D[2] / 3]); // textura en metros
+      const ex = -1.6; // la embocadura sale 1,6 m del muro
+      for (let i = 0; i < prof.length - 1; i++) {
+        q([ex, ...prof[i]], [ex, ...prof[i + 1]], [0.5, ...prof[i + 1]], [0.5, ...prof[i]]);   // bóveda hasta la embocadura
+        q([ex, ...out[i]], [0, ...out[i]], [0, ...out[i + 1]], [ex, ...out[i + 1]]);         // embocadura por fuera
+        q([ex, ...prof[i]], [ex, ...out[i]], [ex, ...out[i + 1]], [ex, ...prof[i + 1]]);     // frente de la embocadura
+      }
+      q([-3, Ro, BORE_F - 0.03], [-3, -Ro, BORE_F - 0.03], [0.6, -Ro, BORE_F - 0.03], [0.6, Ro, BORE_F - 0.03]); // solera de la boca (sin rendija bajo el balasto)
+      const top = Math.max(...out.map(o => o[1])) + 0.4, H = p.headH, hw = p.hw, F = BORE_F;
+      for (const sd of [1, -1]) q([0, sd * Ro, F], [0, sd * hw, F], [0, sd * hw, top], [0, sd * Ro, top]); // estribos
+      q([0, -hw, top], [0, hw, top], [0, hw, H], [0, -hw, H]); // dintel
+      for (let i = 1; i < 15; i++) { const a = out[i], b = out[i + 1]; q([0, a[0], a[1]], [0, b[0], b[1]], [0, b[0], top], [0, a[0], top]); } // tímpanos sobre el arco
+      q([0, -hw - 0.3, H], [0, hw + 0.3, H], [1.4, hw + 0.3, H], [1.4, -hw - 0.3, H]); q([-0.3, -hw - 0.3, H - 0.5], [-0.3, hw + 0.3, H - 0.5], [-0.3, hw + 0.3, H], [-0.3, -hw - 0.3, H]); // albardilla
+      for (const sd of [1, -1]) { q([0, sd * hw, F - 1], [1.4, sd * hw, F - 1], [1.4, sd * hw, H], [0, sd * hw, H]); // cantos
+        const a = L(0, sd * Ro, 0), b = L(0, sd * hw, 0); this.colliders?.addSegment(a[0], a[2], b[0], b[2], 'wall', p.y - 2, p.y + H); }
+    }
+    if (W.pos.length) { const m = new THREE.Mesh(W.build(), new THREE.MeshStandardMaterial({ map: formworkTex(), roughness: 0.92, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; this.group.add(m); }
+    if (this.lampB.pos.length) this.group.add(new THREE.Mesh(this.lampB.build(), new THREE.MeshBasicMaterial({ color: 0xffd9a0, side: THREE.DoubleSide })));
+    const boreMat = new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: 0.95, vertexColors: true, side: THREE.DoubleSide });
+    for (const b of this.bores) { b.m = new THREE.Mesh(b.g, boreMat); b.m.receiveShadow = true; this.group.add(b.m); }
+    // parches: mismo material que el monte (la foto va por posición), sin el agujero de la rejilla gruesa
+    this.patches = [];
+    if (terrainMat) for (const f of patches) {
+      const { nx, nz, cell, h } = f, pos = new Float32Array(nx * nz * 3), idx = [];
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 3; pos[k] = f.x0 + i * cell; pos[k + 1] = h[j * nx + i]; pos[k + 2] = f.z0 + j * cell; }
+      for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const A = j * nx + i, B2 = A + 1, C = A + nx, D = C + 1; idx.push(A, C, B2, B2, C, D); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(nx * nz * 2), 2));
+      g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, terrainMat); m.receiveShadow = true; m.visible = false; this.group.add(m);
+      this.patches.push({ m, f, x: (f.x0 + f.x1) / 2, z: (f.z0 + f.z1) / 2, rect: new THREE.Vector4(f.x0 + 0.5, f.z0 + 0.5, f.x1 - 0.5, f.z1 - 0.5) });
+    }
+  }
+  // cada medio segundo: parches (y su hueco en la rejilla) y bóvedas de los 8 más cercanos
+  updateTunnels(focus) {
+    if (this.patches?.length) {
+      const near = this.patches.map(p => [Math.hypot(p.x - focus.x, p.z - focus.z), p]).filter(([d]) => d < 4000).sort((a, b) => a[0] - b[0]).slice(0, 8).map(([, p]) => p);
+      for (const p of this.patches) p.m.visible = near.includes(p);
+      TUN_RECTS.value.forEach((v, i) => near[i] ? v.copy(near[i].rect) : v.set(9e5, 9e5, 9e5, 9e5));
+    }
+    const np = this.portals.map(p => [Math.hypot(p.x - focus.x, p.z - focus.z), p]).filter(([d]) => d < 3000).sort((a, b) => a[0] - b[0]).slice(0, 8);
+    for (let i = 0; i < 8; i++) { const p = np[i]?.[1]; if (p) { TUN_P.value[i].set(p.x, p.z, p.y, p.w); TUN_D.value[i].set(p.dx, p.dz, p.len, p.g); } else TUN_P.value[i].set(9e5, 9e5, 0, 0); }
+    for (const b of this.bores) if (b.m) b.m.visible = Math.hypot(b.x - focus.x, b.z - focus.z) - b.r < 3000;
   }
   buildCatenary() {
     const masts = [], mid = [], wires = [], hs = this.tracks.filter(t => t.hs), B = hs[1];
@@ -543,7 +742,7 @@ export class Rail {
       if (!tr.cars) tr.cars = this.makeRegional();
       tr.cars.forEach((c, i) => {
         const s = tr.s + tr.dir * (i === 0 ? half : -half), inside = s < 0 || s > T.len || T.f[Math.min(T.f.length - 1, Math.floor(s / 10))] === 't';
-        c.visible = !inside || tr === this.riding; if (s < 0 || s > T.len) { c.visible = false; return; }
+        c.visible = true; if (s < 0 || s > T.len) { c.visible = false; return; } // (3.3.16) los túneles son huecos: el tren se ve entrar
         this.pose(T, s, o); const lat = this.regLat(s, tr.dir), lb = this.regLat(s + 4, tr.dir), lf = this.regLat(s - 4, tr.dir);
         o.x += -Math.cos(o.h) * lat; o.z += Math.sin(o.h) * lat; // la normal (-cos h, sin h)
         c.position.set(o.x, o.y, o.z); c.rotation.set(0, 0, 0); c.rotation.y = o.h - Math.atan2(lb - lf, 8) + (tr.dir < 0 ? Math.PI : 0); c.rotateX(-o.pitch * tr.dir);
@@ -585,6 +784,7 @@ export class Rail {
   }
   update(dt, hour, focus, night = 0, cars = null, skip = null) {
     this.carHits = [];
+    if ((this.tt = (this.tt || 0) - dt) <= 0) { this.tt = 0.5; this.updateTunnels(focus); }
     if (this.chunks && (this.fr = (this.fr || 0) + 1) % 8 === 0) for (const c of this.chunks) { const d = Math.hypot(c.x - focus.x, c.z - focus.z) - c.r; c.b.visible = d < 3200; c.st.visible = d < 700; }
     this.near = Infinity; this.approach = 0; this.hit = null;
     if (this.regT) this.updateReg(dt, focus, cars, skip);
@@ -603,7 +803,7 @@ export class Rail {
       if (done) { for (const c of tr.cars) this.group.remove(c); this.trains.splice(this.trains.indexOf(tr), 1); continue; }
       tr.cars.forEach((c, i) => {
         const s = tr.s - tr.T.dir * (12.3 + i * 25.1);
-        const inside = s < 0 || s > tr.T.len || tr.T.f[Math.min(tr.T.f.length - 1, Math.floor(s / 10))] === 't';
+        const inside = s < 0 || s > tr.T.len; // (3.3.16) por dentro del túnel también se ve
         c.visible = !inside; if (inside) return;
         this.pose(tr.T, s, o); c.position.set(o.x, o.y, o.z); c.rotation.set(0, 0, 0); c.rotation.y = o.h + (tr.T.dir < 0 ? Math.PI : 0); c.rotateX(-o.pitch * tr.T.dir);
         const d = Math.hypot(o.x - focus.x, o.z - focus.z);

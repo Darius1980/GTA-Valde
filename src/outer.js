@@ -76,7 +76,7 @@ export class Outer {
       if (!idx.length) return null;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(NV * 2), 2));
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(NV * 2).fill(-5), 2)); // (3.3.16) -5: trozo de rejilla gruesa (se agujerea en las bocas de túnel)
       g.setIndex(idx); g.computeBoundingSphere(); g.computeBoundingBox();
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
     };
