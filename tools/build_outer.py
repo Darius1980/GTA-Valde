@@ -149,6 +149,12 @@ def simplify_ring(P, eps):
     m = len(P) // 2
     return simplify(P[:m + 1], eps)[:-1] + simplify(P[m:] + [P[0]], eps)[:-1]
 
+def simplify_way(P, eps):
+    # (3.3.20) una vía cerrada (rotonda, calle en anillo): con simplify() los extremos iguales dejaban solo [P0, P0] y la
+    # rotonda desaparecía (168 vías en todo el mapa: cruces de Puebla de Sanabria cortados)
+    if len(P) > 3 and P[0] == P[-1]: R = simplify_ring(P, eps); return R + [R[0]]
+    return simplify(P, eps)
+
 ROADS = {"trunk": (7.5, "asphalt"), "primary": (7, "asphalt"), "secondary": (6.5, "asphalt"), "tertiary": (6, "asphalt"),
          "unclassified": (5, "asphalt"), "residential": (5, "asphalt"), "living_street": (4, "asphalt"), "service": (3.5, "dirt"),
          "track": (3, "dirt"), "primary_link": (5, "asphalt"), "secondary_link": (5, "asphalt"), "tertiary_link": (5, "asphalt"),
@@ -169,7 +175,7 @@ for w in (e for e in osm if e["type"] == "way"):
     elif surf in ("unpaved", "gravel", "dirt", "ground", "compacted", "grass"): s = "dirt"
     if hw == "track" and t.get("tracktype") == "grade5": continue
     if hw not in ("trunk", "primary", "secondary", "motorway"): wd = round(wd * rs, 2)
-    r = {"k": hw, "w": wd, "s": s, "p": simplify(P, 0.6 if s != "dirt" else 1.5)}
+    r = {"k": hw, "w": wd, "s": s, "p": simplify_way(P, 0.6 if s != "dirt" else 1.5)}
     if hw in ("trunk", "primary", "secondary", "motorway"): r["lines"] = True
     if t.get("name"): r["name"] = t["name"]
     # (3.3) lo que pone en los carteles (destinos, matrícula de destino y flechas por carril), para las señales y el GPS

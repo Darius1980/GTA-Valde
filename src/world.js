@@ -24,10 +24,9 @@ export class Terrain {
   }
   // paso de la malla lejana en el trozo de OUT_C x OUT_C celdas que contiene la celda (i, j): 2 más allá de 11 km
   outerStep(i, j) {
-    const o = this.o, n = o.n, ci = i - (i % OUT_C), cj = j - (j % OUT_C), cw = Math.min(OUT_C, n - 1 - ci), cd = Math.min(OUT_C, o.nz - 1 - cj);
-    const far = Math.max(Math.abs(o.ox + (ci + cw / 2) * o.cell), Math.abs(o.oz + (cj + cd / 2) * o.cell)) > OUT_FAR;
-    if (this.railChunks?.has(ci * 100003 + cj)) return 1; // (3.1.13) por donde pasa el tren, malla fina: con la de 80 m la vía quedaba enterrada o en el aire
-    return far && cw % 2 === 0 && cd % 2 === 0 ? 2 : 1;
+    return 1; // (3.3.20, reportes de Darío en Puebla de Sanabria: «desniveles muy grandes») toda la malla de fuera a 40 m: los trozos se
+    // hacen solo cerca del jugador (3.3), así que ya no hace falta dibujar a 80 m lo de más allá de 11 km; con celdas de 80 m, las
+    // calles de un pueblo en cuesta quedaban en muros o zanjas
   }
   // tableros de los puentes: el suelo transitable pasa por encima del cauce
   addDeck(ax, az, bx, bz, ya, yb, hw) {
@@ -162,8 +161,8 @@ export function levelRoads(terrain, roadSets) {
   // donde el terreno tiene un hoyo o un escalón); los arcenes tapan ese relleno hasta el terreno de al lado
   // (3.3.14, Darío: «la carretera manda y el terreno se adapta») fuera de los pueblos la rasante puede ir hasta `cut` metros
   // por debajo del relieve (desmonte): se alisa más y luego se rebaja el terreno a su altura (más abajo)
-  const SM = (Y, a, b, N, cut = 0.03) => { let A = Y.slice(); A[0] = a; A[A.length - 1] = b;
-    for (let n = 0; n < N; n++) { const B = A.slice(); for (let i = 1; i < A.length - 1; i++) B[i] = Math.max(Y[i] - cut, Math.min(Y[i] + 1.5, (A[i - 1] + 2 * A[i] + A[i + 1]) / 4)); A = B; }
+  const SM = (Y, a, b, N, cut = 0.03, fill = 1.5) => { let A = Y.slice(); A[0] = a; A[A.length - 1] = b;
+    for (let n = 0; n < N; n++) { const B = A.slice(); for (let i = 1; i < A.length - 1; i++) B[i] = Math.max(Y[i] - cut, Math.min(Y[i] + fill, (A[i - 1] + 2 * A[i] + A[i + 1]) / 4)); A = B; }
     return A; };
   const list = [];
   for (const roads of roadSets) for (const r of roads) {
@@ -173,15 +172,19 @@ export function levelRoads(terrain, roadSets) {
     // Y: el suelo en el eje, pero nunca por debajo del de los bordes (sin peralte, la calzada no se mete bajo tierra por el lado alto)
     for (let i = 0; i < P.length; i++) { const j = Math.min(i, P.length - 2), dx = P[j + 1][0] - P[j][0], dz = P[j + 1][1] - P[j][1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * r.w / 2, nz = dx / l * r.w / 2;
       Y[i] = Math.max(Y[i], terrain.meshGround(P[i][0] + nx, P[i][1] + nz) - 0.05, terrain.meshGround(P[i][0] - nx, P[i][1] - nz) - 0.05); }
-    const N = far ? 60 : 36, cut = m0 < 600 || terrain.fAt(P[0][0], P[0][1]) ? 0.03 : BIG_LEVEL.has(r.k) ? 1.2 : 0.5;
-    list.push({ r, P, Y, N, cut, Ys: SM(Y, Y[0], Y[Y.length - 1], N, cut) });
+    // (3.3.20, reportes de Darío en Puebla de Sanabria: «los desniveles son muy grandes») el alisado era de 60 pasadas
+    // también con puntos cada 20 m (un suavizado de ~110 m): en las cuestas dejaba terraplenes de 1,5 m y desmontes que
+    // hundían el terreno. Ahora ~35 m sea cual sea la separación de los puntos, y menos relleno y desmonte fuera del pueblo
+    const sp = m0 > 22000 ? 20 : ring ? 10 : 4, inV = m0 < 600 || terrain.fAt(P[0][0], P[0][1]);
+    const N = far ? Math.max(6, Math.min(60, Math.round(2 * (35 / sp) ** 2))) : 36, cut = inV ? 0.03 : BIG_LEVEL.has(r.k) ? 0.8 : 0.4, fill = inV ? 1.5 : 0.9;
+    list.push({ r, P, Y, N, cut, fill, Ys: SM(Y, Y[0], Y[Y.length - 1], N, cut, fill) });
   }
   { // los extremos que llegan a otra carretera toman su altura (alisada)
     const C = 12, hash = new Map(), key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
     list.forEach((L, li) => L.P.forEach((p, i) => { const k = key(p[0], p[1]); if (!hash.has(k)) hash.set(k, []); hash.get(k).push([li, i]); }));
     const at = (li, x, z, hw) => { let best = null, bd = hw + 1.5; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [lj, j] of hash.get(key(x + a * C, z + b * C)) || []) { if (lj === li) continue; const q = list[lj].P[j], d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = list[lj].Ys[j]; } } return best; };
     const ends = list.map((L, li) => [L.P[0], L.P[L.P.length - 1]].map(p => at(li, p[0], p[1], L.r.w / 2)));
-    list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.N, L.cut); });
+    list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.N, L.cut, L.fill); });
   }
   for (const { r, P, Ys } of list) { const F = new Float32Array(P.length * 2); P.forEach((p, i) => { F[i * 2] = p[0]; F[i * 2 + 1] = p[1]; }); r.lv = { F, n: P.length, Ys: Float32Array.from(Ys) }; } // perfil propio: la calzada se dibuja con él, plana de lado a lado (3.3.10: en arrays con tipo, ~30 MB menos)
   for (const { r, P, Ys } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2 });
@@ -243,6 +246,18 @@ export function levelRoads(terrain, roadSets) {
           const e = terrain.outerHeight(x, z) - y; if (e > 0.005) { lowerO(x + dx * 1e-4, z + dz * 1e-4, e, y); again[si] = 1; if (si) again[si - 1] = 1; if (si + 1 < segs.length) again[si + 1] = 1; }
         }
       }
+    }
+  }
+  // (3.3.20) en las bocas de los túneles del tren (parches de 2 m con el monte encima, 3.3.16) la carretera que pasa por
+  // encima quedaba enterrada hasta 2 m: el parche también se rebaja hasta la calzada
+  if (terrain.pt) for (const s of segs) {
+    const L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, n = Math.ceil(L), nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L;
+    if (!terrain.patchAt(s.ax, s.az) && !terrain.patchAt(s.bx, s.bz) && !terrain.patchAt((s.ax + s.bx) / 2, (s.az + s.bz) / 2)) continue;
+    for (let k = 0; k <= n; k++) for (const off of [-1.2, -0.6, 0, 0.6, 1.2]) {
+      const t = k / n, x = s.ax + (s.bx - s.ax) * t + nx * s.hw * off, z = s.az + (s.bz - s.az) * t + nz * s.hw * off, f = terrain.patchAt(x, z); if (!f) continue;
+      const y = s.ya + (s.yb - s.ya) * t - 0.09, i = Math.min(f.nx - 2, Math.floor((x - f.x0) / f.cell)), j = Math.min(f.nz - 2, Math.floor((z - f.z0) / f.cell));
+      if (i < 0 || j < 0) continue;
+      for (const q of [j * f.nx + i, j * f.nx + i + 1, (j + 1) * f.nx + i, (j + 1) * f.nx + i + 1]) f.h[q] = Math.min(f.h[q], y);
     }
   }
   // (3.3) los tramos van en un Float32Array (7 números cada uno: ax, az, bx, bz, ya, yb, hw) y las celdas con sus índices:
@@ -916,7 +931,10 @@ export function buildRoads(data, terrain, tex, colliders) {
           // otra calle manda) y por debajo del borde se veía el hueco
           const ma = terrain.meshGround(ia[0], ia[1]) - 0.08, mb = terrain.meshGround(ib[0], ib[1]) - 0.08, ta = yr(ia) - 0.02, tb = yr(ib) - 0.02;
           if (ta - ma > 0.15 || tb - mb > 0.15) { // en talud (pie hacia fuera, hasta 3 m), no en pared
-            const fa = e(a, na, hw + Math.min(3, 1.3 * Math.max(0, ta - ma))), fb = e(b, nb, hw + Math.min(3, 1.3 * Math.max(0, tb - mb)));
+            // (3.3.20, reporte de Darío en Puebla: carreteras «muy altas», como en un muro) el pie del talud se busca hacia fuera,
+            // a 1:1,5, hasta donde toca el terreno (como mucho 18 m); antes salía 3 m como mucho y en ladera quedaba una pared
+            const foot = (c, n, t) => { for (let d = 1; d <= 18; d += 1) { const P = e(c, n, hw + d); if (onRoad(P[0], P[1]) || terrain.meshGround(P[0], P[1]) - 0.08 >= t - d / 1.5) return hw + d; } return hw + 18; }; // sin tapar otra calle de al lado
+            const fa = e(a, na, foot(a, na, ta)), fb = e(b, nb, foot(b, nb, tb));
             const q = [[ia[0], ta, ia[1]], [fa[0], Math.min(terrain.meshGround(fa[0], fa[1]) - 0.08, ta), fa[1]], [fb[0], Math.min(terrain.meshGround(fb[0], fb[1]) - 0.08, tb), fb[1]], [ib[0], tb, ib[1]]]; const B = outside(q) ? blendOut : blend, uv = [[0, 0], [0, 1], [1, 1], [1, 0]]; B.quad(...q, ...uv); B.quad(...[...q].reverse(), ...[...uv].reverse()); } // las dos caras (se ve desde los dos lados)
         }
         if (onRoad(ga[0], ga[1]) || onRoad(gbb[0], gbb[1])) continue; // en el cruce con otra calle

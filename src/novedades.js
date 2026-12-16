@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.20', fecha: '16/12/2026', cambios: [
+    '🛣️ Carreteras más suaves (reportes de Darío y Patxi en Puebla de Sanabria, El Puente y Castellanos): las subidas y bajadas de la carretera se reparten en tramos más largos (unos 35 m) y la carretera ya no se levanta tanto sobre el terreno ni se hunde en él, así que los cambios de rasante bruscos desaparecen.',
+    '⛰️ Donde la carretera va por encima del terreno, el lateral baja en talud de tierra hasta el suelo en lugar de un muro casi vertical, sin tapar la calle de al lado.',
+    '🔄 Recuperadas 168 rotondas y calles en anillo que faltaban en el mapa grande (entre ellas las rotondas de Puebla de Sanabria): los cruces ya no aparecen cortados.',
+    '🚇 Las carreteras que pasan sobre la boca de un túnel del tren ya no quedan enterradas.',
+  ] },
   { v: '3.3.19', fecha: '16/12/2026', cambios: [
     '🗺️ Mapa de pausa: al alejar, la foto de fondo estaba corrida 22 km hacia el norte y estirada, así que los pueblos no caían en su sitio (Puebla de Sanabria salía sobre Portugal). Ahora cada pueblo está encima de su foto, también en el minimapa lejos de Valde.',
   ] },
