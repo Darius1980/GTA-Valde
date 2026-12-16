@@ -527,6 +527,12 @@ body.touch #actfeed div { font-size: 13px; padding: 5px 10px; }
 #guia .row .km { flex: none; font: 700 22px/1 "Valde Titulo", Valde, system-ui, sans-serif; min-width: 1.4em; text-align: right; }
 #guia .row.off { opacity: .32; }
 #guia .row.on, body.touch #guia .row.on { background: #f5c54240; box-shadow: 6px 0 0 #f5c542 inset; margin: 0 -10px; padding-left: 10px; padding-right: 10px; }
+#guia .card.acc .row:first-child { justify-content: center; } #guia .card.acc .ref { font-size: 17px; padding: 4px 9px; }
+#guia .card.pob { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #f1efe8; border: 4px solid #c4162a; outline: 3px solid #f1efe8; border-radius: 9px; padding: 6px 22px; max-width: min(460px, 70vw); }
+#guia .card.pob.fin { border-color: #111; background: linear-gradient(to top left, transparent calc(50% - 5px), #c8172b calc(50% - 5px), #c8172b calc(50% + 5px), transparent calc(50% + 5px)), #f1efe8; }
+#guia .card.pob b { font: 900 30px/1.12 "Valde Titulo", Valde, system-ui, sans-serif; letter-spacing: .08em; color: #121318; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#guia .card.pob b.l1 { font-size: 25px; }
+body.touch #guia .card.pob { padding: 4px 14px; } body.touch #guia .card.pob b { font-size: 22px; } body.touch #guia .card.pob b.l1 { font-size: 18px; }
 #guia .card.blue .row.on { background: #ffffff33; }
 #guia .exit small { font: 700 15px/1 Valde, system-ui, sans-serif; letter-spacing: .08em; flex: 1; }
 #guia .exit .jn { font: 800 18px/1 "Valde Titulo", Valde, system-ui, sans-serif; font-style: normal; background: #fff; color: #1f5fbf; padding: 3px 8px; border-radius: 3px; }

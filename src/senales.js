@@ -23,7 +23,7 @@ function refBox(g, ref, x, y, h) { // matrícula en su recuadro de color, centra
 // (3.3.22, Darío con fotos) S-500 / S-510 como las de verdad: placa de lamas blanca con las esquinas redondeadas y una
 // orla roja (entrada) o negra (salida, con la barra roja en diagonal por debajo de las letras); el nombre en mayúsculas,
 // partido en dos renglones antes del «de» cuando es largo («SANTA MARÍA / DE LAS LOMAS»)
-function lineas(name) {
+export function lineas(name) {
   const N = name.toLocaleUpperCase('es'), w = N.split(' ');
   if (N.length <= 13 || w.length < 2) return [N];
   const con = new Set(['DE', 'DEL']); let k = w.findIndex((x, i) => i > 0 && con.has(x));
@@ -65,6 +65,15 @@ function face(s) {
       g.textAlign = 'left'; g.fillStyle = fg; fit(g, name, x1 - 112, 56, TIT); g.fillText(name, 112, y + 3);
       if (i) { g.fillStyle = fg; g.fillRect(20, 12 + i * H, c.width - 40, 3); }
     });
+    return [c, 3.0, 3.0 * c.height / 768, 1.6];
+  }
+  if (t === 'A') { // (3.3.22) entrada a la autovía: la matrícula arriba y los pueblos a los que lleva, con la flecha hacia el ramal
+    const blue = /^(A|AP)-/.test(s[4]), names = s[5], H = 88, bg = blue ? '#1f5fbf' : '#ffffff', fg = blue ? '#ffffff' : '#111111';
+    const [c, g] = canvas(768, 120 + names.length * H); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(8, 8, c.width - 16, c.height - 16);
+    if (s[4]) refBox(g, s[4], 384, 62, 72); else { g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 48px ${TIT}`; g.fillText('AUTOVÍA', 384, 62); }
+    names.forEach(([name, km], i) => { const y = 120 + i * H + H / 2; arrow(g, 's', 62, y, 62, fg); g.fillStyle = fg; g.textBaseline = 'middle';
+      let x1 = 740; if (km) { g.textAlign = 'right'; g.font = `700 54px ${TIT}`; g.fillText(String(km), x1, y + 3); x1 -= g.measureText(String(km)).width + 20; }
+      g.textAlign = 'left'; fit(g, name, x1 - 112, 56, TIT); g.fillText(name, 112, y + 3); });
     return [c, 3.0, 3.0 * c.height / 768, 1.6];
   }
   if (t === 'S') { // salida de autovía: número, destinos y matrícula

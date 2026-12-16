@@ -3,6 +3,7 @@
 - D: cartel de dirección antes de cada cruce de carreteras: por cada salida, flecha, el pueblo siguiente y el grande
   más cercano por esa salida, con sus km (por la red de carreteras) y la matrícula de la vía; azul en autovías
 - S: salida de autovía (OSM destination / destination:ref / junction:ref en el ramal)
+- A: entrada a la autovía (3.3.22): al principio del ramal, matrícula de la autovía y pueblos a los que lleva
 - R: placa con la matrícula de la vía (N-631, ZA-912…) cada ~3 km y después de cada cruce
 Cada señal: [tipo, x, z, rumbo (hacia donde mira su cara), ...]. Se ejecuta después de build_outer.py y road_tags.py.
 uso: python3 tools/build_signs.py [mapa]"""
@@ -104,6 +105,91 @@ def walk_back(n, m, dist):
         if not nxt: return X[cur], Z[cur], X[prev] - X[cur], Z[prev] - Z[cur]
         prev, cur = cur, nxt[0]
 
+# ---- (3.3.22, Darío: «las entradas a la autovía, que indiquen a qué pueblos van») cada ramal de entrada (el que sale de
+# una carretera y se mete en la autovía): la matrícula de la autovía y las villas/ciudades a las que lleva en ese sentido
+# (OSM destination si lo tiene; si no, las que hay junto a la autovía aguas abajo, la siguiente y una ciudad más lejos)
+K2 = lambda q: (round(q[0] * 2), round(q[1] * 2))
+MW = {"motorway", "trunk"}
+mw_at, link_from, mw_from = defaultdict(list), defaultdict(list), defaultdict(list)
+for r in roads:
+    if r["k"] in MW:
+        for i, q in enumerate(r["p"]): mw_at[K2(q)].append((r, i))
+        mw_from[K2(r["p"][0])].append(r)
+    elif r["k"] in ("motorway_link", "trunk_link"): link_from[K2(r["p"][0])].append(r)
+link_end = {K2(r["p"][-1]) for rs in link_from.values() for r in rs}
+plain_pts = {K2(q) for r in roads if not r["k"].endswith("_link") and r["k"] not in MW for q in (r["p"][0], r["p"][-1])} | \
+    {K2(q) for r in roads if not r["k"].endswith("_link") and r["k"] not in MW and r["k"] in MAIN for q in r["p"]}
+BIGP = [p for p in places if p["kind"] in ("town", "city")]
+mw_g = defaultdict(list)
+for k_, rs_ in mw_from.items():
+    for r_ in rs_: mw_g[(int(r_["p"][0][0] // 50), int(r_["p"][0][1] // 50))].append(r_)
+def mw_near(q, seen, R=40):  # la autovía sigue en otro tramo que no empieza justo en el mismo punto (cambio de autovía, enlace)
+    out = []
+    for i in range(int(q[0] // 50) - 1, int(q[0] // 50) + 2):
+        for j in range(int(q[1] // 50) - 1, int(q[1] // 50) + 2):
+            out += [r for r in mw_g.get((i, j), ()) if id(r) not in seen and math.hypot(r["p"][0][0] - q[0], r["p"][0][1] - q[1]) < R]
+    return out
+def downstream(r, i, maxd=150000):
+    """pueblos grandes junto a la calzada r desde el vértice i en el sentido del tráfico: [(pueblo, m)]"""
+    found, acc, seen = [], 0.0, set()
+    while r is not None and acc < maxd:
+        seen.add(id(r)); P = r["p"]
+        for k in range(i, len(P) - 1):
+            a, b = P[k], P[k + 1]; acc += math.hypot(b[0] - a[0], b[1] - a[1])
+            for p in BIGP:
+                if p in [f[0] for f in found]: continue
+                if math.hypot(p["c"][0] - b[0], p["c"][1] - b[1]) < max(4000, p["r"] + 2500): found.append((p, acc))
+        nx = [q for q in mw_from.get(K2(P[-1]), []) if id(q) not in seen and (q.get("ref") or "") .split(";")[0] == (r.get("ref") or "").split(";")[0]] or \
+             [q for q in mw_from.get(K2(P[-1]), []) if id(q) not in seen] or mw_near(P[-1], seen)
+        if not nx:  # se acaba la autovía (enlace con otra): los pueblos grandes a menos de 9 km del final
+            for p in BIGP:
+                if p not in [f[0] for f in found] and math.hypot(p["c"][0] - P[-1][0], p["c"][1] - P[-1][1]) < 9000:
+                    found.append((p, acc + math.hypot(p["c"][0] - P[-1][0], p["c"][1] - P[-1][1])))
+        r, i = (nx[0], 0) if nx else (None, 0)
+    return found
+def downstream_refs(r):
+    seen = set()
+    while r is not None and id(r) not in seen:
+        seen.add(id(r))
+        if r.get("ref"): yield r["ref"]
+        nx = mw_from.get(K2(r["p"][-1])); r = nx[0] if nx else None
+RAMP = {}  # id(primer tramo del ramal) → (matrícula, [(nombre, m desde el principio del ramal)], primer tramo)
+for k0, rs in link_from.items():
+    if k0 in mw_at or (k0 in link_end and k0 not in plain_pts): continue  # no es el principio de un ramal de entrada (sale de una carretera)
+    for r0 in rs:
+        # por los tramos del ramal (puede partirse en dos) hasta la autovía, a lo ancho y como mucho 4 km
+        q, best, seenr = [(r0, 0.0, r0.get("dst"))], None, set()
+        while q and not best:
+            r, L, dst = q.pop(0)
+            if id(r) in seenr: continue
+            seenr.add(id(r)); L += sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(r["p"], r["p"][1:])); dst = dst or r.get("dst")
+            end = K2(r["p"][-1])
+            if end in mw_at: best = (r, L, dst); break
+            if L < 4000: q += [(n, L, dst) for n in link_from.get(end, [])]
+        if not best: continue
+        r, L, dst = best
+        cand = sorted(mw_at[K2(r["p"][-1])], key=lambda t: (t[1] >= len(t[0]["p"]) - 1, t[0]["k"] != "motorway"))
+        mr, mi = cand[0]; ref = next((c[0].get("ref") for c in cand if c[0].get("ref")), None) or (r.get("dref") or "")
+        if not ref:  # el tramo de la autovía sin matrícula: la de los tramos de al lado
+            for t in downstream_refs(mr): ref = t; break
+        ref = ref.split(";")[0]
+        if not ref.startswith(("A-", "AP-", "N-")): ref = ref or ""
+        if dst:
+            names = [(n.strip(), None) for n in dst.replace(",", ";").split(";") if n.strip() and not n.strip().startswith(("A-", "E-", "N-"))][:3]
+            ds = {p["name"]: m for p, m in downstream(mr, mi)}
+            names = [(n, L + ds[n] if n in ds else None) for n, _ in names]
+        else:
+            f = [t for t in downstream(mr, mi) if t[1] > 3000 and math.hypot(t[0]["c"][0] - r0["p"][0][0], t[0]["c"][1] - r0["p"][0][1]) > t[0]["r"] + 1500]
+            first = f[0] if f else None; city = next((t for t in f if t[0]["kind"] == "city" and t is not first), None)
+            names = [(t[0]["name"], L + t[1]) for t in (first, city) if t]
+        if names: RAMP[id(r0)] = (ref, names, r0)
+print("ramales de entrada con destino:", len(RAMP))
+for ref, names, r0 in RAMP.values():  # el cartel al empezar el ramal, para quien entra
+    P = r0["p"]; ax, az = P[0]; bx, bz = P[1]; L = math.hypot(bx - ax, bz - az) or 1; t = min(1, 25 / L)
+    x, z = ax + (bx - ax) * t, az + (bz - az) * t; dx, dz = bx - ax, bz - az
+    px, pz = side_pt(x, z, dx, dz, (r0.get("w") or 5) / 2 + 2.4)
+    signs.append(["A", round(px, 1), round(pz, 1), face(dx, dz), ref, [[n, max(1, round(m / 1000)) if m else 0] for n, m in names]])
+
 # ---- carteles en los cruces
 # (3.3.3, Darío: «son un poco confusas») cada pueblo sale solo por la salida por la que de verdad se va antes (un camino
 # más corto global desde el cruce), con sus km de verdad; la flecha, por el rumbo de la salida a 30 m del cruce; sin
@@ -133,7 +219,9 @@ for j in range(N):
     br = [e for e in adj[j]]
     if len(br) < 3: continue
     kinds = [e[3]["k"] for e in br]
-    if sum(k in SIGNED for k in kinds) < 2 and not (sum(k in SIGNED for k in kinds) >= 1 and sum(k in ("unclassified",) for k in kinds) >= 1): continue
+    ramp = any(id(e[3]) in RAMP and K2(e[3]["p"][0]) == K2((X[j], Z[j])) for e in br)
+    if sum(k in SIGNED for k in kinds) < 2 and not (sum(k in SIGNED for k in kinds) >= 1 and sum(k in ("unclassified",) for k in kinds) >= 1) \
+            and not (ramp and sum(k in SIGNED or k == "unclassified" for k in kinds) >= 1): continue
     # (3.3.15) los nodos dobles de un mismo cruce ya no se saltan: cada uno ve sus propios ramales (en N-631 / ZA-912 uno
     # tenía el ramal de los que suben y otro el de los que bajan); los carteles repetidos los quita la comprobación de abajo
     if in_big(X[j], Z[j]): continue
@@ -161,6 +249,10 @@ for j in range(N):
             if abs(turn) > 2.7: continue  # volver por donde vienes
             arrow = "s" if abs(turn) < 0.5 else "r" if turn > 0 else "l"
             ref = e2[3].get("ref", "")
+            if id(e2[3]) in RAMP and K2(e2[3]["p"][0]) == K2((X[j], Z[j])):  # ramal de entrada a la autovía: su matrícula y sus destinos
+                mref, names, _ = RAMP[id(e2[3])]
+                for nm, m in names[:2]: rows.append([arrow, nm, max(1, round(m / 1000)) if m else 0, mref])
+                continue
             for d, p in dl: rows.append([arrow, p["name"], max(1, round(d / 1000)), ref.split(";")[0] if ref else ""])
         if not rows or all(rw[0] == "s" for rw in rows): continue
         rows.sort(key=lambda rw: ("lsr".index(rw[0]), rw[2]))
@@ -240,7 +332,7 @@ for r in roads:
         for gi in range(int(min(a[0], b[0]) // GC) - 1, int(max(a[0], b[0]) // GC) + 2):
             for gj in range(int(min(a[1], b[1]) // GC) - 1, int(max(a[1], b[1]) // GC) + 2):
                 rgrid[(gi, gj)].append((a, b, hw))
-PW = {"E": 1.5, "F": 1.5, "R": 0.75, "D": 3.0, "S": 3.6}
+PW = {"E": 1.95, "F": 1.95, "R": 0.75, "D": 3.0, "S": 3.6, "A": 3.0}
 moved = 0
 for s_ in signs:
     x, z, hd = s_[1], s_[2], s_[3]; w = PW.get(s_[0], 2.0); c, sn = math.cos(hd), math.sin(hd); x0, z0 = x, z

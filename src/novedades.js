@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.23', fecha: '16/12/2026', cambios: [
+    '🧭 Al ir en coche, la señal de entrada o salida del pueblo que tienes delante sale también en grande abajo en la pantalla, como los carteles de dirección.',
+    '🛣️ Entradas a la autovía con su cartel: al empezar cada ramal de entrada (A-52, A-66, A-6, A-11…) un panel azul dice a qué pueblos y ciudades lleva ese sentido, con los km; y en los cruces de antes, la fila del ramal lleva la placa de la autovía y esos destinos. También salen en grande en la pantalla.',
+  ] },
   { v: '3.3.22', fecha: '16/12/2026', cambios: [
     '🪧 Las señales de entrada y salida de los pueblos, como las de verdad: placa blanca de lamas con las esquinas redondeadas y dos postes; la de entrada con el borde rojo y la de salida con el borde negro y la raya roja en diagonal por debajo del nombre. Los nombres largos van en dos renglones («SANTA COLOMBA / DE SANABRIA»).',
   ] },

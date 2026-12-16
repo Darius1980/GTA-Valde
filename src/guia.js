@@ -3,6 +3,7 @@
 //   si OSM los tiene (turn:lanes);
 // - siempre: el próximo cartel de dirección o de salida que tienes delante (senales.json), en grande, para leerlo
 //   con calma; con ruta, la fila por la que hay que ir resaltada. Se queda unos segundos después de pasarlo.
+import { lineas } from './senales.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ARROW = { l: '⬅', s: '⬆', r: '➡', sl: '⬉', sr: '⬈', u: '⮌' };
 const LANE = { left: 'l', slight_left: 'sl', sharp_left: 'l', through: 's', right: 'r', slight_right: 'sr', sharp_right: 'r', reverse: 'u', merge_to_left: 's', merge_to_right: 's', none: 's', '': 's' };
@@ -46,7 +47,7 @@ export class Guia {
   #ahead(o) {
     const fx = Math.sin(o.heading), fz = Math.cos(o.heading); let best = null, bd = 170;
     for (const s of this.senales?.near?.(o.x + fx * 80, o.z + fz * 80, 100) || []) {
-      if (s[0] !== 'D' && s[0] !== 'S') continue;
+      if (!'DSEFA'.includes(s[0])) continue; // (3.3.22) también las de entrada y salida de poblado
       const vx = s[1] - o.x, vz = s[2] - o.z, al = vx * fx + vz * fz, lat = Math.abs(vx * fz - vz * fx);
       if (al < -4 || al > bd || lat > 16) continue;
       if (Math.abs(wrap(s[3] - o.heading - Math.PI)) > 0.75) continue; // de cara a quien viene
@@ -83,6 +84,11 @@ export class Guia {
         const rows = sign[5];
         html += `<div class="card ${sign[4] === 'b' ? 'blue' : ''}">` + rows.map(rw => `<div class="row ${want ? (rw[0] === want ? 'on' : 'off') : ''}">${svgArrow(rw[0])}<b>${esc(rw[1])}</b>` +
           (rw[3] ? `<i class="ref ${refCls(rw[3])}">${esc(rw[3])}</i>` : '') + `<span class="km">${rw[2]}</span></div>`).join('') + '</div>';
+      } else if (sign[0] === 'A') { // entrada a la autovía
+        html += `<div class="card ${/^(A|AP)-/.test(sign[4]) ? 'blue' : ''} acc"><div class="row">${sign[4] ? `<i class="ref ${refCls(sign[4])}">${esc(sign[4])}</i>` : '<small>AUTOVÍA</small>'}</div>` +
+          sign[5].map(([n, km]) => `<div class="row">${svgArrow('s')}<b>${esc(n)}</b>${km ? `<span class="km">${km}</span>` : ''}</div>`).join('') + '</div>';
+      } else if (sign[0] === 'E' || sign[0] === 'F') { // (3.3.22) entrada / fin de poblado, como la placa de la carretera
+        html += `<div class="card pob ${sign[0] === 'F' ? 'fin' : ''}">` + lineas(sign[4]).map((l, i) => `<b class="l${i}">${esc(l)}</b>`).join('') + '</div>';
       } else { // salida de autovía
         html += `<div class="card blue exit"><div class="row">${sign[4] ? `<i class="jn">${esc(sign[4])}</i>` : ''}<small>SALIDA</small>${sign[6] ? `<i class="ref ${refCls(sign[6].split(';')[0])}">${esc(sign[6].split(';')[0])}</i>` : ''}</div>` +
           `<div class="row">${svgArrow('r')}<b>${esc(sign[5])}</b></div></div>`;
