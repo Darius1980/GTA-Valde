@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.17', fecha: '16/12/2026', cambios: [
+    '🛣️ La carretera de Linarejos a Robledo, a su paso por Santa Cruz de los Cuérragos, ya va por donde se ve en la foto aérea y en el minimapa: en el mapa de origen hacía una curva en S que se subía al camino de al lado.',
+  ] },
   { v: '3.3.16', fecha: '16/12/2026', cambios: [
     '🚇 Túneles de tren de verdad: ahora son tubos huecos metidos en la montaña, de boca a boca. Desde fuera se ve la luz del otro lado y el tren entra en el túnel en vez de desaparecer.',
     '🏗️ Cada boca tiene su muro de hormigón con la embocadura en arco, una trinchera que llega hasta ella y el monte por encima (antes la montaña tapaba la entrada y había un fondo negro).',

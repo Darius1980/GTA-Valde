@@ -1,0 +1,6 @@
+{"_": "(3.3.17) tramos de carreteras de OSM mal dibujados, corregidos a mano sobre la foto aérea (PNOA). Los aplica tools/fix_roads.py",
+ "fixes": [
+  {"name": "Carretera de Linarejos-Robledo", "why": "reporte de Darío en Santa Cruz de los Cuérragos: en OSM hacía una S y se subía al camino de arriba; la carretera va recta por la banda de en medio",
+   "from": [-25286.7, -767.4], "to": [-25682.4, -771.3],
+   "via": [[-25340, -772], [-25400, -777], [-25470, -780], [-25540, -782], [-25610, -782], [-25655, -777]]}
+ ]}
