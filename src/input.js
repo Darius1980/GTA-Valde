@@ -34,6 +34,45 @@ export class Input {
     this.binds = { ...PAD_DEFAULT };
     try { Object.assign(this.binds, JSON.parse(localStorage.getItem('valde.pad') || '{}')); } catch (_) {}
     this.capture = null; // función que recibe el siguiente botón pulsado (para reasignar)
+    // (3.3.21, Darío) giroscopio: en vehículos, girar el móvil como un volante dirige; en el aire, inclinarlo
+    // hacia delante o atrás baja o sube el morro. Se mide con la gravedad (devicemotion) respecto a la postura
+    // de cuando se subió al vehículo (cero), así vale con el móvil en cualquier ángulo y en Android e iPhone
+    this.tilt = { x: 0, y: 0 }; this.tiltOn = false; this.tiltG = null; this.tilt0 = null;
+    try { this.tiltOn = this.touch && localStorage.getItem('valde.tilt') === '1'; } catch (_) {}
+    this.tiltSens = 1; try { this.tiltSens = +localStorage.getItem('valde.tiltsens') || 1; } catch (_) {}
+    addEventListener('devicemotion', e => {
+      const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+      const a = ((screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+      const v = [g.x * c - g.y * s, g.x * s + g.y * c, g.z]; // gravedad en ejes de la pantalla (x derecha, y arriba, z hacia la cara)
+      const o = this.tiltG; if (!o) this.tiltG = v; else for (let i = 0; i < 3; i++) o[i] += (v[i] - o[i]) * 0.35; // suavizado
+    });
+  }
+  // (3.3.21) activar el giroscopio: en iPhone hay que pedir permiso desde un toque
+  async setTilt(on) {
+    if (on && typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) {
+      try { if (await DeviceMotionEvent.requestPermission() === 'denied') on = false; } catch (_) { on = false; } // Chrome también la tiene y puede decir «prompt»
+    }
+    this.tiltOn = on; this.tilt0 = null; this.tilt.x = this.tilt.y = 0;
+    try { localStorage.setItem('valde.tilt', on ? '1' : '0'); } catch (_) {}
+    return on;
+  }
+  setTiltSens(v) { this.tiltSens = v; try { localStorage.setItem('valde.tiltsens', String(v)); } catch (_) {} }
+  recentreTilt() { this.tilt0 = null; }
+  // una vez por fotograma: active = en un vehículo con el giroscopio encendido
+  pollTilt(active) {
+    const g = this.tiltG;
+    if (!active || !this.tiltOn || !g) { this.tilt.x = this.tilt.y = 0; if (!active) this.tilt0 = null; return; }
+    // giro como un volante (alrededor del eje que sale de la pantalla): sale igual aunque el vector venga con el signo
+    // cambiado (iPhone), porque se mide respecto al cero. Cabeceo: ángulo de la pantalla con la vertical; el signo se
+    // saca al calibrar (se juega con la pantalla mirando algo hacia arriba, así que z va hacia la gravedad «arriba»)
+    const roll = Math.atan2(g[0], g[1]), pz = Math.atan2(g[2], Math.hypot(g[0], g[1]));
+    if (!this.tilt0) this.tilt0 = { roll, pz, sg: Math.abs(g[2]) > 1 ? Math.sign(g[2]) : /iP(hone|ad|od)/.test(navigator.userAgent) ? -1 : 1 };
+    const t0 = this.tilt0, D = Math.PI / 180, k = this.tiltSens;
+    let dr = roll - t0.roll; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+    const dp = t0.sg * (pz - t0.pz);
+    const curve = (d, dead, full) => { const m = Math.max(0, Math.abs(d) - dead) / (full - dead); return Math.sign(d) * Math.min(1, m) ** 1.3; };
+    this.tilt.x = -curve(dr, 2.5 * D, 32 * D / k);  // girar a la derecha (en el sentido de las agujas) = derecha
+    this.tilt.y = curve(dp, 3 * D, 26 * D / k);     // inclinar la parte de arriba hacia delante = empujar la palanca
   }
   setBind(act, i) {
     for (const k in this.binds) if (this.binds[k] === i) this.binds[k] = this.binds[act]; // se intercambian si el botón ya estaba usado
@@ -123,7 +162,7 @@ export class Input {
     const k = this.keys;
     let x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
     let y = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-    x += this.move.x; y += this.driving ? 0 : this.move.y; // en coche el joystick solo es el volante
+    x += this.move.x + (this.driving ? this.tilt.x : 0); y += this.driving ? 0 : this.move.y; // en coche el joystick solo es el volante
     const p = this.pad; if (p) { x += p.lx; y += this.driving ? p.rt - p.lt : p.ly; } // en coche: gatillo derecho acelera, izquierdo frena / marcha atrás
     const b = this.buttons; x += (b.right ? 1 : 0) - (b.left ? 1 : 0); y += (b.gas ? 1 : 0) - (b.rev ? 1 : 0);
     return { x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)) };

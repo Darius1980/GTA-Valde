@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.21', fecha: '16/12/2026', cambios: [
+    '📱 Conducir con el giroscopio del móvil: en Pausa → «Giroscopio en vehículos» elige Suave, Normal o Fuerte. En coche, moto, tractor o lancha giras el móvil como si fuera un volante para torcer; en la avioneta y el helicóptero, además, inclinarlo hacia delante baja el morro y hacia atrás lo sube.',
+    '🎯 El centro es la postura del móvil al subir al vehículo (y al salir de la pausa), así que se puede jugar tumbado en el sofá o sentado. El joystick y los botones siguen funcionando a la vez. En iPhone pide permiso la primera vez.',
+  ] },
   { v: '3.3.20', fecha: '16/12/2026', cambios: [
     '🛣️ Carreteras más suaves (reportes de Darío y Patxi en Puebla de Sanabria, El Puente y Castellanos): las subidas y bajadas de la carretera se reparten en tramos más largos (unos 35 m) y la carretera ya no se levanta tanto sobre el terreno ni se hunde en él, así que los cambios de rasante bruscos desaparecen.',
     '⛰️ Donde la carretera va por encima del terreno, el lateral baja en talud de tierra hasta el suelo en lugar de un muro casi vertical, sin tapar la calle de al lado.',

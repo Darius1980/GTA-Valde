@@ -109,8 +109,8 @@ export class Heli {
   #controls(input) {
     if (!input) return { x: 0, yaw: 0, strafe: 0, y: 0, up: 0, down: 0 };
     const k = input.keys, b = input.buttons, p = input.pad;
-    const x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + input.move.x + (p?.lx || 0) + (b.right ? 1 : 0) - (b.left ? 1 : 0);
-    const y = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) + input.move.y + (p?.ly || 0);
+    const x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + input.move.x + (p?.lx || 0) + (b.right ? 1 : 0) - (b.left ? 1 : 0) + input.tilt.x; // (3.3.21) giroscopio
+    const y = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) + input.move.y + (p?.ly || 0) + input.tilt.y;
     const up = Math.min(1, (b.gas ? 1 : 0) + (p?.rt || 0) + (k.has('ShiftLeft') || k.has('ShiftRight') ? 1 : 0));
     const down = Math.min(1, (b.rev ? 1 : 0) + (p?.lt || 0) + (k.has('Space') ? 1 : 0) + (p?.brake ? 1 : 0));
     const c = v => Math.max(-1, Math.min(1, v));

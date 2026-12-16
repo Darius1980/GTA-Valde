@@ -1522,6 +1522,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   pauseEl.innerHTML = `<canvas id="bigmap"></canvas><div class="pmenu"><b>PAUSA</b>
     <button data-p="go">▶ Seguir</button><div class="lastp" hidden></div><div class="zoom"><button data-p="in">＋</button><button data-p="out">－</button><button data-p="me">◎</button></div>
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
+    ${input.touch ? '<div class="qual tiltq"><span>📱 Giroscopio en vehículos (gira el móvil como un volante; en el aire, inclínalo para subir o bajar el morro)</span><button data-t="0">No</button><button data-t="0.7">Suave</button><button data-t="1">Normal</button><button data-t="1.4">Fuerte</button></div>' : ''}
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
     <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="ropa">🧍 Tu personaje: aspecto y ropa</button><button data-p="chat">💬 Chat con los conectados</button><button data-p="act">📣 Lo último en la comarca</button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="colab">🏘️ Ayuda a mejorar tu pueblo</button><button data-p="help">Controles</button><button data-p="guia">📖 Guía: todo lo que se puede hacer</button><button data-p="stuck">🆘 Estoy atascado: sácame a la calle</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="sos">🚁 Llamar al 112: rescate en helicóptero</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}<span class="padhint"><br>🎮 Stick: mover el mapa · RT/LT: acercar/alejar · A: marcar destino<br>🎮 Cruceta: moverte por el menú · A: elegir · B: seguir jugando</span></small></div>`;
@@ -1548,7 +1549,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     paused = p; pauseEl.classList.toggle('on', p); if (p) chat.close(); radio.setPaused(p, document.hidden);
     if (p) { drawLast(); online.wantLast = true; online.t = 0; const pn = pauseEl.querySelector('.pname'); if (pn) pn.textContent = ranking.s.name || '—'; }
     if (p && mapState) bigmap.open(mapState);
-    if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); lastTs = 0; }
+    if (p) { document.exitPointerLock?.(); engine.ctx?.suspend?.(); } else { engine.ctx?.resume?.(); lastTs = 0; input.recentreTilt(); }
   };
   // calidad: auto se adapta sola; alta, media y baja fijan la resolución (y baja quita las sombras)
   const viewFar0 = dayNight.viewFar;
@@ -1566,6 +1567,15 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     b.addEventListener('click', () => setQuality(b.dataset.q));
   }
   setQuality(quality);
+  // (3.3.21, Darío) giroscopio en vehículos: apagado o con tres sensibilidades
+  const drawTilt = () => { for (const b of pauseEl.querySelectorAll('[data-t]')) b.classList.toggle('on', input.tiltOn ? +b.dataset.t === input.tiltSens : b.dataset.t === '0'); };
+  for (const b of pauseEl.querySelectorAll('[data-t]')) b.addEventListener('click', async () => {
+    const v = +b.dataset.t;
+    if (!v) await input.setTilt(false);
+    else { input.setTiltSens(v); if (!input.tiltOn && !await input.setTilt(true)) toast('📱 Giroscopio', 'El móvil no ha dado permiso para usar el sensor de movimiento'); else if (!input.tiltG) setTimeout(() => { if (!input.tiltG) toast('📱 Giroscopio', 'Este aparato no tiene sensor de movimiento o el navegador no lo deja usar'); }, 1500); else toast('📱 Giroscopio', 'Al subir a un vehículo, la postura del móvil en ese momento es el centro'); }
+    drawTilt();
+  });
+  drawTilt();
   // reasignar botones del mando: se toca la acción y luego se pulsa el botón que se quiere
   const bindsEl = pauseEl.querySelector('.binds');
   const drawBinds = (wait) => {
@@ -1742,6 +1752,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   function frame(ts) {
     if (ts !== undefined) { rafDt = lastTs ? Math.max(0.001, (ts - lastTs) / 1000) : 1 / 60; lastTs = ts; }
     input.pollPad();
+    input.pollTilt(!!driving || !!flying);
     if ((audioT -= rafDt) < 0) { audioT = 1; if (!paused && engine.ctx?.state !== 'running' && (navigator.userActivation?.hasBeenActive ?? true)) wakeAudio(); } // (3.1.14) con mando no hay gestos
     if (input.wasPressed('KeyP')) setPause(!paused);
     if (paused) {
