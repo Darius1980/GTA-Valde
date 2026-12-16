@@ -20,15 +20,40 @@ function refBox(g, ref, x, y, h) { // matrícula en su recuadro de color, centra
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ref, x, y + h * 0.04); return w;
 }
 
+// (3.3.22, Darío con fotos) S-500 / S-510 como las de verdad: placa de lamas blanca con las esquinas redondeadas y una
+// orla roja (entrada) o negra (salida, con la barra roja en diagonal por debajo de las letras); el nombre en mayúsculas,
+// partido en dos renglones antes del «de» cuando es largo («SANTA MARÍA / DE LAS LOMAS»)
+function lineas(name) {
+  const N = name.toLocaleUpperCase('es'), w = N.split(' ');
+  if (N.length <= 13 || w.length < 2) return [N];
+  const con = new Set(['DE', 'DEL']); let k = w.findIndex((x, i) => i > 0 && con.has(x));
+  if (k < 0) { let best = 1e9; for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length); if (d < best) { best = d; k = i; } } }
+  return [w.slice(0, k).join(' '), w.slice(k).join(' ')];
+}
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function poblado(name, fin) {
+  const L = lineas(name), two = L.length > 1, W = 1024, H = two ? 400 : 330, [c, g] = canvas(W, H);
+  g.clearRect(0, 0, W, H); rrect(g, 2, 2, W - 4, H - 4, 30); g.fillStyle = '#f1efe8'; g.fill();
+  g.save(); rrect(g, 2, 2, W - 4, H - 4, 30); g.clip(); // lamas de aluminio: bandas con una raya fina entre ellas
+  const nb = two ? 5 : 4; for (let i = 0; i < nb; i++) { const y0 = 2 + i * (H - 4) / nb; const gr = g.createLinearGradient(0, y0, 0, y0 + (H - 4) / nb);
+    gr.addColorStop(0, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0.05)'); g.fillStyle = gr; g.fillRect(0, y0, W, (H - 4) / nb);
+    if (i) { g.fillStyle = 'rgba(70,70,70,0.28)'; g.fillRect(0, y0 - 1.5, W, 3); } }
+  g.restore();
+  const m = 20, bw = 20; rrect(g, m, m, W - 2 * m, H - 2 * m, 20); g.strokeStyle = fin ? '#0e0e12' : '#c4162a'; g.lineWidth = bw; g.stroke();
+  if (fin) { g.save(); rrect(g, m, m, W - 2 * m, H - 2 * m, 20); g.clip(); g.strokeStyle = '#c8172b'; g.lineWidth = H * 0.085; g.lineCap = 'butt';
+    g.beginPath(); g.moveTo(m + 8, H - m - 8); g.lineTo(W - m - 8, m + 8); g.stroke(); g.restore(); }
+  g.fillStyle = '#121318'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const sp = (txt, px, maxW) => { let s = px; do { g.font = `900 ${s}px ${TIT}`; g.letterSpacing = Math.round(s * 0.1) + 'px'; s -= 2; } while (g.measureText(txt).width > maxW && s > 20); };
+  if (two) { sp(L[0], 150, W - 110); g.fillText(L[0], W / 2, H * 0.355); sp(L[1], 128, W - 110); g.fillText(L[1], W / 2, H * 0.665); }
+  else { sp(L[0], 165, W - 110); g.fillText(L[0], W / 2, H * 0.52); }
+  g.letterSpacing = '0px';
+  const wm = two ? 1.95 : 1.8; return [c, wm, wm * H / W, 1.45];
+}
+
 // cara de cada señal: [canvas, ancho (m), alto (m), altura del borde de abajo (m)]
 function face(s) {
   const t = s[0];
-  if (t === 'E' || t === 'F') { // S-500 / S-510: blanco con orla negra; el fin, con la barra roja
-    const [c, g] = canvas(512, 160); g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 160); g.strokeStyle = '#111'; g.lineWidth = 10; g.strokeRect(9, 9, 494, 142);
-    g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, s[4], 460, 70, TIT); g.fillText(s[4], 256, 84);
-    if (t === 'F') { g.strokeStyle = '#d0202a'; g.lineWidth = 16; g.beginPath(); g.moveTo(30, 140); g.lineTo(482, 20); g.stroke(); }
-    return [c, 1.5, 0.47, 1.7];
-  }
+  if (t === 'E' || t === 'F') return poblado(s[4], t === 'F');
   if (t === 'R') { const [c, g] = canvas(256, 96); g.clearRect(0, 0, 256, 96); const [bg] = REF_COL(s[4]); g.fillStyle = bg; g.fillRect(0, 0, 256, 96); refBox(g, s[4], 128, 48, 84); return [c, 0.75, 0.28, 1.4]; }
   if (t === 'D') { // filas: flecha, pueblo, km y la matrícula de la vía
     const blue = s[4] === 'b', rows = s[5], H = 92, c0 = blue ? '#1f5fbf' : '#ffffff', fg = blue ? '#ffffff' : '#111111';
@@ -70,11 +95,11 @@ export class Senales {
     for (const s of z.s) {
       const F = face(s); if (!F) continue; const [cv, w, h, y0] = F, hd = s[3], [x, zz] = this.#clear(s[1], s[2], hd, w), y = this.terrain.height(x, zz);
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-      const front = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12 }); // un poco reflectante
+      const front = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, alphaTest: s[0] === 'E' || s[0] === 'F' ? 0.5 : 0 }); // un poco reflectante; esquinas redondas en las de poblado
       const panel = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), [this.backMat, this.backMat, this.backMat, this.backMat, front, this.backMat]);
       const sign = new THREE.Group(); sign.position.set(x, y, zz); sign.rotation.y = hd;
       panel.position.y = y0 + h / 2; sign.add(panel);
-      const posts = w > 2 ? [-w / 2 + 0.25, w / 2 - 0.25] : [0];
+      const posts = w > 2 ? [-w / 2 + 0.25, w / 2 - 0.25] : w > 1.4 ? [-w * 0.32, w * 0.32] : [0]; // las de poblado, con dos postes como en las fotos
       for (const px of posts) { const p = new THREE.Mesh(this.postGeo, this.postMat); p.scale.y = y0 + h - 0.05; p.position.set(px, -0.3, -0.04); sign.add(p);
         const wx = x + Math.cos(hd) * px, wz = zz - Math.sin(hd) * px; this.colliders.addSegment(wx - 0.08, wz, wx + 0.08, wz, 'wall'); }
       g.add(sign);

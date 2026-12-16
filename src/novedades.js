@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.22', fecha: '16/12/2026', cambios: [
+    '🪧 Las señales de entrada y salida de los pueblos, como las de verdad: placa blanca de lamas con las esquinas redondeadas y dos postes; la de entrada con el borde rojo y la de salida con el borde negro y la raya roja en diagonal por debajo del nombre. Los nombres largos van en dos renglones («SANTA COLOMBA / DE SANABRIA»).',
+  ] },
   { v: '3.3.21', fecha: '16/12/2026', cambios: [
     '📱 Conducir con el giroscopio del móvil: en Pausa → «Giroscopio en vehículos» elige Suave, Normal o Fuerte. En coche, moto, tractor o lancha giras el móvil como si fuera un volante para torcer; en la avioneta y el helicóptero, además, inclinarlo hacia delante baja el morro y hacia atrás lo sube.',
     '🎯 El centro es la postura del móvil al subir al vehículo (y al salir de la pausa), así que se puede jugar tumbado en el sofá o sentado. El joystick y los botones siguen funcionando a la vez. En iPhone pide permiso la primera vez.',
