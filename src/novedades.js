@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.19', fecha: '16/12/2026', cambios: [
+    '🗺️ Mapa de pausa: al alejar, la foto de fondo estaba corrida 22 km hacia el norte y estirada, así que los pueblos no caían en su sitio (Puebla de Sanabria salía sobre Portugal). Ahora cada pueblo está encima de su foto, también en el minimapa lejos de Valde.',
+  ] },
   { v: '3.3.18', fecha: '16/12/2026', cambios: [
     '🌫️ El tiempo, más de Zamora: nieva muy poco (solo en lo más crudo del invierno y de tarde en tarde, y la nevada dura menos). A cambio hay más nieblas por la mañana y más días de lluvia.',
     '🕳️ Arreglado el hueco del suelo en las curvas y cruces de calles (reporte de Patxi en San Pedro de las Herrerías): bajo algunas calles el terreno se hundía en una zanja y por debajo del borde se veía el vacío. Ahora el terreno solo baja hasta la calle y, donde la calle va un poco alta, cae un talud de tierra hasta el suelo. Corregido en todo el mapa.',

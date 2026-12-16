@@ -48,14 +48,14 @@ export class Minimap {
     g.globalAlpha = 0.9;
     // la imagen va de norte (fila 0, z=-HALF) a sur
     const R = this.radius * 1.5;
-    const layer = (img, X0, X1) => { // recorte de la imagen alrededor del jugador (fuera de la imagen no se dibuja nada)
-      const m = (X1 - X0) / img.width, sx = (px - X0) / m, sz = (pz - X0) / m, src = R / m;
-      const a0 = Math.max(0, sx - src), b0 = Math.max(0, sz - src), a1 = Math.min(img.width, sx + src), b1 = Math.min(img.height, sz + src);
+    const layer = (img, X0, X1, Z0 = X0, Z1 = X1) => { // recorte de la imagen alrededor del jugador (fuera de la imagen no se dibuja nada)
+      const m = (X1 - X0) / img.width, mz = (Z1 - Z0) / img.height, sx = (px - X0) / m, sz = (pz - Z0) / mz, src = R / m, srz = R / mz;
+      const a0 = Math.max(0, sx - src), b0 = Math.max(0, sz - srz), a1 = Math.min(img.width, sx + src), b1 = Math.min(img.height, sz + srz);
       if (a1 <= a0 || b1 <= b0) return;
-      g.drawImage(img, a0, b0, a1 - a0, b1 - b0, (a0 * m + X0 - px) * k, (b0 * m + X0 - pz) * k, (a1 - a0) * m * k, (b1 - b0) * m * k);
+      g.drawImage(img, a0, b0, a1 - a0, b1 - b0, (a0 * m + X0 - px) * k, (b0 * mz + Z0 - pz) * k, (a1 - a0) * m * k, (b1 - b0) * mz * k);
     };
     if (this.outer && (Math.abs(px) > x1 - R || Math.abs(pz) > x1 - R)) {
-      layer(this.outer.img, this.outer.b[0], this.outer.b[2]);
+      const ob = this.outer.b; layer(this.outer.img, ob[0], ob[2], ob[3], ob[1]);
       for (const [im, X0, Z0, w, h] of this.tiles?.list(px - R, pz - R, px + R, pz + R, true) || []) g.drawImage(im, (X0 - px) * k, (Z0 - pz) * k, w * k, h * k);
     }
     layer(this.img, x0, x1); void mpp;
@@ -337,7 +337,9 @@ export class BigMap {
       const u = im.width / w, v = im.height / h;
       g.drawImage(im, (a - x0) * u, (b - z0) * v, (c - a) * u, (d - b) * v, X(a), Y(b), (c - a) * k, (d - b) * k);
     };
-    const img = (im, b) => { if (im) put(im, b[0], b[0], b[2] - b[0], b[2] - b[0]); };
+    // (3.3.19, Darío) límites [x0, z1, x1, z0]: la foto se ponía como si fuera cuadrada y empezara en z = x0, y con el mundo
+    // de 96×80 km quedaba 22 km más al norte y estirada; al alejar, los pueblos no caían donde la foto
+    const img = (im, b) => { if (im) put(im, b[0], b[3], b[2] - b[0], b[1] - b[3]); };
     if (m.outer) img(m.outer.img, m.outer.b);
     // de cerca, la ortofoto buena de fuera del pueblo (y la de detalle de los pueblos)
     if (m.tiles && k > 0.12) { if (!m.tiles.onload) m.tiles.onload = () => { clearTimeout(this.rt); this.rt = setTimeout(() => { if (this.cv.offsetParent) this.draw(); }, 60); }; for (const [im, X0, Z0, w, h] of m.tiles.list(this.cx - W / 2 / k, this.cz - H / 2 / k, this.cx + W / 2 / k, this.cz + H / 2 / k, k > 0.6)) put(im, X0, Z0, w, h); }
