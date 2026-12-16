@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.25', fecha: '16/12/2026', cambios: [
+    '🛹 Calles de los pueblos sin «skatepark» (reporte de Darío en Cernadilla): el terreno entre calles se hundía hasta 6 m por debajo de ellas y las calles quedaban en terraplenes. Ahora, en las calles de pueblo, el terreno baja como mucho medio metro y la calle va a ras del suelo. Corregido en todos los pueblos.',
+    '🌉 Rampa del puente del camino sobre la autovía cerca de Mombuey: el camino del mapa se acababa 20 m antes del puente y la rampa subía 6 m de golpe. Ahora el terraplén sigue recto hasta llegar al suelo, con una pendiente suave. Igual en todos los puentes con caminos cortados.',
+  ] },
   { v: '3.3.24', fecha: '16/12/2026', cambios: [
     '🏪 Ya no hay pueblos sin locales en venta: Villaseco del Pan, Flechas, San Pelayo, Otero de Sariegos y las aldeas que tenían solo 1 o 2 ya tienen sus 5 (en las aldeas pequeñas, alguno puede estar a las afueras o en una nave). Los locales que ya había siguen en su sitio.',
   ] },

@@ -187,7 +187,7 @@ export function levelRoads(terrain, roadSets) {
     list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.N, L.cut, L.fill); });
   }
   for (const { r, P, Ys } of list) { const F = new Float32Array(P.length * 2); P.forEach((p, i) => { F[i * 2] = p[0]; F[i * 2 + 1] = p[1]; }); r.lv = { F, n: P.length, Ys: Float32Array.from(Ys) }; } // perfil propio: la calzada se dibuja con él, plana de lado a lado (3.3.10: en arrays con tipo, ~30 MB menos)
-  for (const { r, P, Ys } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2 });
+  for (const { r, P, Ys } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2, cap: BIG_LEVEL.has(r.k) ? 1.5 : r.k === 'unclassified' || r.k === 'track' ? 1 : 0.5 });
   // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
   for (const f of terrain.fs || []) grids.push({ h: f.h, n: f.nx, nz: f.nz, cell: f.cell, ox: f.x0, oz: f.z0, fine: f });
@@ -220,15 +220,19 @@ export function levelRoads(terrain, roadSets) {
   // corta las líneas de la malla: ahí está lo más alto. Se bajan las cuatro esquinas de la celda (zanja ancha pero suave)
   if (terrain.o) {
     const o = terrain.o, oc = o.cell, ts = new Float64Array(64);
-    const lowerO = (x, z, e, y) => {
+    const lowerO = (x, z, e, y, cap) => {
       const n = o.n, fx = (x - o.ox) / oc, fz = (z - o.oz) / oc; let i = Math.floor(fx), j = Math.floor(fz);
       if (i < 0 || j < 0 || i >= n - 1 || j >= o.nz - 1) return;
       const s = terrain.outerStep(i, j); if (s > 1) { const ci = i - (i % OUT_C), cj = j - (j % OUT_C); i = ci + Math.floor((i - ci) / s) * s; j = cj + Math.floor((j - cj) / s) * s; }
       if (i + s >= n || j + s >= o.nz) return;
       // (3.3.18, Patxi: «en una curva no hay suelo») cada esquina baja solo hasta la calzada (y como mucho 4 m), nunca la
       // misma cantidad todas: las esquinas que ya estaban por debajo, ladera abajo, se hundían y dejaban una zanja bajo la calle
-      for (const k of [j * n + i, j * n + i + s, (j + s) * n + i, (j + s) * n + i + s]) o.h[k] = Math.max(o.h[k] - 4, Math.min(o.h[k], y - 0.09));
+      // (3.3.25, Darío en Cernadilla: «las calles parecen un skatepark») y entre todas las calles, como mucho 1,5 m por debajo
+      // del relieve original (carreteras; 0,5 m las calles de pueblo): una celda de 40 m en cuesta la cruzan calles a alturas distintas y cada una la bajaba a la suya,
+      // así que quedaba al nivel de la más baja y las demás iban en terraplenes de hasta 6 m
+      for (const k of [j * n + i, j * n + i + s, (j + s) * n + i, (j + s) * n + i + s]) { let h0 = orig.get(k); if (h0 === undefined) orig.set(k, h0 = o.h[k]); o.h[k] = Math.max(Math.min(o.h[k], h0 - cap), Math.min(o.h[k], y - 0.09)); }
     };
+    const orig = new Map();
     const again = new Uint8Array(segs.length); // segunda pasada solo donde se rebajó algo (lo de al lado pudo cambiar)
     for (let pass = 0; pass < 2; pass++) for (let si = 0; si < segs.length; si++) {
       const s = segs[si]; if (pass && !again[si]) continue;
@@ -243,7 +247,7 @@ export function levelRoads(terrain, roadSets) {
         cross(u0, du); cross(v0, dv); cross(u0 + v0, du + dv);
         for (let q = 0; q < k; q++) {
           const t = ts[q], x = ax + dx * t, z = az + dz * t, y = s.ya + (s.yb - s.ya) * t - 0.07;
-          const e = terrain.outerHeight(x, z) - y; if (e > 0.005) { lowerO(x + dx * 1e-4, z + dz * 1e-4, e, y); again[si] = 1; if (si) again[si - 1] = 1; if (si + 1 < segs.length) again[si + 1] = 1; }
+          const e = terrain.outerHeight(x, z) - y; if (e > 0.005) { lowerO(x + dx * 1e-4, z + dz * 1e-4, e, y, s.cap ?? 1.5); again[si] = 1; if (si) again[si - 1] = 1; if (si + 1 < segs.length) again[si + 1] = 1; }
         }
       }
     }
@@ -1793,6 +1797,13 @@ function overpasses(roads, terrain) {
           if (d <= want) { out.push(Q[i]); want -= d; } else { const t = want / d; out.push([Q[i - 1][0] + (Q[i][0] - Q[i - 1][0]) * t, Q[i - 1][1] + (Q[i][1] - Q[i - 1][1]) * t]); want = 0; }
         }
         const n = Q.length; at = Q[n - 1]; const l = Math.hypot(Q[n - 1][0] - Q[n - 2][0], Q[n - 1][1] - Q[n - 2][1]) || 1; dir = [(Q[n - 1][0] - Q[n - 2][0]) / l, (Q[n - 1][1] - Q[n - 2][1]) / l];
+      }
+      // (3.3.25, Darío en Mombuey: «revisa la rampa de este puente») si el camino se acaba antes de llegar abajo (en el mapa de
+      // origen muchos caminos terminan a 20 m del puente), el terraplén sigue recto hasta el suelo: antes subía 6 m en 20 m
+      if (want > 2 && !(ends.get(key(at)) || []).some(i => !used.has(i) && !roads[i].bridge)) {
+        const prev = out.length > 1 ? out[out.length - 2] : out.length ? end : (first ? P[1] : P[P.length - 2]), last = out.length ? out[out.length - 1] : end;
+        const dx = last[0] - prev[0], dz = last[1] - prev[1], l = Math.hypot(dx, dz);
+        if (l > 0.5) out.push([last[0] + dx / l * want, last[1] + dz / l * want]);
       }
       return first ? out.reverse() : out;
     };
