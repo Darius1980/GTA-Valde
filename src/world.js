@@ -217,12 +217,14 @@ export function levelRoads(terrain, roadSets) {
   // corta las líneas de la malla: ahí está lo más alto. Se bajan las cuatro esquinas de la celda (zanja ancha pero suave)
   if (terrain.o) {
     const o = terrain.o, oc = o.cell, ts = new Float64Array(64);
-    const lowerO = (x, z, e) => {
+    const lowerO = (x, z, e, y) => {
       const n = o.n, fx = (x - o.ox) / oc, fz = (z - o.oz) / oc; let i = Math.floor(fx), j = Math.floor(fz);
       if (i < 0 || j < 0 || i >= n - 1 || j >= o.nz - 1) return;
       const s = terrain.outerStep(i, j); if (s > 1) { const ci = i - (i % OUT_C), cj = j - (j % OUT_C); i = ci + Math.floor((i - ci) / s) * s; j = cj + Math.floor((j - cj) / s) * s; }
       if (i + s >= n || j + s >= o.nz) return;
-      o.h[j * n + i] -= e; o.h[j * n + i + s] -= e; o.h[(j + s) * n + i] -= e; o.h[(j + s) * n + i + s] -= e;
+      // (3.3.18, Patxi: «en una curva no hay suelo») cada esquina baja solo hasta la calzada (y como mucho 4 m), nunca la
+      // misma cantidad todas: las esquinas que ya estaban por debajo, ladera abajo, se hundían y dejaban una zanja bajo la calle
+      for (const k of [j * n + i, j * n + i + s, (j + s) * n + i, (j + s) * n + i + s]) o.h[k] = Math.max(o.h[k] - 4, Math.min(o.h[k], y - 0.09));
     };
     const again = new Uint8Array(segs.length); // segunda pasada solo donde se rebajó algo (lo de al lado pudo cambiar)
     for (let pass = 0; pass < 2; pass++) for (let si = 0; si < segs.length; si++) {
@@ -238,7 +240,7 @@ export function levelRoads(terrain, roadSets) {
         cross(u0, du); cross(v0, dv); cross(u0 + v0, du + dv);
         for (let q = 0; q < k; q++) {
           const t = ts[q], x = ax + dx * t, z = az + dz * t, y = s.ya + (s.yb - s.ya) * t - 0.07;
-          const e = terrain.outerHeight(x, z) - y; if (e > 0.005) { lowerO(x + dx * 1e-4, z + dz * 1e-4, Math.min(e + 0.02, 4)); again[si] = 1; if (si) again[si - 1] = 1; if (si + 1 < segs.length) again[si + 1] = 1; }
+          const e = terrain.outerHeight(x, z) - y; if (e > 0.005) { lowerO(x + dx * 1e-4, z + dz * 1e-4, e, y); again[si] = 1; if (si) again[si - 1] = 1; if (si + 1 < segs.length) again[si + 1] = 1; }
         }
       }
     }
@@ -908,8 +910,16 @@ export function buildRoads(data, terrain, tex, colliders) {
           continue;
         }
         const ia = e(a, na, hw), ib = e(b, nb, hw), ga = e(a, na, hw + G), gbb = e(b, nb, hw + G);
-        if (onRoad(ga[0], ga[1]) || onRoad(gbb[0], gbb[1])) continue; // en el cruce con otra calle
         const ra = profileY(r, a[0], a[1]), rb = profileY(r, b[0], b[1]), yr = (p) => ((p === ia ? ra : rb) ?? terrain.ground(p[0], p[1])) + lift * 0.9; // pegado al borde de la calzada
+        { // (3.3.18, reporte de Patxi en San Pedro de las Herrerías: «en una curva no hay suelo, se ve un vacío») donde la calzada
+          // va por encima del relieve, un faldón de tierra cae desde su borde hasta el suelo: en los cruces no hay arcén (la
+          // otra calle manda) y por debajo del borde se veía el hueco
+          const ma = terrain.meshGround(ia[0], ia[1]) - 0.08, mb = terrain.meshGround(ib[0], ib[1]) - 0.08, ta = yr(ia) - 0.02, tb = yr(ib) - 0.02;
+          if (ta - ma > 0.15 || tb - mb > 0.15) { // en talud (pie hacia fuera, hasta 3 m), no en pared
+            const fa = e(a, na, hw + Math.min(3, 1.3 * Math.max(0, ta - ma))), fb = e(b, nb, hw + Math.min(3, 1.3 * Math.max(0, tb - mb)));
+            const q = [[ia[0], ta, ia[1]], [fa[0], Math.min(terrain.meshGround(fa[0], fa[1]) - 0.08, ta), fa[1]], [fb[0], Math.min(terrain.meshGround(fb[0], fb[1]) - 0.08, tb), fb[1]], [ib[0], tb, ib[1]]]; const B = outside(q) ? blendOut : blend, uv = [[0, 0], [0, 1], [1, 1], [1, 0]]; B.quad(...q, ...uv); B.quad(...[...q].reverse(), ...[...uv].reverse()); } // las dos caras (se ve desde los dos lados)
+        }
+        if (onRoad(ga[0], ga[1]) || onRoad(gbb[0], gbb[1])) continue; // en el cruce con otra calle
         up(byMat.shoulder, [[ia[0], yr(ia), ia[1]], [ga[0], yg(ga) + 0.02, ga[1]], [gbb[0], yg(gbb) + 0.02, gbb[1]], [ib[0], yr(ib), ib[1]]], [[0, 0], [0.2, 0], [0.2, 1], [0, 1]]);
         const N = 4; // talud en 4 tiras: sigue la curva suave de terrain.ground hasta el terreno de verdad
         for (let k = 0; k < N; k++) {

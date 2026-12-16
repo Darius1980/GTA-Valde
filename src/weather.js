@@ -27,11 +27,13 @@ export function coldness(date = new Date()) {
 export function weights(hour, cold) {
   const warm = 1 - cold, morning = hour > 4 && hour < 11, afternoon = hour > 13 && hour < 21;
   return {
-    clear: 34 + 16 * warm, cloudy: 22,
-    fog: (morning ? 10 + 22 * cold : 3 + 4 * cold),
-    rain: 12 + 12 * cold,
+    // (3.3.18, Darío: «en Zamora nieva poquito, un par de veces al año; sí hay nieblas y lluvia») la nieve, solo en lo
+    // más crudo del invierno y muy de tarde en tarde (antes salía en ~1 de cada 8 cambios); más nieblas y más lluvia
+    clear: 32 + 18 * warm, cloudy: 22,
+    fog: (morning ? 12 + 32 * cold : 4 + 9 * cold),
+    rain: 14 + 16 * cold,
     storm: (afternoon ? 3 + 16 * warm * warm : 1 + 3 * warm * warm),
-    snow: 16 * smooth(0.62, 0.95, cold),
+    snow: 0.8 * smooth(0.8, 0.98, cold),
   };
 }
 function choose(hour, cold) {
@@ -153,7 +155,7 @@ export class Weather {
       if (kind === 'storm') this.toast('⛈️ Se acerca una tormenta', 'Rayos, truenos y mucho agua: las carreteras se encharcan');
       else if (kind === 'snow') this.toast('❄️ Empieza a nevar', 'Cuando cuaje, el coche patina: frena antes de las curvas');
     }
-    this.kind = kind; this.timer = 160 + Math.random() * 160;
+    this.kind = kind; this.timer = kind === 'snow' ? 110 + Math.random() * 90 : 160 + Math.random() * 160; // nevadas cortas
   }
   next() { this.set(ORDER[(ORDER.indexOf(this.kind) + 1) % ORDER.length]); }
   pick(hour) { this.set(this.nextKind || choose(hour, this.cold)); this.nextKind = choose((hour + 4) % 24, this.cold); }

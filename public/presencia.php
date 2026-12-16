@@ -78,15 +78,16 @@ function pickWx($h) {
   $doy = (int)date('z') + 1; $cold = 0.5 + 0.5 * cos(($doy - 15) / 365.25 * M_PI * 2); $warm = 1 - $cold;
   $sm = function ($a, $b, $v) { $t = max(0, min(1, ($v - $a) / ($b - $a))); return $t * $t * (3 - 2 * $t); };
   $morning = $h > 4 && $h < 11; $aft = $h > 13 && $h < 21;
-  $wt = ['clear' => 34 + 16 * $warm, 'cloudy' => 22, 'fog' => $morning ? 10 + 22 * $cold : 3 + 4 * $cold, 'rain' => 12 + 12 * $cold,
-    'storm' => $aft ? 3 + 16 * $warm * $warm : 1 + 3 * $warm * $warm, 'snow' => 16 * $sm(0.62, 0.95, $cold)];
+  // (3.3.18) nieve muy rara (solo pleno invierno), más niebla y lluvia: igual que weights() en src/weather.js
+  $wt = ['clear' => 32 + 18 * $warm, 'cloudy' => 22, 'fog' => $morning ? 12 + 32 * $cold : 4 + 9 * $cold, 'rain' => 14 + 16 * $cold,
+    'storm' => $aft ? 3 + 16 * $warm * $warm : 1 + 3 * $warm * $warm, 'snow' => 0.8 * $sm(0.8, 0.98, $cold)];
   $r = mt_rand() / mt_getrandmax() * array_sum($wt);
   foreach ($wt as $k => $v) { $r -= $v; if ($r <= 0) return $k; }
   return 'clear';
 }
 if (!is_array($w)) $w = ['g' => 12, 't' => $now, 'wx' => 'clear', 'until' => $now + 200];
 $w['g'] = advance((float)$w['g'], max(0, $now - (float)$w['t'])); $w['t'] = $now;
-if ($now >= $w['until']) { $w['wx'] = pickWx(fmod($w['g'], 24)); $w['until'] = $now + 160 + mt_rand(0, 160); }
+if ($now >= $w['until']) { $w['wx'] = pickWx(fmod($w['g'], 24)); $w['until'] = $now + ($w['wx'] === 'snow' ? 110 + mt_rand(0, 90) : 160 + mt_rand(0, 160)); }
 
 // la última vez que se vio a cada jugador (por su nombre), para la lista de «últimos conectados»
 $nk = mb_strtolower($row['name']);
