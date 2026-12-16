@@ -2,6 +2,14 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.14', fecha: '16/12/2026', cambios: [
+    '🛣️ Carreteras más realistas: la carretera manda y el terreno se adapta a ella. Donde una loma tapaba la calzada (sobre todo lejos de Valde, hacia Zamora y Benavente) ahora el monte se rebaja y la carretera se ve entera.',
+    '🔭 A lo lejos las carreteras ya no se ven a trozos, como enterradas: se ven completas hasta donde alcanza la vista.',
+    '↪️ Curvas suaves: cada curva es un arco con el radio de su tipo de vía (amplias en la autovía y las nacionales, más cerradas en las calles), y se acabaron los quiebros donde el mapa partía una carretera en dos.',
+    '⛰️ La rasante es más lisa: menos baches y subidas bruscas siguiendo cada bulto del terreno.',
+    '〰️ Rayas pintadas coherentes en los cruces: las líneas de una carretera ya no se cruzan por encima de la otra; la principal sigue con sus rayas y la que llega se corta en el borde.',
+    '🌉 Puentes sin caídas: los de los embalses suben con una rampa larga por la carretera de llegada (antes era un escalón al empezar el puente) y las rampas de los pasos elevados no pasan del 12 % (antes hasta el 25 %).',
+  ] },
   { v: '3.3.13', fecha: '16/12/2026', cambios: [
     '🗺️ Mapa para elegir pueblo: al girar el móvil, al abrir el teclado del buscador o al cambiar el tamaño de la ventana, el mapa se vuelve a encajar en vez de quedarse descolocado.',
     '🔍 Al acercar, las rayas entre comarcas salen nítidas, el mapa ya no se puede arrastrar fuera del recuadro y no se aleja más de lo que cabe. La rueda del ratón también acerca en Firefox.',

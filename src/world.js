@@ -131,9 +131,11 @@ export function levelRoads(terrain, roadSets) {
   // resaltos. Los extremos se quedan fijos para que casen en los cruces: primero al terreno y luego a la carretera a la que llegan
   // alisado que rellena: en cada pasada la carretera no baja del suelo (no se cava) y como mucho sube 1,5 m (terraplén suave
   // donde el terreno tiene un hoyo o un escalón); los arcenes tapan ese relleno hasta el terreno de al lado
-  const SM = (Y, a, b, N) => { let A = Y.slice(); A[0] = a; A[A.length - 1] = b;
-    for (let n = 0; n < N; n++) { const B = A.slice(); for (let i = 1; i < A.length - 1; i++) B[i] = Math.max(Y[i] - 0.03, Math.min(Y[i] + 1.5, (A[i - 1] + 2 * A[i] + A[i + 1]) / 4)); A = B; }
-    return A; }; // pegada al suelo: nunca por debajo, como mucho 50 cm por encima
+  // (3.3.14, Darío: «la carretera manda y el terreno se adapta») fuera de los pueblos la rasante puede ir hasta `cut` metros
+  // por debajo del relieve (desmonte): se alisa más y luego se rebaja el terreno a su altura (más abajo)
+  const SM = (Y, a, b, N, cut = 0.03) => { let A = Y.slice(); A[0] = a; A[A.length - 1] = b;
+    for (let n = 0; n < N; n++) { const B = A.slice(); for (let i = 1; i < A.length - 1; i++) B[i] = Math.max(Y[i] - cut, Math.min(Y[i] + 1.5, (A[i - 1] + 2 * A[i] + A[i + 1]) / 4)); A = B; }
+    return A; };
   const list = [];
   for (const roads of roadSets) for (const r of roads) {
     if (r.bridge || NO_LEVEL.has(r.k) || r.p.length < 2) continue;
@@ -142,14 +144,15 @@ export function levelRoads(terrain, roadSets) {
     // Y: el suelo en el eje, pero nunca por debajo del de los bordes (sin peralte, la calzada no se mete bajo tierra por el lado alto)
     for (let i = 0; i < P.length; i++) { const j = Math.min(i, P.length - 2), dx = P[j + 1][0] - P[j][0], dz = P[j + 1][1] - P[j][1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * r.w / 2, nz = dx / l * r.w / 2;
       Y[i] = Math.max(Y[i], terrain.meshGround(P[i][0] + nx, P[i][1] + nz) - 0.05, terrain.meshGround(P[i][0] - nx, P[i][1] - nz) - 0.05); }
-    const N = far ? 60 : 36; list.push({ r, P, Y, N, Ys: SM(Y, Y[0], Y[Y.length - 1], N) });
+    const N = far ? 60 : 36, cut = m0 < 600 || terrain.fAt(P[0][0], P[0][1]) ? 0.03 : BIG_LEVEL.has(r.k) ? 1.2 : 0.5;
+    list.push({ r, P, Y, N, cut, Ys: SM(Y, Y[0], Y[Y.length - 1], N, cut) });
   }
   { // los extremos que llegan a otra carretera toman su altura (alisada)
     const C = 12, hash = new Map(), key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
     list.forEach((L, li) => L.P.forEach((p, i) => { const k = key(p[0], p[1]); if (!hash.has(k)) hash.set(k, []); hash.get(k).push([li, i]); }));
     const at = (li, x, z, hw) => { let best = null, bd = hw + 1.5; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [lj, j] of hash.get(key(x + a * C, z + b * C)) || []) { if (lj === li) continue; const q = list[lj].P[j], d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = list[lj].Ys[j]; } } return best; };
     const ends = list.map((L, li) => [L.P[0], L.P[L.P.length - 1]].map(p => at(li, p[0], p[1], L.r.w / 2)));
-    list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.N); });
+    list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.N, L.cut); });
   }
   for (const { r, P, Ys } of list) { const F = new Float32Array(P.length * 2); P.forEach((p, i) => { F[i * 2] = p[0]; F[i * 2 + 1] = p[1]; }); r.lv = { F, n: P.length, Ys: Float32Array.from(Ys) }; } // perfil propio: la calzada se dibuja con él, plana de lado a lado (3.3.10: en arrays con tipo, ~30 MB menos)
   for (const { r, P, Ys } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2 });
@@ -176,6 +179,38 @@ export function levelRoads(terrain, roadSets) {
       for (const G of grids) {
         if (G.outer || (G.fine ? inF !== G.fine : m > E || inF)) continue; // la malla de 40 m no se rebaja: haría zanjas anchas
         lower(G, x, z, G.fine ? Math.min(e + 0.02, 0.3) : d);
+      }
+    }
+  }
+  // (3.3.14) la malla de fuera (40 m, 80 m más allá de 11 km) también se rebaja donde asoma por encima de la calzada. Antes
+  // no se tocaba y la rasante se tomaba cada 10-20 m: entre dos puntos, un lomo de la malla tapaba la carretera hasta 2,6 m
+  // («carreteras soterradas»). El relieve es plano en cada triángulo, así que basta mirar donde la calzada (eje y bordes)
+  // corta las líneas de la malla: ahí está lo más alto. Se bajan las cuatro esquinas de la celda (zanja ancha pero suave)
+  if (terrain.o) {
+    const o = terrain.o, oc = o.cell, ts = new Float64Array(64);
+    const lowerO = (x, z, e) => {
+      const n = o.n, fx = (x - o.ox) / oc, fz = (z - o.oz) / oc; let i = Math.floor(fx), j = Math.floor(fz);
+      if (i < 0 || j < 0 || i >= n - 1 || j >= o.nz - 1) return;
+      const s = terrain.outerStep(i, j); if (s > 1) { const ci = i - (i % OUT_C), cj = j - (j % OUT_C); i = ci + Math.floor((i - ci) / s) * s; j = cj + Math.floor((j - cj) / s) * s; }
+      if (i + s >= n || j + s >= o.nz) return;
+      o.h[j * n + i] -= e; o.h[j * n + i + s] -= e; o.h[(j + s) * n + i] -= e; o.h[(j + s) * n + i + s] -= e;
+    };
+    const again = new Uint8Array(segs.length); // segunda pasada solo donde se rebajó algo (lo de al lado pudo cambiar)
+    for (let pass = 0; pass < 2; pass++) for (let si = 0; si < segs.length; si++) {
+      const s = segs[si]; if (pass && !again[si]) continue;
+      const m = Math.min(Math.max(Math.abs(s.ax), Math.abs(s.az)), Math.max(Math.abs(s.bx), Math.abs(s.bz))); if (m < E + 2) continue;
+      const L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L;
+      for (const off of [-1.15, 0, 1.15]) {
+        const ax = s.ax + nx * s.hw * off, az = s.az + nz * s.hw * off, dx = s.bx - s.ax, dz = s.bz - s.az;
+        // parámetros t donde la línea corta x = cte, z = cte y la diagonal (i + j = cte) de la rejilla de 40 m
+        let k = 0; ts[k++] = 0; ts[k++] = 1;
+        const cross = (u0, du) => { if (Math.abs(du) < 1e-9) return; const a = Math.min(u0, u0 + du), b = Math.max(u0, u0 + du); for (let g = Math.ceil(a); g <= b && k < 62; g++) ts[k++] = (g - u0) / du; };
+        const u0 = (ax - o.ox) / oc, v0 = (az - o.oz) / oc, du = dx / oc, dv = dz / oc;
+        cross(u0, du); cross(v0, dv); cross(u0 + v0, du + dv);
+        for (let q = 0; q < k; q++) {
+          const t = ts[q], x = ax + dx * t, z = az + dz * t, y = s.ya + (s.yb - s.ya) * t - 0.07;
+          const e = terrain.outerHeight(x, z) - y; if (e > 0.005) { lowerO(x + dx * 1e-4, z + dz * 1e-4, Math.min(e + 0.02, 4)); again[si] = 1; if (si) again[si - 1] = 1; if (si + 1 < segs.length) again[si + 1] = 1; }
+        }
       }
     }
   }
@@ -763,6 +798,20 @@ function profileY(r, x, z) {
   }
   return best;
 }
+// (3.3.14, Darío: «carreteras completas, que no se soterren») la calzada se acerca a la cámara un poquito en profundidad
+// (sin moverse en pantalla), más cuanto más lejos: a 1 km, ~1,5 m. Con la precisión del búfer de profundidad, a lo lejos
+// el relieve y el asfalto, a centímetros uno del otro, se peleaban y la carretera se veía a trozos, como enterrada
+export function roadBias(mat, k = 0.0015) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      gl_Position = projectionMatrix * vec4(mvPosition.xyz * ${(1 - k).toFixed(5)}, 1.0);`);
+  };
+  const key = mat.customProgramCacheKey?.bind(mat);
+  mat.customProgramCacheKey = () => (key ? key() : '') + 'rb' + k;
+  return mat;
+}
 export function buildRoads(data, terrain, tex, colliders) {
   const byMat = { asphalt: new GeoBuilder(), concrete: new GeoBuilder(), dirt: new GeoBuilder(), sidewalk: new GeoBuilder() };
   const urban = data.style === 'urban', lamps = []; let lampsExtra = [];
@@ -876,11 +925,11 @@ export function buildRoads(data, terrain, tex, colliders) {
   }
   const group = new THREE.Group();
   const mats = {
-    asphalt: new THREE.MeshStandardMaterial({ map: tex.asphalt, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 }), // mate: con 0,95 brillaba al sol como plástico
-    concrete: new THREE.MeshStandardMaterial({ map: tex.concrete, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 }),
-    dirt: new THREE.MeshStandardMaterial({ map: tex.dirt, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, transparent: true, opacity: 0.85 }),
-    sidewalk: new THREE.MeshStandardMaterial({ map: tex.sidewalk, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 }),
-    shoulder: new THREE.MeshStandardMaterial({ map: tex.dirt, color: 0xc9c0ad, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
+    asphalt: roadBias(new THREE.MeshStandardMaterial({ map: tex.asphalt, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 })), // mate: con 0,95 brillaba al sol como plástico
+    concrete: roadBias(new THREE.MeshStandardMaterial({ map: tex.concrete, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 })),
+    dirt: roadBias(new THREE.MeshStandardMaterial({ map: tex.dirt, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, transparent: true, opacity: 0.85 }), 0.0012),
+    sidewalk: roadBias(new THREE.MeshStandardMaterial({ map: tex.sidewalk, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 }), 0.0012),
+    shoulder: roadBias(new THREE.MeshStandardMaterial({ map: tex.dirt, color: 0xc9c0ad, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), 0.0008),
   };
   for (const [k, gb] of Object.entries(byMat)) if (gb.pos.length) { const m = new THREE.Mesh(gb.build(), mats[k]); m.receiveShadow = true; group.add(m); }
   if (blend?.pos.length) { const m = new THREE.Mesh(blend.build(), data.groundMat); m.receiveShadow = true; group.add(m); }
@@ -889,10 +938,26 @@ export function buildRoads(data, terrain, tex, colliders) {
   // discontinua en el centro de las de doble sentido (y entre los dos carriles de cada calzada de la autovía)
   const lines = new GeoBuilder();
   const EDGE = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'motorway']), MID = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'motorway']);
+  // (3.3.14, Darío: «en los cruces las líneas se vuelven locas») las rayas no se pintan sobre la calzada de otra carretera
+  // igual o más ancha que se cruza con esta (la principal sigue con sus rayas por la boca de las secundarias; en un cruce de
+  // dos iguales, el centro queda limpio). Tramos de la misma carretera o casi paralelos no cuentan
+  const crossed = (x, z, ux, uz, w, y) => {
+    const l = terrain.rl?.get(Math.floor(x / RL_C) * 100003 + Math.floor(z / RL_C)); if (!l) return false; const S = terrain.SG;
+    for (const q of l) {
+      const hw = S[q + 6]; if (hw * 2 < w - 0.15) continue;
+      const ax = S[q], az = S[q + 1], dx = S[q + 2] - ax, dz = S[q + 3] - az, L2 = dx * dx + dz * dz || 1, L = Math.sqrt(L2);
+      if (Math.abs((dx * ux + dz * uz) / L) > 0.9) continue;
+      const tr = ((x - ax) * dx + (z - az) * dz) / L2; if (tr < -0.02 || tr > 1.02) continue;
+      const t = Math.max(0, Math.min(1, tr)); if (Math.hypot(x - ax - dx * t, z - az - dz * t) > hw + 0.5) continue;
+      if (y === null || Math.abs(S[q + 4] + (S[q + 5] - S[q + 4]) * t - y) < 1.5) return true;
+    }
+    return false;
+  };
   for (const r of data.roads) {
     if (r.s !== 'asphalt' || r.rotonda) continue;
     const edge = r.lines || (EDGE.has(r.k) && r.w >= 5.5), mid = MID.has(r.k) && r.w >= 5 && (!r.ow || r.k === 'motorway' || r.k === 'trunk');
     if (!edge && !mid) continue;
+    const xing = (p, ux, uz, y) => !r.bridge && crossed(p[0], p[1], ux, uz, r.w, y);
     const P = densify(r.p, step);
     // a la altura de la calzada, que es plana de lado a lado (media de sus dos bordes): el terreno del eje puede quedar por debajo
     const hy = (x, z) => r.bridge ? terrain.height(x, z) : terrain.height(x, z, terrain.ground(x, z));
@@ -906,6 +971,7 @@ export function buildRoads(data, terrain, tex, colliders) {
           const t1 = Math.min(L, t0 + 3.5); if (t1 <= 0) continue; const tA = Math.max(0, t0);
           const A = [a[0] + (b[0] - a[0]) * tA / L, a[1] + (b[1] - a[1]) * tA / L], B = [a[0] + (b[0] - a[0]) * t1 / L, a[1] + (b[1] - a[1]) * t1 / L];
           const ya = yAt(A[0], A[1], nx, nz), yb = yAt(B[0], B[1], nx, nz);
+          if (xing(A, nz, -nx, ya) || xing(B, nz, -nx, yb)) continue;
           lines.quad([A[0] - nx * w, ya, A[1] - nz * w], [A[0] + nx * w, ya, A[1] + nz * w], [B[0] + nx * w, yb, B[1] + nz * w], [B[0] - nx * w, yb, B[1] - nz * w], [0, 0], [1, 0], [1, 1], [0, 1]);
         }
         acc += L;
@@ -916,6 +982,7 @@ export function buildRoads(data, terrain, tex, colliders) {
         const a = P[i], b = P[i + 1], na = sideNormal(P, i), nb = sideNormal(P, i + 1);
         const A = [a[0] + na[0] * off, a[1] + na[1] * off], B = [b[0] + nb[0] * off, b[1] + nb[1] * off];
         const w = 0.07, ca = profileY(r, a[0], a[1]), cb = profileY(r, b[0], b[1]), y = (p) => (r.bridge ? terrain.height(p[0], p[1]) : r.lv && ca !== null ? (p === A ? ca : cb) : terrain.height(p[0], p[1], terrain.ground(p[0], p[1]))) + lift + 0.02; // las de la carretera de abajo no suben al puente
+        { const ux = b[0] - a[0], uz = b[1] - a[1], ul = Math.hypot(ux, uz) || 1; if (xing(A, ux / ul, uz / ul, y(A)) || xing(B, ux / ul, uz / ul, y(B))) continue; }
         lines.quad([A[0] - na[0] * w, y(A), A[1] - na[1] * w], [A[0] + na[0] * w, y(A), A[1] + na[1] * w], [B[0] + nb[0] * w, y(B), B[1] + nb[1] * w], [B[0] - nb[0] * w, y(B), B[1] - nb[1] * w], [0, 0], [1, 0], [1, 1], [0, 1]);
       }
     }
@@ -950,7 +1017,7 @@ export function buildRoads(data, terrain, tex, colliders) {
     im.castShadow = true; group.add(im, ih); group.userData.lamps = lamps;
   }
   if (!urban && colliders) { const up = utilityPoles(data, terrain, colliders); group.add(up); lampsExtra = up.userData.lamps || []; }
-  if (lines.pos.length) group.add(new THREE.Mesh(lines.build(), new THREE.MeshStandardMaterial({ color: 0xe8e8e0, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -4 })));
+  if (lines.pos.length) group.add(new THREE.Mesh(lines.build(), roadBias(new THREE.MeshStandardMaterial({ color: 0xe8e8e0, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -4 }), 0.0019)));
   // (3.2.44, Darío) guardarraíles (bionda) por fuera de las curvas de las carreteras, y por los dos lados donde la calzada
   // va alta sobre el terreno (terraplén de más de 1,8 m). Poste cada 4 m y la banda de acero a 0,45-0,75 m
   { const towns = (data.places || []).filter(p => p.kind === 'village' || p.kind === 'hamlet' || p.kind === 'town');
@@ -1463,27 +1530,75 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
 }
 
 // ---------- curvas redondeadas: recorte de esquinas (Chaikin) sin mover cruces ni extremos ----------
-export function smoothRoads(roads, iters = 2) {
-  const key = (p) => `${Math.round(p[0] * 2)},${Math.round(p[1] * 2)}`, count = new Map();
+// (3.3.14, Darío: «curvas suaves») cada codo de la vía se cambia por un arco de circunferencia con el radio de su clase
+// (autovía 400 m, nacional 250, comarcal 100, calle 12...), lo más que dejan sus tramos y sin apartarse más de unos metros
+// del trazado de OSM. Antes se recortaban las esquinas 14 m como mucho y en los tramos largos quedaban quiebros.
+// Donde OSM parte una carretera en dos vías (cambio de nombre, de término municipal...) se suaviza como una sola: antes ese
+// punto quedaba fijo y era un quiebro seguro. Los cruces de verdad (puntos que comparten tres o más vías) no se mueven.
+const FILLET_R = { motorway: 400, trunk: 250, primary: 200, secondary: 150, tertiary: 100, unclassified: 60, motorway_link: 60, trunk_link: 50, primary_link: 50, secondary_link: 40, tertiary_link: 35, track: 25, service: 10, residential: 12, living_street: 8, path: 6, footway: 6, cycleway: 8, pedestrian: 6, steps: 0 };
+const FILLET_SHIFT = { motorway: 8, trunk: 6, primary: 6, secondary: 5, tertiary: 4, unclassified: 3, track: 3, residential: 1.2, living_street: 1, service: 1.2 };
+function filletPolyline(P, R0, shiftMax, fixed) {
+  const n = P.length; if (n < 3 || R0 <= 0) return { out: P.map(p => [p[0], p[1]]), at: P.map((_, i) => i) };
+  const len = []; for (let i = 0; i < n - 1; i++) len.push(Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]));
+  // tangente de cada codo: lo que pide el radio, sin pasarse de la mitad de sus tramos (el entero si el otro extremo no gira)
+  const T = new Float64Array(n), th = new Float64Array(n);
+  for (let i = 1; i < n - 1; i++) {
+    if (fixed(i) || len[i - 1] < 0.05 || len[i] < 0.05) continue;
+    const ux = (P[i][0] - P[i - 1][0]) / len[i - 1], uz = (P[i][1] - P[i - 1][1]) / len[i - 1], vx = (P[i + 1][0] - P[i][0]) / len[i], vz = (P[i + 1][1] - P[i][1]) / len[i];
+    const a = Math.acos(Math.max(-1, Math.min(1, ux * vx + uz * vz))); if (a < 0.03 || a > 2.8) continue; // casi recto, o vuelta atrás (fondo de saco)
+    const t2 = Math.tan(a / 2), sec = 1 / Math.cos(a / 2) - 1;
+    let R = R0; if (sec > 1e-6) R = Math.min(R, shiftMax / sec); th[i] = a; T[i] = R * t2;
+  }
+  for (let i = 1; i < n - 1; i++) if (T[i]) {
+    const lim = (k, other) => (T[other] && other > 0 && other < n - 1 ? 0.5 : 0.9) * len[k];
+    T[i] = Math.min(T[i], lim(i - 1, i - 1), lim(i, i + 1));
+  }
+  const out = [], at = [];
+  const put = (x, z) => { const q = out[out.length - 1]; if (q && Math.abs(q[0] - x) < 0.05 && Math.abs(q[1] - z) < 0.05) return out.length - 1; out.push([x, z]); return out.length - 1; }; // sin puntos repetidos (donde dos arcos se tocan): un tramo de largo 0 dejaba rayas negras
+  for (let i = 0; i < n; i++) {
+    if (!T[i] || T[i] < 0.05) { at.push(put(P[i][0], P[i][1])); continue; }
+    const t = T[i], a = th[i], R = t / Math.tan(a / 2);
+    const A = [P[i][0] + (P[i - 1][0] - P[i][0]) / len[i - 1] * t, P[i][1] + (P[i - 1][1] - P[i][1]) / len[i - 1] * t];
+    const B = [P[i][0] + (P[i + 1][0] - P[i][0]) / len[i] * t, P[i][1] + (P[i + 1][1] - P[i][1]) / len[i] * t];
+    // centro del arco: desde A, perpendicular al tramo de llegada, hacia el lado del giro
+    const ux = (P[i][0] - P[i - 1][0]) / len[i - 1], uz = (P[i][1] - P[i - 1][1]) / len[i - 1], vx = (P[i + 1][0] - P[i][0]) / len[i], vz = (P[i + 1][1] - P[i][1]) / len[i];
+    const sg = ux * vz - uz * vx > 0 ? 1 : -1, cx = A[0] - uz * sg * R, cz = A[1] + ux * sg * R;
+    const a0 = Math.atan2(A[1] - cz, A[0] - cx); let da = Math.atan2(B[1] - cz, B[0] - cx) - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    let k = Math.max(2, Math.ceil(Math.abs(da) / 0.09), Math.ceil(R * Math.abs(da) / 30)); if (k % 2) k++; // número par de tramos: el punto del medio cae en el arco
+    for (let q = 0; q <= k; q++) { const ang = a0 + da * q / k, j = put(cx + Math.cos(ang) * R, cz + Math.sin(ang) * R); if (q === k / 2) at.push(j); }
+  }
+  return { out, at };
+}
+export function smoothRoads(roads) {
+  const key = (p) => `${Math.round(p[0] * 2)},${Math.round(p[1] * 2)}`, count = new Map(), ends = new Map();
   for (const r of roads) for (const p of r.p) count.set(key(p), (count.get(key(p)) || 0) + 1);
-  for (const r of roads) {
-    const cap = r.k === 'residential' || r.k === 'living_street' ? 5 : 14;
-    let P = r.p;
-    for (let it = 0; it < iters; it++) {
-      const fixed = (p, i) => i === 0 || i === P.length - 1 || count.get(key(p)) > 1;
-      const out = [P[0]];
-      for (let i = 1; i < P.length - 1; i++) {
-        const p = P[i];
-        if (fixed(p, i)) { out.push(p); continue; }
-        const a = P[i - 1], b = P[i + 1];
-        const la = Math.hypot(p[0] - a[0], p[1] - a[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
-        const ca = Math.min(la * 0.25, cap) / (la || 1), cb = Math.min(lb * 0.25, cap) / (lb || 1);
-        out.push([p[0] + (a[0] - p[0]) * ca, p[1] + (a[1] - p[1]) * ca], [p[0] + (b[0] - p[0]) * cb, p[1] + (b[1] - p[1]) * cb]);
-      }
-      out.push(P[P.length - 1]);
-      P = out;
+  roads.forEach((r, i) => { if (r.p.length < 2) return; for (const e of [0, 1]) { const k = key(e ? r.p[r.p.length - 1] : r.p[0]); let l = ends.get(k); if (!l) ends.set(k, l = []); l.push([i, e]); } });
+  // vías que siguen una en otra: el punto lo comparten solo ellas dos, por sus extremos (sin puentes ni rotondas)
+  const joinable = (r) => !r.bridge && !r.rotonda && r.p.length >= 2;
+  const next = (i, e) => { const r = roads[i], k = key(e ? r.p[r.p.length - 1] : r.p[0]), l = ends.get(k);
+    if (!l || l.length !== 2 || count.get(k) !== 2) return null; const o = l[0][0] === i && l[0][1] === e ? l[1] : l[0];
+    return o[0] !== i && joinable(roads[o[0]]) && roads[o[0]].k === r.k ? o : null; };
+  const done = new Uint8Array(roads.length);
+  for (let s = 0; s < roads.length; s++) {
+    if (done[s] || roads[s].p.length < 2) continue;
+    const r0 = roads[s]; let chain = [[s, 0]]; // [vía, al revés]
+    if (joinable(r0)) { // hacia atrás hasta el principio de la cadena y luego hacia delante
+      const seen = new Set([s]); let cur = [s, 0];
+      for (;;) { const o = next(cur[0], cur[1] ? 1 : 0); if (!o || seen.has(o[0])) break; seen.add(o[0]); cur = [o[0], o[1] ? 0 : 1]; chain.unshift([o[0], o[1] ? 0 : 1]); }
+      cur = [s, 0];
+      for (;;) { const o = next(cur[0], cur[1] ? 0 : 1); if (!o || seen.has(o[0])) break; seen.add(o[0]); cur = [o[0], o[1]]; chain.push([o[0], o[1]]); }
     }
-    r.p = P.map(p => [p[0], p[1]]);
+    // la cadena entera como una sola línea; joints = índice del punto donde se unen dos vías
+    const P = [], joints = [];
+    chain.forEach(([i, rev], c) => { const q = rev ? [...roads[i].p].reverse() : roads[i].p; if (c) { joints.push(P.length - 1); P.push(...q.slice(1)); } else P.push(...q); });
+    const r = roads[chain[0][0]], J = new Set(joints);
+    const fixed = (i) => !J.has(i) && count.get(key(P[i])) > 1;
+    const { out, at } = filletPolyline(P, FILLET_R[r.k] ?? 20, FILLET_SHIFT[r.k] ?? 2, fixed);
+    let from = 0;
+    chain.forEach(([i, rev], c) => {
+      const to = c < joints.length ? at[joints[c]] : out.length - 1, part = out.slice(from, to + 1).map(p => [p[0], p[1]]);
+      roads[i].p = rev ? part.reverse() : part; done[i] = 1; from = to;
+    });
   }
   return roads;
 }
@@ -1576,6 +1691,11 @@ function overpasses(roads, terrain) {
       under.push([c[0], c[1], wr, 1]);
       if (c[2] > Math.max(ha + (hb - ha) * sb / L, terrain.ground(c[0], c[1])) + 0.5) clr.push([c[0], c[1], c[2], Math.max(6, wr - 2)]);
     });
+    // (3.3.14, Darío: «puentes sin caídas, con rampas largas») el gálibo sobre el agua de los embalses (outer.js, 3 m) va
+    // ahora con rampas suaves por las carreteras de llegada; antes subía al 15 % dentro del propio puente (un escalón)
+    const wat = (r.clr || []).filter(c => c.length === 5);
+    for (const [x, z, H] of wat) clr.push([x, z, H, 3]);
+    r.waterOnly = wat.length > 0 && clr.length === wat.length;
     r.under = under; r.uSeg = uSeg;
     if (typeof r.alto === 'number') { // altura fijada en el plano: sobre el punto más bajo del suelo bajo el puente
       const D = densify(P, 4); let lo = Infinity; for (const [x, z] of D) lo = Math.min(lo, terrain.ground(x, z));
@@ -1588,20 +1708,29 @@ function overpasses(roads, terrain) {
     const ext = (end, first) => {
       const need = top - terrain.ground(end[0], end[1]) - 0.3; if (need <= 0) return [];
       let want = need / RAMP - Math.min(...clr.map(c => Math.max(0, Math.hypot(c[0] - end[0], c[1] - end[1]) - c[3]))) + 8; if (want <= 0) return [];
-      const qi = [...(ends.get(key(end)) || [])].find(i => i !== bi && !roads[i].bridge); if (qi === undefined) return [];
-      const q = roads[qi], Q = key(q.p[0]) === key(end) ? q.p : [...q.p].reverse(), out = [];
-      for (let i = 1; i < Q.length && want > 0; i++) {
-        const d = Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]);
-        if (d <= want) { out.push(Q[i]); want -= d; } else { const t = want / d; out.push([Q[i - 1][0] + (Q[i][0] - Q[i - 1][0]) * t, Q[i - 1][1] + (Q[i][1] - Q[i - 1][1]) * t]); want = 0; }
+      // (3.3.14) si la carretera de llegada se acaba antes (otra vía sigue en el mismo punto), la rampa sigue por la siguiente:
+      // antes, con una de llegada corta, la rampa se hacía empinada (hasta el 25 %)
+      const out = [], used = new Set([bi]); let at = end, dir = null;
+      for (let hop = 0; hop < 5 && want > 0; hop++) {
+        const cand = [...(ends.get(key(at)) || [])].filter(i => !used.has(i) && !roads[i].bridge); if (!cand.length) break;
+        const pick = (i) => { const q = roads[i], Q = key(q.p[0]) === key(at) ? q.p : [...q.p].reverse(); return { i, Q }; };
+        let best = pick(cand[0]); if (dir && cand.length > 1) { let bd = -2; for (const i of cand) { const c = pick(i), dx = c.Q[1][0] - c.Q[0][0], dz = c.Q[1][1] - c.Q[0][1], l = Math.hypot(dx, dz) || 1, d = (dx * dir[0] + dz * dir[1]) / l; if (d > bd) { bd = d; best = c; } } }
+        const Q = best.Q; used.add(best.i);
+        for (let i = 1; i < Q.length && want > 0; i++) {
+          const d = Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]);
+          if (d <= want) { out.push(Q[i]); want -= d; } else { const t = want / d; out.push([Q[i - 1][0] + (Q[i][0] - Q[i - 1][0]) * t, Q[i - 1][1] + (Q[i][1] - Q[i - 1][1]) * t]); want = 0; }
+        }
+        const n = Q.length; at = Q[n - 1]; const l = Math.hypot(Q[n - 1][0] - Q[n - 2][0], Q[n - 1][1] - Q[n - 2][1]) || 1; dir = [(Q[n - 1][0] - Q[n - 2][0]) / l, (Q[n - 1][1] - Q[n - 2][1]) / l];
       }
       return first ? out.reverse() : out;
     };
     const a = ext(P[0], true), b = ext(P[P.length - 1], false);
     r.deckP = [...a, ...P, ...b];
+    { const pl = (Q) => Q.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - Q[i][0], p[1] - Q[i][1]), 0); const la = a.length ? pl([...a, P[0]]) : 0; r.span = [la, la + L]; } // el puente de verdad, dentro de deckP
     // si la carretera que llega es corta (acaba en un cruce enseguida), la rampa se hace más empinada para llegar al suelo
     // en vez de dejar un escalón de varios metros al principio del puente
     const fit = (E) => { const av = Math.min(...clr.map(c => Math.hypot(c[0] - E[0], c[1] - E[1]) - c[3])); return av > 1 ? (top - terrain.ground(E[0], E[1]) - 0.2) / av : 0; };
-    const sl = Math.min(0.25, Math.max(RAMP, fit(r.deckP[0]), fit(r.deckP[r.deckP.length - 1])));
+    const sl = Math.min(0.12, Math.max(RAMP, fit(r.deckP[0]), fit(r.deckP[r.deckP.length - 1]))); // (3.3.14) como mucho el 12 % (antes 25 %)
     if (sl > RAMP) r.clr = clr.map(([x, z, H, w]) => [x, z, H, w, sl]); r.ramped = true; // r.p no cambia: el grafo de carreteras sigue unido por sus extremos
   });
 }
@@ -1644,17 +1773,19 @@ export function buildBridges(roads, terrain, tex, colliders) {
     return false;
   };
   for (let bi = 0; bi < BR.length; bi++) {
-    const { r, D, Y, hw } = BR[bi], WB = r.ramped ? cwall : wall;
+    const { r, D, Y, hw } = BR[bi], RS = r.ramped && !r.waterOnly, WB = RS ? cwall : wall; // RS: paso elevado de hormigón (el de un embalse sigue siendo de piedra)
+    const sAt = []; { let s = 0; D.forEach((p, i) => { if (i) s += Math.hypot(p[0] - D[i - 1][0], p[1] - D[i - 1][1]); sAt.push(s); }); }
+    const inSpan = (i) => r.waterOnly && r.span && sAt[i] >= r.span[0] - 1 && sAt[i] <= r.span[1] + 1; // sobre el agua: vano abierto
     // tramos bajo los que pasa algo (se dejan abiertos, con pilas); el resto de un paso elevado es terraplén con muros hasta el suelo
     // distancia a la calzada de abajo más cercana (con su semiancho descontado)
     const uDist = (x, z) => { let d = Infinity; for (const u of r.uSeg || []) for (let k = 0; k < u.p.length - 1; k++) d = Math.min(d, segDist(x, z, u.p[k], u.p[k + 1]) - u.hw); return d; };
     // abierto: sobre la vía, o donde el talud del terraplén (1:1,5) llegaría a la calzada de abajo; los trozos cerrados cortos entre dos
     // huecos (la mediana de una autovía) también se dejan abiertos, con pila en medio, en vez de un montón de tierra en la mediana
-    const opn = D.map(([x, z], i) => !r.ramped || (r.clr || []).some(([cx, cz, , w = 6]) => w >= 20 && Math.hypot(x - cx, z - cz) < w + 4) || (r.under || []).some(([cx, cz, w]) => Math.hypot(x - cx, z - cz) < w + 6) || uDist(x, z) < 2.5 + Math.max(0, Y[i] - terrain.ground(x, z)) * 1.5);
+    const opn = D.map(([x, z], i) => !r.ramped || inSpan(i) || (r.clr || []).some(([cx, cz, , w = 6]) => w >= 20 && Math.hypot(x - cx, z - cz) < w + 4) || (r.under || []).some(([cx, cz, w]) => Math.hypot(x - cx, z - cz) < w + 6) || uDist(x, z) < 2.5 + Math.max(0, Y[i] - terrain.ground(x, z)) * 1.5);
     { let i = 0; while (i < D.length) { if (opn[i]) { i++; continue; } let j = i; while (j < D.length && !opn[j]) j++; if (i > 0 && j < D.length && (j - i) * 3 < 40) for (let k = i; k < j; k++) opn[k] = true; i = j; } }
     // pilas de un paso elevado: en lo más lejos de las calzadas de abajo (la mediana, los lados), separadas al menos 12 m
     const pil = new Set();
-    if (r.ramped) { const ud = D.map(([x, z]) => uDist(x, z)); let last = -1e9, acc = 0;
+    if (RS) { const ud = D.map(([x, z]) => uDist(x, z)); let last = -1e9, acc = 0;
       for (let i = 1; i < D.length - 1; i++) { acc += Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1]);
         if (!opn[i] || ud[i] < 1.8 || ud[i] < ud[i - 1] || ud[i] < ud[i + 1] || acc - last < 12) continue;
         if ((r.under || []).some(([cx, cz, w, rl]) => rl && Math.hypot(D[i][0] - cx, D[i][1] - cz) < w + 3)) continue; // la vía del tren
@@ -1720,9 +1851,9 @@ export function buildBridges(roads, terrain, tex, colliders) {
       deck.quad([pa[0], Y[i] - 0.9, pa[1]], [qa[0], Y[i] - 0.9, qa[1]], [qb[0], Y[i + 1] - 0.9, qb[1]], [pb[0], Y[i + 1] - 0.9, pb[1]], [0, 0], [1, 0], [1, 1], [0, 1]);
       // pilas donde el tablero va alto
       const gap = Y[i] - terrain.ground(a[0], a[1]);
-      if (gap > 2 && (r.ramped ? pil.has(i) : Math.floor((dist + l) / 14) > Math.floor(dist / 14)) && (r.ramped || !(r.clr || []).some(([cx, cz, , w = 0]) => w < 20 && Math.hypot(a[0] - cx, a[1] - cz) < hw + 8)) && (r.ramped || (!(r.under || []).some(([cx, cz, w]) => Math.hypot(a[0] - cx, a[1] - cz) < w + 3) && uDist(a[0], a[1]) > hw * 0.8 + 1.5))) { // sin pilas en la vía ni en la carretera de abajo
+      if (gap > 2 && opn[i] && (RS ? pil.has(i) : Math.floor((dist + l) / 14) > Math.floor(dist / 14)) && (RS || r.waterOnly || !(r.clr || []).some(([cx, cz, , w = 0]) => w < 20 && Math.hypot(a[0] - cx, a[1] - cz) < hw + 8)) && (RS || (!(r.under || []).some(([cx, cz, w]) => Math.hypot(a[0] - cx, a[1] - cz) < w + 3) && uDist(a[0], a[1]) > hw * 0.8 + 1.5))) { // sin pilas en la vía ni en la carretera de abajo
         const g0 = terrain.ground(a[0], a[1]) - 1, w = hw * 0.8, t = 0.8, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
-        if (r.ramped) { // pila redonda de hormigón en el eje, como las de la autovía
+        if (RS) { // pila redonda de hormigón en el eje, como las de la autovía
           const R = 0.6, S = 10; for (let k = 0; k < S; k++) { const t0 = k / S * 6.2832, t1 = (k + 1) / S * 6.2832, p0 = [a[0] + Math.cos(t0) * R, a[1] + Math.sin(t0) * R], p1 = [a[0] + Math.cos(t1) * R, a[1] + Math.sin(t1) * R];
             WB.quad([p1[0], g0, p1[1]], [p0[0], g0, p0[1]], [p0[0], Y[i] - 0.9, p0[1]], [p1[0], Y[i] - 0.9, p1[1]], [k / S * 2, 0], [(k + 1) / S * 2, 0], [(k + 1) / S * 2, gap / 2], [k / S * 2, gap / 2]); }
           if (colliders) colliders.addSegment(a[0] - ux * R, a[1] - uz * R, a[0] + ux * R, a[1] + uz * R, 'wall', undefined, Y[i] - 0.9); // solo abajo: por el tablero de encima se pasa
