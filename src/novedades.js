@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.13', fecha: '16/12/2026', cambios: [
+    '🗺️ Mapa para elegir pueblo: al girar el móvil, al abrir el teclado del buscador o al cambiar el tamaño de la ventana, el mapa se vuelve a encajar en vez de quedarse descolocado.',
+    '🔍 Al acercar, las rayas entre comarcas salen nítidas, el mapa ya no se puede arrastrar fuera del recuadro y no se aleja más de lo que cabe. La rueda del ratón también acerca en Firefox.',
+  ] },
   { v: '3.3.12', fecha: '12/12/2026', cambios: [
     '🏪 Locales en venta en todos los pueblos del mapa: 5 en cada pueblo (menos en las aldeas muy pequeñas), 10 en los más grandes (Puebla de Sanabria, Tábara, Alcañices, Camarzana, Santibáñez de Vidriales, Villaralbo, Coreses…), 15 en Benavente y 20 en Zamora. En total, más de 1.700.',
     '🪧 Búscalos por el cartel azul «SE VENDE LOCAL» en la fachada o por el icono en el mapa. Lo compras, eliges qué negocio abres, le pones nombre y te da dinero cada día.',

@@ -5,6 +5,7 @@
 
 const COL = ['#e9c46a', '#a8d08d', '#f4a7a1', '#9cc3e6', '#d7b4e8', '#f7c59f', '#b5e0d0', '#e6d38c', '#c7d59f', '#f2b5d4', '#b8c4f0', '#d9c7a7', '#a9dcc0', '#e8b07a', '#c4e3f3'];
 const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const MAXZ = 14; // lo más que se acerca (veces el mapa entero)
 const FONT = 'Valde, system-ui, sans-serif', TFONT = '"Valde Titulo", Valde, system-ui, sans-serif';
 
 export class MapaSalida {
@@ -57,40 +58,66 @@ export class MapaSalida {
     this.#base(); this.#input();
     this.resize(); this.fit();
     const lp = last && this.vs.find(p => p.name === last); if (lp) this.select(lp);
-    this.onResize = () => { this.resize(); this.draw(); }; addEventListener('resize', this.onResize);
+    // (3.3.13, Darío) al cambiar el tamaño del recuadro (girar el móvil, barra del navegador, teclado del buscador, ventana)
+    // el mapa se quedaba con la escala y el sitio de antes: ahora se vuelve a encajar manteniendo lo que se estaba viendo
+    this.onResize = () => this.refit(); addEventListener('resize', this.onResize);
+    if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.refit()); this.ro.observe(this.cv.parentElement); }
   }
   // mapa político de fondo: cada píxel con el color de su comarca (o gris si es Portugal), con las rayas entre comarcas
   #base() {
-    const { x0, x1, z0, z1 } = this.box, W = 360, H = Math.round(W * (z1 - z0) / (x1 - x0)), S = this.m.seats;
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), img = g.createImageData(W, H), id = new Int16Array(W * H);
-    const rgb = this.m.comarcas.map((_, i) => { const h = COL[i % COL.length]; return [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)); });
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const x = x0 + (i + 0.5) * (x1 - x0) / W, z = z0 + (j + 0.5) * (z1 - z0) / H;
-      let b = -1; if (this.inside(x, z)) { let d = 1e18; for (const s of S) { const q = (s[0] - x) ** 2 + (s[1] - z) ** 2; if (q < d) { d = q; b = s[2]; } } }
-      id[j * W + i] = b;
+    // (3.3.13) a 360 px de ancho, al acercar las rayas entre comarcas eran escalones borrosos que no casaban con los pueblos:
+    // ahora se calcula a 1440 px, mirando la cabecera más cercana solo en los bordes (en el resto vale la del grueso)
+    const { x0, x1, z0, z1 } = this.box, S = this.m.seats, CW = 360, CH = Math.round(CW * (z1 - z0) / (x1 - x0)), F = 4, W = CW * F, H = CH * F;
+    const near = (x, z, cand) => { let b = -1, d = 1e18; for (const k of cand) { const s = S[k], q = (s[0] - x) ** 2 + (s[1] - z) ** 2; if (q < d) { d = q; b = k; } } return b; };
+    const all = S.map((_, k) => k), cs = new Int16Array(CW * CH);
+    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const x = x0 + (i + 0.5) * (x1 - x0) / CW, z = z0 + (j + 0.5) * (z1 - z0) / CH; cs[j * CW + i] = this.inside(x, z) ? near(x, z, all) : -1; }
+    const id = new Int16Array(W * H), cand = new Set();
+    for (let cj = 0; cj < CH; cj++) for (let ci = 0; ci < CW; ci++) {
+      const c0 = cs[cj * CW + ci]; let same = true; cand.clear();
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = ci + di, b = cj + dj; if (a < 0 || b < 0 || a >= CW || b >= CH) continue; const v = cs[b * CW + a]; if (v !== c0) same = false; if (v >= 0) cand.add(v); }
+      for (let fj = 0; fj < F; fj++) for (let fi = 0; fi < F; fi++) {
+        const i = ci * F + fi, j = cj * F + fj; let v = c0;
+        if (!same) { const x = x0 + (i + 0.5) * (x1 - x0) / W, z = z0 + (j + 0.5) * (z1 - z0) / H; v = this.inside(x, z) ? near(x, z, cand.size ? cand : all) : -1; }
+        id[j * W + i] = v < 0 ? -1 : S[v][2];
+      }
     }
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), img = g.createImageData(W, H);
+    const rgb = this.m.comarcas.map((_, i) => { const h = COL[i % COL.length]; return [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)); });
     for (let k = 0; k < W * H; k++) {
-      const b = id[k], i = k % W, edge = b >= 0 && ((i + 1 < W && id[k + 1] !== b && id[k + 1] >= 0) || (k + W < W * H && id[k + W] !== b && id[k + W] >= 0));
-      const [r, gg, bb] = b < 0 ? [196, 196, 190] : rgb[b], f = edge ? 0.72 : 1;
-      img.data.set([r * f, gg * f, bb * f, 255], k * 4);
+      const b = id[k], i = k % W, edge = b >= 0 && ((i + 1 < W && id[k + 1] !== b && id[k + 1] >= 0) || (k + W < W * H && id[k + W] !== b && id[k + W] >= 0) || (i > 0 && id[k - 1] !== b && id[k - 1] >= 0) || (k >= W && id[k - W] !== b && id[k - W] >= 0));
+      const [r, gg, bb] = b < 0 ? [196, 196, 190] : rgb[b], f = edge ? 0.7 : 1, o = k * 4, d = img.data;
+      d[o] = r * f; d[o + 1] = gg * f; d[o + 2] = bb * f; d[o + 3] = 255;
     }
     g.putImageData(img, 0, 0); this.baseC = c;
+  }
+  refit() {
+    const r = this.cv.getBoundingClientRect(); if (!r.width || !r.height || (r.width === this.W && r.height === this.H)) return;
+    const W0 = this.W, H0 = this.H, k = this.s / this.minS, cx = (W0 / 2 - this.ox) / this.s, cz = (H0 / 2 - this.oz) / this.s, whole = this.whole;
+    this.resize(); const { x0, x1, z0, z1 } = this.box; this.minS = Math.min(this.W / (x1 - x0), this.H / (z1 - z0));
+    if (whole || !W0) return this.fit();
+    this.s = this.minS * k; this.ox = this.W / 2 - cx * this.s; this.oz = this.H / 2 - cz * this.s; this.clamp(); this.draw();
   }
   resize() { const r = this.cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); this.dpr = d; this.W = r.width; this.H = r.height; this.cv.width = Math.max(1, r.width * d | 0); this.cv.height = Math.max(1, r.height * d | 0); }
   fitBox([a, b, c, d], pad = 0) {
     const w = b - a + 2 * pad, h = d - c + 2 * pad; this.s = Math.min(this.W / w, this.H / h); this.minS = Math.min(this.minS || 1e9, this.s);
-    this.ox = this.W / 2 - (a + b) / 2 * this.s; this.oz = this.H / 2 - (c + d) / 2 * this.s; this.draw();
+    this.ox = this.W / 2 - (a + b) / 2 * this.s; this.oz = this.H / 2 - (c + d) / 2 * this.s; this.whole = false; this.clamp(); this.draw();
   }
-  fit() { const { x0, x1, z0, z1 } = this.box; this.minS = 1e9; this.fitBox([x0, x1, z0, z1]); this.minS = this.s; }
-  zoomTo(x, z, k) { this.s = this.minS * k; this.ox = this.W / 2 - x * this.s; this.oz = this.H / 2 - z * this.s; this.draw(); }
-  zoomAt(f, sx, sy) { const s2 = Math.max(this.minS * 0.9, Math.min(this.minS * 40, this.s * f)), k = s2 / this.s; this.ox = sx - (sx - this.ox) * k; this.oz = sy - (sy - this.oz) * k; this.s = s2; this.draw(); }
+  fit() { const { x0, x1, z0, z1 } = this.box; this.minS = 1e9; this.fitBox([x0, x1, z0, z1]); this.minS = this.s; this.whole = true; }
+  zoomTo(x, z, k) { this.s = this.minS * Math.min(MAXZ, k); this.ox = this.W / 2 - x * this.s; this.oz = this.H / 2 - z * this.s; this.whole = false; this.clamp(); this.draw(); }
+  zoomAt(f, sx, sy) { const s2 = Math.max(this.minS, Math.min(this.minS * MAXZ, this.s * f)), k = s2 / this.s; this.ox = sx - (sx - this.ox) * k; this.oz = sy - (sy - this.oz) * k; this.s = s2; this.whole = false; this.clamp(); this.draw(); }
+  // que el mapa no se pueda arrastrar fuera: si cabe entero en un sentido, centrado; si no, sin dejar hueco a los lados
+  clamp() {
+    const { x0, x1, z0, z1 } = this.box, s = this.s, w = (x1 - x0) * s, h = (z1 - z0) * s;
+    this.ox = w <= this.W ? (this.W - w) / 2 - x0 * s : Math.min(-x0 * s, Math.max(this.W - x1 * s, this.ox));
+    this.oz = h <= this.H ? (this.H - h) / 2 - z0 * s : Math.min(-z0 * s, Math.max(this.H - z1 * s, this.oz));
+  }
   #input() {
     const cv = this.cv, pts = new Map(); let tap = null, pinch = 0;
     const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e)); tap = pts.size === 1 ? { p: pos(e), t: performance.now() } : null; this.el.querySelector('.mtip').style.opacity = 0; });
     cv.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) return; const p = pos(e), o = pts.get(e.pointerId);
-      if (pts.size === 1) { this.ox += p[0] - o[0]; this.oz += p[1] - o[1]; if (tap && Math.hypot(p[0] - tap.p[0], p[1] - tap.p[1]) > 8) tap = null; }
+      if (pts.size === 1) { this.ox += p[0] - o[0]; this.oz += p[1] - o[1]; this.whole = false; this.clamp(); if (tap && Math.hypot(p[0] - tap.p[0], p[1] - tap.p[1]) > 8) tap = null; }
       pts.set(e.pointerId, p);
       if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; return; }
       this.draw();
@@ -98,7 +125,8 @@ export class MapaSalida {
     const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
       if (tap && performance.now() - tap.t < 500) { const p = this.hit(...tap.p); if (p) { if (p === this.sel && performance.now() - (this.selT || 0) < 900) this.pick(p); else this.select(p); } } tap = null; };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = 0; tap = null; });
-    cv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = pos(e); this.zoomAt(Math.exp(-e.deltaY * 0.0018), x, y); }, { passive: false });
+    cv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = pos(e); const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1) * (e.ctrlKey ? 4 : 1);
+      this.zoomAt(Math.exp(-Math.max(-250, Math.min(250, dy)) * 0.0018), x, y); }, { passive: false });
     cv.addEventListener('dblclick', e => e.preventDefault());
   }
   hit(sx, sy) { let best = null, bd = 26 ** 2; for (const p of this.shown || []) { const d = (p.sx - sx) ** 2 + (p.sy - sy) ** 2 * 1.2; if (d < bd) { bd = d; best = p.p; } } return best; }
@@ -111,7 +139,7 @@ export class MapaSalida {
     this.draw();
   }
   pick(p) { this.close(); this.onPick(p.v); }
-  close() { removeEventListener('resize', this.onResize); this.el.remove(); }
+  close() { removeEventListener('resize', this.onResize); this.ro?.disconnect(); this.el.remove(); }
   draw() {
     if (this._raf) return; this._raf = requestAnimationFrame(() => { this._raf = 0; this.#draw(); });
   }
