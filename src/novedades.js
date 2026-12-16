@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.15', fecha: '16/12/2026', cambios: [
+    '🌊 Presa de Valparaíso: la carretera de la coronación va a nivel de punta a punta. Antes bajaba hacia un lado y el coche acababa metido dentro del muro de la presa.',
+    '🪧 Más carteles de dirección en los cruces (unos 180 más en todo el mapa), como el de la N-631 con la ZA-912 a la entrada de Valde, que no tenía ninguno: en los cruces con ramales, el cartel se quedaba sin poner.',
+  ] },
   { v: '3.3.14', fecha: '16/12/2026', cambios: [
     '🛣️ Carreteras más realistas: la carretera manda y el terreno se adapta a ella. Donde una loma tapaba la calzada (sobre todo lejos de Valde, hacia Zamora y Benavente) ahora el monte se rebaja y la carretera se ve entera.',
     '🔭 A lo lejos las carreteras ya no se ven a trozos, como enterradas: se ven completas hasta donde alcanza la vista.',

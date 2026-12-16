@@ -134,10 +134,11 @@ for j in range(N):
     if len(br) < 3: continue
     kinds = [e[3]["k"] for e in br]
     if sum(k in SIGNED for k in kinds) < 2 and not (sum(k in SIGNED for k in kinds) >= 1 and sum(k in ("unclassified",) for k in kinds) >= 1): continue
-    if any(math.hypot(X[j] - X[o], Z[j] - Z[o]) < 60 for o in done_j): continue  # dobles nodos del mismo cruce
+    # (3.3.15) los nodos dobles de un mismo cruce ya no se saltan: cada uno ve sus propios ramales (en N-631 / ZA-912 uno
+    # tenía el ramal de los que suben y otro el de los que bajan); los carteles repetidos los quita la comprobación de abajo
     if in_big(X[j], Z[j]): continue
-    done_j.add(j)
-    best = from_junction(j)
+    n0 = len(signs)  # (3.3.15, reporte de Darío en el cruce N-631 / ZA-912 de Valde) solo cuenta como hecho si pone algún cartel:
+    best = from_junction(j)  # un nodo del mismo cruce sin carteles (p. ej. el de las dos calzadas de la ZA-912) tapaba al bueno
     per = defaultdict(list)  # salida → [(km, pueblo)]
     for nm, (i, d, p) in best.items(): per[i].append((d, p))
     outs = []
@@ -165,8 +166,10 @@ for j in range(N):
         rows.sort(key=lambda rw: ("lsr".index(rw[0]), rw[2]))
         blue = r["k"] in ("motorway", "motorway_link") or str(r.get("ref", "")).startswith(("A-", "AP-"))  # azul en autovías; blanco en las convencionales
         px, pz = side_pt(x, z, dx, dz, (r.get("w") or 6) / 2 + 2.2); hd = face(dx, dz)
-        if any(o[0] == "D" and math.hypot(o[1] - px, o[2] - pz) < 40 and abs((o[3] - hd + math.pi) % (2 * math.pi) - math.pi) < 0.8 for o in signs): continue
+        same = lambda o: abs((o[3] - hd + math.pi) % (2 * math.pi) - math.pi) < 0.8 and (math.hypot(o[1] - px, o[2] - pz) < 40 or (math.hypot(o[1] - px, o[2] - pz) < 150 and {w[1] for w in o[5]} >= {w[1] for w in rows[:4]}))
+        if any(o[0] == "D" and same(o) for o in signs): continue  # (3.3.15) y el mismo cartel otra vez a menos de 150 m
         signs.append(["D", round(px, 1), round(pz, 1), hd, "b" if blue else "w", rows[:4]])
+    if len(signs) > n0: done_j.add(j)
 
 # ---- salidas de autovía: el ramal con destination
 for r in roads:

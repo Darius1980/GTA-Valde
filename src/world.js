@@ -1641,7 +1641,7 @@ export function applyPuentes(puentes, sets, terrain) {
       if (!r.bridge && !r.wasBridge && !pt.presa) continue; /* presa: el camino que va por la coronación pasa a ser el tablero */
       if (r.p.filter(([x, z]) => near(x, z) < 12).length < r.p.length * 0.6) continue;
       hit = true;
-      if (alto === 'suelo') { r.bridge = false; r.wasBridge = true; } else { r.bridge = true; r.alto = alto; }
+      if (alto === 'suelo') { r.bridge = false; r.wasBridge = true; } else { r.bridge = true; r.alto = alto; if (pt.presa) r.presa = true; }
     }
     if (!hit && alto !== 'suelo') { // puente nuevo: con el ancho de la carretera más cercana
       const [mx, mz] = L[Math.floor(L.length / 2)], far = Math.max(Math.abs(mx), Math.abs(mz)) > (terrain.E ? terrain.E - 100 : 1e9);
@@ -1701,6 +1701,10 @@ function overpasses(roads, terrain) {
       const D = densify(P, 4); let lo = Infinity; for (const [x, z] of D) lo = Math.min(lo, terrain.ground(x, z));
       const m = D[Math.floor(D.length / 2)]; clr.length = 0; clr.push([m[0], m[1], lo + r.alto + 0.9, L / 2]);
     }
+    // (3.3.15, reporte de Darío: «me he hundido en este paso sobre la presa») la coronación de una presa va a nivel: antes
+    // el tablero iba en línea recta de un extremo al otro y, con un extremo 5 m más bajo, se metía dentro del muro de la
+    // presa. Ahora todo el tablero va a la altura del extremo más alto y por el otro lado baja en rampa por la carretera
+    if (r.presa) { const m = densify(P, 4); const c = m[Math.floor(m.length / 2)]; clr.push([c[0], c[1], Math.max(ha, hb) + 0.1, L / 2 + 2]); }
     if (!clr.length) return;
     r.clr = clr.map(([x, z, H, w]) => [x, z, H, w, RAMP]);
     // rampas: se toma el tramo de la carretera que llega a cada extremo, lo justo para bajar al suelo
