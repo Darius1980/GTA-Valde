@@ -29,9 +29,9 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
 // puerta: punto de la fachada más cercano a la calle (y 0,8 m hacia fuera); la plaza del garaje, en la calle delante
-function doorOf(p, roads) {
-  const [cx, cz] = cen(p); let best = null, bd = 9 + Math.sqrt(area(p)), seg = null;
-  for (const r of roads) if (ROADS_OK(r)) for (let i = 0; i < r.p.length - 1; i++) {
+function doorOf(p, roads, loose = false) { // (3.3.24) loose: también pistas y calles de servicio, y a 18 m (aldeas)
+  const [cx, cz] = cen(p); let best = null, bd = 9 + Math.sqrt(area(p)) + (loose ? 6 : 0), seg = null;
+  for (const r of roads) if (loose ? !r.bridge && r.k !== 'footway' && r.k !== 'path' : ROADS_OK(r)) for (let i = 0; i < r.p.length - 1; i++) {
     const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((cx - a[0]) * dx + (cz - a[1]) * dz) / L2));
     const x = a[0] + dx * t, z = a[1] + dz * t, d = Math.hypot(x - cx, z - cz); if (d < bd) { bd = d; best = [x, z]; seg = [dx, dz, r.w || 5]; }
   }
@@ -42,7 +42,7 @@ function doorOf(p, roads) {
     const t = Math.max(0.2, Math.min(0.8, ((best[0] - ax) * ex + (best[1] - az) * ez) / L2)), x = ax + ex * t, z = az + ez * t, d = Math.hypot(best[0] - x, best[1] - z);
     if (d < qd) { qd = d; let nx = ez, nz = -ex; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if ((x - cx) * nx + (z - cz) * nz < 0) { nx = -nx; nz = -nz; } q = [x, z, nx, nz]; q.wall = [ax, az, bx, bz]; }
   }
-  if (!q || qd > 12) return null; // la casa tiene que dar a la calle
+  if (!q || qd > (loose ? 18 : 12)) return null; // la casa tiene que dar a la calle
   const [x, z, nx, nz] = q, L = Math.hypot(seg[0], seg[1]) || 1, ux = seg[0] / L, uz = seg[1] / L;
   // la plaza: en la calle, en el carril del lado de la casa
   const side = (x - best[0]) * -uz + (z - best[1]) * ux > 0 ? 1 : -1, off = Math.max(0.8, seg[2] / 4);
@@ -117,7 +117,7 @@ export class Casas {
       for (const pl of outer?.places || []) {
         if (!['village', 'town', 'hamlet'].includes(pl.kind) || Math.hypot(pl.c[0] - ctr[0], pl.c[1] - ctr[1]) < 600 || Math.max(Math.abs(pl.c[0]), Math.abs(pl.c[1])) > OLD - 300) continue;
         const inner = Math.max(Math.abs(pl.c[0]), Math.abs(pl.c[1])) < E + 300;
-        const [px, pz] = pl.c, nb = BIG[pl.name] || 5, R = nb > 5 ? 320 : 220; spots.push({ name: pl.name, c: pl.c, n0: 1, n: nb, R, roads: inner ? [...nearIn(outer.data.roads, px, pz, R + 150, true), ...nearIn(data.roads, px, pz, R + 150, true)] : nearIn(outer.data.roads, px, pz, R + 150, true), blds: [...nearIn(gb, px, pz, R), ...(inner ? nearIn(data.buildings, px, pz, R) : [])] });
+        const [px, pz] = pl.c, nb = BIG[pl.name] || 5, R = nb > 5 ? 320 : 220; spots.push({ name: pl.name, c: pl.c, n0: 1, n: nb, nb, inner, R, roads: inner ? [...nearIn(outer.data.roads, px, pz, R + 150, true), ...nearIn(data.roads, px, pz, R + 150, true)] : nearIn(outer.data.roads, px, pz, R + 150, true), blds: [...nearIn(gb, px, pz, R), ...(inner ? nearIn(data.buildings, px, pz, R) : [])] });
       }
       for (const pass of [0, 1]) for (const sp of spots) {
         if (!pass) { // la primera vez se buscan los candidatos: los de antes (radio y sorteo de antes, en el mismo orden) y los nuevos
@@ -132,6 +132,20 @@ export class Casas {
         for (const o of pass ? sp.cand.slice(0, Math.max(40, sp.n * 12)) : sp.cand.filter(o => o.old).slice(0, 40)) {
           if (sp.got >= want) break; if (o.used || !far(o.c, 30)) continue; const d = doorOf(o.b.p, pass ? sp.near : sp.near0); if (!d) continue;
           list.push({ id: 'l' + hash(sp.name + o.c.join()), tipo: 'local', name: `Local en ${sp.name}`, c: o.c, ...d, price: Math.round(Math.min(5000, Math.max(2500, o.a * 25)) / 100) * 100, cap: 2 }); sp.got++; o.used = true;
+        }
+      }
+      // (3.3.24, Darío: «hay pueblos sin locales») los que se quedaron cortos: más lejos del centro, cualquier edificio
+      // de buen tamaño (también naves) y con la puerta a una pista o calle de servicio. Va después: no cambia los de antes
+      for (const sp of spots) {
+        const goal = sp.name === 'Valde' ? 5 : sp.nb; if (sp.got >= goal) continue;
+        const [px, pz] = sp.c, R2 = sp.R * 1.8, rnd = rng(hash('local3' + sp.name));
+        const blds = sp.name === 'Valde' ? sp.blds : [...nearIn(gb, px, pz, R2), ...(sp.inner ? nearIn(data.buildings, px, pz, R2) : [])];
+        const roads = sp.name === 'Valde' ? sp.roads : sp.inner ? [...nearIn(outer.data.roads, px, pz, R2 + 150, true), ...nearIn(data.roads, px, pz, R2 + 150, true)] : nearIn(outer.data.roads, px, pz, R2 + 150, true);
+        const cand = blds.filter(b => b.id !== data.church).map(b => ({ b, c: cen(b.p), a: area(b.p) })).filter(o => o.a > 35 && o.a < 2000 && Math.hypot(o.c[0] - px, o.c[1] - pz) <= R2 && free(o.c) && !list.some(p => p.c === o.c))
+          .map(o => ({ ...o, k: Math.floor(Math.hypot(o.c[0] - px, o.c[1] - pz) / 120) * 2 + (o.b.use === 'res' ? 0 : 1) + rnd() })).sort((x, y) => x.k - y.k);
+        for (const o of cand.slice(0, 300)) {
+          if (sp.got >= goal) break; if (!far(o.c, 22)) continue; const d = doorOf(o.b.p, roads, true); if (!d) continue;
+          list.push({ id: 'l' + hash(sp.name + o.c.join()), tipo: 'local', name: `Local en ${sp.name}`, c: o.c, ...d, price: Math.round(Math.min(5000, Math.max(2500, o.a * 25)) / 100) * 100, cap: 2 }); sp.got++;
         }
       }
     }

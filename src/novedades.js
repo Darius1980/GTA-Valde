@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.24', fecha: '16/12/2026', cambios: [
+    '🏪 Ya no hay pueblos sin locales en venta: Villaseco del Pan, Flechas, San Pelayo, Otero de Sariegos y las aldeas que tenían solo 1 o 2 ya tienen sus 5 (en las aldeas pequeñas, alguno puede estar a las afueras o en una nave). Los locales que ya había siguen en su sitio.',
+  ] },
   { v: '3.3.23', fecha: '16/12/2026', cambios: [
     '🧭 Al ir en coche, la señal de entrada o salida del pueblo que tienes delante sale también en grande abajo en la pantalla, como los carteles de dirección.',
     '🛣️ Entradas a la autovía con su cartel: al empezar cada ramal de entrada (A-52, A-66, A-6, A-11…) un panel azul dice a qué pueblos y ciudades lleva ese sentido, con los km; y en los cruces de antes, la fila del ramal lleva la placa de la autovía y esos destinos. También salen en grande en la pantalla.',
