@@ -45,7 +45,7 @@ export function startCrashLog({ info, renderer, name, canvas }) {
     rec.dev = { cores: navigator.hardwareConcurrency || null, maxTex: gl.getParameter(gl.MAX_TEXTURE_SIZE), heapMax: performance.memory ? Math.round(performance.memory.jsHeapSizeLimit / 1e6) : null, net: navigator.connection?.effectiveType || null, w: innerWidth, h: innerHeight, pr: Math.round(renderer.getPixelRatio() * 100) / 100 };
   } catch (_) {}
   const save = () => ls.set(rec), sec = () => Math.round((Date.now() - rec.t0) / 1000);
-  const ev = (msg) => { rec.ev.push([sec(), String(msg).slice(0, 120)]); if (rec.ev.length > 40) rec.ev.shift(); save(); };
+  const ev = (msg) => { const hp = performance.memory ? ` · JS ${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` : ''; rec.ev.push([sec(), String(msg).slice(0, 110) + hp]); if (rec.ev.length > 90) rec.ev.shift(); save(); };
   window.__crashEv = ev; // otros módulos apuntan sucesos (main.js: empezar, calidad, modo ligero...)
   const beat = () => {
     try {
