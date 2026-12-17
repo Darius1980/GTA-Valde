@@ -130,7 +130,7 @@ startCrashLog({ info: () => crashInfo ? crashInfo() : { x: 0, z: 0, place: loadP
 // (3.3.11, Darío: «que la barra avance, que no parezca bloqueada») la barra se anima en el hilo de composición (transform):
 // sigue moviéndose aunque el juego esté ocupado construyendo. Cada fase va de su inicio hacia el de la siguiente, cada vez
 // más despacio, sin llegar nunca antes de tiempo (los tramos van según lo que tarda cada fase en un ordenador normal)
-const PHASES = { 'Cargando mapa…': [0.03, 0.12, 2], 'Cargando ortofoto…': [0.12, 0.2, 2], 'Construyendo el pueblo…': [0.2, 0.5, 8], 'Últimos detalles…': [0.5, 0.96, 9] };
+const PHASES = { 'Cargando mapa…': [0.03, 0.12, 2], 'Cargando ortofoto…': [0.12, 0.2, 2], 'Construyendo el pueblo…': [0.2, 0.5, 8], 'Últimos detalles…': [0.5, 0.96, 9], 'Preparando gráficos…': [0.96, 0.99, 4] };
 let barAnim = null;
 const progress = (f, msg) => {
   const [a, b, secs] = PHASES[msg] || [f, f, 0.3];
@@ -141,6 +141,27 @@ const progress = (f, msg) => {
 };
 // deja pintar un fotograma (para que la animación de la barra arranque antes de un tramo largo sin pausas)
 const paint = () => new Promise(r => { let d = false; const go = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 80); });
+
+// (3.3.33, Darío: iPhones que se cerraban al cargar) el registro de cierres mostró que el iPhone moría justo en el primer
+// dibujo: subía de golpe a la tarjeta todas las texturas, geometrías y sombreadores mientras la memoria seguía llena de
+// restos de la carga. En iPhone se deja respirar al recolector y se dibuja la escena por partes (cada dibujo sube solo lo
+// suyo), con pausas, detrás de la pantalla de carga.
+const warmed = new WeakSet();
+async function warmGPU(tag) {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  await sleep(600);
+  const kids = scene.children.filter(o => o.visible && !warmed.has(o));
+  for (const o of kids) o.visible = false;
+  const per = Math.max(1, Math.ceil(kids.length / 16)); // como mucho 16 dibujos
+  for (let k = 0; k < kids.length; k += per) {
+    const part = kids.slice(k, k + per); for (const o of part) { warmed.add(o); o.visible = true; }
+    try { renderer.render(scene, camera); } catch (_) {}
+    for (const o of part) o.visible = false; await sleep(30);
+  }
+  for (const o of kids) o.visible = true;
+  window.__crashEv?.(`paso: gráficos poco a poco (${tag}): ${kids.length} partes, ${renderer.info.memory.textures} texturas`);
+  await sleep(400);
+}
 
 async function load(map) {
   const base = import.meta.env.BASE_URL + 'world/' + map + '/', WV = '?v=' + VERSION; // (3.1.10) con la versión: el navegador no reutiliza datos del mapa de una versión vieja
@@ -276,6 +297,10 @@ async function load(map) {
   buildings.traverse(o => { if (o.isMesh && (o.material?.map === tex.roof || o.material?.map === tex.flatRoof) && !surfaces.includes(o.material)) surfaces.push(o.material); });
   window.__crashEv?.('paso: campos (await)');
   const campos = await camposP;
+  // (3.3.33, Darío: iPhones que se cerraban al cargar) el registro de cierres mostró que el iPhone moría justo en el
+  // primer dibujo: subía de golpe a la tarjeta todas las texturas mientras la memoria seguía llena de restos de la carga.
+  // En iPhone se deja respirar al recolector de basura y se suben las texturas poco a poco, con pausas, antes de dibujar.
+  if (isIOS) { progress(0.97, 'Preparando gráficos…'); await warmGPU('carga'); }
   return { compSites, campos, base, data, terrain, colliders, trees, oFull, lamps: roads.userData.lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, airfields, molinos, plano, rail };
 }
 
@@ -320,7 +345,7 @@ function waitForMap() {
 const actBtn = document.querySelector('#btns [data-btn=action]');
 const hud = { mode: document.getElementById('mode'), speed: document.getElementById('speed'), hint: document.getElementById('hint'), place: document.getElementById('place') };
 
-waitForMap().then(map => load(map)).then(({ compSites, base, data, terrain, colliders, trees, oFull, lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, airfields, molinos, plano, rail, campos: camposList }) => {
+waitForMap().then(map => load(map)).then(async ({ compSites, base, data, terrain, colliders, trees, oFull, lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, airfields, molinos, plano, rail, campos: camposList }) => {
   const world = { terrain, colliders, scene, personScale: data.personScale || 1 };
   window.__crashEv?.('paso: jugador');
   const player = new Player(world); scene.add(player.mesh);
@@ -1628,6 +1653,7 @@ waitForMap().then(map => load(map)).then(({ compSites, base, data, terrain, coll
   for (const b of pauseEl.querySelectorAll('[data-q]')) {
     b.addEventListener('click', () => setQuality(b.dataset.q));
   }
+  if (isIOS) await warmGPU('juego'); // (3.3.33) lo que se ha añadido después de la carga, también poco a poco
   window.__crashEv?.('init: primer dibujo (sube texturas a la tarjeta)');
   setQuality(quality);
   window.__crashEv?.('init: primer dibujo hecho');

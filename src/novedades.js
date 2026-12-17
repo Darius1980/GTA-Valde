@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.33', fecha: '17/12/2026', cambios: [
+    '📱 iPhone que se cerraban al cargar: el registro mostró que caían justo en el primer dibujo, al mandar de golpe toda la escena a la tarjeta gráfica con la memoria aún llena. Ahora, en iPhone, la carga hace pausas y prepara los gráficos por partes («Preparando gráficos…») antes de empezar. Tarda un poco más, pero no se cae.',
+  ] },
   { v: '3.3.32', fecha: '17/12/2026', cambios: [
     '📱 iPhone que se cierran al cargar: el registro de fallos apunta ahora cada paso de la carga (suelo, calles, árboles, comarca, primer dibujo...), para saber exactamente en cuál se queda sin memoria y recortarlo.',
   ] },
