@@ -654,6 +654,7 @@ waitForMap().then(map => load(map)).then(({ compSites, base, data, terrain, coll
   police.inTown = (x, z) => { if (Math.hypot(x - center[0], z - center[1]) < 260) return true; const v = region?.villageAt(x, z, 260); return !!v && Math.hypot(v.c[0] - x, v.c[1] - z) < (v.big ? 220 : 140); };
   // (1.48) controles de velocidad de la Guardia Civil en la autovía y las nacionales
   const speedTraps = new SpeedTraps({ scene, world, region, police, cars, scale: data.carScale || 1, isMobile, toast, sound, avoid: retos.radars || [] });
+  police.traps = speedTraps; police.mainRoad = (x, z) => speedTraps.roadAt(x, z, 16); // (3.3.28) autovía y nacionales: persecución más dura y controles
   const alarms = new CarAlarms({ engine, police, toast }); // (1.58) alarma al coger un coche aparcado ajeno
   const _lisDir = new THREE.Vector3(), _lis = { x: 0, y: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
   const radio = new Radio(base, (a, b) => missions.toast(a, b)); let radioCar = null, radioVeh = null; // el coche donde se quedó puesta la radio

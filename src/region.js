@@ -99,10 +99,10 @@ export class Region {
   static length(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; }
   villageAt(x, z, maxD = 900) { let best = null, bd = maxD; for (const v of this.villages) { const d = Math.hypot(v.c[0] - x, v.c[1] - z); if (d < bd) { bd = d; best = v; } } return best; }
   // puntos de calle (vértices de vías de pueblo) entre rmin y rmax metros de (x, z)
-  spotsNear(x, z, rmin, rmax) {
+  spotsNear(x, z, rmin, rmax, any = false) { // any (3.3.28): cualquier carretera menos las pistas de tierra
     const out = [], R = Math.ceil(rmax / this.G), gx = Math.floor(x / this.G), gz = Math.floor(z / this.G), ok = new Set(['residential', 'living_street', 'unclassified', 'tertiary']);
     for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (const m of this.grid.get((gx + a) * 100003 + gz + b) || []) {
-      if (!ok.has(this.kindOf[m])) continue; const d = Math.hypot(this.X[m] - x, this.Z[m] - z); if (d > rmin && d < rmax) out.push([this.X[m], this.Z[m]]);
+      if (any ? this.kindOf[m] === 'track' : !ok.has(this.kindOf[m])) continue; const d = Math.hypot(this.X[m] - x, this.Z[m] - z); if (d > rmin && d < rmax) out.push([this.X[m], this.Z[m]]);
     }
     return out;
   }

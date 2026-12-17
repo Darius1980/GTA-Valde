@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.29', fecha: '17/12/2026', cambios: [
+    '🚓 Guardia Civil más dura en las persecuciones: las patrullas apuntan a donde vas a estar, trazan mejor las curvas, no frenan al alcanzarte y, con 2 estrellas o más, te empujan por la aleta trasera para cruzarte el coche.',
+    '🛣️ En la autovía y las nacionales llevan motor de sobra para alcanzar cualquier coche (también los deportivos trucados), siguen la propia carretera y aparecen por tu carril desde atrás, ya lanzadas. Allí te ven de lejos: para perderlas hay que sacarles más de 300 m durante 18 s.',
+    '🚧 Controles: si sigues huyendo por la autovía o una nacional, otras dos patrullas te cortan la calzada 500 m más adelante. Queda un hueco por el arcén para quien lo sepa pasar; al llegar, salen detrás de ti.',
+    '🔧 Arreglado: fuera de los pueblos, las patrullas que venían a por ti salían a veces en Valde, a kilómetros, y nunca llegaban. Si dos patrullas te rodean y vas casi parado, también te detienen.',
+  ] },
   { v: '3.3.28', fecha: '17/12/2026', cambios: [
     '🏁 Cada centro de competición tiene ahora su explanada de asfalto junto a la carretera, con plazas pintadas, parrilla de cuadros y un cartel grande: ahí se juntan los coches para competir.',
     '👥 Carreras entre jugadores: en el menú del centro, «👥 Esperar jugadores» abre una sala. Los que estén cerca reciben un aviso y, al llegar al centro, pueden unirse. Quien abrió la sala da la salida y todos salen a la vez; al final sale la clasificación con los tiempos de cada uno.',
