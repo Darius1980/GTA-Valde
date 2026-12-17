@@ -6,18 +6,35 @@
 import { VERSION } from './novedades.js';
 import { origin } from './report.js';
 
-const KEY = 'valde.alive', URL_ = 'https://valdesantamaria.com/gta-valde/cierres.php';
+const KEY = 'valde.alive', PEND = 'valde.alive.pend', URL_ = 'https://valdesantamaria.com/gta-valde/cierres.php';
 const ls = { get() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (_) {} }, del() { try { localStorage.removeItem(KEY); } catch (_) {} } };
 
 export function startCrashLog({ info, renderer, name, canvas }) {
   if (window.claude?.use) return; // dentro de claude.ai no hay servidor
   const web = /^https?:$/.test(location.protocol) && !/github\.io$/.test(location.hostname) && !window.Capacitor;
   const srv = web ? new URL('cierres.php', location.href).href : URL_;
+  // (3.3.30, Darío: «hay móviles a los que no les carga la página») los cierres pendientes van a una cola que no se
+  // borra hasta que el servidor dice que los ha recibido. Antes se mandaban a los 8 s y el apunte nuevo machacaba el
+  // viejo: si el móvil se volvía a caer al cargar (o sin cobertura), el cierre se perdía y nunca llegaba al admin.
   const prev = ls.get();
+  let pend = []; try { pend = JSON.parse(localStorage.getItem(PEND) || '[]'); if (!Array.isArray(pend)) pend = []; } catch (_) { pend = []; }
   if (prev?.last && prev.v) { // la vez anterior el juego no se cerró bien
-    const body = { ...prev, gap: Math.round((Date.now() - prev.last) / 1000) };
-    setTimeout(() => fetch(srv, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {}), 8000);
+    pend.push({ ...prev, gap: Math.round((Date.now() - prev.last) / 1000), tries: 0 });
+    ls.del();
   }
+  pend = pend.filter(r => r && r.v && (r.tries || 0) < 6).slice(-4);
+  const savePend = () => { try { if (pend.length) localStorage.setItem(PEND, JSON.stringify(pend)); else localStorage.removeItem(PEND); } catch (_) {} };
+  savePend();
+  const sendPend = async () => {
+    for (const r of [...pend]) {
+      r.tries = (r.tries || 0) + 1; savePend();
+      try {
+        const res = await fetch(srv, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...r, pend: pend.length }), keepalive: true });
+        if (res.ok || res.status === 400 || res.status === 429) { pend = pend.filter(x => x !== r); savePend(); }
+      } catch (_) {}
+    }
+  };
+  if (pend.length) setTimeout(sendPend, 1500);
   const rec = { t0: Date.now(), v: VERSION, o: origin(), ua: navigator.userAgent.slice(0, 220), scr: `${screen.width}x${screen.height}@${Math.round((devicePixelRatio || 1) * 100) / 100}`, dm: navigator.deviceMemory || null, errs: [], bg: false, lost: 0, peakTex: 0, peakGeo: 0, hist: [], ev: [] };
   // (3.3.10, Darío: «más datos para el log») el aparato (tarjeta gráfica, núcleos, límite de memoria de JS) y, además
   // del último apunte, un historial de los últimos ~3 min (un apunte cada 5 s) y los últimos sucesos (pasar a segundo

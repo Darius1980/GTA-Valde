@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.30', fecha: '17/12/2026', cambios: [
+    '📱 Móviles a los que no les carga el juego: si el navegador cierra la página de golpe, el registro del fallo ya no se pierde aunque vuelva a caerse al cargar o no haya cobertura; se guarda en el teléfono y se manda en cuanto se pueda, para poder encontrar la causa.',
+  ] },
   { v: '3.3.29', fecha: '17/12/2026', cambios: [
     '🚓 Guardia Civil más dura en las persecuciones: las patrullas apuntan a donde vas a estar, trazan mejor las curvas, no frenan al alcanzarte y, con 2 estrellas o más, te empujan por la aleta trasera para cruzarte el coche.',
     '🛣️ En la autovía y las nacionales llevan motor de sobra para alcanzar cualquier coche (también los deportivos trucados), siguen la propia carretera y aparecen por tu carril desde atrás, ya lanzadas. Allí te ven de lejos: para perderlas hay que sacarles más de 300 m durante 18 s.',

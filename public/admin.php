@@ -308,11 +308,22 @@ if (isset($_GET['cie'])) { // (3.2.26) cierres inesperados: el navegador mató e
   echo '<p class="mut">Cuando el navegador cierra el juego de golpe (en iPhone suele ser por falta de memoria), al volver a abrirlo el juego manda aquí lo último que tenía apuntado. «Con el juego delante» = se cerró mientras jugaba; «en segundo plano» = el juego estaba oculto (el jugador se fue a otra app o a otra pestaña) y el sistema lo descartó para liberar memoria: en iPhone pasa enseguida con juegos pesados, y Chrome de ordenador también descarta pestañas inactivas (ahorro de memoria). Si es muy reciente, también puede ser que cerrara la pestaña sin más. Texturas y geometrías = memoria de la tarjeta gráfica (cuantas más, más memoria).</p>';
   if (!$list) { echo '<p>No hay cierres registrados.</p>'; page_end(); }
   echo '<p>' . count($list) . ' cierres · ' . implode(' · ', array_map(fn($k, $n) => h($k) . ' ' . $n, array_keys($por), $por)) . '</p>';
+  // (3.3.30, Darío: «un botón para copiarte el log y pegártelo») cada cierre entero (con historial y sucesos) se puede
+  // copiar al portapapeles para pegarlo en el chat con Claude; arriba, los 10 últimos de golpe
+  $cp = array_map(fn($r) => array_merge(['cuando' => date('d/m/Y H:i:s', (int)($r['t'] ?? 0)), 'disp' => $dev($r['ua'] ?? '') . $ios($r['ua'] ?? '')], $r), $list);
+  echo '<script>var CIE=' . json_encode($cp, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PARTIAL_OUTPUT_ON_ERROR) . ';'
+    . 'function cieTxt(a){return "GTA Valde · cierres inesperados ("+a.length+")\n"+a.map(function(r){return JSON.stringify(r)}).join("\n")}'
+    . 'function cieCopy(b,a){var t=cieTxt(a),ok=function(){var o=b.textContent;b.textContent="✅ Copiado";setTimeout(function(){b.textContent=o},1800)};'
+    . 'if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(ok,function(){cieFb(t);ok()});else{cieFb(t);ok()}}'
+    . 'function cieFb(t){var x=document.createElement("textarea");x.value=t;x.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(x);x.focus();x.select();try{document.execCommand("copy")}catch(e){}x.remove()}</script>';
+  echo '<p class="row"><button type="button" onclick="cieCopy(this,CIE.slice(0,10))">📋 Copiar los 10 últimos</button>'
+    . '<button type="button" onclick="cieCopy(this,CIE.filter(function(r){return !r.bg}).slice(0,10))">📋 Copiar los 10 últimos «con el juego delante»</button></p>'
+    . '<p class="mut">Pulsa un botón «📋» y pega el texto en el chat con Claude para que busque el fallo.</p>';
   echo '<form method="post" onsubmit="return confirm(\'¿Vaciar la lista de cierres?\')">' . hidden($csrf) . '<input type="hidden" name="a" value="delcie"><button class="bad">Vaciar la lista</button></form>';
-  echo '<div class="card" style="overflow:auto"><table><tr><th>Cuándo</th><th>Jugador</th><th>Dispositivo</th><th>Versión</th><th>Cómo</th><th>Jugando</th><th>Dónde</th><th>Calidad · fps</th><th>Texturas · geom. (máx.)</th><th>Errores</th><th>Historial</th></tr>';
-  foreach ($list as $r) {
+  echo '<div class="card" style="overflow:auto"><table><tr><th></th><th>Cuándo</th><th>Jugador</th><th>Dispositivo</th><th>Versión</th><th>Cómo</th><th>Jugando</th><th>Dónde</th><th>Calidad · fps</th><th>Texturas · geom. (máx.)</th><th>Errores</th><th>Historial</th></tr>';
+  foreach ($list as $ci => $r) {
     $ua = (string)($r['ua'] ?? ''); $ir = './?ir=' . rawurlencode(($r['x'] ?? 0) . ',' . ($r['z'] ?? 0) . ',0');
-    echo '<tr><td>' . h(date('d/m H:i', (int)($r['t'] ?? 0))) . '</td><td>' . h(($r['name'] ?? '') ?: '—') . '</td>'
+    echo '<tr><td><button type="button" title="Copiar este cierre entero para pegárselo a Claude" onclick="cieCopy(this,[CIE[' . $ci . ']])">📋</button></td><td>' . h(date('d/m H:i', (int)($r['t'] ?? 0))) . '</td><td>' . h(($r['name'] ?? '') ?: '—') . '</td>'
       . '<td title="' . h($ua) . '">' . h($dev($ua) . $ios($ua)) . '<br><small class="mut">' . h(($r['o'] ?? '') . ' · ' . ($r['scr'] ?? '') . (!empty($r['dm']) ? ' · ' . $r['dm'] . ' GB' : '')) . '</small></td>'
       . '<td>' . h($r['v'] ?? '') . '</td><td>' . (!empty($r['bg']) ? '<span class="mut">en segundo plano</span>' : '<b style="color:var(--bad,#e5534b)">con el juego delante</b>') . (!empty($r['lost']) ? '<br><small>perdió el WebGL ' . (int)$r['lost'] . '×</small>' : '') . '</td>'
       . '<td>' . h($dur($r['dur'] ?? null)) . '</td>'

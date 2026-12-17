@@ -24,7 +24,7 @@ $r = [
   'name' => txt($in['name'] ?? '', 30), 'place' => txt($in['place'] ?? '', 60), 'mode' => txt($in['mode'] ?? '', 8), 'q' => txt($in['q'] ?? '', 8),
   'x' => num($in['x'] ?? null), 'z' => num($in['z'] ?? null), 'fps' => num($in['fps'] ?? null), 'tex' => num($in['tex'] ?? null), 'geo' => num($in['geo'] ?? null),
   'peakTex' => num($in['peakTex'] ?? null), 'peakGeo' => num($in['peakGeo'] ?? null), 'heap' => num($in['heap'] ?? null), 'lost' => num($in['lost'] ?? 0),
-  'bg' => !empty($in['bg']), 'dur' => (num($in['last'] ?? null) && num($in['t0'] ?? null)) ? (int)round(($in['last'] - $in['t0']) / 1000) : null, 'gap' => num($in['gap'] ?? null),
+  'bg' => !empty($in['bg']), 'dur' => (num($in['last'] ?? null) && num($in['t0'] ?? null)) ? (int)round(($in['last'] - $in['t0']) / 1000) : null, 'gap' => num($in['gap'] ?? null), 'tries' => num($in['tries'] ?? null),
   'errs' => array_slice(array_map(fn($e) => txt($e, 240), array_filter((array)($in['errs'] ?? []), 'is_string')), 0, 5),
   // (3.3.10) registro ampliado: aparato, historial de los últimos ~3 min y últimos sucesos
   'gpu' => txt($in['gpu'] ?? '', 90), 'heapTot' => num($in['heapTot'] ?? null),
