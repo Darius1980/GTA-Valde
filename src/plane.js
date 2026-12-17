@@ -113,14 +113,16 @@ export function buildAirfield(f, terrain, colliders) {
 
 // avioneta de ala alta (tipo escuela, como una Cessna), unos 8,5 m de largo y 11 de envergadura; +z es el morro
 // fuselaje torneado con la pintura dibujada en una textura (franjas, ventanillas, matrícula)
-function fuselageTex() {
+function fuselageTex(hidro = false) {
   const W = 512, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   // u (horizontal) = vuelta alrededor del fuselaje: 0 abajo, 0,25 lado derecho (-x), 0,5 arriba, 0,75 lado izquierdo; v (vertical) = de la cola (abajo) al morro (arriba)
   const Z0 = -5.1, Z1 = 3.45, vy = z => H * (1 - (z - Z0) / (Z1 - Z0));
-  x.fillStyle = '#f3f3ee'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#d9dcdf'; x.fillRect(0, 0, W * 0.12, H); x.fillRect(W * 0.88, 0, W * 0.12, H); // panza gris claro
-  x.fillStyle = '#b8241c'; x.fillRect(0, vy(Z1), W, vy(2.55) - vy(Z1)); // capó rojo
-  for (const u of [0.2, 0.8]) { x.fillStyle = '#b8241c'; x.fillRect(W * (u - 0.035), 0, W * 0.07, H); x.fillStyle = '#1f3a66'; x.fillRect(W * (u - 0.035) + (u < 0.5 ? W * 0.07 : -W * 0.018), 0, W * 0.018, H); } // franjas a los lados
+  // (3.3.26) el hidroavión de bomberos: amarillo con franjas rojas
+  const BASE = hidro ? '#f2b705' : '#f3f3ee', BELLY = hidro ? '#c9cdd0' : '#d9dcdf', ACC = hidro ? '#c8201a' : '#b8241c', LINE = hidro ? '#1b1b1b' : '#1f3a66';
+  x.fillStyle = BASE; x.fillRect(0, 0, W, H);
+  x.fillStyle = BELLY; x.fillRect(0, 0, W * 0.12, H); x.fillRect(W * 0.88, 0, W * 0.12, H); // panza gris claro
+  x.fillStyle = ACC; x.fillRect(0, vy(Z1), W, vy(2.55) - vy(Z1)); // capó rojo
+  for (const u of [0.2, 0.8]) { x.fillStyle = ACC; x.fillRect(W * (u - 0.035), 0, W * 0.07, H); x.fillStyle = LINE; x.fillRect(W * (u - 0.035) + (u < 0.5 ? W * 0.07 : -W * 0.018), 0, W * 0.018, H); } // franjas a los lados
   // parabrisas y ventanillas
   x.fillStyle = '#1b2735';
   x.fillRect(W * 0.36, vy(2.05), W * 0.28, vy(1.35) - vy(2.05));
@@ -130,7 +132,8 @@ function fuselageTex() {
   x.strokeStyle = '#9aa0a6'; x.lineWidth = 3; for (const u of [0.26, 0.74]) { x.beginPath(); x.moveTo(W * u, vy(1.4)); x.lineTo(W * u, vy(0.35)); x.stroke(); }
   // matrícula a los dos lados de la cola
   x.fillStyle = '#1f3a66'; x.font = 'bold 54px Valde, system-ui, sans-serif';
-  for (const [u, r] of [[0.25, Math.PI / 2], [0.75, -Math.PI / 2]]) { x.save(); x.translate(W * u, vy(-2.9)); x.rotate(r); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EC-VAL', 0, 0); x.restore(); }
+  for (const [u, r] of [[0.25, Math.PI / 2], [0.75, -Math.PI / 2]]) { x.save(); x.translate(W * u, vy(-2.9)); x.rotate(r); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(hidro ? 'EC-AGUA' : 'EC-VAL', 0, 0); x.restore(); }
+  if (hidro) { x.fillStyle = '#1b1b1b'; x.font = 'bold 44px Valde, system-ui, sans-serif'; for (const [u, r] of [[0.22, Math.PI / 2], [0.78, -Math.PI / 2]]) { x.save(); x.translate(W * u, vy(0.6)); x.rotate(r); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BOMBEROS', 0, 0); x.restore(); } }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function fuselageGeo() {
@@ -168,11 +171,11 @@ function rod(g, a, b, r, m) { // tubo de a a b
   const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 8), m); o.position.copy(A).add(B).multiplyScalar(0.5);
   o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); o.castShadow = true; g.add(o); return o;
 }
-export function makePlane() {
+export function makePlane({ hidro = false } = {}) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const white = mat(0xf4f4f0, 0.35, 0.05), red = mat(0xb8241c, 0.4, 0.05), black = mat(0x151515, 0.85), gray = mat(0x8a8e92, 0.35, 0.7), dark = mat(0x2a2d30, 0.6, 0.3);
+  const white = hidro ? mat(0xf2b705, 0.35, 0.05) : mat(0xf4f4f0, 0.35, 0.05), red = mat(hidro ? 0xc8201a : 0xb8241c, 0.4, 0.05), black = mat(0x151515, 0.85), gray = mat(0x8a8e92, 0.35, 0.7), dark = mat(0x2a2d30, 0.6, 0.3);
   const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; body.add(o); return o; };
-  const fus = add(fuselageGeo(), new THREE.MeshStandardMaterial({ map: fuselageTex(), roughness: 0.35, metalness: 0.05 }), 0, 1.55, 0);
+  const fus = add(fuselageGeo(), new THREE.MeshStandardMaterial({ map: fuselageTex(hidro), roughness: 0.35, metalness: 0.05 }), 0, 1.55, 0);
   // ala alta sobre la cabina, con puntas rojas y luces de navegación (roja a la izquierda, verde a la derecha)
   const SPAN = 11, CH = 1.55, WY = 2.22, WZ = 1.45;
   add(wingGeo(SPAN, CH), white, 0, WY, WZ);
@@ -191,8 +194,25 @@ export function makePlane() {
     const f = add(new THREE.SphereGeometry(1, 14, 10), white, x, y + 0.06, z + 0.05); f.scale.set(0.17, 0.3 * sc, 0.62 * sc);
     const fr = add(new THREE.SphereGeometry(1, 14, 10), red, x, y + 0.06, z + 0.32 * sc); fr.scale.set(0.175, 0.2 * sc, 0.3 * sc);
   };
+  if (hidro) { // (3.3.26) dos flotadores largos sobre montantes (anfibio: con ruedecitas dentro), el fuselaje más alto
+    body.position.y = 0.55;
+    const fl = (() => { const K = [[-2.9, 0.06], [-2.2, 0.26], [-0.6, 0.36], [1.4, 0.36], [2.6, 0.28], [3.3, 0.1]], pts = [];
+      for (let i = 0; i <= 30; i++) { const z = -2.9 + 6.2 * i / 30; let k = 0; while (k < K.length - 2 && K[k + 1][0] < z) k++; const t = (z - K[k][0]) / (K[k + 1][0] - K[k][0]); pts.push(new THREE.Vector2(K[k][1] + (K[k + 1][1] - K[k][1]) * t * t * (3 - 2 * t), z)); }
+      const g = new THREE.LatheGeometry(pts, 18); g.rotateX(Math.PI / 2); const q = g.attributes.position;
+      for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setY(i, y < 0 ? y * 0.7 : y * 1.05); } g.computeVertexNormals(); return g; })();
+    for (const sd of [-1, 1]) {
+      const f = add(fl, red, sd * 1.35, -0.2, 0.4); f.userData.float = true;
+      const st = add(new THREE.BoxGeometry(0.06, 0.04, 5.2), white, sd * 1.35, 0.13, 0.3); void st; // franja del flotador
+      for (const z of [-0.6, 1.5]) { rod(body, [sd * 1.35, 0.1, z], [sd * 0.42, 1.0, z * 0.7 + 0.15], 0.05, gray); rod(body, [sd * 1.35, 0.1, z], [sd * 1.35, 0.1, z], 0.01, gray); }
+      rod(body, [sd * 1.35, 0.1, 0.4], [-sd * 0.4, 0.95, 0.4], 0.035, gray); // tirante en cruz
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.1, 12), black); w.rotation.z = Math.PI / 2; w.position.set(sd * 1.35, -0.38, -0.1); body.add(w);
+    }
+    // depósito de agua bajo la panza, con las compuertas
+    const tk = add(new THREE.BoxGeometry(0.8, 0.28, 1.6), mat(0x9a1c16, 0.5), 0, 0.82, 0.2); void tk;
+  } else {
   for (const sd of [-1, 1]) { rod(body, [sd * 0.35, 0.95, 0.35], [sd * 1.22, 0.32, 0.35], 0.055, gray); pant(sd * 1.25, 0.3, 0.35); }
   rod(body, [0, 0.95, 2.55], [0, 0.3, 2.95], 0.05, gray); pant(0, 0.27, 2.95, 0.9);
+  }
   // morro: cono de la hélice, hélice de dos palas y disco cuando gira rápido; tubo de escape
   const sp = add(new THREE.ConeGeometry(0.3, 0.55, 16), red, 0, 1.5, 3.7); sp.rotation.x = Math.PI / 2;
   const prop = new THREE.Group(); prop.position.set(0, 1.5, 3.62);
@@ -208,21 +228,21 @@ export function makePlane() {
     const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.02, 6, 16, Math.PI), pm); yoke.position.set(0.3, 1.38, 1.2); yoke.rotation.z = Math.PI; body.add(yoke);
     for (const sd of [-1, 1]) { rod(body, [sd * 0.66, 1.66, 1.5], [sd * 0.6, 2.2, 0.85], 0.02, white); const se = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.1), seatM); se.position.set(sd * 0.3, 1.45, 0.05); se.rotation.x = -0.15; body.add(se); }
     rod(body, [0, 2.17, 1.3], [0, 2.17, -0.6], 0.05, white); }
-  g.userData = { body, prop, disc, span: SPAN, wingY: WY, seat: [0.3, 2.08, 0.42] };
+  g.userData = { body, prop, disc, span: SPAN, wingY: WY + (hidro ? 0.55 : 0), seat: [0.3, 2.08 + (hidro ? 0.55 : 0), 0.42], hidro };
   return g;
 }
 
 const GEAR = 0.0;
 const c3 = (v) => Math.max(-1, Math.min(1, v)); // el modelo ya tiene las ruedas debajo de y = 0
 export class Plane {
-  constructor({ world, f, scale = 0.85 }) {
-    this.world = world; this.f = f; this.s = scale;
-    this.mesh = makePlane(); this.mesh.scale.setScalar(scale);
+  constructor({ world, f, scale = 0.85, hidro = false }) {
+    this.world = world; this.f = f; this.s = scale; this.hidro = hidro;
+    this.mesh = makePlane({ hidro }); this.mesh.scale.setScalar(scale);
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.reset();
   }
   reset() {
-    const p = this.f.park; this.pos.set(p.x, this.world.terrain.height(p.x, p.z) + GEAR, p.z);
+    const p = this.hidro && this.f.parkH || this.f.park; this.pos.set(p.x, this.world.terrain.height(p.x, p.z) + GEAR, p.z);
     this.heading = p.h; this.pitch = 0; this.roll = 0; this.speed = 0; this.vy = 0; this.throttle = 0; this.onGround = true; this.engine = false;
     this.health = 100; this.hitCool = 0; // (1.48) daños: los golpes pequeños abollan, uno fuerte la estrella
     this.#pose(0);
@@ -320,7 +340,14 @@ export class Plane {
       // (1.73) sobre un embalse el agua hace de suelo: rozándola rápido se carga agua (bomberos); posarse despacio la hunde
       { const wy = this.world.waterY?.(this.pos.x, this.pos.z); this.onWater = false;
         if (wy != null && this.pos.y < wy + 3.5 && this.airT > 0.5) this.onWater = true; // a menos de 3,5 m la toma de agua ya llega
-        if (wy != null && this.pos.y < wy + 1.2 && this.airT > 0.5) {
+        // (3.3.26) el hidroavión se posa en el agua con sus flotadores: despacio no se hunde, y puede volver a despegar
+        const fy = this.hidro ? wy - 0.1 : wy + 1.2;
+        if (wy != null && this.hidro && this.pos.y < fy + 0.05 && this.airT > 0.5) {
+          if (this.vy < -9 || Math.abs(this.roll) > 0.6) return this.#crash(toast, 'Has chocado contra el agua: baja más suave y con las alas rectas');
+          this.pos.y = fy; this.vy = Math.max(this.vy, 0); this.pitch = Math.max(this.pitch, this.speed < 20 ? 0 : -0.05); this.roll *= 0.9; this.onWater = true;
+          this.speed = Math.max(0, this.speed + (this.throttle * 9 - 0.008 * this.speed * this.speed - 0.6) * dt); // a todo gas llega a unos 115 km/h: tira hacia atrás para despegar
+          if (this.speed < 18) { const turn = c3(c.x + (c.rudder || 0)) * 0.5; this.heading -= turn * dt; } // en el agua el timón gira el aparato
+        } else if (wy != null && this.pos.y < wy + 1.2 && this.airT > 0.5) {
           if (this.speed < 25 || this.vy < -8 || Math.abs(this.roll) > 0.5) return this.#crash(toast, this.speed < 25 ? 'Has amerizado demasiado despacio y la avioneta se ha hundido: para cargar agua roza el embalse a más de 90 km/h' : 'Has chocado contra el agua: baja más suave y con las alas rectas');
           this.pos.y = wy + 1.2; this.vy = Math.max(this.vy, 0); this.pitch = Math.max(this.pitch, -0.05); this.speed -= 3 * dt; this.onWater = true;
         } }

@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.26', fecha: '17/12/2026', cambios: [
+    '🛩️ Nuevo hidroavión de bomberos (amarillo y rojo, EC-AGUA) aparcado en el aeródromo de Valde, junto a la pista: lleva flotadores, así que puede posarse en los embalses, navegar despacio por el agua y volver a despegar desde ella.',
+    '🔥 Con él también se cogen los encargos de incendio del aeródromo: carga agua rozando o posándote en el embalse y suéltala sobre las llamas con E (o 💧).',
+  ] },
   { v: '3.3.25', fecha: '16/12/2026', cambios: [
     '🛹 Calles de los pueblos sin «skatepark» (reporte de Darío en Cernadilla): el terreno entre calles se hundía hasta 6 m por debajo de ellas y las calles quedaban en terraplenes. Ahora, en las calles de pueblo, el terreno baja como mucho medio metro y la calle va a ras del suelo. Corregido en todos los pueblos.',
     '🌉 Rampa del puente del camino sobre la autovía cerca de Mombuey: el camino del mapa se acababa 20 m antes del puente y la rampa subía 6 m de golpe. Ahora el terraplén sigue recto hasta llegar al suelo, con una pendiente suave. Igual en todos los puentes con caminos cortados.',

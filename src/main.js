@@ -302,7 +302,10 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
   if (outer) { world.edge = outer.data.half - 250; world.outside = (x, z) => !outer.inside(x, z, 250); } // (3.3) caja de 96 x 80 km y raya con Portugal
   if (outer) world.waterY = (x, z) => { const wy = outer.waterAt(x, z); return wy != null && terrain.meshGround(x, z) < wy - 0.25 ? wy : null; }; // (1.73) agua de verdad (como las lanchas)
   world.molinos = molinos; if (molinos.list.length) { camera.far = 9000; camera.updateProjectionMatrix(); } // los molinos se ven desde lejos
-  const planes = airfields.map(f => new Plane({ world, f })); for (const pl of planes) scene.add(pl.mesh); for (const pl of planes) pl.fields = airfields; // una avioneta en cada pista
+  const planes = airfields.map(f => new Plane({ world, f }));
+  // (3.3.26) hidroavión de bomberos aparcado en el aeródromo de Valde, junto a la pista: carga agua posándose en los embalses
+  if (airfield) { const f = airfield; f.parkH = { x: f.ax + f.ux * 30 + f.nx * (f.w / 2 + 22), z: f.az + f.uz * 30 + f.nz * (f.w / 2 + 22), h: Math.atan2(-f.nx, -f.nz) }; planes.push(new Plane({ world, f, hidro: true })); }
+  for (const pl of planes) scene.add(pl.mesh); for (const pl of planes) pl.fields = airfields; // una avioneta en cada pista
   const helis = airfields.map(f => new Heli({ world, f })); for (const h of helis) { scene.add(h.mesh); h.fields = airfields; } // (1.62) y un helicóptero al lado
   const nearPlane = () => { let best = null, bd = 6; for (const pl of [...planes, ...helis]) { if (pl.busyBy) continue; const d = pl.pos.distanceTo(player.pos) + (pl.heli ? 1.5 : 0); if (d < bd) { bd = d; best = pl; } } return best; };
   const craftName = v => v?.heli ? 'al helicóptero' : 'a la avioneta';
@@ -932,7 +935,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       else if (!driving && nearPlane()) {
         flying = nearPlane(); flying.engine = true; player.enterCar(flying); takeCraft(flying);
         if (flying.heli) toast('🚁 Helicóptero', 'Arrancando el rotor… ' + (input.touch ? 'cuando coja vueltas, mantén ▲ para subir' : input.pad ? 'cuando coja vueltas, gatillo derecho para subir' : 'cuando coja vueltas, mantén Shift para subir'));
-        else toast('✈ Avioneta', input.touch ? 'Joystick arriba para acelerar por la pista y despegar' : 'W o ↑ para acelerar por la pista y despegar');
+        else toast(flying.hidro ? '✈ Hidroavión de bomberos' : '✈ Avioneta', flying.hidro ? 'Despega por la pista; en un embalse puedes posarte en el agua y cargar el depósito (encargos de bombero en el círculo amarillo)' : input.touch ? 'Joystick arriba para acelerar por la pista y despegar' : 'W o ↑ para acelerar por la pista y despegar');
       }
       else if (!driving && nearBoat()) {
         const b = nearBoat(); driving = b; b.driver = true; player.enterCar(b); b.mesh.userData.rider.visible = true; camState.yaw = b.heading + Math.PI; camState.pitch = 0.18;
@@ -1024,7 +1027,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       } else c.yardAt = 0;
     }
     if ((frameNo & 127) === 5) for (const o of [...planes, ...helis]) if (o !== flying && o.leftAt && performance.now() - o.leftAt > 1200e3 && o.pos.distanceTo(player.pos) > 150) {
-      const home = o.heli ? o.f.heliPark : o.f.park; o.leftAt = 0; // (1.98) abandonada más de 1 hora: vuelve sola a su hangar
+      const home = o.heli ? o.f.heliPark : o.hidro && o.f.parkH || o.f.park; o.leftAt = 0; // (1.98) abandonada más de 1 hora: vuelve sola a su hangar
       if (home && Math.hypot(o.pos.x - home.x, o.pos.z - home.z) > 20) { o.reset(); o.update(0, null); if (mundo.on && o.sharedMoved) { o.sharedMoved = false; mundo.push({ op: 'gone', vid: o.vid }); } }
     }
     for (const pl of planes) if (pl !== flying && (pl.engine || pl.pos.distanceToSquared(player.pos) < 2.25e6)) pl.update(0, null); // la hélice y la postura cuando está aparcada
@@ -1356,7 +1359,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     }
     const airLine = () => { const t = race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at; return t ? [t] : null; };
     const inDoor = interiors.inside?.door; // (3.1.3) dentro de un bar o tienda, el mapa te pone en su puerta (el cuarto está en otro sitio del mapa)
-    if ((frameNo++ & 1) === 0) minimap.draw(inDoor ? inDoor[0] : target.x, inDoor ? inDoor[1] : target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: inDoor ? inDoor[0] : target.x, pz: inDoor ? inDoor[1] : target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...deposito.flags, ...casas.flags, ...locales.flags, ...taller.flags, ...retos.flags, ...granja.flags, ...interiors.flags, ...planes.map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta y helicóptero']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name]), ...llamada.flags], target: race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at, route: flying ? airLine() : race.route || jobs.route || waypoint?.route || llamada.route /* (1.98) volando, línea recta al destino */, targetColor: race.target ? '#3aa0e2' : bombero.active && !fly.target && !fumiga.target ? bombero.targetColor : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
+    if ((frameNo++ & 1) === 0) minimap.draw(inDoor ? inDoor[0] : target.x, inDoor ? inDoor[1] : target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: inDoor ? inDoor[0] : target.x, pz: inDoor ? inDoor[1] : target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...deposito.flags, ...casas.flags, ...locales.flags, ...taller.flags, ...retos.flags, ...granja.flags, ...interiors.flags, ...planes.filter(pl => !pl.hidro).map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta y helicóptero']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name]), ...llamada.flags], target: race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at, route: flying ? airLine() : race.route || jobs.route || waypoint?.route || llamada.route /* (1.98) volando, línea recta al destino */, targetColor: race.target ? '#3aa0e2' : bombero.active && !fly.target && !fumiga.target ? bombero.targetColor : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
     if (!photo.view) camera.fov += ((caza.fov ?? (fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving) { const g = driving.spec?.ev ? '⚡' : String(driving.gear); if (gearBtn.dataset.g !== g) { gearBtn.dataset.g = g; gearBtn.textContent = g; } }
     if (evBtn) { const off = !(!driving && !flying && llamada.has()); if (evBtn.classList.contains('off') !== off) evBtn.classList.toggle('off', off); }
