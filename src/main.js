@@ -90,6 +90,10 @@ const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(
 document.getElementById('loading')?.style.setProperty('--cover', `url("${new URL(import.meta.env.BASE_URL + 'portada.jpg', location.href)}")`);
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
+// (3.3.34, Darío: iPhones que se cerraban a los 30–40 s de jugar) en iPhone ninguna imagen pasa de 1024 px en la tarjeta:
+// las 14 de 2048 px (ortofotos de los pueblos, fachadas, suelos) eran ~230 MB de los ~260 MB de texturas. three.js las
+// reduce al subirlas si superan este máximo.
+if (isIOS) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, 1024);
 // resolución de dibujo: en móviles y consolas con pantalla grande no se pasa de ~1,4 Mpx (la app a pantalla completa
 // dibujaba a casi 3K y daba tirones); si aun así va lento, se baja sola un poco más
 let quality = 'auto'; try { quality = localStorage.getItem('valde.quality') || 'auto'; } catch (_) {}
@@ -174,10 +178,10 @@ async function load(map) {
   if (plano) applyPlano(data, plano);
   progress(0.3, 'Cargando ortofoto…');
   const tl = new THREE.TextureLoader();
-  const MAXT = isIOS ? 2048 : 1e9; // (3.2.30) una foto de 4096 px son ~90 MB en la tarjeta; a 2048, ~22 MB
+  const MAXT = isIOS ? 1024 : 1e9; // (3.2.30) una foto de 4096 px son ~90 MB en la tarjeta; a 2048, ~22 MB
   const loadTex = (f, maxT = MAXT) => new Promise(res => tl.load(base + f, t => {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const im = t.image, k = im && Math.min(1, maxT / Math.max(im.width, im.height));
+    const im = t.image, k = im && Math.min(1, Math.min(maxT, MAXT) / Math.max(im.width, im.height));
     if (k < 1) { const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; }
     res(t);
   }));
@@ -1653,7 +1657,7 @@ waitForMap().then(map => load(map)).then(async ({ compSites, base, data, terrain
   for (const b of pauseEl.querySelectorAll('[data-q]')) {
     b.addEventListener('click', () => setQuality(b.dataset.q));
   }
-  if (isIOS) await warmGPU('juego'); // (3.3.33) lo que se ha añadido después de la carga, también poco a poco
+  if (isIOS) await new Promise(r => setTimeout(r, 600)); // (3.3.33) respiro antes del primer dibujo (por partes tardaba ~20 s en iPhone)
   window.__crashEv?.('init: primer dibujo (sube texturas a la tarjeta)');
   setQuality(quality);
   window.__crashEv?.('init: primer dibujo hecho');
