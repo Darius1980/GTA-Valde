@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.27', fecha: '17/12/2026', cambios: [
+    '🏆 Centros de competición: todas las carreras de cada pueblo están ahora juntas en un solo sitio. En cada pueblo hay un centro (columna dorada y cartel de cuadros; en el mapa sale con 🏆). Acércate, pulsa E (o Sí) y elige la prueba: carrera contra tres rivales o contrarreloj contra tu récord.',
+    '🏘️ Ya no solo en Valde: hay centro en los 145 pueblos de la comarca, con su vuelta por las calles del pueblo y carreras hasta los pueblos vecinos (y hasta Valde, si está a menos de 14 km). En los de alrededor de Valde también hay rally por los caminos.',
+    '🚗 Si llegas andando al centro, te prestan un deportivo para la prueba. Desaparecen las columnas rojas y moradas sueltas por el mapa; tus récords de siempre se conservan.',
+  ] },
   { v: '3.3.26', fecha: '17/12/2026', cambios: [
     '🛩️ Nuevo hidroavión de bomberos (amarillo y rojo, EC-AGUA) aparcado en el aeródromo de Valde, junto a la pista: lleva flotadores, así que puede posarse en los embalses, navegar despacio por el agua y volver a despegar desde ella.',
     '🔥 Con él también se cogen los encargos de incendio del aeródromo: carga agua rozando o posándote en el embalse y suéltala sobre las llamas con E (o 💧).',

@@ -667,3 +667,9 @@ body:not(.touch) #guia .tx b { font-size: 19px; } body:not(.touch) #guia .tx spa
 body:not(.touch) #guia .row b, body:not(.touch) #guia .row .km { font-size: 17px; }
 body:not(.touch) #guia .row .sa { width: 20px; height: 20px; }
 body:not(.touch) #guia .row { padding: 2px 0; }
+/* (3.3.27) centro de competición */
+.centrobox .ii { flex-wrap: wrap; }
+.centrobox .ii > div:not(.cb) { min-width: 150px; }
+.centrobox .cb { flex: 0 0 auto !important; flex-direction: row !important; gap: 6px !important; }
+#rankbox.centrobox .cb button { background: #e2403a; padding: 7px 9px; }
+#rankbox.centrobox .cb button[data-t="1"] { background: #7b3fe0; }

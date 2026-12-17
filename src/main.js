@@ -410,7 +410,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     else { player.inCar = null; player.mesh.visible = true; }
     player.speed = 0; if (why) toast(...why);
   };
-  if (region) race.addInterVillage(region);
+  if (region) race.addCenters(region); // (3.3.27) un centro de competición en cada pueblo
   const toast = (a, b) => missions.toast(a, b), sound = k => engine.blip(k);
   // vehículos: los que compras se guardan con la partida
   const spawnVehicle = (kind, color, x, z, h) => { const c = new Car(world, color, kind, data.carScale || 1); c.place(x, z, h); scene.add(c.mesh); cars.push(c); return c; };
@@ -770,6 +770,15 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
       if (wasLost || renderer.getContext().isContextLost()) setTimeout(() => { if (lostAt || wasLost || renderer.getContext().isContextLost()) reload(); }, 1500); });
   } // con cuenta, la partida también al servidor
   let moneySaved = missions.money, saveT = 10, lastHour = Math.floor(dayNight.hour), toll = null;
+  // (3.3.27) en el centro de competición: si vienes andando, te prestan un deportivo para la prueba
+  race.driver = () => driving;
+  race.lend = () => {
+    if (driving || flying || riding || interiors.inside) return null;
+    const c = spawnVehicle('sport', 0xd8262c, player.pos.x, player.pos.z, player.heading || 0); c.lent = true;
+    driving = c; c.driver = true; c.ai = null; c.alarmDone = true; c.mesh.add(headlight); player.enterCar(c);
+    if (c.mesh.userData.rider) c.mesh.userData.rider.visible = true;
+    return c;
+  };
   race.onStart = (c) => { camState.yaw = c.heading + Math.PI; camState.pitch = 0.18; camera.position.set(c.pos.x - Math.sin(c.heading) * 7, c.pos.y + 3, c.pos.z - Math.cos(c.heading) * 7); };
   missions.busy = () => race.active || jobs.active || !!interiors.inside;
   race.busy = () => missions.state === 'deliver' || jobs.active || !!interiors.inside;
@@ -1380,7 +1389,7 @@ waitForMap().then(map => load(map)).then(({ base, data, terrain, colliders, tree
     const hintTxt = police.bustT > 0.3 ? '🚓 ¡Te están deteniendo! Escapa'
       : riding ? `${rideIco(riding.m)} De copiloto con ${riding.name}` : tren?.riding ? '' : (flying ? bombero.hint(input.touch) : '') || interiors.hint || caza.hint || shopHint || jobs.hint
       || (driving && driving.fuel <= 0 ? 'Sin gasolina: bájate y busca otro vehículo' : '')
-      || (race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏁 ${race.nearName}` : '')
+      || (race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏆 ${race.nearName}` : '')
       || (flying && !flying.heli && flying.canExit && !flying.atJob && !fly.active && !fumiga.active && !bombero.active && flying.f?.job && Math.hypot(flying.pos.x - flying.f.job.x, flying.pos.z - flying.f.job.z) < 250 ? '✈️ Encargos (aros, fumigar, incendios): rueda hasta el círculo amarillo «ENCARGOS» junto al hangar' : '')
       || (flying?.heli ? (flying.onGround ? (!flying.ready ? `Arrancando el rotor… ${Math.round(flying.rpm * 100)} %` : input.touch ? 'Mantén ▲ para despegar · 🚪 para bajar' : input.pad ? 'Gatillo derecho para despegar' : 'Shift para despegar · E para bajar') : '') : '')
       || (flying && !flying.heli ? (flying.onGround ? (flying.canExit ? (input.touch ? 'Pulsa 🚪 para bajar · ▲ da gas para despegar' : input.pad ? 'Gatillo derecho: gas para despegar' : 'E para bajar · Shift da gas para despegar') : 'Rodando…') : '') : '')

@@ -52,6 +52,37 @@ class Path {
   }
 }
 
+// (3.3.27) vuelta por la red de la comarca: paseo sin repetir cruces, sin alejarse más de maxR del centro del pueblo
+function loopRoute(R, n0, kinds, length, maxR, c, seed) {
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let attempt = 0; attempt < 30; attempt++) {
+    let n = n0; const pts = [R.nodePos(n)], seen = new Set([n]); let L = 0;
+    for (let k = 0; k < 600 && L < length; k++) {
+      const opts = [];
+      for (let q = R.off[n]; q < R.off[n + 1]; q++) { const m = R.to[q]; if (seen.has(m) || !kinds.has(R.kindOf[m]) || Math.hypot(R.X[m] - c[0], R.Z[m] - c[1]) > maxR) continue; opts.push(m); }
+      if (!opts.length) break;
+      // mejor seguir de frente que girar en cada cruce
+      const a = pts[pts.length - 2], b = pts[pts.length - 1];
+      let m = opts[Math.floor(rnd() * opts.length)];
+      if (a && opts.length > 1 && rnd() < 0.6) { const ux = b[0] - a[0], uz = b[1] - a[1]; let best = -2; for (const o of opts) { const vx = R.X[o] - b[0], vz = R.Z[o] - b[1], cs = (ux * vx + uz * vz) / (Math.hypot(ux, uz) * Math.hypot(vx, vz) || 1); if (cs > best) { best = cs; m = o; } } }
+      const q = R.nodePos(m); L += Math.hypot(q[0] - b[0], q[1] - b[1]); pts.push(q); seen.add(m); n = m;
+    }
+    if (L >= length * 0.75) return pts;
+  }
+  return null;
+}
+// caminos más cortos desde un nodo a varios a la vez (un solo Dijkstra, que para pasado maxD)
+function manyPaths(R, a, targets, maxD) {
+  const dist = new Map([[a, 0]]), prev = new Map(), left = new Set(targets), H = [[0, a]];
+  const push = (d, n) => { H.push([d, n]); let i = H.length - 1; while (i) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } };
+  const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[m], H[i]] = [H[i], H[m]]; i = m; } } return top; };
+  while (H.length && left.size) {
+    const [d, n] = pop(); if (d > maxD) break; if (d > dist.get(n)) continue; left.delete(n);
+    for (let q = R.off[n]; q < R.off[n + 1]; q++) { const m = R.to[q], nd = d + R.wt[q]; if (nd < (dist.get(m) ?? Infinity)) { dist.set(m, nd); prev.set(m, n); push(nd, m); } }
+  }
+  return targets.map(b => { if (left.has(b) || !dist.has(b)) return null; const pts = []; for (let n = b; n !== undefined; n = prev.get(n)) pts.push(R.nodePos(n)); return pts.reverse(); });
+}
+
 // Rival: avanza por el recorrido a su ritmo (cinemático)
 class RaceDriver {
   constructor(car, path, lane, pace, s0) {
@@ -131,42 +162,103 @@ export class Race {
       { name: 'Sprint por la nacional', net: 'trunk', start: nearest(nets.trunk, center, 0, 900), length: 1900, seed: 3, pace: 1.75, prize: 1.4 },
       { name: 'Rally del monte', net: 'dirt', start: nearest(nets.dirt, center, 120, 500), length: 1400, seed: 5, pace: 0.9, prize: 1.2 },
     ];
-    this.circuits = [];
+    this.circuits = []; this.centers = [];
+    const local = [];
     for (const d of defs) {
       if (!d.start) continue;
       let pts = null; for (let k = 0; k < 4 && !pts; k++) pts = buildRoute(nets[d.net], d.start, d.length * (1 - k * 0.15), d.seed + k);
       if (!pts) continue;
-      const path = new Path(pts), m = path.at(24), marker = beam(0xe2403a);
-      if (this.circuits.some(c => Math.hypot(c.marker.position.x - m.x, c.marker.position.z - m.z) < 30)) continue; // salidas demasiado juntas
-      marker.position.set(m.x, world.terrain.height(m.x, m.z), m.z); scene.add(marker);
-      // contrarreloj: círculo morado al lado de la salida, sin rivales, contra tu récord
-      const tm = path.at(24, 7.5), trial = beam(0x9b4dff); trial.scale.set(1, 0.6, 1);
-      trial.position.set(tm.x, world.terrain.height(tm.x, tm.z), tm.z); scene.add(trial);
-      this.circuits.push({ ...d, path, marker, trial });
+      local.push({ ...d, path: new Path(pts) });
     }
+    this.circuits.push(...local);
+    // (3.3.27, Darío) un centro de competición en cada pueblo: ahí se eligen todas las carreras y contrarrelojes que salen de él.
+    // El de Valde, donde estaba la salida de la «Vuelta al pueblo»
+    const v0 = local[0]?.path, a = v0 ? v0.at(24) : { x: start[0], z: start[1], dx: 1, dz: 0 };
+    this.centers.push({ name: 'Valde', full: 'Val de Santa María', main: true, x: a.x, z: a.z, dx: a.dx, dz: a.dz, local, circuits: null });
     this.circuit = this.circuits[0]; this.path = this.circuit?.path; this.records = {};
   }
-  // carreras entre pueblos por la carretera (ruta más corta por la red de la comarca)
-  addInterVillage(region) {
-    const vs = region.villages, main = vs.find(v => v.main), big = vs.filter(v => !v.main && (v.big || Math.hypot(v.c[0] - main.c[0], v.c[1] - main.c[1]) < 3000));
-    const pairs = [...big.map(v => [main, v]), ...big.map(v => [v, main])];
-    // y entre pueblos vecinos: cada uno con el más cercano que no sea el principal
-    for (const v of big) { let o = null, od = Infinity; for (const w of big) { const d = Math.hypot(w.c[0] - v.c[0], w.c[1] - v.c[1]); if (w !== v && d < od) { od = d; o = w; } } if (o && !pairs.some(([a, b]) => a === o && b === v)) pairs.push([v, o]); }
-    for (const [a, b] of pairs) {
-      if (Math.hypot(a.c[0] - b.c[0], a.c[1] - b.c[1]) > 14000) continue;
-      const pts = region.path(a.node, b.node, 26000); if (!pts) continue; // (3.3) sin recorrer todo el mapa
-      let path = new Path(pts); if (path.length < 1200 || path.length > 14000) continue;
-      // la salida, a las afueras del pueblo de origen y separada de las demás
-      let s0 = a.main ? 160 : 60, m;
-      for (let k = 0; k < 12; k++, s0 += 45) { m = path.at(s0 + 24); if (!this.circuits.some(c => Math.hypot(c.marker.position.x - m.x, c.marker.position.z - m.z) < 30)) break; }
-      const P = [[path.at(s0).x, path.at(s0).z]]; for (let i = 0; i < pts.length; i++) if (path.cum[i] > s0) P.push(pts[i]);
-      path = new Path(P); m = path.at(24);
-      const marker = beam(0xe2403a); marker.position.set(m.x, this.world.terrain.height(m.x, m.z), m.z); this.scene.add(marker);
-      const tm = path.at(24, 7.5), trial = beam(0x9b4dff); trial.scale.set(1, 0.6, 1); trial.position.set(tm.x, this.world.terrain.height(tm.x, tm.z), tm.z); this.scene.add(trial);
-      this.circuits.push({ name: `${a.short || a.name} → ${b.short || b.name}`, to: b.name, path, marker, trial, pace: 1.45, prize: +(1 + path.length / 3000).toFixed(2), sp: 70, long: true });
+  // un centro en cada pueblo de la comarca (no en las aldeas); sus carreras se calculan la primera vez que entras
+  addCenters(region) {
+    this.region = region;
+    const main = region.villages.find(v => v.main); if (main) this.centers[0].v = main;
+    for (const v of region.villages) {
+      if (v.main || !v.big) continue;
+      const n = v.node, m = region.neighbor(n), [x, z] = region.nodePos(n), [x2, z2] = region.nodePos(m), L = Math.hypot(x2 - x, z2 - z) || 1;
+      if (this.centers.some(c => Math.hypot(c.x - x, c.z - z) < 150)) continue;
+      this.centers.push({ name: v.short || v.name, full: v.name, v, x, z, dx: (x2 - x) / L, dz: (z2 - z) / L, circuits: null });
     }
   }
-  get starts() { const P = this.lastPos; return this.state === 'idle' && this.cool <= 0 ? this.circuits.filter(c => !P || Math.hypot(c.marker.position.x - P.x, c.marker.position.z - P.z) < 2500).map(c => [c.marker.position.x, c.marker.position.z, 'race', '🏁 Carrera: ' + c.name]) : []; }
+  // las pruebas de un centro: vueltas por el pueblo y el monte y carreras a los pueblos de alrededor
+  #build(ct) {
+    if (ct.circuits) return ct.circuits;
+    const R = this.region, out = [...(ct.local || [])], v = ct.v;
+    if (R && v && !v.main) {
+      const street = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'secondary', 'primary', 'trunk']);
+      const seed = Math.abs(Math.round(ct.x * 7 + ct.z * 13)) % 9973 + 1;
+      let pts = loopRoute(R, v.node, street, 900, 650, v.c, seed);
+      if (pts) out.push({ name: `Vuelta a ${ct.name}`, path: new Path(pts), pace: 0.95, prize: 0.9, net: 'village' });
+      const t0 = R.nearest(v.c[0], v.c[1], 700, k => k === 'track');
+      pts = t0 >= 0 ? loopRoute(R, t0, new Set(['track', 'unclassified']), 1400, 1600, v.c, seed + 5) : null;
+      if (pts) out.push({ name: `Rally de ${ct.name}`, path: new Path(pts), pace: 0.9, prize: 1.2, net: 'dirt' });
+    }
+    if (R && v) {
+      // destinos: los pueblos más cercanos (y Valde, si está a menos de 14 km)
+      const others = R.villages.filter(w => w !== v && w.big).map(w => [w, Math.hypot(w.c[0] - v.c[0], w.c[1] - v.c[1])]).filter(([w, d]) => d > 1200 && d < (w.main || v.main ? 14000 : 9000)).sort((p, q) => p[1] - q[1]);
+      const dest = others.filter(([w]) => !w.main).slice(0, v.main ? 7 : 4).map(([w]) => w);
+      const home = others.find(([w]) => w.main); if (home) dest.unshift(home[0]);
+      const paths = manyPaths(R, v.node, dest.map(w => w.node), 26000);
+      dest.forEach((w, i) => {
+        const pts = paths[i]; if (!pts) return;
+        let path = new Path(pts); if (path.length < 1200 || path.length > 14000) return;
+        const s0 = v.main ? 160 : 60, P = [[path.at(s0).x, path.at(s0).z]]; for (let k = 0; k < pts.length; k++) if (path.cum[k] > s0) P.push(pts[k]);
+        path = new Path(P);
+        out.push({ name: `${v.short || v.name} → ${w.short || w.name}`, to: w.name, path, pace: 1.45, prize: +(1 + path.length / 3000).toFixed(2), sp: 70, long: true });
+      });
+    }
+    for (const c of out) if (!this.circuits.includes(c)) this.circuits.push(c);
+    return (ct.circuits = out);
+  }
+  // marca del centro: columna dorada y un cartel de cuadros a un lado de la calle
+  #mark(ct) {
+    const g = new THREE.Group(), b = beam(0xffb21f, true); b.visible = true; g.add(b);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const x = cv.getContext('2d');
+    x.fillStyle = '#10151c'; x.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 32; i++) for (let j = 0; j < 3; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#111'; x.fillRect(i * 16, j * 16, 16, 16); x.fillRect(i * 16, 208 + j * 16, 16, 16); }
+    x.fillStyle = '#f5c542'; x.textAlign = 'center'; x.font = '900 50px "Valde Titulo", Valde, sans-serif'; x.fillText('CENTRO DE', 256, 104); x.fillText('COMPETICIÓN', 256, 154);
+    x.fillStyle = '#fff'; x.font = '700 30px Valde, sans-serif'; x.fillText(ct.name.toUpperCase().slice(0, 26), 256, 194);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshBasicMaterial({ map: tex }));
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 8), new THREE.MeshStandardMaterial({ color: 0x777777 }));
+    const nx = -ct.dz, nz = ct.dx, sx = ct.x + nx * 6, sz = ct.z + nz * 6, T = this.world.terrain, hy = T.height(sx, sz);
+    for (const o of [-1.3, 1.3]) { const p = post.clone(); p.position.set(sx + ct.dx * o - ct.x, hy - T.height(ct.x, ct.z) + 1.2, sz + ct.dz * o - ct.z); g.add(p); }
+    sign.position.set(sx - ct.x, hy - T.height(ct.x, ct.z) + 2.9, sz - ct.z); sign.rotation.y = Math.atan2(-nx, -nz); g.add(sign);
+    const back = sign.clone(); back.rotation.y += Math.PI; g.add(back); // se lee por los dos lados
+    g.position.set(ct.x, T.height(ct.x, ct.z), ct.z); g.visible = false; this.scene.add(g); ct.marker = g;
+  }
+  // menú del centro: elige prueba (carrera contra tres rivales o contrarreloj contra tu récord)
+  show(ct) {
+    document.getElementById('rankbox')?.remove();
+    const list = this.#build(ct), esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const row = (c, i) => `<div class="ii"><i>${c.long ? '🛣️' : c.net === 'dirt' ? '🌲' : '🏘️'}</i><div><b>${esc(c.name)}</b><small>${(c.path.length / 1000).toFixed(1)} km · récord ${this.rec(c.name)} · gana hasta ${Math.round(150 * c.prize)} €</small></div><div class="cb"><button data-i="${i}" data-t="0">🏁 Carrera</button><button data-i="${i}" data-t="1">⏱️ Contrarreloj</button></div></div>`;
+    const loc = list.filter(c => !c.long), lng = list.filter(c => c.long);
+    const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox centrobox';
+    box.innerHTML = `<div class="rk"><div class="rkh"><b>🏆 Centro de competición</b><button data-r="x">✕</button></div>
+      <p><small><b>${esc(ct.full)}</b>. Elige prueba. En la carrera corres contra tres rivales y sigues los círculos azules; en la contrarreloj vas solo contra tu récord. ${this.lend ? 'Si vienes andando, te prestamos un coche.' : ''}</small></p>
+      ${loc.length ? `<h4>🏘️ Por el pueblo y el monte</h4><div class="it">${loc.map(c => row(c, list.indexOf(c))).join('')}</div>` : ''}
+      ${lng.length ? `<h4>🛣️ Hasta otros pueblos</h4><div class="it">${lng.map(c => row(c, list.indexOf(c))).join('')}</div>` : ''}
+      ${list.length ? '' : '<p>Aquí no hay calles para hacer carreras.</p>'}</div>`;
+    box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
+    box.querySelectorAll('[data-i]').forEach(bt => bt.addEventListener('click', () => {
+      box.remove(); const c = list[+bt.dataset.i], trial = bt.dataset.t === '1';
+      let car = this.driver?.(); if (!car || car.boat || car.wrecked) car = this.lend?.();
+      if (!car) return this.toast('🏁 Necesitas un coche', 'Ven al centro con un coche para correr');
+      this.begin(car, c, trial);
+    }));
+    document.body.appendChild(box);
+    for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
+    for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  }
+  get starts() { const P = this.lastPos; return this.state === 'idle' && this.cool <= 0 ? this.centers.filter(c => !P || Math.hypot(c.x - P.x, c.z - P.z) < 6000).map(c => [c.x, c.z, 'race', '🏆 Centro de competición de ' + c.full]) : []; }
   rec(name) { const r = this.records[name]; return r ? `${r.toFixed(1)} s` : 'sin récord'; }
   get active() { return this.state !== 'idle'; }
   get target() { return this.state === 'running' ? [this.cp.position.x, this.cp.position.z] : null; }
@@ -179,7 +271,7 @@ export class Race {
   }
   begin(car, circuit, trial = false) {
     this.circuit = circuit; this.path = circuit.path; this.trial = trial; this.SP = circuit.sp || 45;
-    this.state = 'countdown'; this.t = 3.5; this.car = car; this.away = 0; this.away10 = false; for (const c of this.circuits) { c.marker.visible = false; c.trial.visible = false; }
+    this.state = 'countdown'; this.t = 3.5; this.car = car; this.away = 0; this.away10 = false; for (const c of this.centers) if (c.marker) c.marker.visible = false;
     // parrilla: el jugador delante a la derecha, tres rivales
     const lanes = [-0.9, 0.9];
     const place = (c, s, lane) => { const p = this.path.at(s, lane), q = this.path.at(s + 3, lane); c.pos.x = p.x; c.pos.z = p.z; c.heading = Math.atan2(q.x - p.x, q.z - p.z); c.speed = 0; };
@@ -202,17 +294,16 @@ export class Race {
     if (this.cool > 0) this.cool -= dt;
     this.offer = null; this.lastPos = pos;
     if (this.state === 'idle') {
-      const show = this.cool <= 0 && !this.busy?.(); let near = null; this.nearName = null;
-      let nearTrial = null;
-      for (const c of this.circuits) {
-        c.marker.visible = show; c.trial.visible = show;
-        const d = Math.hypot(pos.x - c.marker.position.x, pos.z - c.marker.position.z), dt2 = Math.hypot(pos.x - c.trial.position.x, pos.z - c.trial.position.z);
-        if (show && d < 4) near = c;
-        if (show && dt2 < 3.5) { near = c; nearTrial = c; }
-        if (show && Math.min(d, dt2) < 25) this.nearName = `${c.name} (récord ${this.rec(c.name)}): rojo carrera, morado contrarreloj`;
+      const show = this.cool <= 0 && !this.busy?.(); let near = null, bd = 6; this.nearName = null;
+      for (const c of this.centers) {
+        const d = Math.hypot(pos.x - c.x, pos.z - c.z);
+        if (!c.marker && d < 1200) this.#mark(c);
+        if (c.marker) c.marker.visible = show && d < 2500;
+        if (show && d < bd) { bd = d; near = c; }
+        if (show && d < 30) this.nearName = `Centro de competición de ${c.full}: carreras y contrarrelojes`;
       }
-      if (near && driving && !driving.wrecked) { const trial = nearTrial === near, car = driving; this.offer = { id: `race:${near.name}:${trial}`, text: `${trial ? '⏱️ Contrarreloj' : '🏁 Carrera'}: ${near.name}`, go: () => this.begin(car, near, trial) }; }
-      this.nearOnFoot = !!near && !driving;
+      if (near && !(driving && (driving.boat || driving.wrecked))) { const ct = near; this.offer = { id: `centro:${ct.full}`, text: `🏆 Centro de competición de ${ct.name}`, go: () => this.show(ct) }; }
+      this.nearOnFoot = false;
       return;
     }
     if (this.state === 'countdown') {
