@@ -19,6 +19,7 @@ const TXT = {
   negocio: ['🎉', (n, a) => `<b>${n}</b> ha abierto un negocio: ${a}`],
   coche: ['🚗', (n, a) => `<b>${n}</b> se ha comprado ${a || 'un coche'}`],
   carrera: ['🏁', (n, a) => `<b>${n}</b> ha ganado la carrera ${a}`],
+  sala: ['👥', (n, a) => `<b>${n}</b> busca rivales en el centro de competición de ${a}`],
   record: ['⏱️', (n, a) => `<b>${n}</b> ha batido el récord de ${a}`],
   foto: ['📷', (n, a) => `<b>${n}</b> ha fotografiado ${a || 'un animal'} para su álbum`],
   encargo: ['📰', (n, a) => `<b>${n}</b> ha cumplido el encargo del periódico: ${a}`],

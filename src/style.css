@@ -672,4 +672,14 @@ body:not(.touch) #guia .row { padding: 2px 0; }
 .centrobox .ii > div:not(.cb) { min-width: 150px; }
 .centrobox .cb { flex: 0 0 auto !important; flex-direction: row !important; gap: 6px !important; }
 #rankbox.centrobox .cb button { background: #e2403a; padding: 7px 9px; }
-#rankbox.centrobox .cb button[data-t="1"] { background: #7b3fe0; }
+#rankbox.centrobox .cb button[data-t="trial"] { background: #7b3fe0; }
+/* (3.3.28) sala de espera de una carrera entre jugadores */
+#lobbybox { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 15; display: flex; flex-direction: column; gap: 5px; min-width: 240px; max-width: 92vw; background: #0a0e14e8; color: #fff; border: 2px solid #f5c542; border-radius: 12px; padding: 9px 12px; font: 13px Valde, system-ui, sans-serif; }
+#lobbybox b { color: #f5c542; font-size: 15px; }
+#lobbybox small { opacity: .8; }
+#lobbybox .lm { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+#lobbybox .lb { display: flex; gap: 6px; flex-wrap: wrap; }
+#lobbybox button { border: 0; border-radius: 8px; padding: 6px 10px; font: 600 13px Valde, system-ui, sans-serif; color: #fff; background: #ffffff24; cursor: pointer; }
+#lobbybox button[data-l="go"] { background: #e2403a; }
+#lobbybox button:disabled { opacity: .45; }
+#rankbox.centrobox .cb button[data-t="wait"] { background: #1f8f4e; }

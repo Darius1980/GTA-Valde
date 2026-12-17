@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.28', fecha: '17/12/2026', cambios: [
+    '🏁 Cada centro de competición tiene ahora su explanada de asfalto junto a la carretera, con plazas pintadas, parrilla de cuadros y un cartel grande: ahí se juntan los coches para competir.',
+    '👥 Carreras entre jugadores: en el menú del centro, «👥 Esperar jugadores» abre una sala. Los que estén cerca reciben un aviso y, al llegar al centro, pueden unirse. Quien abrió la sala da la salida y todos salen a la vez; al final sale la clasificación con los tiempos de cada uno.',
+    '🤖 Si no quieres esperar, «Contra la CPU» sigue siendo la carrera de siempre contra tres rivales, que ahora van un 20 % más rápido y aceleran más.',
+    '🚗 En la parrilla los coches salen más separados y ya no se tocan nada más empezar.',
+  ] },
   { v: '3.3.27', fecha: '17/12/2026', cambios: [
     '🏆 Centros de competición: todas las carreras de cada pueblo están ahora juntas en un solo sitio. En cada pueblo hay un centro (columna dorada y cartel de cuadros; en el mapa sale con 🏆). Acércate, pulsa E (o Sí) y elige la prueba: carrera contra tres rivales o contrarreloj contra tu récord.',
     '🏘️ Ya no solo en Valde: hay centro en los 145 pueblos de la comarca, con su vuelta por las calles del pueblo y carreras hasta los pueblos vecinos (y hasta Valde, si está a menos de 14 km). En los de alrededor de Valde también hay rally por los caminos.',

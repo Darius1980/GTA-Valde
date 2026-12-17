@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { beam } from './missions.js';
 import { RoadNet } from './traffic.js';
 import { act } from './actividad.js';
+import { buildPad, inPad, PAD_D } from './competicion.js';
 
 // Recorrido: paseo por la red de calles sin repetir cruces, con semilla fija (siempre el mismo trazado)
 function buildRoute(net, start, length, seed = 7) { const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -120,7 +121,7 @@ class RaceDriver {
     const behind = (this.playerS ?? this.s) - this.s; if (behind > 15) target *= 1 + Math.min(0.3, (behind - 15) / 200);
     if (this.stun > 0) target *= 0.3;
     if (this.slip > 0) target *= 0.55;
-    c.speed += THREE.MathUtils.clamp(target - c.speed, -8 * dt, 5.8 * dt);
+    c.speed += THREE.MathUtils.clamp(target - c.speed, -9 * dt, 7 * dt); // (3.3.28) aceleran un 20 % más
     if (c.speed < 0) c.speed *= 0.9;
     this.s += Math.max(0, c.speed) * dt;
     // carril: cambia de vez en cuando y, al equivocarse, se abre hacia fuera
@@ -177,17 +178,23 @@ export class Race {
     this.centers.push({ name: 'Valde', full: 'Val de Santa María', main: true, x: a.x, z: a.z, dx: a.dx, dz: a.dz, local, circuits: null });
     this.circuit = this.circuits[0]; this.path = this.circuit?.path; this.records = {};
   }
-  // un centro en cada pueblo de la comarca (no en las aldeas); sus carreras se calculan la primera vez que entras
-  addCenters(region) {
+  // un centro en cada pueblo de la comarca (no en las aldeas); sus carreras se calculan la primera vez que entras.
+  // (3.3.28) cada uno en su explanada (sites: competicion.js findCompSites, o el sitio puesto en el plano)
+  addCenters(region, sites = {}) {
     this.region = region;
-    const main = region.villages.find(v => v.main); if (main) this.centers[0].v = main;
+    const use = (ct, f) => { if (f) Object.assign(ct, { f, x: f.x, z: f.z, dx: f.ux, dz: f.uz }); return ct; };
+    const main = region.villages.find(v => v.main); if (main) { this.centers[0].v = main; use(this.centers[0], sites[main.name] || sites[this.centers[0].full]); }
     for (const v of region.villages) {
       if (v.main || !v.big) continue;
       const n = v.node, m = region.neighbor(n), [x, z] = region.nodePos(n), [x2, z2] = region.nodePos(m), L = Math.hypot(x2 - x, z2 - z) || 1;
-      if (this.centers.some(c => Math.hypot(c.x - x, c.z - z) < 150)) continue;
-      this.centers.push({ name: v.short || v.name, full: v.name, v, x, z, dx: (x2 - x) / L, dz: (z2 - z) / L, circuits: null });
+      const ct = use({ name: v.short || v.name, full: v.name, v, x, z, dx: (x2 - x) / L, dz: (z2 - z) / L, circuits: null }, sites[v.name]);
+      if (this.centers.some(c => Math.hypot(c.x - ct.x, c.z - ct.z) < 150)) continue;
+      this.centers.push(ct);
     }
+    this.centers.forEach((c, i) => (c.i = i));
   }
+  // dentro de la explanada (o junto a la columna, si el pueblo no tiene)
+  #at(ct, x, z, m = 2) { return ct.f ? inPad(ct.f, x, z, m) : Math.hypot(x - ct.x, z - ct.z) < 6 + m; }
   // las pruebas de un centro: vueltas por el pueblo y el monte y carreras a los pueblos de alrededor
   #build(ct) {
     if (ct.circuits) return ct.circuits;
@@ -218,45 +225,132 @@ export class Race {
     for (const c of out) if (!this.circuits.includes(c)) this.circuits.push(c);
     return (ct.circuits = out);
   }
-  // marca del centro: columna dorada y un cartel de cuadros a un lado de la calle
+  // marca del centro: explanada de asfalto, columna dorada en medio y un cartel de cuadros al fondo
   #mark(ct) {
-    const g = new THREE.Group(), b = beam(0xffb21f, true); b.visible = true; g.add(b);
+    const g = new THREE.Group(), T = this.world.terrain, b = beam(0xffb21f, true); b.visible = false; b.position.set(ct.x, T.height(ct.x, ct.z), ct.z); g.add(b); ct.beam = b;
+    if (ct.f) g.add(buildPad(ct.f, T));
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const x = cv.getContext('2d');
     x.fillStyle = '#10151c'; x.fillRect(0, 0, 512, 256);
     for (let i = 0; i < 32; i++) for (let j = 0; j < 3; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#111'; x.fillRect(i * 16, j * 16, 16, 16); x.fillRect(i * 16, 208 + j * 16, 16, 16); }
     x.fillStyle = '#f5c542'; x.textAlign = 'center'; x.font = '900 50px "Valde Titulo", Valde, sans-serif'; x.fillText('CENTRO DE', 256, 104); x.fillText('COMPETICIÓN', 256, 154);
     x.fillStyle = '#fff'; x.font = '700 30px Valde, sans-serif'; x.fillText(ct.name.toUpperCase().slice(0, 26), 256, 194);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshBasicMaterial({ map: tex }));
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 8), new THREE.MeshStandardMaterial({ color: 0x777777 }));
-    const nx = -ct.dz, nz = ct.dx, sx = ct.x + nx * 6, sz = ct.z + nz * 6, T = this.world.terrain, hy = T.height(sx, sz);
-    for (const o of [-1.3, 1.3]) { const p = post.clone(); p.position.set(sx + ct.dx * o - ct.x, hy - T.height(ct.x, ct.z) + 1.2, sz + ct.dz * o - ct.z); g.add(p); }
-    sign.position.set(sx - ct.x, hy - T.height(ct.x, ct.z) + 2.9, sz - ct.z); sign.rotation.y = Math.atan2(-nx, -nz); g.add(sign);
+    const big = !!ct.f, W = big ? 6.4 : 3.2, H = big ? 3.2 : 1.6;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex }));
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(big ? 0.1 : 0.06, big ? 0.1 : 0.06, 1, 8), new THREE.MeshStandardMaterial({ color: 0x777777 }));
+    const nx = ct.f ? ct.f.nx : -ct.dz, nz = ct.f ? ct.f.nz : ct.dx, off = ct.f ? PAD_D / 2 + 0.8 : 6, sx = ct.x + nx * off, sz = ct.z + nz * off, hy = T.height(sx, sz), top = hy + (big ? 3.6 : 2.4);
+    for (const o of [-W / 2 + 0.3, W / 2 - 0.3]) { const p = post.clone(), px = sx + ct.dx * o, pz = sz + ct.dz * o, py = T.height(px, pz) - 0.3; p.scale.y = top - py; p.position.set(px, (top + py) / 2, pz); g.add(p); }
+    sign.position.set(sx, top + H / 2 - 0.1, sz); sign.rotation.y = Math.atan2(-nx, -nz); g.add(sign);
     const back = sign.clone(); back.rotation.y += Math.PI; g.add(back); // se lee por los dos lados
-    g.position.set(ct.x, T.height(ct.x, ct.z), ct.z); g.visible = false; this.scene.add(g); ct.marker = g;
+    this.scene.add(g); ct.marker = g;
   }
-  // menú del centro: elige prueba (carrera contra tres rivales o contrarreloj contra tu récord)
+  // menú del centro: elige prueba y contra quién (la CPU ya, o esperar a otros jugadores en la explanada)
   show(ct) {
     document.getElementById('rankbox')?.remove();
     const list = this.#build(ct), esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    const row = (c, i) => `<div class="ii"><i>${c.long ? '🛣️' : c.net === 'dirt' ? '🌲' : '🏘️'}</i><div><b>${esc(c.name)}</b><small>${(c.path.length / 1000).toFixed(1)} km · récord ${this.rec(c.name)} · gana hasta ${Math.round(150 * c.prize)} €</small></div><div class="cb"><button data-i="${i}" data-t="0">🏁 Carrera</button><button data-i="${i}" data-t="1">⏱️ Contrarreloj</button></div></div>`;
+    const mp = !!this.online;
+    const row = (c, i) => `<div class="ii"><i>${c.long ? '🛣️' : c.net === 'dirt' ? '🌲' : '🏘️'}</i><div><b>${esc(c.name)}</b><small>${(c.path.length / 1000).toFixed(1)} km · récord ${this.rec(c.name)} · gana hasta ${Math.round(150 * c.prize)} €</small></div><div class="cb"><button data-i="${i}" data-t="cpu">🤖 Contra la CPU</button>${mp ? `<button data-i="${i}" data-t="wait">👥 Esperar jugadores</button>` : ''}<button data-i="${i}" data-t="trial">⏱️ Contrarreloj</button></div></div>`;
     const loc = list.filter(c => !c.long), lng = list.filter(c => c.long);
+    const open = this.#lobbies(ct);
     const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox centrobox';
     box.innerHTML = `<div class="rk"><div class="rkh"><b>🏆 Centro de competición</b><button data-r="x">✕</button></div>
-      <p><small><b>${esc(ct.full)}</b>. Elige prueba. En la carrera corres contra tres rivales y sigues los círculos azules; en la contrarreloj vas solo contra tu récord. ${this.lend ? 'Si vienes andando, te prestamos un coche.' : ''}</small></p>
+      <p><small><b>${esc(ct.full)}</b>. Elige prueba y contra quién: contra tres rivales de la CPU ya mismo, o ${mp ? 'espera aquí en la explanada a que lleguen otros jugadores y salid todos a la vez. En la' : 'en la'} contrarreloj vas solo contra tu récord. ${this.lend ? 'Si vienes andando, te prestamos un coche.' : ''}</small></p>
+      ${open.length ? `<h4>👥 Esperando rivales aquí</h4><div class="it">${open.map(o => `<div class="ii"><i>👥</i><div><b>${esc(o.name)}</b><small>${esc(list[o.i]?.name || '¿?')} · ${o.n} esperando</small></div><div class="cb"><button data-j="${esc(o.h)}">🏁 Unirme</button></div></div>`).join('')}</div>` : ''}
       ${loc.length ? `<h4>🏘️ Por el pueblo y el monte</h4><div class="it">${loc.map(c => row(c, list.indexOf(c))).join('')}</div>` : ''}
       ${lng.length ? `<h4>🛣️ Hasta otros pueblos</h4><div class="it">${lng.map(c => row(c, list.indexOf(c))).join('')}</div>` : ''}
       ${list.length ? '' : '<p>Aquí no hay calles para hacer carreras.</p>'}</div>`;
     box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
+    const needCar = () => { let car = this.driver?.(); if (!car || car.boat || car.wrecked) car = this.lend?.(); if (!car) this.toast('🏁 Necesitas un coche', 'Ven al centro con un coche para correr'); return car; };
     box.querySelectorAll('[data-i]').forEach(bt => bt.addEventListener('click', () => {
-      box.remove(); const c = list[+bt.dataset.i], trial = bt.dataset.t === '1';
-      let car = this.driver?.(); if (!car || car.boat || car.wrecked) car = this.lend?.();
-      if (!car) return this.toast('🏁 Necesitas un coche', 'Ven al centro con un coche para correr');
-      this.begin(car, c, trial);
+      box.remove(); const i = +bt.dataset.i, c = list[i], t = bt.dataset.t, car = needCar(); if (!car) return;
+      if (t === 'wait') return this.#host(ct, i, car);
+      this.begin(car, c, t === 'trial');
+    }));
+    box.querySelectorAll('[data-j]').forEach(bt => bt.addEventListener('click', () => {
+      box.remove(); const o = open.find(o => o.h === bt.dataset.j), car = o && needCar(); if (!car) return;
+      this.lobby = { ct, i: o.i, host: o.h, car, at: 0 }; this.#lobbyBox(); this.sound?.('ok');
     }));
     document.body.appendChild(box);
     for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
     for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  }
+  // ---- (3.3.28, Darío) carreras entre jugadores: sala de espera en la explanada y salida a la vez para todos.
+  // Va en el aviso de presencia (presencia.php 'cr'): { c: centro, i: prueba, st: 'w' espera | 'go' salida | 'run' | 'end', h: quien la abre,
+  // t0: hora de salida (reloj del servidor), ps: los que corren (por orden de parrilla), p: metros recorridos, f: tiempo de llegada (-1 abandona) }
+  get me() { return this.online?.myId || ''; }
+  #crs() { const out = []; for (const r of this.online?.remotes?.values() || []) if (r.cr && typeof r.cr === 'object') out.push(r); return out; }
+  #lobbies(ct) { // salas abiertas en este centro por otros
+    const rs = this.#crs(), out = [];
+    for (const r of rs) if (r.cr.st === 'w' && r.cr.h === r.id && r.cr.c === ct.i) out.push({ h: r.id, name: r.name, i: r.cr.i, n: 1 + rs.filter(o => o.cr.st === 'w' && o.cr.h === r.id && o.id !== r.id).length });
+    return out;
+  }
+  #host(ct, i, car) { this.lobby = { ct, i, host: this.me, car, at: 0 }; this.#lobbyBox(); this.sound?.('ok'); act('sala', `${ct.full}: ${this.#build(ct)[i]?.name || ''}`); }
+  leaveLobby(msg) { if (!this.lobby) return; this.lobby = null; document.getElementById('lobbybox')?.remove(); if (msg) this.toast(...msg); }
+  // los que están en mi sala (yo incluido), por orden de llegada
+  #mates() {
+    const L = this.lobby; if (!L) return [];
+    const others = this.#crs().filter(r => r.cr.c === L.ct.i && r.cr.i === L.i && (r.cr.h === L.host || r.id === L.host) && (r.cr.st === 'w' || r.cr.st === 'go'));
+    const ids = [...new Set([L.host, ...others.map(r => r.id).sort(), this.me])].filter(id => id === this.me || others.some(r => r.id === id));
+    return ids.map(id => ({ id, name: id === this.me ? 'Tú' : this.online.remotes.get(id)?.name || '…' }));
+  }
+  #lobbyBox() {
+    const L = this.lobby; if (!L) return;
+    let box = document.getElementById('lobbybox');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'lobbybox';
+      box.addEventListener('click', (e) => { const a = e.target.closest('[data-l]')?.dataset.l; if (!a) return;
+        if (a === 'out') this.leaveLobby(['👥 Has salido de la espera', 'Ya no esperas rivales']);
+        else if (a === 'go') this.#go();
+        else if (a === 'cpu') { const L2 = this.lobby, c = this.#build(L2.ct)[L2.i], car = L2.car; this.leaveLobby(); if (c && car) this.begin(car, c, false); } });
+      for (const ev of ['touchstart', 'mousedown', 'pointerdown']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+      document.body.appendChild(box);
+    }
+    const c = this.#build(L.ct)[L.i], m = this.#mates(), host = L.host === this.me, esc = (t) => String(t).replace(/[&<>"]/g, q => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[q]);
+    const hostName = host ? 'tú' : this.online.remotes.get(L.host)?.name || '…';
+    const html = `<b>👥 Esperando rivales</b><small>${esc(c?.name || '')} · ${(c?.path.length / 1000 || 0).toFixed(1)} km</small>
+      <div class="lm">${m.map((p, k) => `<span>${k + 1}. ${esc(p.name)}${p.id === L.host ? ' 👑' : ''}</span>`).join('')}</div>
+      <small>${host ? (m.length > 1 ? 'Cuando estéis todos, da la salida.' : 'Quédate en la explanada: los que estén cerca reciben un aviso.') : `Da la salida ${esc(hostName)}.`}</small>
+      <div class="lb">${host ? `<button data-l="go" ${m.length > 1 ? '' : 'disabled'}>🏁 ¡Salida!</button><button data-l="cpu">🤖 Mejor contra la CPU</button>` : ''}<button data-l="out">Salir</button></div>`;
+    if (box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; }
+  }
+  #go() { // el que abrió la sala da la salida: dentro de 6 s, igual para todos
+    const L = this.lobby; if (!L || L.host !== this.me) return;
+    const ps = this.#mates().map(p => p.id); if (ps.length < 2) return;
+    this.#startMP(L.ct, L.i, L.car, ps, Math.round((this.online.srvNow() + 6) * 100) / 100);
+  }
+  #startMP(ct, i, car, ps, t0) {
+    const c = this.#build(ct)[i]; this.leaveLobby(); if (!c) return;
+    this.mp = { c: ct.i, i, h: ps[0] === this.me ? this.me : null, host: null, ps, t0, f: 0, res: null };
+    this.begin(car, c, false, ps.indexOf(this.me));
+  }
+  #lobbyTick(pos, driving) {
+    const L = this.lobby; if (!L) return;
+    if (driving !== L.car || !this.#at(L.ct, pos.x, pos.z, 60)) return this.leaveLobby(['👥 Has salido de la espera', driving !== L.car ? 'Te has bajado del coche' : 'Te has ido del centro de competición']);
+    if (L.host !== this.me) {
+      const h = this.online.remotes.get(L.host), cr = h?.cr;
+      if (!h || !cr || cr.c !== L.ct.i || cr.i !== L.i || cr.st === 'end') return this.leaveLobby(['👥 Se ha cerrado la sala', `${h?.name || 'El que la abrió'} ya no espera`]);
+      if (cr.st === 'go' && Array.isArray(cr.ps)) { if (cr.ps.includes(this.me)) return this.#startMP(L.ct, L.i, L.car, cr.ps, cr.t0); return this.leaveLobby(['👥 Han salido sin ti', 'Llegaste tarde a la parrilla']); }
+    }
+    this.#lobbyBox();
+  }
+  // lo que va en el aviso de presencia
+  get crPayload() {
+    const L = this.lobby, M = this.mp;
+    if (L) return { c: L.ct.i, i: L.i, st: 'w', h: L.host };
+    if (M && (this.state !== 'idle' || performance.now() - (M.endAt || 0) < 60000)) {
+      const run = this.state === 'countdown' || this.state === 'running';
+      return { c: M.c, i: M.i, st: run && !M.f ? (this.state === 'countdown' && M.ps[0] === this.me ? 'go' : 'run') : 'end', h: M.ps[0], t0: M.t0, ps: M.ps, p: run ? Math.max(0, Math.round(this.playerS())) : 0, f: M.f };
+    }
+    return null;
+  }
+  // los demás de mi carrera: [{ id, name, p, f }]
+  #rivalsMP() { const M = this.mp; if (!M) return []; return M.ps.filter(id => id !== this.me).map(id => { const r = this.online?.remotes.get(id), cr = r?.cr, ok = cr && cr.c === M.c && cr.i === M.i && cr.t0 === M.t0; return { id, name: r?.name || '…', p: ok ? cr.p || 0 : 0, f: ok ? cr.f || 0 : r ? 0 : -1 }; }); }
+  // avisos de salas que se abren cerca
+  #news(pos) {
+    if (!this.online) return; this.seenLobby ||= new Set();
+    for (const r of this.#crs()) { const cr = r.cr; if (cr.st !== 'w' || cr.h !== r.id) continue; const k = r.id + ':' + cr.c + ':' + cr.i; if (this.seenLobby.has(k)) continue; this.seenLobby.add(k);
+      const ct = this.centers[cr.c]; if (!ct || Math.hypot(ct.x - pos.x, ct.z - pos.z) > 4000 || this.lobby?.host === r.id) continue;
+      this.toast(`👥 ${r.name} busca rivales`, `En el centro de competición de ${ct.name}: ${this.#build(ct)[cr.i]?.name || ''}. Ve con un coche y únete`); }
   }
   get starts() { const P = this.lastPos; return this.state === 'idle' && this.cool <= 0 ? this.centers.filter(c => !P || Math.hypot(c.x - P.x, c.z - P.z) < 6000).map(c => [c.x, c.z, 'race', '🏆 Centro de competición de ' + c.full]) : []; }
   rec(name) { const r = this.records[name]; return r ? `${r.toFixed(1)} s` : 'sin récord'; }
@@ -269,20 +363,23 @@ export class Race {
     for (let i = 0; i < P.p.length; i++) if (P.cum[i] >= s - this.SP) out.push(P.p[i]);
     return out;
   }
-  begin(car, circuit, trial = false) {
+  begin(car, circuit, trial = false, slot = -1) {
+    if (slot < 0) this.mp = null; this.leaveLobby();
+    document.getElementById('rankbox')?.remove();
     this.circuit = circuit; this.path = circuit.path; this.trial = trial; this.SP = circuit.sp || 45;
-    this.state = 'countdown'; this.t = 3.5; this.car = car; this.away = 0; this.away10 = false; for (const c of this.centers) if (c.marker) c.marker.visible = false;
+    this.state = 'countdown'; this.t = 3.5; this.car = car; this.away = 0; this.away10 = false; for (const c of this.centers) if (c.beam) c.beam.visible = false;
     // parrilla: el jugador delante a la derecha, tres rivales
-    const lanes = [-0.9, 0.9];
-    const place = (c, s, lane) => { const p = this.path.at(s, lane), q = this.path.at(s + 3, lane); c.pos.x = p.x; c.pos.z = p.z; c.heading = Math.atan2(q.x - p.x, q.z - p.z); c.speed = 0; };
-    place(car, 14, lanes[1]);
+    const lanes = [-1.3, 1.3]; // (3.3.28) más separados: en la parrilla se tocaban y el coche salía girado
+    const place = (c, s, lane) => { const p = this.path.at(s, lane), q = this.path.at(s + 3, lane), h = Math.atan2(q.x - p.x, q.z - p.z); if (c.place) c.place(p.x, p.z, h); else { c.pos.x = p.x; c.pos.z = p.z; c.heading = h; } c.speed = 0; };
+    if (slot >= 0) place(car, 14 - Math.floor(slot / 2) * 8, lanes[1 - slot % 2]); else place(car, 14, lanes[1]); // (3.3.28) entre jugadores, cada uno en su hueco de la parrilla
     const cols = [0xf2c200, 0x1b7f3a, 0xe8e8e8];
-    this.rivals = (trial ? [] : [[14, lanes[0], 17.3], [6, lanes[1], 18.6], [6, lanes[0], 16.1]]).map(([s, lane, pace], k) => {
+    this.rivals = (trial || slot >= 0 ? [] : [[14, lanes[0], 17.3 * 1.2], [6, lanes[1], 18.6 * 1.2], [6, lanes[0], 16.1 * 1.2]]).map(([s, lane, pace], k) => {
       const c = this.makeCar(cols[k]); c.ai = new RaceDriver(c, this.path, lane, pace * circuit.pace, s); c.racer = true; return c;
     });
     this.onStart?.(car);
     this.next = 1; this.ncp = Math.floor(this.path.length / this.SP); this.placeCp();
-    if (trial) this.toast(`⏱️ Contrarreloj: ${circuit.name}`, `${(this.path.length / 1000).toFixed(1)} km · récord: ${this.rec(circuit.name)}`);
+    if (slot >= 0) this.toast(`👥 ${circuit.name}`, `${(this.path.length / 1000).toFixed(1)} km · carrera entre ${this.mp.ps.length} jugadores: sigue los círculos azules`);
+    else if (trial) this.toast(`⏱️ Contrarreloj: ${circuit.name}`, `${(this.path.length / 1000).toFixed(1)} km · récord: ${this.rec(circuit.name)}`);
     else this.toast(`🏁 ${circuit.name}`, `${(this.path.length / 1000).toFixed(1)} km · ${circuit.long ? `carrera hasta ${circuit.to}: ` : ''}sigue los círculos azules y llega el primero`);
   }
   placeCp() {
@@ -294,25 +391,26 @@ export class Race {
     if (this.cool > 0) this.cool -= dt;
     this.offer = null; this.lastPos = pos;
     if (this.state === 'idle') {
-      const show = this.cool <= 0 && !this.busy?.(); let near = null, bd = 6; this.nearName = null;
+      const show = this.cool <= 0 && !this.busy?.(); let near = null; this.nearName = null;
+      this.#lobbyTick(pos, driving); this.#news(pos); this.#results();
       for (const c of this.centers) {
         const d = Math.hypot(pos.x - c.x, pos.z - c.z);
         if (!c.marker && d < 1200) this.#mark(c);
-        if (c.marker) c.marker.visible = show && d < 2500;
-        if (show && d < bd) { bd = d; near = c; }
-        if (show && d < 30) this.nearName = `Centro de competición de ${c.full}: carreras y contrarrelojes`;
+        if (c.beam) c.beam.visible = show && d < 2500 && !this.lobby;
+        if (show && !near && d < 40 && this.#at(c, pos.x, pos.z)) near = c;
+        if (show && d < 40) this.nearName = this.lobby ? null : `Centro de competición de ${c.full}: ${this.#lobbies(c).length ? '👥 hay jugadores esperando rivales' : 'carreras y contrarrelojes'}`;
       }
-      if (near && !(driving && (driving.boat || driving.wrecked))) { const ct = near; this.offer = { id: `centro:${ct.full}`, text: `🏆 Centro de competición de ${ct.name}`, go: () => this.show(ct) }; }
+      if (near && !this.lobby && !(driving && (driving.boat || driving.wrecked))) { const ct = near; this.offer = { id: `centro:${ct.full}`, text: `🏆 Centro de competición de ${ct.name}`, go: () => this.show(ct) }; }
       this.nearOnFoot = false;
       return;
     }
     if (this.state === 'countdown') {
-      this.t -= dt; this.car.speed = 0;
+      this.t -= dt; this.car.speed = 0; if (this.mp) this.t = this.mp.t0 - this.online.srvNow() + 0.5; // entre jugadores, la misma salida para todos
       const n = Math.ceil(this.t - 0.5); this.write(n > 0 ? `🏁 <b>${n}</b>` : '🏁 <b>¡YA!</b>');
       if (this.t <= 0.5) { this.state = 'running'; this.rivals.forEach(r => (r.ai.go = true)); this.sound?.('ok'); this.time = 0; }
       return;
     }
-    this.time += dt;
+    this.time = this.mp ? this.online.srvNow() - this.mp.t0 : this.time + dt;
     { const ps = this.playerS(); for (const r of this.rivals) { r.ai.playerS = ps; r.ai.player = this.car; } }
     // los rivales también se tocan entre ellos
     for (let i = 0; i < this.rivals.length; i++) for (let j = i + 1; j < this.rivals.length; j++) {
@@ -342,6 +440,12 @@ export class Race {
           const prize = Math.round((record ? 60 : 10) * this.circuit.prize);
           return this.end(record ? '⏱️ ¡Nuevo récord!' : '⏱️ Contrarreloj terminada', `${this.time.toFixed(1)} s${rtxt} · +${prize} €`, true, prize);
         }
+        if (this.mp) { // (3.3.28) entre jugadores: puesto según quién ha llegado antes
+          const M = this.mp, R = this.#rivalsMP(), place = 1 + R.filter(r => r.f > 0 && r.f < this.time).length, n = M.ps.length, prize = Math.round(([0, 150, 75, 30][place] || 0) * this.circuit.prize * (n > 2 ? 1.5 : 1.2));
+          M.f = +this.time.toFixed(2); M.endAt = performance.now();
+          this.onResult?.({ name, time: this.time, place, trial: false }); if (place === 1) act('carrera', `${name}, ganando a ${n - 1} jugador${n > 2 ? 'es' : ''}`);
+          return this.end(place === 1 ? '🏆 ¡Has ganado a los demás jugadores!' : `Has llegado ${place}º de ${n}`, `${this.time.toFixed(1)} s${rtxt}${prize ? ` · +${prize} €` : ''}`, true, prize);
+        }
         const place = 1 + this.rivals.filter(r => r.ai.done).length, prize = Math.round([0, 150, 75, 30, 0][place] * this.circuit.prize);
         this.onResult?.({ name, time: this.time, place, trial: false }); if (place === 1) act('carrera', name);
         return this.end(place === 1 ? '¡Has ganado la carrera!' : `Has llegado ${place}º`, `${this.time.toFixed(1)} s${rtxt}${prize ? ` · +${prize} €` : ''}`, true, prize);
@@ -349,15 +453,30 @@ export class Race {
       this.placeCp();
     }
     if (this.rivals.length && this.rivals.every(r => r.ai.done) && this.time > 0) { this.waitLast = (this.waitLast || 0) + dt; if (this.waitLast > 25) return this.end('Has llegado el último', 'Los rivales ya han cruzado la meta', false); }
-    const ps = this.playerS(), pos1 = 1 + this.rivals.filter(r => r.ai.s > ps).length;
+    const ps = this.playerS();
+    if (this.mp) {
+      const R = this.#rivalsMP(), pos1 = 1 + R.filter(r => r.f > 0 || (r.f === 0 && r.p > ps)).length;
+      if (R.every(r => r.f !== 0)) { this.waitLast = (this.waitLast || 0) + dt; if (this.waitLast > 45) return this.end('Has llegado el último', 'Los demás ya han cruzado la meta', false); }
+      return this.write(`👥 ${this.circuit.long ? this.circuit.to + ' · quedan ' + (Math.max(0, this.path.length - ps) / 1000).toFixed(1) + ' km' : `Punto <b>${Math.min(this.next, this.ncp)}/${this.ncp}</b>`} · <b>${pos1}º de ${this.mp.ps.length}</b> · ${Math.max(0, this.time).toFixed(0)} s`);
+    }
+    const pos1 = 1 + this.rivals.filter(r => r.ai.s > ps).length;
     if (this.trial) this.write(`⏱️ Punto <b>${Math.min(this.next, this.ncp)}/${this.ncp}</b> · <b>${this.time.toFixed(1)} s</b> · récord ${this.rec(this.circuit.name)}`);
     else if (this.circuit.long) this.write(`🏁 ${this.circuit.to} · <b>${pos1}º de 4</b> · quedan ${(Math.max(0, this.path.length - ps) / 1000).toFixed(1)} km · ${this.time.toFixed(0)} s`);
     else this.write(`🏁 Punto <b>${Math.min(this.next, this.ncp)}/${this.ncp}</b> · ${pos1}º de 4 · ${this.time.toFixed(0)} s`);
+  }
+  // clasificación de la carrera entre jugadores, cuando han llegado todos (o al minuto)
+  #results() {
+    const M = this.mp; if (!M || M.res !== 'pend') return;
+    const R = this.#rivalsMP(), since = performance.now() - M.endAt; if (since < 4500 || (since < 60000 && R.some(r => r.f === 0))) return; // deja ver antes tu resultado
+    M.res = 'done';
+    const all = [{ name: 'Tú', f: M.f }, ...R].sort((a, b) => (a.f > 0 ? a.f : 1e9) - (b.f > 0 ? b.f : 1e9));
+    this.toast('🏆 Clasificación', all.map((r, k) => `${k + 1}. ${r.name} ${r.f > 0 ? r.f.toFixed(1) + ' s' : r.f < 0 ? 'abandona' : 'sin llegar'}`).join(' · '));
   }
   write(t) { if (this.ui.mission.innerHTML !== t) this.ui.mission.innerHTML = t; }
   end(title, sub, ok, prize = 0) {
     this.toast(title, sub); this.sound?.(ok && prize ? 'ok' : 'fail'); if (prize) this.onPrize?.(prize);
     this.state = 'idle'; this.cp.visible = false; this.cool = 6; this.waitLast = 0; this.write('');
+    if (this.mp) { if (!this.mp.f) this.mp.f = -1; this.mp.endAt = performance.now(); this.mp.res = this.mp.res || 'pend'; }
     // los rivales se van al acabar
     const rivals = this.rivals; this.rivals = [];
     setTimeout(() => rivals.forEach(c => this.onRemove?.(c)), 4000);

@@ -47,6 +47,10 @@ if (isset($in['n']) && is_array($in['n'])) {
 }
 // (3.2.45) su dron en vuelo: [x, y, z, rumbo, largo alcance]
 if (isset($in['dr']) && is_array($in['dr']) && count($in['dr']) >= 4) $row['dr'] = [$f($in['dr'][0], 100000), $f($in['dr'][1], 5000), $f($in['dr'][2], 100000), $f($in['dr'][3], 7), !empty($in['dr'][4]) ? 1 : 0];
+// (3.3.28) carrera entre jugadores o sala de espera en un centro de competición
+if (isset($in['cr']) && is_array($in['cr'])) { $c = $in['cr']; $st = in_array($c['st'] ?? '', ['w', 'go', 'run', 'end'], true) ? $c['st'] : 'w';
+  $row['cr'] = ['c' => max(0, min(9999, (int)($c['c'] ?? 0))), 'i' => max(0, min(99, (int)($c['i'] ?? 0))), 'st' => $st, 'h' => $al($c['h'] ?? '', 40),
+    't0' => round((float)($c['t0'] ?? 0), 2), 'ps' => array_values(array_map(fn($v) => $al($v, 40), array_slice((array)($c['ps'] ?? []), 0, 8))), 'p' => max(0, min(100000, (int)($c['p'] ?? 0))), 'f' => round(max(-1, min(100000, (float)($c['f'] ?? 0))), 2)]; }
 if (isset($in['tk']) && is_array($in['tk'])) $row['tk'] = array_values(array_map(fn($v) => $al($v, 8), array_slice($in['tk'], 0, 6)));
 if (isset($in['hw']) && is_array($in['hw'])) { $row['hw'] = [];
   foreach (array_slice($in['hw'], 0, 6) as $a) if (is_array($a) && count($a) >= 5) $row['hw'][] = [(int)$a[0], $f($a[1], 60), $f($a[2], 60), $f($a[3], 30), (int)$a[4]]; }
@@ -99,7 +103,7 @@ flock($h, LOCK_UN); fclose($h);
 
 $others = [];
 foreach ($all as $k => $p) if ($k !== $id) { unset($p['h']); $p['id'] = $k; $p['age'] = round($now - $p['t'], 2); unset($p['t']); $others[] = $p; }
-$res = ['players' => $others, 'world' => ['g' => round($w['g'], 4), 'wx' => $w['wx']]];
+$res = ['players' => $others, 'world' => ['g' => round($w['g'], 4), 'wx' => $w['wx']], 'now' => round($now, 3)];
 // a petición (cada pocos segundos): los 5 últimos que han jugado y ya no están, con cuánto hace que se fueron
 if (!empty($in['last'])) {
   $on = [$nk => 1]; foreach ($all as $p) $on[mb_strtolower($p['name'])] = 1;

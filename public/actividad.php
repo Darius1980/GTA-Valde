@@ -20,7 +20,7 @@ const ACT_PRES = __DIR__ . '/presencia_data.php';
 if (!defined('GUARD')) define('GUARD', "<?php http_response_code(404); exit; ?>\n");
 const ACT_KEEP = 400, ACT_AGE = 7 * 86400, ACT_LEN = 48, ACT_MAX = 12;
 // tipos que se aceptan (el juego sabe qué texto poner a cada uno)
-const ACT_KINDS = ['botijo', 'botijos', 'radar', 'casa', 'garaje', 'local', 'traspaso', 'coche', 'carrera', 'record', 'foto', 'encargo', 'caza', 'pesca',
+const ACT_KINDS = ['botijo', 'botijos', 'radar', 'casa', 'garaje', 'local', 'traspaso', 'coche', 'carrera', 'sala', 'record', 'foto', 'encargo', 'caza', 'pesca',
   'ropa', 'estrellas', 'robo', 'explota', 'pan', 'escuela', 'negocio', 'licencia', 'atropello', 'rescate', 'premio'];
 
 function act_load($h) {

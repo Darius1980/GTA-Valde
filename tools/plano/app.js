@@ -278,7 +278,7 @@ $('showGame').onchange = e => { showGame = e.target.checked; draw(); };
 let showRoads = true; $('showRoads').onchange = e => { showRoads = e.target.checked; draw(); };
 let showEd = true; $('showEd').onchange = e => { showEd = e.target.checked; draw(); };
 // icono, importancia (1 se ve siempre, 3 solo de cerca) y color de cada edificio del juego
-const ED = { concesionario: ['🚗', 1, '#42a5f5'], deposito: ['🚛', 1, '#ef5350'], agro: ['🌱', 1, '#66bb6a'], cooperativa: ['🌾', 1, '#ffb300'], taller: ['🔧', 1, '#90a4ae'], aerodromo: ['✈️', 1, '#26c6da'], estacion: ['🚉', 1, '#ab47bc'], gasolinera: ['⛽', 2, '#ff8c1a'], iglesia: ['⛪', 2, '#bcaaa4'], bar: ['🍺', 2, '#ff7043'], tienda: ['🛒', 2, '#ec407a'], granja: ['🐄', 2, '#8d6e63'], correo: ['✉️', 2, '#fbc02d'], local: ['🏪', 3, '#9e9e9e'], otro: ['📍', 2, '#9e9e9e'] };
+const ED = { competicion: ['🏆', 1, '#ffb21f'], concesionario: ['🚗', 1, '#42a5f5'], deposito: ['🚛', 1, '#ef5350'], agro: ['🌱', 1, '#66bb6a'], cooperativa: ['🌾', 1, '#ffb300'], taller: ['🔧', 1, '#90a4ae'], aerodromo: ['✈️', 1, '#26c6da'], estacion: ['🚉', 1, '#ab47bc'], gasolinera: ['⛽', 2, '#ff8c1a'], iglesia: ['⛪', 2, '#bcaaa4'], bar: ['🍺', 2, '#ff7043'], tienda: ['🛒', 2, '#ec407a'], granja: ['🐄', 2, '#8d6e63'], correo: ['✉️', 2, '#fbc02d'], local: ['🏪', 3, '#9e9e9e'], otro: ['📍', 2, '#9e9e9e'] };
 // (3.1.18, Darío) los que se pueden mover (con ref y s = origen y giro en el juego): en Editar lo mío se tocan, se arrastran
 // y se giran (asa ↻ o la barra); queda un trazo 'sitio' {ref, xy: origen nuevo, h: giro en radianes}. Solo Darío y editores
 const vxe0g = () => view.cx - W() / 2 / view.s - 200, vxe1g = () => view.cx + W() / 2 / view.s + 200, vze0g = () => view.cz - H() / 2 / view.s - 200, vze1g = () => view.cz + H() / 2 / view.s + 200;

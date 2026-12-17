@@ -33,6 +33,7 @@ export class Online {
     if (this.url) addEventListener('pagehide', () => { try { navigator.sendBeacon?.(this.url, JSON.stringify({ ...ranking.cred, bye: 1 })); } catch (_) {} });
   }
   get on() { return !!this.url && !!this.ranking.cred; }
+  srvNow() { return Date.now() / 1000 + (this.srvOff || 0); }
   get myId() { return String(this.ranking.cred?.id || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
   // (3.2) coche de otro jugador al que te puedes subir de copiloto: parado o casi, a menos de 4,5 m y con sitio
   // (3.2.46, Darío) también su avioneta (1 asiento al lado) o su helicóptero (3), parados en tierra
@@ -125,7 +126,8 @@ export class Online {
     try {
       const r = await fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error(r.status);
-      const { players = [], world, last } = await r.json(); this.fails = 0;
+      const { players = [], world, last, now } = await r.json(); this.fails = 0;
+      if (typeof now === 'number') { const off = now - Date.now() / 1000; this.srvOff = this.srvOff == null ? off : Math.abs(off - this.srvOff) > 1 ? off : this.srvOff * 0.8 + off * 0.2; } // (3.3.28) reloj común para las salidas de las carreras entre jugadores
       if (Array.isArray(last)) { this.last = last; this.lastAt = performance.now(); this.onLast?.(); }
       if (world) this.#world(world);
       const ids = new Set();
@@ -187,7 +189,7 @@ export class Online {
     r.hq = p.hq ?? 1; r.tk = p.tk; r.hw = p.hw; r.n = p.n || null; if (p.n) r.nAt = t;
     const rideK = p.m === 'pasajero' ? p.k : null;
     if (rideK !== r.rideK) { if (rideK === this.myId) this.toast?.(`🧑‍✈️ ${p.name} se ha subido contigo`, 'Va de copiloto'); else if (r.rideK === this.myId && r.rideK) this.toast?.(`🚪 ${p.name} se ha bajado`, 'Ya no va de copiloto contigo'); r.rideK = rideK; }
-    r.k = p.k; r.dr = Array.isArray(p.dr) ? p.dr : null;
+    r.k = p.k; r.dr = Array.isArray(p.dr) ? p.dr : null; r.cr = p.cr && typeof p.cr === 'object' ? p.cr : null; // (3.3.28) carrera o sala de espera en un centro de competición
     if (L && Math.abs(t - L.t) < 0.04) return; // el mismo aviso otra vez: sigue con lo que tenía
     // velocidad con los dos últimos avisos; un salto grande (teletransporte, cambio de pueblo) se pone de golpe
     const T = L ? t - L.t : 0;
