@@ -284,14 +284,14 @@ export class Police {
       if (this.bustT > 2.5) {
         const tk = this.ticket, fine = 40 * this.wanted + (tk ? tk.fine : 0), paid = Math.min(this.wallet.money, fine); this.wallet.money -= paid;
         const why = !tk ? '' : tk.why ? `${tk.why}. ` : `${tk.kmh} km/h en ${tk.label} (máx. ${tk.limit})${tk.pts ? ` y ${tk.pts} puntos menos del carné` : ''}. `;
-        this.toast(`🚓 Te ha detenido la ${SPEC[nearU?.kind]?.name || 'Guardia Civil'}`, `${why}Multa de ${fine} €${paid < fine ? ` (solo tenías ${paid} €)` : ''}`); this.sound?.('fail');
+        act('detenido', String(fine)); this.toast(`🚓 Te ha detenido la ${SPEC[nearU?.kind]?.name || 'Guardia Civil'}`, `${why}Multa de ${fine} €${paid < fine ? ` (solo tenías ${paid} €)` : ''}`); this.sound?.('fail');
         this.clear(); this.cool = 20;
       }
       // despistarlos: lejos de todas las patrullas un buen rato
       // (3.2.48) con el helicóptero encima cuesta el doble; a partir de 3 estrellas bajan de una en una
       // (3.3.28) en la autovía y las nacionales se ve de lejos: hay que sacarles más ventaja y durante más rato
       const lostD = this.onMain ? 230 : 120, lostS = this.onMain ? 13 : 11; // (3.3.35, Darío: «demasiado tercos») eran 320/140 m y 18/14 s
-      if (nearest > lostD) { this.lostT += dt * (this.heli && !this.heli.leaving ? 0.5 : 1); if (this.lostT > lostS) { this.wanted--; this.lostT = 0; if (!this.wanted) { this.toast('😮‍💨 Les has dado esquinazo', 'La policía deja de buscarte'); this.clear(); } else this.toast('😮‍💨 Pierden tu pista', `${'★'.repeat(this.wanted)} Baja una estrella: sigue escondiéndote`); } }
+      if (nearest > lostD) { this.lostT += dt * (this.heli && !this.heli.leaving ? 0.5 : 1); if (this.lostT > lostS) { this.wanted--; this.lostT = 0; if (!this.wanted) { act('escapa'); this.toast('😮‍💨 Les has dado esquinazo', 'La policía deja de buscarte'); this.clear(); } else this.toast('😮‍💨 Pierden tu pista', `${'★'.repeat(this.wanted)} Baja una estrella: sigue escondiéndote`); } }
       else this.lostT = 0;
     }
     const stars = '★'.repeat(this.wanted) + '☆'.repeat(Math.max(3, this.wanted) - this.wanted); // (3.2.48) hasta 5

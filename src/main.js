@@ -33,7 +33,7 @@ import { Jobs } from './jobs.js';
 import { Ranking } from './ranking.js';
 import { Online } from './online.js';
 import { Chat } from './chat.js';
-import { Actividad, act as actLog } from './actividad.js';
+import { Actividad, act as actLog, actWhere } from './actividad.js';
 import { Report } from './report.js';
 import { Colabora } from './colabora.js';
 import { Wildlife, SPECIES as WSPECIES } from './wildlife.js';
@@ -436,6 +436,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   const boats = outer ? BOAT_SPOTS.map(spot => new Boat({ world, outer, spot, personScale: data.personScale || 1 })).filter(b => b.ok) : [];
   for (const b of boats) { scene.add(b.mesh); scene.add(b.jetty); scene.add(b.wake); }
   const nearBoat = () => { let best = null, bd = 7; for (const b of boats) { if (b.driver) continue; let d = Math.hypot(b.pos.x - player.pos.x, b.pos.z - player.pos.z); if (b.docked) d = Math.min(d, Math.hypot(b.shore[0] - player.pos.x, b.shore[1] - player.pos.z) + 1); /* amarrada: también desde el principio del embarcadero */ if (d < bd) { bd = d; best = b; } } return best; };
+  let actPlace = '', actVill, crashCar = null, crashHp = 100; actWhere(() => actPlace); // (3.3.39) registro de actividad: dónde está y golpes
   let flying = null, doorReq = null; // doorReq (1.96): «Estoy atascado» de la pausa pide sacar al jugador a la calle
   player.pos.set(data.spawn[0], terrain.height(data.spawn[0], data.spawn[1]), data.spawn[1]);
   window.__crashEv?.('paso: coches aparcados');
@@ -1096,7 +1097,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
         else toast(flying.heli ? '🚁 En el aire' : '✈ En marcha', flying.heli ? 'Aterriza para bajarte' : 'Para la avioneta en tierra para bajarte');
       }
       else if (!driving && nearPlane()) {
-        flying = nearPlane(); flying.engine = true; player.enterCar(flying); takeCraft(flying);
+        flying = nearPlane(); flying.engine = true; player.enterCar(flying); takeCraft(flying); flying.actUp = false;
         if (flying.heli) toast('🚁 Helicóptero', 'Arrancando el rotor… ' + (input.touch ? 'cuando coja vueltas, mantén ▲ para subir' : input.pad ? 'cuando coja vueltas, gatillo derecho para subir' : 'cuando coja vueltas, mantén Shift para subir'));
         else toast(flying.hidro ? '✈ Hidroavión de bomberos' : '✈ Avioneta', flying.hidro ? 'Despega por la pista; en un embalse puedes posarte en el agua y cargar el depósito (encargos de bombero en el círculo amarillo)' : input.touch ? 'Joystick arriba para acelerar por la pista y despegar' : 'W o ↑ para acelerar por la pista y despegar');
       }
@@ -1372,7 +1373,18 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
         const v = region?.villageAt(tx, tz, Infinity), d = v ? Math.hypot(v.c[0] - tx, v.c[1] - tz) : 0;
         const nm = !v ? (outer.placeName(tx, tz) || data.title) : d < 650 ? v.name : `${v.name} · ${(d / 1000).toFixed(1).replace('.', ',')} km`;
         if (placeEl.textContent !== nm) placeEl.textContent = nm;
+        // (3.3.39, Darío) registro de actividad: dónde empieza y los pueblos por los que va pasando
+        actPlace = v ? (d < 650 ? v.name : 'cerca de ' + v.name) : (outer.placeName(tx, tz) || '');
+        if (actVill === undefined) { actVill = v && d < 650 ? v.name : null; actLog('entra', actPlace); }
+        else if (v && d < 650 && v.name !== actVill && !trip?.lock) {
+          actVill = v.name; const how = flying ? (flying.heli ? 'en helicóptero' : 'en avioneta') : driving ? (driving.boat ? 'en lancha' : `en ${driving.spec?.name === 'Moto' ? 'moto' : (driving.spec?.name || 'coche').toLowerCase()}`) : riding ? 'de copiloto' : 'a pie';
+          actLog('llega', `${v.name}|${how}`);
+        }
       }
+      // (3.3.39) despegues (una vez por subida)
+      if (flying && !flying.onGround && !flying.actUp) { flying.actUp = true; actLog('vuelo', flying.heli ? 'helicóptero' : flying.hidro ? 'el hidroavión de bomberos' : 'avioneta'); }
+      // (3.3.39) accidentes: un golpe fuerte con el coche en el que vas
+      if (driving && !driving.boat) { const hp = driving.health ?? 100; if (crashCar === driving && crashHp - hp >= 15 && !driving.burnt) actLog('choque', driving.spec?.kind === 'police' || driving.kind === 'police' ? 'un coche de la Guardia Civil' : 'su ' + (driving.spec?.name || 'coche').toLowerCase()); crashCar = driving; crashHp = hp; } else crashCar = null;
     }
     dayNight.cloud = weather.cur.cloud; dayNight.update(dt, target);
     weather.inside = !!interiors.inside;
@@ -1402,7 +1414,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     locales.update(dt, driving || flying, player, dayNight, input); hogar.update(dt, player, dayNight);
     { const f = needs.update(dt, { running: !driving && !flying && !!input.run }); player.tired = needs.tired;
       if (f === 'faint' && (driving || flying)) needs.life = 5; // al volante no te desmayas: aguantas con lo justo
-      else if (f === 'faint') { fade.classList.add('on'); interiors.inside = null; const [x, z] = data.plaza?.start || data.spawn, fee = Math.min(missions.money, 50); missions.money -= fee;
+      else if (f === 'faint') { actLog('desmayo'); fade.classList.add('on'); interiors.inside = null; const [x, z] = data.plaza?.start || data.spawn, fee = Math.min(missions.money, 50); missions.money -= fee;
         setTimeout(() => { player.pos.set(x, terrain.height(x, z), z); fade.classList.remove('on'); toast('🚑 Te has desmayado', `Sin comer ni descansar no se aguanta. Te han llevado al centro de salud${fee ? ` (traslado: ${fee} €)` : ''}. Come algo y descansa`); sound('fail'); save(); }, 900); } }
     // puertas del bar y de la iglesia
     const door = doorReq || interiors.update(dt, player, driving, input, flying); doorReq = null;

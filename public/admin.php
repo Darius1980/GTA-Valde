@@ -5,6 +5,7 @@
 // o borrando admin_config.php en el administrador de archivos del hosting y volviendo a abrir esta página.
 // Antes de cada cambio se guarda una copia (ranking_data.bak-admin.php) para poder deshacerlo.
 define('VALDE_ADMIN', 1);
+date_default_timezone_set('Europe/Madrid'); // (3.3.39, Darío) las horas del panel, las de aquí (el servidor va en UTC)
 require __DIR__ . '/ranking.php'; // funciones y archivos del ranking (read_all, write_all, merge, norm...)
 require __DIR__ . '/chat.php';
 require __DIR__ . '/actividad.php'; // (3.2.58) registro de lo que hacen los jugadores (act_load) // (1.94) funciones del chat (chat_load, chat_save, chat_prune)
@@ -401,17 +402,36 @@ if (isset($_GET['chat'])) {
 }
 
 // (3.2.58) actividad: lo que han ido haciendo los jugadores (lo mismo que sale en la pantalla de los demás)
+// (3.3.39, Darío) hora de Madrid a la derecha y el texto a la izquierda, por días, con el pueblo, y filtro por jugador
 if (isset($_GET['act'])) {
   $top('Actividad');
   $d = ['e' => []];
   if (file_exists(ACT_FILE) && ($hd = @fopen(ACT_FILE, 'r'))) { flock($hd, LOCK_SH); $d = act_load($hd); flock($hd, LOCK_UN); fclose($hd); act_prune($d, time()); }
-  $K = ['botijo' => '🏺 botijo encontrado', 'botijos' => '🏆 todos los botijos', 'radar' => '📸 radar superado (km/h|nº)', 'casa' => '🏠 casa comprada', 'garaje' => '🏠 garaje comprado', 'local' => '🏪 local comprado',
-    'traspaso' => '💰 negocio comprado', 'negocio' => '🎉 negocio abierto', 'coche' => '🚗 coche comprado', 'carrera' => '🏁 carrera ganada', 'record' => '⏱️ récord de contrarreloj', 'foto' => '📷 animal nuevo en el álbum',
-    'encargo' => '📰 encargo del periódico', 'caza' => '🎯 caza', 'pesca' => '🎣 pesca', 'ropa' => '👕 ropa comprada', 'estrellas' => '🚨 5 estrellas', 'robo' => '🚓 coche patrulla robado', 'explota' => '💥 su coche ha explotado',
-    'pan' => '🥖 reparto del pan', 'escuela' => '✈️ escuela de vuelo', 'licencia' => '📜 licencia', 'atropello' => '🚑 atropellado', 'rescate' => '🚁 rescate 112', 'premio' => '🏅 premio'];
-  echo '<p class="mut">Lo que han hecho los jugadores en los últimos 7 días (se guardan las 400 últimas cosas), lo más nuevo arriba. Es lo mismo que les sale en pantalla a los demás mientras juegan y en la pausa, «📣 Lo último en la comarca».</p><div class="card">';
-  if (!$d['e']) echo '<p>Todavía no hay nada.</p>';
-  foreach (array_reverse($d['e']) as $e) echo '<div style="display:grid;grid-template-columns:110px 150px 1fr;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)"><small>' . h(date('d/m H:i', (int)$e['t'])) . '</small><b>' . h($e['n']) . '</b><div>' . h($K[$e['k']] ?? $e['k']) . ($e['a'] !== '' ? ' · ' . h($e['a']) : '') . '</div></div>';
+  $K = ['botijo' => '🏺 ha encontrado un botijo', 'botijos' => '🏆 ha encontrado todos los botijos', 'radar' => '📸 ha superado el radar (km/h|nº)', 'casa' => '🏠 se ha comprado una casa', 'garaje' => '🏠 se ha comprado un garaje', 'local' => '🏪 ha comprado un local',
+    'traspaso' => '💰 se ha quedado con un negocio', 'negocio' => '🎉 ha abierto un negocio', 'coche' => '🚗 se ha comprado un vehículo', 'carrera' => '🏁 ha ganado una carrera', 'sala' => '👥 busca rivales para una carrera', 'record' => '⏱️ récord de contrarreloj', 'foto' => '📷 animal nuevo en el álbum',
+    'encargo' => '📰 encargo cumplido', 'caza' => '🎯 ha cazado', 'pesca' => '🎣 ha pescado', 'ropa' => '👕 ha comprado ropa', 'estrellas' => '🚨 5 estrellas', 'robo' => '🚓 ha robado un coche patrulla', 'explota' => '💥 le ha explotado el coche',
+    'pan' => '🥖 ha repartido el pan', 'escuela' => '✈️ escuela de vuelo', 'licencia' => '📜 se ha sacado una licencia', 'atropello' => '🚑 le han atropellado', 'rescate' => '🚁 ha llamado al 112', 'premio' => '🏅 premio',
+    'entra' => '👋 ha empezado a jugar', 'llega' => '📍 ha llegado a', 'choque' => '💢 ha tenido un accidente', 'desmayo' => '😵 se ha desmayado', 'detenido' => '🚓 le ha detenido la Guardia Civil (multa €)', 'escapa' => '💨 ha despistado a la Guardia Civil',
+    'trabajo' => '💼 ha terminado un trabajo', 'tren' => '🚆 ha cogido el tren hacia', 'taxi' => '🚕 ha ido en taxi a', 'vuelo' => '🛫 ha despegado en', 'compra' => '🛒 ha comprado'];
+  $who = trim((string)($_GET['n'] ?? ''));
+  $names = []; foreach ($d['e'] as $e) $names[$e['n']] = ($names[$e['n']] ?? 0) + 1; ksort($names);
+  echo '<p class="mut">Lo que han hecho los jugadores en los últimos 7 días (se guardan las 2000 últimas cosas), lo más nuevo arriba, con la hora de Madrid. Lo más llamativo les sale en pantalla a los demás mientras juegan; todo sale en la pausa, «📣 Lo último en la comarca».</p>';
+  echo '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px"><a href="?act=1"' . ($who === '' ? ' style="font-weight:800"' : '') . '>Todos</a>';
+  foreach ($names as $n => $c) echo ' · <a href="?act=1&amp;n=' . h(rawurlencode($n)) . '"' . ($who === $n ? ' style="font-weight:800"' : '') . '>' . h($n) . ' (' . $c . ')</a>';
+  echo '</div><div class="card">';
+  $rows = array_reverse(array_values(array_filter($d['e'], fn($e) => $who === '' || $e['n'] === $who)));
+  if (!$rows) echo '<p>Todavía no hay nada.</p>';
+  $day = ''; $hoy = date('Y-m-d'); $ayer = date('Y-m-d', time() - 86400);
+  $dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  foreach ($rows as $e) {
+    $t = (int)$e['t']; $dk = date('Y-m-d', $t);
+    if ($dk !== $day) { $day = $dk; echo '<div style="padding:12px 0 4px;font-weight:800;color:var(--acc);border-bottom:2px solid var(--line)">' . ($dk === $hoy ? 'Hoy' : ($dk === $ayer ? 'Ayer' : ucfirst($dias[(int)date('w', $t)]) . ' ' . date('d/m', $t))) . '</div>'; }
+    $a = (string)($e['a'] ?? ''); if ($e['k'] === 'llega') $a = str_replace('|', ' ', $a);
+    $w = (string)($e['w'] ?? '');
+    echo '<div style="display:flex;gap:12px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><b>' . h($e['n']) . '</b> ' . h($K[$e['k']] ?? $e['k']) . ($a !== '' ? ' · ' . h($a) : '')
+      . ($w !== '' && $e['k'] !== 'llega' && $e['k'] !== 'entra' && strpos($a, $w) === false ? ' <small class="mut">📍 ' . h($w) . '</small>' : '') . '</div>'
+      . '<div style="flex:none;text-align:right;font-variant-numeric:tabular-nums;font-weight:700">' . h(date('H:i', $t)) . '</div></div>';
+  }
   echo '</div>';
   page_end();
 }

@@ -458,7 +458,7 @@ export class Caza {
     const bind = () => {
       for (const b of box.querySelectorAll('[data-buy]')) b.addEventListener('click', () => {
         const it = ITEMS.find(i => i.id === b.dataset.buy); if (!it || this.money.get() < it.price) return;
-        this.money.add(-it.price); this.shopO?.pay?.(it.price, it.name.toLowerCase()); it.buy(this.s); this.save(); this.sound?.('ok'); if (it.id === 'lcaza' || it.id === 'lpesca') act('licencia', it.id === 'lcaza' ? 'caza' : 'pesca'); this.toast(`${it.icon} ${it.name}`, `Comprado por ${it.price} €`); draw();
+        this.money.add(-it.price); this.shopO?.pay?.(it.price, it.name.toLowerCase()); if (it.id !== 'lcaza' && it.id !== 'lpesca') act('compra', it.name.toLowerCase() + ' en la armería'); it.buy(this.s); this.save(); this.sound?.('ok'); if (it.id === 'lcaza' || it.id === 'lpesca') act('licencia', it.id === 'lcaza' ? 'caza' : 'pesca'); this.toast(`${it.icon} ${it.name}`, `Comprado por ${it.price} €`); draw();
       });
       for (const b of box.querySelectorAll('[data-sell]')) b.addEventListener('click', () => {
         const tipo = b.dataset.sell, cat = b.dataset.cat, sold = this.s.items.filter(it => (COMPRAN[tipo] || {})[PRODUCTOS[it.k]?.cat] && (!cat || PRODUCTOS[it.k].cat === cat));

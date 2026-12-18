@@ -6,6 +6,7 @@
 // hacia Zamora paran en la vía de cruce, con su propio andén al otro lado.
 import * as THREE from 'three';
 import { cine } from './cine.js';
+import { act } from './actividad.js';
 const FARE = 2;
 // (3.1.14) interior del coche (en sus coordenadas: x a lo ancho, y arriba, z a lo largo): suelo, techo con luces, paredes con
 // las ventanas abiertas (la carrocería por fuera no se ve desde dentro, así que se ve el paisaje), testeros y filas de asientos 2+2
@@ -87,7 +88,7 @@ export class Tren {
     if (h.tr) {
       if (!this.dirsAt(h.i).includes(h.tr.dir)) { this.toast('🚆 Fin de trayecto', 'Este tren ya no para en la zona: espera al del otro sentido'); return true; }
       if (this.wallet.money < FARE) { this.toast('🚆 Billete', `Cuesta ${FARE} € y no te llega`); this.sound?.('fail'); return true; }
-      this.wallet.money -= FARE; this.board(h.tr, h.i, player); return true;
+      this.wallet.money -= FARE; this.board(h.tr, h.i, player); act('tren', DEST[h.tr.dir] || ''); return true;
     }
     // (3.3.38) los trenes son los mismos para todos y van con horario: no se puede adelantar el tiempo para esperar
     let best = null; for (const d of this.dirsAt(h.i)) { const w = this.rail.regNext(h.i, d); if (w && (!best || w.wait < best.wait)) best = w; }

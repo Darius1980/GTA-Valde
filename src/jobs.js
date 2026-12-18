@@ -1,5 +1,6 @@
 // Trabajos además del pan: la leche de la granja, el correo y el taxi.
 import { rerouteIfOff } from './region.js';
+import { act } from './actividad.js';
 import * as THREE from 'three';
 import { beam } from './missions.js';
 import { makeCharacter, animateCharacter } from './models.js';
@@ -181,7 +182,7 @@ export class Jobs {
       if (this.left > 0) { this.toast(`+${pay} €`, `Quedan ${this.left} cartas`); this.nextLetter(pos); }
       else {
         if (d.id === 'taxi') { const [x, z] = this.dropM.userData.at; this.fare.position.set(x + 1.5, this.world.terrain.height(x, z), z); this.fare.visible = true; this.fareWalk = 5; }
-        this.toast(d.id === 'taxi' ? (this.destName ? `🚕 ¡Ya estamos en ${this.destName}!` : '🚕 Carrera completada') : d.id === 'neg' ? (this.destName ? `📦 Pedido entregado en ${this.destName}` : '📦 Pedido entregado') : '¡Trabajo hecho!', `Has ganado ${this.earned} €`); const sob = Math.max(0, Math.ceil(this.time)); this.finish(); this.doneT = 10; this.ui.mission.innerHTML = `✅ ${d.icon} Entregado con <b>${sob} s</b> de sobra · +${this.earned} €`; return; // (1.98) antes seguía y volvía a pintar el tiempo del pedido
+        this.toast(d.id === 'taxi' ? (this.destName ? `🚕 ¡Ya estamos en ${this.destName}!` : '🚕 Carrera completada') : d.id === 'neg' ? (this.destName ? `📦 Pedido entregado en ${this.destName}` : '📦 Pedido entregado') : '¡Trabajo hecho!', `Has ganado ${this.earned} €`); act('trabajo', `${d.id === 'taxi' ? '🚕 taxista' + (this.destName ? ' hasta ' + this.destName : '') : d.id === 'neg' ? '📦 ' + (d.name || 'reparto') : d.id === 'leche' ? '🥛 la leche a la cooperativa' : d.id === 'correo' ? '✉️ el reparto del correo' : d.name || d.id} (+${this.earned} €)`); const sob = Math.max(0, Math.ceil(this.time)); this.finish(); this.doneT = 10; this.ui.mission.innerHTML = `✅ ${d.icon} Entregado con <b>${sob} s</b> de sobra · +${this.earned} €`; return; // (1.98) antes seguía y volvía a pintar el tiempo del pedido
       }
     } else if (this.time <= 0) this.fail(d.id === 'leche' ? 'La leche se ha calentado' : d.id === 'taxi' ? 'El pasajero ha llegado tarde y no te paga' : d.id === 'neg' ? 'El pedido ha llegado tarde' : 'Se acabó el tiempo del reparto');
     if (this.state === 'idle') return;

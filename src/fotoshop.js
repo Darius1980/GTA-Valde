@@ -1,6 +1,7 @@
 // Tienda de fotos (Villardeciervos): se compra el equipo de la cámara (teleobjetivos, flash, visor nocturno) y se
 // venden las fotos de animales que llevas en el carrete. El equipo se guarda en valde.gear.
 import { ALL, PAY } from './album.js';
+import { act } from './actividad.js';
 
 const KEY = 'valde.gear';
 export const FOTO_SHOP = { xy: [-6271.2, 2450.6], name: 'Foto Ciervo', tipo: 'foto' }; // Calle Renova, junto a la plaza
@@ -42,7 +43,7 @@ export class FotoShop {
       box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
       for (const b of box.querySelectorAll('[data-buy]')) b.addEventListener('click', () => {
         const it = ITEMS.find(i => i.id === b.dataset.buy); if (!it || this.money.get() < it.price) return;
-        this.money.add(-it.price); it.buy(this.gear); this.save(); this.sound?.('ok'); this.toast(`${it.icon} ${it.name}`, `Comprado por ${it.price} €`); draw();
+        this.money.add(-it.price); act('compra', `${it.icon} ${it.name.toLowerCase()}`); it.buy(this.gear); this.save(); this.sound?.('ok'); this.toast(`${it.icon} ${it.name}`, `Comprado por ${it.price} €`); draw();
       });
       box.querySelector('[data-sell]')?.addEventListener('click', () => {
         const n = this.album.roll.length; if (!n) return;

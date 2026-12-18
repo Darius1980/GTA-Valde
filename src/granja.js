@@ -6,6 +6,7 @@ import { textTex } from './models.js';
 import { beam } from './missions.js';
 import { CULTIVOS } from './campos.js';
 import { BoxGrid, bbox } from './spatial.js';
+import { act } from './actividad.js';
 
 const KEY = 'valde.granja';
 // semilla €/ha, minutos hasta madurar, kg/ha, €/kg
@@ -176,7 +177,7 @@ export class Granja {
   }
   #buy(f) {
     if (this.wallet.money < f.price) { this.toast('🏷️ Finca', `Cuesta ${eur(f.price)} y tienes ${eur(this.wallet.money)}`); this.sound?.('fail'); return; }
-    this.wallet.money -= f.price; this.state.own[f.id] = { crop: null }; this.save(); this.#sign(f); this.campos.refresh(f); this.sound?.('ok');
+    this.wallet.money -= f.price; this.state.own[f.id] = { crop: null }; act('compra', 'una finca para cultivar'); this.save(); this.#sign(f); this.campos.refresh(f); this.sound?.('ok');
     this.toast('🌾 ¡Finca comprada!', `${ha(f.a)} en ${f.name}. En Agro Valde (en Valde) tienes semillas, tractor y aperos: sembradora para sembrar y cabezal para cosechar`);
   }
   #start(kind, f, car) {
@@ -301,7 +302,7 @@ export class Granja {
         const q = MAQUINAS.find(m => m.id === b.dataset.m); if (!q || this.wallet.money < q.precio) return;
         if (q.id === 'tractor') { const s = this.shop.site, x = s.x + Math.sin(s.h) * 12, z = s.z + Math.cos(s.h) * 12; const c = this.spawnVehicle?.('tractor', 0x2f7d32, x, z, s.h + Math.PI / 2); if (!c) return; c.owned = true; c.papeles = true; }
         else this.state.aperos[q.id] = true;
-        this.wallet.money -= q.precio; this.save(); this.sound?.('ok'); this.toast(`${q.icon} ${q.name}`, q.id === 'tractor' ? `Te espera en la puerta: -${eur(q.precio)}` : `Comprado: -${eur(q.precio)}`); this.onBuy?.(q.id); draw(); });
+        this.wallet.money -= q.precio; act('compra', `${q.icon} ${q.name.toLowerCase()}`); this.save(); this.sound?.('ok'); this.toast(`${q.icon} ${q.name}`, q.id === 'tractor' ? `Te espera en la puerta: -${eur(q.precio)}` : `Comprado: -${eur(q.precio)}`); this.onBuy?.(q.id); draw(); });
       box.querySelector('[data-fd]')?.addEventListener('click', () => { const p = this.shop.site; if (this.fumiga?.beginDrone({ x: p.x, z: p.z })) { box.remove(); } else this.toast('🛸 Fumigación', 'Ahora no hay campos para fumigar cerca'); });
       for (const b of box.querySelectorAll('[data-k]')) b.addEventListener('click', () => {
       const k = b.dataset.k, h = +b.dataset.h, cost = Math.round(SEMILLAS[k].precio * h); if (this.wallet.money < cost) return;

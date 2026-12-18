@@ -3,6 +3,7 @@
 // arranca, un mapa con la ruta y el taxímetro mientras se viaja, y al llegar se baja y el taxi se va.
 // «Saltar viaje» lleva directamente al final.
 import * as THREE from 'three';
+import { act } from './actividad.js';
 import { makeCar, textTex } from './models.js';
 import { makeHeli } from './heli.js';
 
@@ -174,7 +175,7 @@ export class Trip {
       this.#arrive(); this.#drawMap(1); const k = (t - T.ride) / (T.drop - T.ride); ov.style.opacity = 1 - ease(k * 1.5);
       if (k > 0.5 && this.hidden) { this.hidden = false; pl.mesh.visible = true; pl.pos.set(j.P[0], this.terrain.height(j.P[0], j.P[1]), j.P[1]); this.placeEl.textContent = j.v.name; }
     } else { // el taxi se va
-      if (this.lock) { this.lock = this.hidden = false; ov.remove(); pl.mesh.visible = true; this.toast(`🚕 ${j.v.name}`, `Has llegado. La carrera: ${String(j.fare).replace('.', ',')} €`); this.onArrive?.(j.v); }
+      if (this.lock) { this.lock = this.hidden = false; ov.remove(); pl.mesh.visible = true; act('taxi', j.v.name); this.toast(`🚕 ${j.v.name}`, `Has llegado. La carrera: ${String(j.fare).replace('.', ',')} €`); this.onArrive?.(j.v); }
       const k = (t - T.drop) / (T.end - T.drop), d = 60 * k * k;
       this.#put(j.D[0] + j.u2[0] * d, j.D[1] + j.u2[1] * d, j.h2);
       if (t >= T.end) { this.scene.remove(this.taxi); this.t = -1; }

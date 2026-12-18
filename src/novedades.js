@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.39', fecha: '18/12/2026', cambios: [
+    '📣 «Lo último en la comarca» (en la pausa) funciona mejor: al abrirlo carga todo lo de los últimos días, no solo lo que pasó desde que entraste, y también se apunta lo de quien juega sin nombre.',
+    '🕒 El registro va por días (Hoy, Ayer…), con lo que ha pasado a la izquierda y la hora a la derecha.',
+    '📍 Ahora se apuntan muchas más cosas: en qué pueblo empieza cada uno y por qué pueblos va pasando (a pie, en coche, en avioneta…), accidentes con el coche, detenciones y huidas de la Guardia Civil, desmayos, trabajos terminados, viajes en tren y en taxi, despegues y compras (fincas, tractores, tuning, armería, tienda de fotos…).',
+    '🔔 Lo más llamativo de los demás (compras de casas y locales, carreras, accidentes, detenciones…) te sale arriba en la pantalla mientras juegas; lo de ir de pueblo en pueblo solo queda en el registro.',
+  ] },
   { v: '3.3.38', fecha: '18/12/2026', cambios: [
     '🚆 Los trenes son los mismos para todos: van con horario según la hora real, así que si ves llegar un tren a la estación, el que juega contigo ve ese mismo tren en el mismo sitio. Antes cada uno tenía los suyos.',
     '🕐 Regional: sale uno cada hora en cada sentido. En la vía única se cruzan en las estaciones, por la vía de cruce, y si hace falta uno espera en el andén a que pase el de frente. Nunca hay dos en el mismo tramo.',

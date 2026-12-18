@@ -4,8 +4,11 @@
 // presencia: solo funciona conectado y el nombre lo pone el servidor). En claude.ai no hay servidor y no hace nada.
 const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pend = [];
+// (3.3.39) cada cosa se apunta con el pueblo donde está el jugador (main.js pone actWhere)
+let where = () => '';
+export const actWhere = (f) => { where = f; };
 // apuntar un logro del jugador (se manda en la próxima vuelta)
-export function act(k, a = '') { if (pend.length < 12) pend.push([k, String(a ?? '').slice(0, 48)]); }
+export function act(k, a = '') { if (pend.length < 20) { let w = ''; try { w = String(where() || ''); } catch (_) {} pend.push([k, String(a ?? '').slice(0, 48), w.slice(0, 48)]); } }
 
 // texto de cada tipo: [icono, frase] (n = nombre del jugador, a = dato)
 const TXT = {
@@ -35,8 +38,24 @@ const TXT = {
   atropello: ['🚑', (n) => `A <b>${n}</b> le ha atropellado un coche`],
   rescate: ['🚁', (n) => `<b>${n}</b> ha llamado al 112 y le rescata el helicóptero`],
   premio: ['🏅', (n, a) => `<b>${n}</b> ${a}`],
+  // (3.3.39, Darío) por dónde se mueve y qué le pasa
+  entra: ['👋', (n, a) => `<b>${n}</b> ha empezado a jugar${a ? ' en ' + a : ''}`],
+  llega: ['📍', (n, a) => { const [v, m] = a.split('|'); return `<b>${n}</b> ha llegado a ${v}${m ? ' ' + m : ''}`; }],
+  choque: ['💢', (n, a) => `<b>${n}</b> ha tenido un accidente${a ? ' con ' + a : ''}`],
+  desmayo: ['😵', (n) => `<b>${n}</b> se ha desmayado (sin comer ni dormir) y ha acabado en el médico`],
+  detenido: ['🚓', (n, a) => `La Guardia Civil ha detenido a <b>${n}</b>${a ? ': ' + a + ' € de multa' : ''}`],
+  escapa: ['💨', (n) => `<b>${n}</b> ha despistado a la Guardia Civil`],
+  trabajo: ['💼', (n, a) => `<b>${n}</b> ha terminado un trabajo: ${a}`],
+  tren: ['🚆', (n, a) => `<b>${n}</b> ha cogido el tren${a ? ' hacia ' + a : ''}`],
+  taxi: ['🚕', (n, a) => `<b>${n}</b> ha ido en taxi${a ? ' a ' + a : ''}`],
+  vuelo: ['🛫', (n, a) => `<b>${n}</b> ha despegado en ${a || 'avioneta'}`],
+  compra: ['🛒', (n, a) => `<b>${n}</b> ha comprado: ${a}`],
 };
+// lo que pasa a menudo solo va al registro, no sale en la pantalla de los demás
+const QUIET = new Set(['llega', 'entra', 'taxi', 'tren', 'compra', 'trabajo']);
 export const actText = (e) => { const t = TXT[e.k]; return t ? `${t[0]} ${t[1](esc(e.n), esc(e.a || ''))}` : ''; };
+// dónde estaba (debajo, en pequeño), si no lo dice ya la frase
+const actWhereTxt = (e) => e.w && e.k !== 'llega' && e.k !== 'entra' && !(e.a || '').includes(e.w) ? `<small class="w">📍 ${esc(e.w)}</small>` : '';
 
 export class Actividad {
   constructor({ online, ranking, sound }) {
@@ -45,7 +64,7 @@ export class Actividad {
     this.list = []; this.seq = 0; this.first = true; this.t = 3; this.busy = false; this.fails = 0; this.shown = [];
     this.el = document.createElement('div'); this.el.id = 'actfeed'; document.body.appendChild(this.el);
   }
-  get on() { return !!this.url && this.online.on; }
+  get on() { return !!this.url && !!this.ranking.cred; } // (3.3.39) también sin nombre (antes no se apuntaba nada)
   update(dt) {
     if (!this.on) { if (!this.url) pend.length = 0; return; }
     const now = performance.now() / 1000;
@@ -54,11 +73,11 @@ export class Actividad {
     // los avisos en pantalla: como mucho 2 a la vez, 7 s cada uno
     if (this.shown.length < 2 && this.q?.length) { const e = this.q.shift(); this.#show(e); }
   }
-  async #sync() {
+  async #sync(all = false) {
     this.busy = true;
     const ev = pend.slice(0, 5);
     try {
-      const r = await fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...this.ranking.cred, after: this.seq, ev }) });
+      const r = await fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: this.ranking.cred?.id, key: this.ranking.cred?.key, after: this.seq, ev, ...(all ? { all: 1 } : {}) }) });
       if (r.status === 403) { this.t = performance.now() / 1000 + 5; this.busy = false; return; } // aún sin presencia: se queda en la cola
       if (!r.ok) throw new Error(r.status);
       const j = await r.json(); this.fails = 0; pend.splice(0, ev.length);
@@ -72,9 +91,9 @@ export class Actividad {
       if (this.list.some(y => y.i === x.i)) continue;
       this.list.push({ ...x, at: Date.now() / 1000 - x.age });
       // en pantalla solo lo de los demás que acaba de pasar (lo de antes de entrar queda en el registro)
-      if (!this.first && x.p !== me && x.age < 90 && TXT[x.k]) (this.q ||= []).push(x);
+      if (!this.first && x.p !== me && x.age < 90 && TXT[x.k] && !QUIET.has(x.k)) (this.q ||= []).push(x);
     }
-    this.list.sort((a, b) => a.i - b.i); if (this.list.length > 60) this.list = this.list.slice(-60);
+    this.list.sort((a, b) => a.i - b.i); if (this.list.length > 300) this.list = this.list.slice(-300);
     if (this.q?.length > 4) this.q = this.q.slice(-4);
     this.seq = s; this.first = false;
   }
@@ -85,9 +104,10 @@ export class Actividad {
     setTimeout(() => { d.remove(); this.shown = this.shown.filter(y => y !== d); }, 7600);
   }
   show() {
-    document.getElementById('rankbox')?.remove(); this.t = 0;
+    document.getElementById('rankbox')?.remove(); this.t = performance.now() / 1000 + 8;
+    if (this.on && !this.busy) this.#sync(true); // al abrir, todo lo de los últimos días (no solo lo de desde que entraste)
     const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox';
-    const draw = () => { box.innerHTML = `<div class="rk"><div class="rkh"><b>📣 Lo último en la comarca</b><button data-r="x">✕</button></div><p><small>Lo que han hecho los jugadores en los últimos días. Lo nuevo de los demás también sale arriba en la pantalla mientras juegas.</small></p>${this.html()}</div>`;
+    const draw = () => { box.innerHTML = `<div class="rk"><div class="rkh"><b>📣 Lo último en la comarca</b><button data-r="x">✕</button></div><p><small>Lo que han hecho los jugadores en los últimos días: compras, carreras, accidentes, pueblos por los que han pasado… Lo más llamativo de los demás también sale arriba en la pantalla mientras juegas.</small></p>${this.html()}</div>`;
       box.querySelector('[data-r=x]').addEventListener('click', () => { clearInterval(iv); box.remove(); }); };
     draw(); const iv = setInterval(() => { if (!box.isConnected) clearInterval(iv); else if (!box.querySelector('.actlog:hover')) draw(); }, 4000);
     document.body.appendChild(box);
@@ -98,7 +118,18 @@ export class Actividad {
   html() {
     if (!this.url) return '<p>Lo que hacen los demás jugadores se ve jugando en valdesantamaria.com, en GitHub o en la app.</p>';
     if (!this.list.length) return '<p>Todavía no ha pasado nada… ¡sé el primero en dar que hablar!</p>';
-    const now = Date.now() / 1000, ago = (s) => s < 90 ? 'ahora' : s < 3600 ? `hace ${Math.round(s / 60)} min` : s < 86400 ? `hace ${Math.round(s / 3600)} h` : `hace ${Math.round(s / 86400)} d`;
-    return '<ul class="actlog">' + this.list.slice().reverse().map(x => `<li>${actText(x)} <small>${ago(now - x.at)}</small></li>`).join('') + '</ul>';
+    // (3.3.39, Darío) el texto a la izquierda y la hora (la de aquí, en punto) a la derecha, por días
+    const now = Date.now() / 1000, me = this.ranking.cred?.id;
+    const ago = (s) => s < 90 ? 'ahora' : s < 3600 ? `hace ${Math.round(s / 60)} min` : s < 86400 ? `hace ${Math.round(s / 3600)} h` : '';
+    const two = (v) => String(v).padStart(2, '0'), day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    const dayName = (d) => { const k = Math.round((day0 - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+      return k === 0 ? 'Hoy' : k === 1 ? 'Ayer' : d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase()); };
+    let last = '', out = '';
+    for (const x of this.list.slice().reverse()) {
+      const d = new Date(x.at * 1000), dn = dayName(d), a = ago(now - x.at);
+      if (dn !== last) { out += `<li class="day">${dn}</li>`; last = dn; }
+      out += `<li${x.p === me ? ' class="me"' : ''}><span>${actText(x)}${actWhereTxt(x)}</span><time>${two(d.getHours())}:${two(d.getMinutes())}${a ? `<small>${a}</small>` : ''}</time></li>`;
+    }
+    return '<ul class="actlog">' + out + '</ul>';
   }
 }

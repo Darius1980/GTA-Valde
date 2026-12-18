@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { textTex } from './models.js';
 import { beam } from './missions.js';
 import { DECOS, DECO_COLORS } from './deco.js';
+import { act } from './actividad.js';
 
 export const TUNE = [
   { name: 'De serie', k: 1, price: 0 },
@@ -105,7 +106,7 @@ export class Taller {
       });
       for (const b of box.querySelectorAll('[data-tune]')) b.addEventListener('click', () => {
         const lv = +b.dataset.tune, t = TUNE[lv]; if (this.wallet.money < t.price || (car.tune || 0) !== lv - 1) return;
-        mine(); this.wallet.money -= t.price; o.pay?.(t.price, t.name); car.tune = lv; this.sound?.('ok'); this.toast(`⚙️ ${t.name}`, `${t.desc} · -${t.price} €`); this.onChange?.(); draw();
+        mine(); this.wallet.money -= t.price; o.pay?.(t.price, t.name); act('compra', `⚙️ ${t.name.toLowerCase()} para su coche`); car.tune = lv; this.sound?.('ok'); this.toast(`⚙️ ${t.name}`, `${t.desc} · -${t.price} €`); this.onChange?.(); draw();
       });
       for (const b of box.querySelectorAll('[data-paint]')) b.addEventListener('click', () => {
         const c = +b.dataset.paint; if (this.wallet.money < PAINT) return; mine(); this.wallet.money -= PAINT; o.pay?.(PAINT, 'una pintura');
