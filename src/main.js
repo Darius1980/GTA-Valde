@@ -80,6 +80,7 @@ import { showCarta } from './compra.js';
 import { PadNav } from './padnav.js';
 import { Ropa } from './ropa.js';
 import { MapaSalida } from './mapasalida.js';
+import { probeGL, showAptitud, attempt } from './aptitud.js';
 
 const isMobile = matchMedia('(pointer: coarse)').matches;
 // (3.2.30, Darío: a un jugador de iPhone el navegador le cierra el juego, «No se puede abrir esta página») en iPhone y iPad
@@ -89,6 +90,14 @@ const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(
 // la portada con dirección completa: una ruta relativa en la variable se resolvería desde la carpeta del CSS (assets/)
 document.getElementById('loading')?.style.setProperty('--cover', `url("${new URL(import.meta.env.BASE_URL + 'portada.jpg', location.href)}")`);
 const canvas = document.getElementById('game');
+// (3.3.36) sin WebGL 2 el juego no puede arrancar: se dice en la pantalla de carga en vez de quedarse en «Cargando…»
+const gl0 = probeGL();
+if (!gl0.ok) {
+  const b = document.createElement('div'); b.id = 'apt'; b.className = 'res no'; b.innerHTML = '<div class="at">⛔ Tu dispositivo no es apto para el juego</div><div class="aw"></div>';
+  b.querySelector('.aw').textContent = gl0.why; const mp = document.getElementById('maps'); mp?.parentNode.insertBefore(b, mp);
+  document.getElementById('lmsg').textContent = ''; document.getElementById('bar').style.animation = 'none';
+  throw new Error(gl0.why);
+}
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
 // (3.3.34, Darío: iPhones que se cerraban a los 30–40 s de jugar) en iPhone ninguna imagen pasa de 1024 px en la tarjeta:
 // las 14 de 2048 px (ortofotos de los pueblos, fachadas, suelos) eran ~230 MB de los ~260 MB de texturas. three.js las
@@ -97,10 +106,11 @@ if (isIOS) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities
 // resolución de dibujo: en móviles y consolas con pantalla grande no se pasa de ~1,4 Mpx (la app a pantalla completa
 // dibujaba a casi 3K y daba tirones); si aun así va lento, se baja sola un poco más
 let quality = 'auto'; try { quality = localStorage.getItem('valde.quality') || 'auto'; } catch (_) {}
-let prScale = { alta: 1, media: 0.75, baja: 0.5 }[quality] || 1;
+const QSCALE = { alta: 1, media: 0.75, baja: 0.5 };
+let prScale = QSCALE[quality] || 1, autoLv = 'alta'; // autoLv (3.3.36): con «Auto», la calidad con la que empieza según la prueba del aparato
 // (3.1.7, Darío: en móviles flojos va lento incluso en baja) calidad baja = modo ligero: además de menos resolución y
 // sin sombras, se ve menos lejos, menos árboles detallados, menos coches y peatones y los vehículos lejanos no se dibujan
-const lite0 = quality === 'baja' || isIOS; let lite = false; // (3.2.33) en iPhone siempre ligero: con «Alta» también se cerraba
+let lite0 = quality === 'baja' || isIOS, lite = false; // (3.2.33) en iPhone siempre ligero: con «Alta» también se cerraba
 const pixelRatio = () => Math.min(devicePixelRatio, isMobile ? 1.5 : 2, isMobile ? Math.sqrt(1.4e6 / (innerWidth * innerHeight)) : 9) * prScale;
 renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
@@ -349,7 +359,15 @@ function waitForMap() {
 const actBtn = document.querySelector('#btns [data-btn=action]');
 const hud = { mode: document.getElementById('mode'), speed: document.getElementById('speed'), hint: document.getElementById('hint'), place: document.getElementById('place') };
 
-waitForMap().then(map => load(map)).then(async ({ compSites, base, data, terrain, colliders, trees, oFull, lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, airfields, molinos, plano, rail, campos: camposList }) => {
+// (3.3.36) antes de descargar el mapa, la prueba del aparato: apto / apto en calidad media o baja / no apto
+const aptitud = async () => {
+  const { start } = await showAptitud({ renderer, gl0, quality, onApply: q => { quality = q; try { localStorage.setItem('valde.quality', q); } catch (_) {} } });
+  if (quality === 'auto') autoLv = start; else quality = start;
+  prScale = QSCALE[start] || 1; lite0 = start === 'baja' || isIOS;
+  if (start === 'baja') renderer.shadowMap.enabled = false;
+  renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
+};
+waitForMap().then(async map => { await aptitud(); return load(map); }).then(async ({ compSites, base, data, terrain, colliders, trees, oFull, lamps, bellTower, tex, surfaces, sites, outer, oOuter, airfield, airfields, molinos, plano, rail, campos: camposList }) => {
   const world = { terrain, colliders, scene, personScale: data.personScale || 1 };
   window.__crashEv?.('paso: jugador');
   const player = new Player(world); scene.add(player.mesh);
@@ -1648,9 +1666,10 @@ waitForMap().then(map => load(map)).then(async ({ compSites, base, data, terrain
   const setQuality = (q) => {
     if (q !== quality) window.__crashEv?.('calidad: ' + q);
     quality = q; try { localStorage.setItem('valde.quality', q); } catch (_) {}
-    prScale = { alta: 1, media: 0.75, baja: 0.5 }[q] || 1; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
-    setLite(q === 'baja' || isIOS);
-    const sh = q !== 'baja'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+    const eq = q === 'auto' ? autoLv : q; attempt.level(eq); // con «Auto» empieza en la que recomendó la prueba del aparato y de ahí baja sola si hace falta
+    prScale = QSCALE[eq] || 1; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
+    setLite(eq === 'baja' || isIOS);
+    const sh = eq !== 'baja'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
     for (const b of pauseEl.querySelectorAll('[data-q]')) b.classList.toggle('on', b.dataset.q === q);
     renderer.render(scene, camera);
   };
@@ -1661,6 +1680,7 @@ waitForMap().then(map => load(map)).then(async ({ compSites, base, data, terrain
   window.__crashEv?.('init: primer dibujo (sube texturas a la tarjeta)');
   setQuality(quality);
   window.__crashEv?.('init: primer dibujo hecho');
+  attempt.mark('juego'); setTimeout(() => attempt.ok(), 90000); // (3.3.36) para la prueba del aparato de la próxima vez
   // (3.3.21, Darío) giroscopio en vehículos: apagado o con tres sensibilidades
   const drawTilt = () => { for (const b of pauseEl.querySelectorAll('[data-t]')) b.classList.toggle('on', input.tiltOn ? +b.dataset.t === input.tiltSens : b.dataset.t === '0'); };
   for (const b of pauseEl.querySelectorAll('[data-t]')) b.addEventListener('click', async () => {

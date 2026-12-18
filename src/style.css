@@ -683,3 +683,19 @@ body:not(.touch) #guia .row { padding: 2px 0; }
 #lobbybox button[data-l="go"] { background: #e2403a; }
 #lobbybox button:disabled { opacity: .45; }
 #rankbox.centrobox .cb button[data-t="wait"] { background: #1f8f4e; }
+/* (3.3.36) prueba del aparato en la pantalla de carga */
+#apt { width: min(420px, 92vw); background: rgba(0,0,0,.45); border: 2px solid rgba(255,255,255,.25); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+#apt .at { font: 800 17px/1.25 Valde, system-ui, sans-serif; }
+#apt .aw { font-size: 13px; opacity: .9; }
+#apt .ad { font-size: 13px; opacity: .8; }
+#apt .ax { font-size: 11px; opacity: .5; }
+#apt .ab { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+#apt .ab:empty { display: none; }
+#apt button { font: 700 15px Valde, system-ui, sans-serif; color: #111; background: #f5c542; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; }
+#apt button.keep { background: rgba(255,255,255,.2); color: #fff; }
+#apt.chk { border-color: rgba(245,197,66,.6); }
+#apt.alta, #apt.media { border-color: #4caf50; }
+#apt.baja { border-color: #f5c542; }
+#apt.no { border-color: #e5533d; }
+#loading.picking #apt { display: none; }
+@media (max-aspect-ratio: 1/1) { #loading:has(#apt) #aviso { display: none; } }
