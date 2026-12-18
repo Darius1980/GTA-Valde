@@ -120,7 +120,7 @@ class Pursuer {
     // curva cerrada por delante a mucha velocidad: frena un poco antes de entrar
     const bend = !direct && Math.abs(e) > 0.55 && v > 16 + 18 * (1 - Math.min(1, Math.abs(e)));
     // sin pasarse: como mucho tu velocidad y algo más según lo lejos que estés (nada de patrullas a 300 km/h)
-    const cap = !leaving && pv > 4 && v > pv + 12 + dT * 0.08;
+    const cap = !leaving && pv > 4 && v > pv + 7 + dT * 0.05; // (3.3.40) menos margen para echársete encima
     a.y = close ? (v > 1 ? -1 : 0) : slow ? -0.5 : sharp ? 0.2 : bend ? -0.35 : cap ? 0 : 1;
     this.brake = close && v > 3;
     c.gear = c.speed > 27 ? 3 : c.speed > 12.5 ? (c.gear === 3 && c.speed > 24 ? 3 : 2) : c.speed < 10 ? 1 : c.gear;
@@ -268,7 +268,7 @@ export class Police {
     this.#racers(dt, inside);
     // (3.3.28) ¿vas por la autovía o una nacional? (allí te ven de lejos y te cortan el paso más adelante)
     if ((this._mainT -= dt) <= 0) { this._mainT = 0.4; this.onMain = this.mainRoad?.(target.x, target.z) || null; }
-    if (chasing.length < want && (this._spawnT = (this._spawnT || 0) - dt) <= 0) { this.spawnUnit(target, driving); this._spawnT = 5; } // (3.3.35, Darío: «menos tercos») refuerzos cada 5 s (eran 3)
+    if (chasing.length < want && (this._spawnT = (this._spawnT || 0) - dt) <= 0) { this.spawnUnit(target, driving); this._spawnT = 8; } // (3.3.40) cada 8 s // (3.3.35, Darío: «menos tercos») refuerzos cada 5 s (eran 3)
     const pv = driving ? Math.abs(driving.speed) : 0, sg = driving && driving.speed < 0 ? -1 : 1;
     const tv = driving ? { vx: Math.sin(driving.heading) * driving.speed, vz: Math.cos(driving.heading) * driving.speed, v: pv } : { vx: 0, vz: 0, v: 0 };
     // potencia de las patrullas: algo más que un turismo en el pueblo; en la autovía y las nacionales, la que haga
@@ -286,13 +286,13 @@ export class Police {
       const d = Math.hypot(u.pos.x - target.x, u.pos.z - target.z);
       if (u.hold) u.update(dt, null); // control de carretera: parados cruzados en la calzada hasta que llegas
       else {
-        const P = u.pursuer; P.traps = this.traps; P.youMain = !!this.onMain; P.pit = this.wanted >= 3; // (3.3.35) empujar para cruzarte, solo con 3 estrellas o más (eran 2)
+        const P = u.pursuer; P.traps = this.traps; P.youMain = !!this.onMain; P.pit = this.wanted >= 4; // (3.3.40) empujones para cruzarte solo con 4 estrellas // (3.3.35) empujar para cruzarte, solo con 3 estrellas o más (eran 2)
         if ((P.mainT = (P.mainT || 0) - dt) <= 0) { P.mainT = 0.5 + Math.random() * 0.3; P.main = !!this.mainRoad?.(u.pos.x, u.pos.z); }
-        const V = SPEC[u.kind].g3[1], need = yourV ? yourV * 1.08 / V : 1;
-        u.tuneK = u.leaving ? 1 : P.main || this.onMain ? Math.max(1.3, need) : Math.max(1.1, Math.min(need, 1.25));
+        const V = SPEC[u.kind].g3[1], need = yourV ? yourV * 1.0 / V : 1; // (3.3.40) tu punta, no un 8 % más
+        u.tuneK = u.leaving ? 1 : P.main || this.onMain ? Math.max(1.15, need) : Math.max(1, Math.min(need, 1.12));
         if (u.alt) { // (3.3.40) va a por un rival de la carrera, no a por ti
           const R = u.alt, rv = { vx: Math.sin(R.heading) * R.speed, vz: Math.cos(R.heading) * R.speed, v: Math.abs(R.speed) };
-          P.pit = true; P.youMain = !!this.mainRoad?.(R.pos.x, R.pos.z); u.tuneK = u.leaving ? 1 : Math.max(1.3, (R.ai?.pace || 20) * 1.35 / SPEC[u.kind].g3[1]);
+          P.youMain = !!this.mainRoad?.(R.pos.x, R.pos.z); u.tuneK = u.leaving ? 1 : Math.max(1.1, (R.ai?.pace || 20) * 1.15 / SPEC[u.kind].g3[1]); P.pit = false;
           P.update(dt, R.pos, u.leaving, rv);
         } else P.update(dt, target, u.leaving, tv);
         u.update(dt, P);
@@ -323,7 +323,7 @@ export class Police {
       // despistarlos: lejos de todas las patrullas un buen rato
       // (3.2.48) con el helicóptero encima cuesta el doble; a partir de 3 estrellas bajan de una en una
       // (3.3.28) en la autovía y las nacionales se ve de lejos: hay que sacarles más ventaja y durante más rato
-      const lostD = this.onMain ? 230 : 120, lostS = this.onMain ? 13 : 11; // (3.3.35, Darío: «demasiado tercos») eran 320/140 m y 18/14 s
+      const lostD = this.onMain ? 200 : 110, lostS = this.onMain ? 11 : 9; // (3.3.40) eran 230/120 m y 13/11 s // (3.3.35, Darío: «demasiado tercos») eran 320/140 m y 18/14 s
       if (nearest > lostD) { this.lostT += dt * (this.heli && !this.heli.leaving ? 0.5 : 1); if (this.lostT > lostS) { this.wanted--; this.lostT = 0; if (!this.wanted) { act('escapa'); this.toast('😮‍💨 Les has dado esquinazo', 'La policía deja de buscarte'); this.clear(); } else this.toast('😮‍💨 Pierden tu pista', `${'★'.repeat(this.wanted)} Baja una estrella: sigue escondiéndote`); } }
       else this.lostT = 0;
     }
@@ -350,7 +350,7 @@ export class Police {
       return;
     }
     const tr = this.traps; this.blockT -= dt;
-    if (!tr || !driving || this.wanted === 0 || this.blockT > 0 || this.chaseT < 25 || !this.onMain || this.wanted < 2) return; // (3.3.35) controles solo con 2 estrellas y tras 25 s de persecución
+    if (!tr || !driving || this.wanted === 0 || this.blockT > 0 || this.chaseT < 40 || !this.onMain || this.wanted < 3) return; // (3.3.40, Darío «van a saco») con 3 estrellas y tras 40 s // (3.3.35) controles solo con 2 estrellas y tras 25 s de persecución
     if (Math.abs(driving.speed) < 18) return;
     this.blockT = 8; // si no hay sitio, prueba enseguida otra vez
     const s = tr.roadAt(target.x, target.z); if (!s) return;

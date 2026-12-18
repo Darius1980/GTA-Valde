@@ -108,8 +108,6 @@ class RaceDriver {
     const c = this.car;
     if (this.go && !this.done) this.tGo = (this.tGo || 0) + dt;
     if (this.held > 0) this.held -= dt; // (3.3.40) parado por la Guardia Civil
-    // (3.3.40) tiempos de paso por cada punto de control, para los parciales del jugador
-    if (this.SP && this.clock != null) { this.splits ||= []; while (this.s >= (this.splits.length + 1) * this.SP) this.splits.push(this.clock); }
     // (3.3.40, Darío) salida tranquila: los primeros 25 s (o 500 m) ni taponan ni embisten; luego, a por todas
     const calm = (this.tGo || 0) < 25 && this.s < 500;
     let cap = Infinity;
@@ -448,7 +446,7 @@ export class Race {
       const c = this.makeCar(cols[k]); c.ai = new RaceDriver(c, this.path, lane, pace * circuit.pace, s); c.racer = true; return c;
     });
     this.onStart?.(car);
-    this.splitTxt = ''; this.gapBehind = null; this.next = 1; this.ncp = Math.floor(this.path.length / this.SP); this.placeCp();
+    this.phist = []; this.pmax = 0; this.boardHtml = null; this.next = 1; this.ncp = Math.floor(this.path.length / this.SP); this.placeCp();
     if (slot >= 0) this.toast(`👥 ${circuit.name}`, `${(this.path.length / 1000).toFixed(1)} km · carrera entre ${this.mp.ps.length} jugadores: sigue los círculos azules`);
     else if (trial) this.toast(`⏱️ Contrarreloj: ${circuit.name}`, `${(this.path.length / 1000).toFixed(1)} km · récord: ${this.rec(circuit.name)}`);
     else this.toast(`🏁 ${circuit.name}`, `${(this.path.length / 1000).toFixed(1)} km · ${circuit.long ? `carrera hasta ${circuit.to}: ` : ''}sigue los círculos azules y llega el primero`);
@@ -501,7 +499,6 @@ export class Race {
       if (this.away > 20) return this.end('Has abandonado la carrera', 'No has vuelto al coche a tiempo', false);
     } else { this.away = 0; this.away10 = false; }
     if (Math.hypot(pos.x - this.cp.position.x, pos.z - this.cp.position.z) < 9) {
-      if (!this.mp && !this.trial && this.rivals.length) this.#split(this.next);
       this.next++; this.sound?.('ok');
       if (this.next > this.ncp) {
         const name = this.circuit.name, old = this.records[name], record = !old || this.time < old;
@@ -534,26 +531,35 @@ export class Race {
     const pos1 = 1 + this.rivals.filter(r => r.ai.s > ps).length;
     if (this.trial) this.write(`⏱️ Punto <b>${Math.min(this.next, this.ncp)}/${this.ncp}</b> · <b>${this.time.toFixed(1)} s</b> · récord ${this.rec(this.circuit.name)}`);
     else {
-      // (3.3.40, Darío) parcial: segundos que te lleva el de delante (rojo) o que le llevas al de detrás (verde), 6 s tras cada punto
-      if (this.gapBehind && this.gapBehind.k === this.splitK) { const r = this.gapBehind.r, t = r.ai.splits?.[this.splitK - 1]; if (t != null) { this.splitTxt = this.#gapTxt(this.splitAhead, t - this.splitT); this.splitShow = this.time; this.gapBehind = null; } }
-      const sp = this.splitTxt && this.time - this.splitShow < 6 ? `<br>${this.splitTxt}` : '';
-      if (this.circuit.long) this.write(`🏁 ${this.circuit.to} · <b>${pos1}º de 4</b> · quedan ${(Math.max(0, this.path.length - ps) / 1000).toFixed(1)} km · ${this.time.toFixed(0)} s${sp}`);
-      else this.write(`🏁 Punto <b>${Math.min(this.next, this.ncp)}/${this.ncp}</b> · ${pos1}º de 4 · ${this.time.toFixed(0)} s${sp}`);
+      const line = this.circuit.long ? `🏁 ${this.circuit.to} · <b>${pos1}º de 4</b> · quedan ${(Math.max(0, this.path.length - ps) / 1000).toFixed(1)} km · ${this.time.toFixed(0)} s` : `🏁 Punto <b>${Math.min(this.next, this.ncp)}/${this.ncp}</b> · ${pos1}º de 4 · ${this.time.toFixed(0)} s`;
+      this.write(line + this.#board(ps, dt));
     }
   }
-  // al pasar por un punto de control: diferencia con el rival que va justo delante y, cuando pase, con el de detrás
-  #split(k) {
-    this.splitK = k; this.splitT = this.splitShow = this.time;
-    let ahead = null; for (const r of this.rivals) { const t = r.ai.splits?.[k - 1]; if (t != null && (!ahead || t > ahead.t)) ahead = { t, r }; }
-    this.splitAhead = ahead ? this.time - ahead.t : null;
-    let behind = null; for (const r of this.rivals) if (r.ai.splits?.[k - 1] == null && !r.ai.done && (!behind || r.ai.s > behind.ai.s)) behind = r;
-    this.gapBehind = behind ? { k, r: behind } : null;
-    this.splitTxt = this.#gapTxt(this.splitAhead, null);
-  }
-  #gapTxt(ahead, behind) {
-    const a = ahead != null ? `<b style="color:#ff6b5e">+${ahead.toFixed(1)} s</b> del de delante` : '';
-    const b = behind != null ? `<b style="color:#6fe08a">−${behind.toFixed(1)} s</b> al de detrás` : '';
-    return (a || b) ? `⏱ ${[a, b].filter(Boolean).join(' · ')}` : '';
+  // (3.3.40, Darío) marcador de diferencias: cada corredor con los segundos que te lleva (+, rojo) o que le llevas (−, verde).
+  // Se estima con el historial de paso: cuándo pasó el de delante por donde estás tú ahora, o cuándo pasaste tú por donde va el de detrás
+  #board(ps, dt) {
+    const rec = (h, s) => { if (!h.length || s > h[h.length - 1][0] + 0.5) h.push([s, this.time]); };
+    this.boardT = (this.boardT || 0) - dt;
+    this.pmax = Math.max(this.pmax || 0, ps); rec(this.phist, this.pmax);
+    for (const r of this.rivals) rec(r.ai.hist ||= [[r.ai.s, 0]], r.ai.s);
+    if (this.boardT > 0 && this.boardHtml != null) return this.boardHtml;
+    this.boardT = 0.25;
+    const at = (h, s) => { // momento en que ese corredor pasó por s (interpolado)
+      if (s <= h[0][0]) return h[0][1]; let lo = 0, hi = h.length - 1; if (s >= h[hi][0]) return null;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (h[m][0] <= s) lo = m; else hi = m; }
+      const [s0, t0] = h[lo], [s1, t1] = h[hi]; return t0 + (t1 - t0) * (s - s0) / (s1 - s0 || 1);
+    };
+    const rows = [{ me: true, s: this.pmax, gap: 0 }];
+    this.rivals.forEach((r, k) => {
+      let gap;
+      if (r.ai.s >= this.pmax) { const t = at(r.ai.hist, this.pmax); gap = t != null ? this.time - t : (r.ai.s - this.pmax) / Math.max(8, r.speed); }
+      else { const t = at(this.phist, r.ai.s); gap = -(t != null ? this.time - t : (this.pmax - r.ai.s) / Math.max(8, this.car.speed)); }
+      rows.push({ k, s: r.ai.done ? Infinity : r.ai.s, gap, held: r.ai.held > 0 });
+    });
+    rows.sort((a, b) => b.s - a.s || (a.me ? 1 : -1));
+    const NAMES = ['🟡 Amarillo', '🟢 Verde', '⚪ Blanco'];
+    return (this.boardHtml = `<span class="rgaps">${rows.map((r, i) => r.me ? `<span class="me">${i + 1}. 🔴 Tú</span>`
+      : `<span>${i + 1}. ${NAMES[r.k]}${r.held ? ' 🚓' : ''} <b style="color:${r.gap > 0 ? '#ff6b5e' : '#6fe08a'}">${r.gap > 0 ? '+' : '−'}${Math.abs(r.gap).toFixed(1)} s</b></span>`).join('')}</span>`);
   }
   // clasificación de la carrera entre jugadores, cuando han llegado todos (o al minuto)
   #results() {
