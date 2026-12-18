@@ -796,6 +796,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   window.__crashEv?.('init: fauna');
   const wildlife = new Wildlife({ scene, colliders, ground: (x, z) => terrain.height(x, z), scale: (data.personScale || 1) / 0.88, isMobile, sound: (k, x, z, v) => { if (ambient.ctx) ambient.wild(k, x, z, v); },
     ok: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 9300 && !region?.villageAt(x, z, 380) && !(terrain.rl && terrain.roadAt(x, z)) && !colliders.nearest(x, z, 14) && outer?.waterAt(x, z) == null }); wildlife.stealth = () => player.crouch && !driving && !flying;
+  wildlife.pass = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 9300 && !region?.villageAt(x, z, 380) && !colliders.nearest(x, z, 8) && outer?.waterAt(x, z) == null; // (3.3.42) al reclamo cruzan carreteras
   wildlife.onRunOver = (k, c, hit, a) => { caza.roadkill(a); if (c === driving && hit > 4) toast('💥 Atropello', `Has atropellado un ${SPECIES_NAME[k] || 'animal'}${hit > 12 ? ': el coche se ha llevado un buen golpe' : ''}${['jabali', 'corzo', 'conejo'].includes(k) ? '. Bájate a recogerlo: la carne se vende' : ''}`); };
   const album = new Album({ toast, sound, colliders, pay: (v) => { missions.money += v; } });
   const fotoShop = new FotoShop({ album, toast, sound, money: { get: () => missions.money, add: (v) => { missions.money += v; } } });
@@ -1158,7 +1159,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     if (radioVeh) radioVeh.radio = radio.current;
     if (driving || flying) radioCar = driving || flying; else if (radioCar) { const q = radioCar.pos; radio.outside(Math.hypot(player.pos.x - q.x, player.pos.y - q.y, player.pos.z - q.z)); }
     if ((driving || flying) && input.wasPressed('pad:left', 'pad:right')) radio.step(input.wasPressed('pad:right') ? 1 : -1); // cruceta del mando: emisora anterior / siguiente
-    if (input.wasPressed('KeyR', 'btn:radio')) { if (driving || flying) radio.toggle(); else toast('📻 Radio', 'Súbete a un coche o a la avioneta para poner la radio'); }
+    if (input.wasPressed('KeyR', 'btn:radio')) { if (driving || flying) radio.toggle(); else if (caza.hasRec) caza.wantCall = true; /* (3.3.42) a pie: reclamo */ else toast('📻 Radio', 'Súbete a un coche o a la avioneta para poner la radio'); }
     // (1.93) llamar al eléctrico: L, ▼ de la cruceta, el botón 📲 o el menú de pausa
     if (input.wasPressed('btn:ev') || llamada.want || (!driving && !flying && !photo.active && input.wasPressed('KeyL', 'pad:down'))) { llamada.want = false; llamada.call({ player, driving, flying, inside: interiors.inside || trip?.hidden }); }
     if (driving && !driving.spec?.ev && input.wasPressed('KeyQ', 'btn:gear')) driving.gear = driving.gear % 3 + 1;

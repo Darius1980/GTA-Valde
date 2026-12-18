@@ -57,6 +57,19 @@ export function enTemporada(kind, d = new Date()) {
 const SEASON_TXT = { venado: 'del 1 de septiembre al 28 de febrero (la berrea, en septiembre)', liebre: 'como el conejo, sin media veda', perdiz: 'del 12 de octubre al 31 de enero', conejo: 'del 12 de octubre al 31 de enero, y en la media veda (15 de agosto a 15 de septiembre)', zorro: 'como el conejo', jabali: 'todo el año', corzo: 'del 1 de abril al 1 de agosto y del 1 de septiembre al 12 de octubre', lobo: 'protegido: no se caza' };
 const TROUT = (d = new Date()) => { const x = md(d); return x >= 401 && x <= 1015; };
 
+// (3.3.42, Darío) reclamos: se compran una vez en la armería y se usan a pie en el monte (R · 📯 · Y en el mando).
+// Los de esa especie que lo oyen vienen hacia ti y se quedan a unos metros, mirando; en celo (corzo) o en la
+// berrea (venado) se oyen más lejos. Sirven también para las fotos del álbum, aunque la especie esté en veda.
+function RECLAMOS() { return [
+  { k: 'corzo', name: 'Reclamo de corzo', price: 35, icon: '🦌', desc: 'Chifla que imita a la corza. Al amanecer y al atardecer; en el celo (del 15 de julio al 15 de agosto) se oye mucho más lejos', celo: [[7, 15], [8, 15]] },
+  { k: 'venado', name: 'Bramador de ciervo', price: 60, icon: '🦌', desc: 'Imita la berrea del macho. Al amanecer y al anochecer; en la berrea (septiembre y octubre) contestan desde lejos', celo: [[9, 1], [10, 15]] },
+  { k: 'jabali', name: 'Reclamo de jabalí', price: 30, icon: '🐗', desc: 'Gruñidos de la piara. De noche y al anochecer, en el monte' },
+  { k: 'perdiz', name: 'Reclamo de perdiz', price: 25, icon: '🐦', desc: 'El canto del macho. De día, en los cultivos y los bordes de los caminos' },
+  { k: 'zorro', name: 'Chilla para zorro', price: 15, icon: '🦊', desc: 'Imita a un conejo herido: el zorro acude a por él. Al caer la tarde y de noche' },
+]; }
+const REC = Object.fromEntries(RECLAMOS().map(r => [r.k, r]));
+const enCelo = (k, d = new Date()) => { const c = REC[k]?.celo; if (!c) return false; const x = md(d), [[m0, d0], [m1, d1]] = c; return x >= m0 * 100 + d0 && x <= m1 * 100 + d1; };
+const HORAS = { corzo: 'al amanecer (6 a 11) y al atardecer (17 a 22)', venado: 'al amanecer (6 a 10) y al anochecer (18 a 23)', jabali: 'de noche (19 a 7:30)', perdiz: 'de día (7 a 20)', zorro: 'al caer la tarde y de noche (17 a 10)' };
 export const ITEMS = [
   { id: 'lcaza', icon: '📜', name: 'Licencia de caza', desc: 'De Castilla y León. Sin ella no se puede salir a cazar', price: 60, has: s => s.lic.caza, buy: s => { s.lic.caza = true; } },
   { id: 'lpesca', icon: '📜', name: 'Licencia de pesca', desc: 'Para pescar en ríos y embalses', price: 15, has: s => s.lic.pesca, buy: s => { s.lic.pesca = true; } },
@@ -64,6 +77,7 @@ export const ITEMS = [
   { id: 'cana', icon: '🎣', name: 'Caña de pescar', desc: 'Con carrete, sedal y cebo. En la orilla o parado en la lancha: tecla T o 🎣', price: 40, has: s => s.gear.cana, buy: s => { s.gear.cana = true; } },
   { id: 'miranv', icon: '🌙', name: 'Mira de visión nocturna', desc: 'Para el aguardo del jabalí: de noche, al mirar por el visor, se ve en verde como de día', price: 900, has: s => s.gear.nv, buy: s => { s.gear.nv = true; } },
   { id: 'miraloc', icon: '📡', name: 'Mira con telémetro y localizador', desc: 'Marca en el visor los animales que hay delante, con su distancia y si se pueden cazar (verde) o no (rojo)', price: 650, has: s => s.gear.loc, buy: s => { s.gear.loc = true; } },
+  ...RECLAMOS().map(r => ({ id: 'r' + r.k, icon: '📯', name: r.name, desc: r.desc, price: r.price, has: s => !!s.gear.rec?.[r.k], buy: s => { (s.gear.rec ||= {})[r.k] = true; } })),
   { id: 'cart', icon: '🧨', name: 'Caja de 25 cartuchos', desc: 'Cada disparo gasta uno', price: 12, has: () => false, buy: s => { s.ammo += 25; }, count: s => `Llevas ${s.ammo}` },
 ];
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -117,7 +131,8 @@ export class Caza {
     // botones en la barra de arriba (🎯 escopeta · 🎣 caña) y, en el móvil, uno grande para disparar o recoger sedal
     const row = document.querySelector('.toprow'), ref = document.getElementById('viewb');
     this.huntB = this.#pill('🎯', 'Escopeta (H)', () => { this.wantHunt = true; }); this.fishB = this.#pill('🎣', 'Pescar (T)', () => { this.wantFish = true; });
-    if (row) { row.insertBefore(this.huntB, ref); row.insertBefore(this.fishB, ref); }
+    this.callB = this.#pill('📯', 'Reclamo (R)', () => { this.wantCall = true; }); // (3.3.42)
+    if (row) { row.insertBefore(this.huntB, ref); row.insertBefore(this.callB, ref); row.insertBefore(this.fishB, ref); }
     this.fireB = document.querySelector('[data-btn="fire"]'); this.zoomB = document.querySelector('[data-btn="zoomb"]');
     this.zoomB?.addEventListener('touchstart', () => { this.#magCycle(); }, { passive: true }); // (1.75) cada toque: 2x · 4x · 8x · sin visor
     // escopeta en las manos (primera persona)
@@ -203,6 +218,8 @@ export class Caza {
     const canFish = !!this.waterCache.v;
     this.fishB.style.display = canFish || this.mode === 'fish' ? '' : 'none';
     this.huntB.style.display = this.s.gear.escopeta && onFoot && !busy || this.mode === 'hunt' ? '' : 'none';
+    this.callB.style.display = this.hasRec && onFoot && !busy && this.mode !== 'fish' ? '' : 'none';
+    if (this.wantCall) { this.wantCall = false; if (onFoot && !busy && this.mode !== 'fish') this.#call(ctx); }
     this.huntB.classList.toggle('on', this.mode === 'hunt'); this.fishB.classList.toggle('on', this.mode === 'fish');
     if (busy || ctx.flying || (driving && !boat)) { if (this.mode) this.stop(ctx); }
     else if (wantHunt) { if (this.mode === 'hunt') this.stop(ctx); else this.#startHunt(ctx, onFoot); }
@@ -262,7 +279,7 @@ export class Caza {
     this.mode = 'hunt'; this.fp0 = ctx.fp; if (!ctx.fp) { ctx.setView?.(true); ctx.fp = true; }
     this.gun.visible = true; this.ui.classList.add('hunt');
     const open = Object.keys(RANGO).filter(k => enTemporada(k)).map(k => PRODUCTOS[k]?.name.toLowerCase() || 'zorro');
-    const how = { pad: 'RT dispara · LT visor (mantener) · RB cambia aumentos 2x/4x/8x', touch: '💥 dispara · 🔍 visor y aumentos', pc: 'Clic dispara · botón derecho, visor · rueda, aumentos' }[this.#padTxt()];
+    const how = { pad: 'RT dispara · LT visor (mantener) · RB cambia aumentos 2x/4x/8x', touch: '💥 dispara · 🔍 visor y aumentos', pc: 'Clic dispara · botón derecho, visor · rueda, aumentos' }[this.#padTxt()] + (this.hasRec ? ` · ${{ pad: 'Y', touch: '📯', pc: 'R' }[this.#padTxt()]} reclamo` : '');
     this.toast('🎯 A cazar', `${how} · En temporada: ${open.join(', ') || 'nada'}. ${s.ammo} cartuchos`);
   }
   #hunt(dt, ctx) {
@@ -312,6 +329,43 @@ export class Caza {
     if (night) { this.#fine(300, '🚨 Caza de noche', 'De noche solo se puede cazar el jabalí, en aguardo. Multa de'); return; }
     this.sound?.('ok');
     this.toast(`🎯 ¡${P?.name || 'Zorro'} abatido!`, `${Math.round(bt)} m · acércate y ${this.input.touch ? 'pulsa ✋' : 'pulsa E'} para cargarlo`);
+  }
+  // ---- (3.3.42) reclamos
+  get hasRec() { const r = this.s.gear.rec; return !!r && Object.values(r).some(Boolean); }
+  #call(ctx) {
+    const s = this.s, own = RECLAMOS().filter(r => s.gear.rec?.[r.k]), p = ctx.player.pos, hour = ctx.hour ?? 12, now = performance.now();
+    if (!own.length) return this.toast('📯 Reclamos', 'Se compran en la Armería El Tera, junto a la plaza de Valde');
+    if (this.callCool > now) return this.toast('📯 Espera un poco', 'Si llamas sin parar desconfían: deja pasar unos segundos entre llamada y llamada');
+    if (this.region?.villageAt?.(p.x, p.z, 400)) return this.toast('📯 Demasiado cerca del pueblo', 'Aquí no viene ningún animal: sal al monte, a más de 400 m de las casas');
+    // por turnos, empezando por los que están a su hora
+    const ok = own.filter(r => this.wildlife.inHours(r.k, hour)), list = ok.length ? ok : own;
+    this.recI = ((this.recI ?? -1) + 1) % list.length; const r = list[this.recI];
+    this.callCool = now + 9000; this.#callSound(r.k);
+    if (!ok.length) return this.toast(`📯 ${r.name}`, `A estas horas no contesta nadie. El ${PRODUCTOS[r.k]?.name.toLowerCase() || r.k} sale ${HORAS[r.k]}`);
+    const celo = enCelo(r.k), res = this.wildlife.lure(r.k, p, hour, { r: celo ? 750 : 450, chance: celo ? 1 : 0.85 });
+    const name = (PRODUCTOS[r.k]?.name || 'Zorro').toLowerCase(), veda = !enTemporada(r.k) ? ` Ojo: el ${name} está en veda, solo vale para fotos.` : '';
+    this.toast(`📯 ${r.name}`, `Llamando${celo ? (r.k === 'venado' ? ' en plena berrea' : ' en pleno celo') : ''}… quédate quieto y agachado.${list.length > 1 ? ` (Vuelve a llamar para usar otro: ${list.filter(x => x !== r).map(x => x.name.toLowerCase()).join(', ')})` : ''}`);
+    clearTimeout(this.callT);
+    this.callT = setTimeout(() => {
+      if (!res || !res.n) { this.toast('📯 No contesta nada', `No hay ${name === 'perdiz' ? 'perdices' : name + 's'} por aquí. Prueba más adentro del monte, lejos de las carreteras, o en otro rato`); return; }
+      const g = res.g, d = Math.max(10, Math.round(res.d / 10) * 10);
+      if (g && this.ambient?.ctx) { if (r.k === 'venado') this.ambient.wild?.('ciervo', g.c.x, g.c.z, 0.9); else if (r.k === 'zorro') this.ambient.wild?.('zorro', g.c.x, g.c.z, 0.7); else this.#callSound(r.k, 0.25); }
+      const many = g && g.a.length > 1, who = r.k === 'perdiz' ? 'un bando de perdices' : r.k === 'jabali' && many ? 'una piara de jabalíes' : r.k === 'venado' && many ? 'una manada de ciervos' : `${art(r.k)} ${name}`;
+      this.toast(`${REC[r.k].icon} ¡Ha contestado ${who}!`, `A unos ${d} m, ${g ? this.#dir(ctx, g.c) : ''}: viene hacia ti. Agáchate, no te muevas y espera a tenerlo cerca`);
+    }, 2600);
+  }
+  #dir(ctx, c) { // por dónde viene, según adónde miras
+    const yaw = ctx.yaw ?? 0, fx = -Math.sin(yaw), fz = -Math.cos(yaw), dx = c.x - ctx.player.pos.x, dz = c.z - ctx.player.pos.z;
+    const a = Math.atan2(fx * dz - fz * dx, fx * dx + fz * dz) * 180 / Math.PI;
+    return Math.abs(a) < 35 ? 'delante de ti' : Math.abs(a) > 145 ? 'a tu espalda' : a > 0 ? 'a tu derecha' : 'a tu izquierda';
+  }
+  #callSound(k, v = 1) {
+    const am = this.ambient; if (!am?.ctx || !am.noise) return; const t = am.ctx.currentTime + 0.03;
+    if (k === 'corzo') for (let i = 0; i < 3; i++) am.tone(1250 + Math.random() * 120, t + i * 0.55, 0.22, 0.22 * v, 'sine', null, 0.72); // fiiep, fiiep
+    else if (k === 'venado') { if (!am.wild?.('ciervo', this.camera.position.x, this.camera.position.z, 0.8 * v)) { am.tone(120, t, 1.8, 0.35 * v, 'sawtooth', null, 0.6); am.burst(t, 1.6, 0.25 * v, 380, 'lowpass'); } }
+    else if (k === 'jabali') for (let i = 0; i < 5; i++) { const u = t + i * 0.28 + Math.random() * 0.08; am.tone(85 + Math.random() * 25, u, 0.16, 0.4 * v, 'sawtooth', null, 0.8); am.burst(u, 0.15, 0.3 * v, 300, 'lowpass'); }
+    else if (k === 'perdiz') for (let i = 0; i < 6; i++) am.tone(i % 2 ? 1900 : 1500, t + i * 0.13 + (i > 2 ? 0.25 : 0), 0.09, 0.16 * v, 'square', null, i % 2 ? 0.8 : 1.15); // chu-chu-chuká
+    else if (k === 'zorro') for (let i = 0; i < 4; i++) am.tone(2300 + Math.random() * 300, t + i * 0.42, 0.32, 0.14 * v, 'sawtooth', null, 0.55); // conejo que chilla
   }
   #fine(eur, title, txt) { const paid = Math.min(Math.max(0, this.money.get()), eur); this.money.add(-paid); this.toast(title, `${txt} ${eur} €${paid < eur ? ` (solo tenías ${paid} €)` : ''}. La pieza se la llevan los agentes`); this.sound?.('fail'); }
   // ni casas ni tapias ni el monte en medio

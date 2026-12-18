@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.42', fecha: '18/12/2026', cambios: [
+    '📯 Reclamos de caza en la Armería El Tera: de corzo (35 €), bramador de ciervo (60 €), de jabalí (30 €), de perdiz (25 €) y chilla para zorro (15 €). Se compran una vez y valen para siempre.',
+    '🦌 A pie en el monte, lejos del pueblo, pulsa R, 📯 o Y en el mando: suena la llamada y, si hay animales de esa especie cerca y es su hora, contestan y vienen hacia ti hasta quedarse a unos metros, mirando y con menos miedo. Te avisa de por dónde vienen y a qué distancia.',
+    '🔥 En el celo del corzo (15 de julio a 15 de agosto) y en la berrea del ciervo (septiembre y octubre) se oyen mucho más lejos. Con varios reclamos, cada llamada usa el siguiente. También sirven para las fotos del álbum.',
+  ] },
   { v: '3.3.41', fecha: '18/12/2026', cambios: [
     '🚓 Guardia Civil más tranquila: sus coches ya no corren más que el tuyo, se te echan menos encima, solo te empujan para cruzarte el coche con 4 estrellas, los refuerzos llegan cada 8 s, los controles en la carretera salen solo con 3 estrellas y tras 40 s, y se les despista antes (110 m y 9 s en el pueblo, 200 m y 11 s en la autovía y las nacionales).',
     '⏱ Marcador de diferencias arriba a la izquierda: todos los corredores en orden, con los segundos que te lleva cada uno (+, en rojo) o que le llevas tú (−, en verde), al momento.',

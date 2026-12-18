@@ -132,7 +132,13 @@ export function badger() {
 }
 export function wildcat() {
   const q = quadruped({ len: 0.58, h: 0.24, w: 0.2, legLen: 0.3, color: 0x8a7a62, belly: 0xc4b79c, head: 0.09, neck: 0.12, tail: 0.32, ears: 'cat' });
-  const k = mat(0x2a241c); for (let i = 0; i < 4; i++) ell(0.028, k, 0, 0.36 + 0.06, -0.32 - i * 0.07, 1.1, 0.6, 0.5, q.userData.body, 6); // anillas de la cola (aprox.)
+  // (3.3.42, Darío) cola gorda y peluda, colgando hacia atrás, con las anillas y la punta negra pegadas a ella
+  // (antes las anillas iban sueltas en el cuerpo, a la altura de la grupa, y parecían flotar)
+  const tg = q.userData.tailG, fur = mat(0x8a7a62), k = mat(0x2a241c), L = 0.3;
+  tg.clear(); tg.position.y -= 0.03; tg.rotation.x = -2.05;
+  part(new THREE.CapsuleGeometry(0.034, L, 3, 8), fur, 0, L / 2 + 0.02, 0, tg);
+  for (let i = 0; i < 3; i++) part(new THREE.CylinderGeometry(0.038, 0.038, 0.03, 8), k, 0, 0.1 + i * 0.07, 0, tg);
+  ell(0.04, k, 0, L + 0.03, 0, 1, 1.3, 1, tg, 8); // punta negra y roma
   return q;
 }
 export function partridge() {

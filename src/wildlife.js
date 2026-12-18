@@ -114,14 +114,14 @@ export class Wildlife {
   // para el álbum: lo que se puede fotografiar ahora
   targets() { return this.list.filter(a => a.mesh.visible && a.dead === undefined).map(a => ({ kind: a.kind, pos: a.mesh.position, size: SPECIES[a.kind].size * this.scale })); }
 
-  #spawn(focus, hour, force = null) {
+  #spawn(focus, hour, force = null, dist = null) {
     const elig = Object.entries(SPECIES).filter(([k, sp]) => force ? k === force : inHours(sp, hour));
     if (!elig.length) return;
     let r = Math.random() * elig.reduce((s, [, sp]) => s + sp.w, 0), kind = elig[0][0];
     for (const [k, sp] of elig) { if ((r -= sp.w) <= 0) { kind = k; break; } }
     const sp = SPECIES[kind];
     for (let tries = 0; tries < 12; tries++) {
-      const ang = Math.random() * Math.PI * 2, d = this.hidden ? 55 + Math.random() * 90 : 160 + Math.random() * 200, x = focus.x + Math.cos(ang) * d, z = focus.z + Math.sin(ang) * d;
+      const ang = Math.random() * Math.PI * 2, d = dist ? dist[0] + Math.random() * (dist[1] - dist[0]) : this.hidden ? 55 + Math.random() * 90 : 160 + Math.random() * 200, x = focus.x + Math.cos(ang) * d, z = focus.z + Math.sin(ang) * d;
       if (!this.ok(x, z) || this.groups.some(g => Math.hypot(g.c.x - x, g.c.z - z) < (this.hidden ? 50 : 120))) continue;
       const n = sp.n[0] + Math.floor(Math.random() * (sp.n[1] - sp.n[0] + 1)), g = { kind, c: new THREE.Vector3(x, 0, z), a: [], flee: 0, h: Math.random() * 6 };
       for (let k = 0; k < n; k++) {
@@ -130,10 +130,28 @@ export class Wildlife {
         if (kind === 'buitre' || kind === 'aguila') { a.r = 40 + Math.random() * 50; a.ang = Math.random() * 6; a.alt = 70 + Math.random() * 90; a.w = (0.12 + Math.random() * 0.08) * (Math.random() < 0.5 ? 1 : -1); }
         g.a.push(a);
       }
-      this.groups.push(g); return;
+      this.groups.push(g); return g;
     }
+    return null;
   }
   spawnNear(focus, kind) { this.#spawn(focus, 12, kind); } // pruebas
+  // (3.3.42, Darío) reclamos de la armería: los grupos de esa especie que lo oyen (y no están huyendo) vienen hacia
+  // ti despacio hasta quedarse a unos metros, mirando, con menos miedo; si no hay ninguno cerca, a veces sale uno
+  // del monte. Fuera de su hora no contesta nadie. o = { r: hasta dónde se oye, chance: de que salga uno nuevo }
+  inHours(kind, hour) { return inHours(SPECIES[kind], hour); }
+  lure(kind, p, hour, o = {}) {
+    const sp = SPECIES[kind]; if (!sp || sp.fly || !inHours(sp, hour)) return null;
+    const r = o.r || 450, stop = Math.max(14, sp.flee * 0.6), v = Math.max(2.2, Math.min(3.2, sp.run * 0.28));
+    const got = this.groups.filter(g => g.kind === kind && !g.carcass && g.flee <= 0 && Math.hypot(g.c.x - p.x, g.c.z - p.z) < r);
+    if (!got.length && Math.random() < (o.chance ?? 0.85)) { const g = this.#spawn(p, hour, kind, [150, Math.min(r - 40, 260)]); if (g) got.push(g); }
+    for (const g of got) {
+      g.lure = { x: p.x, z: p.z, stop: stop + Math.random() * 6, v, t: Math.hypot(g.c.x - p.x, g.c.z - p.z) / v * 1.6 + 25 }; // tiempo de sobra para llegar g.cur = 0;
+      for (const a of g.a) a.off = [(Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7];
+    }
+    if (!got.length) return { n: 0 };
+    const d = Math.min(...got.map(g => Math.hypot(g.c.x - p.x, g.c.z - p.z)));
+    return { n: got.length, d, g: got.find(g => Math.hypot(g.c.x - p.x, g.c.z - p.z) === d) };
+  }
   // (1.76) pieza abatida: sale de su grupo y queda quieta en el suelo hasta que la recojas (el resto huye sin ella)
   carcass(a, t = 900) {
     const g = this.groups.find(g => g.a.includes(a)); if (!g) return;
@@ -173,17 +191,26 @@ export class Wildlife {
       }
       if (g.carcass) { for (const a of g.a) { a.dead -= dt; a.mesh.visible = show; if (a.dead <= 0) { this.scene.remove(a.mesh); a.gone = true; } } if (g.a.some(a => a.gone)) g.a = g.a.filter(a => !a.gone); continue; }
       // ¿algo los asusta? el jugador (a pie o en coche) o un coche rápido
-      let scare = null;
+      let scare = null; const calm = g.lure || g.cur > 0 ? 0.45 : 1; // (3.3.42) los que vienen al reclamo se fían más
       for (const a of g.a) {
-        if (!this.hidden && Math.hypot(a.pos.x - focus.x, a.pos.z - focus.z) < sp.flee * (this.stealth?.() ? 0.4 : 1)) scare = focus; // (1.99) agachado te ven mucho más tarde // en el mirador no te ven
+        if (!this.hidden && Math.hypot(a.pos.x - focus.x, a.pos.z - focus.z) < sp.flee * calm * (this.stealth?.() ? 0.4 : 1)) scare = focus; // (1.99) agachado te ven mucho más tarde // en el mirador no te ven
         for (const c of cars) if (Math.abs(c.speed) > 3 && Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) < sp.flee * 0.8) scare = c.pos;
       }
-      if (scare) { if (g.flee <= 0) g.h = Math.atan2(g.c.x - scare.x, g.c.z - scare.z); g.flee = 6 + Math.random() * 2; }
+      if (scare) { if (g.flee <= 0) g.h = Math.atan2(g.c.x - scare.x, g.c.z - scare.z); g.flee = 6 + Math.random() * 2; g.lure = null; g.cur = 0; }
       if (g.flee > 0) g.flee -= dt;
-      else { g.h += (Math.random() - 0.5) * dt * 0.4; }
-      const gv = g.flee > 0 ? sp.run * 0.95 : sp.walk * 0.3;
-      const nx = g.c.x + Math.sin(g.h) * gv * dt, nz = g.c.z + Math.cos(g.h) * gv * dt;
-      if (this.ok(nx, nz)) { g.c.x = nx; g.c.z = nz; } else g.h += Math.PI * (0.5 + Math.random() * 0.5) * (Math.random() < 0.5 ? 1 : -1); // ni al pueblo ni contra las casas, ni huyendo
+      else if (g.lure) { // (3.3.42) hacia el reclamo
+        const L = g.lure, dx = L.x - g.c.x, dz = L.z - g.c.z, d = Math.hypot(dx, dz); L.t -= dt;
+        if (d < L.stop || L.t <= 0) { g.cur = 20 + Math.random() * 15; g.fx = L.x; g.fz = L.z; g.lure = null; }
+        else g.h = Math.atan2(dx, dz);
+      } else { if (g.cur > 0) g.cur -= dt; g.h += (Math.random() - 0.5) * dt * 0.4; }
+      const gv = g.flee > 0 ? sp.run * 0.95 : g.lure ? g.lure.v : g.cur > 0 ? 0 : sp.walk * 0.3;
+      const nx = g.c.x + Math.sin(g.h) * gv * dt, nz = g.c.z + Math.cos(g.h) * gv * dt, pass = g.lure && this.pass ? this.pass : this.ok; // al reclamo cruzan los caminos y las carreteras
+      if (pass(nx, nz)) { g.c.x = nx; g.c.z = nz; }
+      else if (g.lure) { // rodea lo que estorba; si no hay por dónde, se queda donde está, mirando
+        let moved = false;
+        for (const s of [0.8, -0.8, 1.6, -1.6]) { const h = g.h + s, x = g.c.x + Math.sin(h) * gv * dt, z = g.c.z + Math.cos(h) * gv * dt; if (pass(x, z)) { g.c.x = x; g.c.z = z; moved = true; break; } }
+        if (!moved && (g.lure.stuck = (g.lure.stuck || 0) + dt) > 3) { g.cur = 25; g.fx = g.lure.x; g.fz = g.lure.z; g.lure = null; }
+      } else g.h += Math.PI * (0.5 + Math.random() * 0.5) * (Math.random() < 0.5 ? 1 : -1); // ni al pueblo ni contra las casas, ni huyendo
       for (const a of g.a) {
         if (a.dead !== undefined) { a.dead -= dt; a.mesh.visible = show; if (a.dead <= 0) { this.scene.remove(a.mesh); a.gone = true; } continue; } // atropellado: queda tumbado un rato
         a.mesh.visible = show; a.t -= dt;
@@ -193,6 +220,13 @@ export class Wildlife {
           if (g.kind === 'conejo' || g.kind === 'liebre' || g.kind === 'perdiz') { a.zig -= dt; if (a.zig <= 0) { a.zig = 0.3 + Math.random() * 0.4; a.zo = (Math.random() - 0.5) * 1.6; } h += a.zo; }
           a.heading += Math.atan2(Math.sin(h - a.heading), Math.cos(h - a.heading)) * Math.min(1, dt * 6);
           a.speed += (sp.run - a.speed) * Math.min(1, dt * 4);
+        } else if (g.lure) { // vienen al reclamo, cada uno a su sitio alrededor del grupo
+          const tx = ox + (a.off?.[0] || 0), tz = oz + (a.off?.[1] || 0), td = Math.hypot(tx, tz), h = td > 1.5 ? Math.atan2(tx, tz) : g.h;
+          a.heading += Math.atan2(Math.sin(h - a.heading), Math.cos(h - a.heading)) * Math.min(1, dt * 3);
+          a.speed += (g.lure.v * (td > 4 ? 1.3 : td > 1.5 ? 1 : 0.2) - a.speed) * Math.min(1, dt * 2); a.walk = true;
+        } else if (g.cur > 0) { // se quedan quietos mirando de dónde venía la llamada
+          const h = Math.atan2(g.fx - a.pos.x, g.fz - a.pos.z); a.heading += Math.atan2(Math.sin(h - a.heading), Math.cos(h - a.heading)) * Math.min(1, dt * 2);
+          a.speed += (0 - a.speed) * Math.min(1, dt * 3); a.walk = false; a.t = 1;
         } else {
           if (a.t <= 0) { a.t = 2 + Math.random() * 5; a.walk = Math.random() < 0.45; a.heading = od > 9 ? Math.atan2(ox, oz) : a.heading + (Math.random() - 0.5) * 2; }
           a.speed += ((a.walk ? sp.walk : 0) - a.speed) * Math.min(1, dt * 2);
