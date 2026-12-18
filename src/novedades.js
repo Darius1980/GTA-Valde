@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.35', fecha: '18/12/2026', cambios: [
+    '🚓 La Guardia Civil, un poco menos terca: se les despista antes (120 m y 11 s en el pueblo y el campo, 230 m y 13 s en la autovía y las nacionales), los refuerzos llegan más espaciados, solo te empujan para cruzarte el coche con 3 estrellas o más, y los controles en la carretera salen con 2 estrellas, tras un rato de persecución y menos a menudo.',
+    '🌊 Presa de la central (cerca de Valparaíso): el camino de servicio solo va en alto y con pretiles encima de la presa. Antes seguía como un puente más allá de la presa y acababa en una curva en V muy rara.',
+    '🧱 Los pretiles de piedra de los puentes son ahora muros macizos: les faltaba la cara de dentro y desde el propio puente se veían como una lámina sin grosor. La piedra de encima ya no sale estirada.',
+  ] },
   { v: '3.3.34', fecha: '17/12/2026', cambios: [
     '📱 iPhone que se cerraban a los pocos segundos de jugar: en iPhone las imágenes grandes (fotos aéreas de los pueblos, fachadas, suelos) se cargan a la mitad de tamaño. La tarjeta gráfica pasa de unos 260 MB a unos 90 MB; de cerca se ven algo menos nítidas, pero el juego ya no se queda sin memoria. Además entra antes.',
   ] },

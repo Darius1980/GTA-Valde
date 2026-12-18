@@ -1704,6 +1704,7 @@ const ROAD_CLEAR = 5.6, TRACK_CLEAR = 4, RAMP = 0.075;
 // puentes del plano: {xy, alto: 'auto' | 'suelo' | metros}. Cogen el puente del juego que siguen (o crean uno nuevo):
 // 'suelo' le quita el puente, un número fija su altura sobre el punto más bajo del suelo que salva
 export function applyPuentes(puentes, sets, terrain) {
+  const extra = [];
   for (const pt of puentes || []) {
     const L = []; for (let i = 0; i + 1 < pt.xy.length; i += 2) L.push([pt.xy[i], pt.xy[i + 1]]); if (L.length < 2) continue;
     const near = (x, z) => { let d = Infinity; for (let i = 0; i < L.length - 1; i++) { const a = L[i], b = L[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)); d = Math.min(d, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return d; };
@@ -1713,7 +1714,18 @@ export function applyPuentes(puentes, sets, terrain) {
       if (!r.bridge && !r.wasBridge && !pt.presa) continue; /* presa: el camino que va por la coronación pasa a ser el tablero */
       if (r.p.filter(([x, z]) => near(x, z) < 12).length < r.p.length * 0.6) continue;
       hit = true;
-      if (alto === 'suelo') { r.bridge = false; r.wasBridge = true; } else { r.bridge = true; r.alto = alto; if (pt.presa) r.presa = true; }
+      if (alto === 'suelo') { r.bridge = false; r.wasBridge = true; } else { r.bridge = true; r.alto = alto; if (pt.presa) { r.presa = true; r.presaAB = pt.ab; } }
+      // (3.3.35) presa: lo que sigue del camino pasado el cuerpo de la presa vuelve a ser camino normal (sin pretiles)
+      if (pt.presa && pt.ab) {
+        const [ax, az, bx, bz] = pt.ab, dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, t = ([x, z]) => ((x - ax) * dx + (z - az) * dz) / l2;
+        const inn = r.p.map(q => t(q) > -6 / Math.sqrt(l2) && t(q) < 1 + 6 / Math.sqrt(l2)), i0 = inn.indexOf(true), i1 = inn.lastIndexOf(true);
+        if (i0 >= 0 && i1 > i0 && (i0 > 0 || i1 < r.p.length - 1)) {
+          const P0 = r.p; r.p = P0.slice(i0, i1 + 1);
+          const { presa, presaAB, bridge, alto: al, ...base } = r;
+          if (i0 > 0) extra.push([roads, { ...base, p: P0.slice(0, i0 + 1) }]);
+          if (i1 < P0.length - 1) extra.push([roads, { ...base, p: P0.slice(i1) }]);
+        }
+      }
     }
     if (!hit && alto !== 'suelo') { // puente nuevo: con el ancho de la carretera más cercana
       const [mx, mz] = L[Math.floor(L.length / 2)], far = Math.max(Math.abs(mx), Math.abs(mz)) > (terrain.E ? terrain.E - 100 : 1e9);
@@ -1722,6 +1734,7 @@ export function applyPuentes(puentes, sets, terrain) {
       roads.push({ k: 'tertiary', w, s: 'asphalt', p: L, bridge: true, alto, plano: true });
     }
   }
+  for (const [roads, r] of extra) roads.push(r);
 }
 function overpasses(roads, terrain) {
   const key = (p) => `${Math.round(p[0])},${Math.round(p[1])}`, ends = new Map();
@@ -1776,7 +1789,12 @@ function overpasses(roads, terrain) {
     // (3.3.15, reporte de Darío: «me he hundido en este paso sobre la presa») la coronación de una presa va a nivel: antes
     // el tablero iba en línea recta de un extremo al otro y, con un extremo 5 m más bajo, se metía dentro del muro de la
     // presa. Ahora todo el tablero va a la altura del extremo más alto y por el otro lado baja en rampa por la carretera
-    if (r.presa) { const m = densify(P, 4); const c = m[Math.floor(m.length / 2)]; clr.push([c[0], c[1], Math.max(ha, hb) + 0.1, L / 2 + 2]); }
+    if (r.presa) {
+      // (3.3.35, Darío en la presa de la central: «¿qué tipo de puente es este?») a nivel solo encima del cuerpo de la presa
+      // (de a a b); antes todo el camino de servicio iba a esa altura, con pretiles, más allá de la presa y hasta la curva
+      const A = r.presaAB; if (A) clr.push([(A[0] + A[2]) / 2, (A[1] + A[3]) / 2, Math.max(ha, hb) + 0.1, Math.hypot(A[2] - A[0], A[3] - A[1]) / 2 + 2]);
+      else { const m = densify(P, 4); const c = m[Math.floor(m.length / 2)]; clr.push([c[0], c[1], Math.max(ha, hb) + 0.1, L / 2 + 2]); }
+    }
     if (!clr.length) return;
     r.clr = clr.map(([x, z, H, w]) => [x, z, H, w, RAMP]);
     // rampas: se toma el tramo de la carretera que llega a cada extremo, lo justo para bajar al suelo
@@ -1925,8 +1943,12 @@ export function buildBridges(roads, terrain, tex, colliders) {
           if (colliders && Math.min(da, db) > 2.4) colliders.addSegment(TA[0], TA[1], TB[0], TB[1], 'wall'); // al pie del talud no se pasa por debajo
         }
         const In = [a[0] + na[0] * (o - side * 0.35), a[1] + na[1] * (o - side * 0.35)], Ib = [b[0] + nb[0] * (o - side * 0.35), b[1] + nb[1] * (o - side * 0.35)];
-        WB.quad([In[0], ya + 0.8, In[1]], [A[0], ya + 0.8, A[1]], [B[0], yb + 0.8, B[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
-        if (side < 0) WB.quad([B[0], yb + 0.8, B[1]], [A[0], ya + 0.8, A[1]], [In[0], ya + 0.8, In[1]], [Ib[0], yb + 0.8, Ib[1]], [0, 0], [0.2, 0], [0.2, 1], [0, 1]);
+        WB.quad([In[0], ya + 0.8, In[1]], [A[0], ya + 0.8, A[1]], [B[0], yb + 0.8, B[1]], [Ib[0], yb + 0.8, Ib[1]], [dist / 2, 0], [dist / 2, 0.18], [(dist + l) / 2, 0.18], [(dist + l) / 2, 0]); // (3.3.35) tapa con la piedra a escala (antes estirada)
+        if (side < 0) WB.quad([B[0], yb + 0.8, B[1]], [A[0], ya + 0.8, A[1]], [In[0], ya + 0.8, In[1]], [Ib[0], yb + 0.8, Ib[1]], [(dist + l) / 2, 0.18], [dist / 2, 0.18], [dist / 2, 0], [(dist + l) / 2, 0]);
+        // (3.3.35, Darío: «los muros deberían ser sólidos y son solo perfiles») la cara de dentro del pretil, la que da al
+        // tablero: antes solo estaban la de fuera y la tapa, y desde el puente el pretil era una lámina sin grosor
+        if (side > 0) WB.quad([Ib[0], yb - 0.05, Ib[1]], [In[0], ya - 0.05, In[1]], [In[0], ya + 0.8, In[1]], [Ib[0], yb + 0.8, Ib[1]], [(dist + l) / 2, 0], [dist / 2, 0], [dist / 2, 0.42], [(dist + l) / 2, 0.42]);
+        else WB.quad([In[0], ya - 0.05, In[1]], [Ib[0], yb - 0.05, Ib[1]], [Ib[0], yb + 0.8, Ib[1]], [In[0], ya + 0.8, In[1]], [dist / 2, 0], [(dist + l) / 2, 0], [(dist + l) / 2, 0.42], [dist / 2, 0.42]);
         if (colliders) colliders.addSegment(A[0], A[1], B[0], B[1], 'wall', Math.min(ya, yb) - 2.2);
       }
       // panza del tablero

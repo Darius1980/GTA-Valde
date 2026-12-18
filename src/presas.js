@@ -12,7 +12,7 @@ export const PRESAS = [{ name: 'Presa de Agavanzal', a: [5976, -918], b: [5817, 
   // (2.10) la de Valparaíso, ya dentro del mundo de 22 km: la carretera de la coronación ya era puente en OSM
   { name: 'Presa de Valparaíso', a: [-20132, -6878], b: [-20334, -6576], gates: 4, ph: 0.55,
     xy: [-20137.8, -6869.1, -20241.1, -6718.7, -20338.8, -6569.3] }];
-export const presaPuentes = () => PRESAS.map(p => ({ xy: p.xy || [...p.a, ...p.b], alto: 'auto', presa: true }));
+export const presaPuentes = () => PRESAS.map(p => ({ xy: p.xy || [...p.a, ...p.b], ab: [...p.a, ...p.b], alto: 'auto', presa: true }));
 
 export function buildPresas(scene, terrain, outer) {
   const out = new THREE.Group();

@@ -240,7 +240,7 @@ export class Police {
     const chasing = this.units.filter(u => !u.leaving && !u.hold);
     // (3.3.28) ¿vas por la autovía o una nacional? (allí te ven de lejos y te cortan el paso más adelante)
     if ((this._mainT -= dt) <= 0) { this._mainT = 0.4; this.onMain = this.mainRoad?.(target.x, target.z) || null; }
-    if (chasing.length < want && (this._spawnT = (this._spawnT || 0) - dt) <= 0) { this.spawnUnit(target, driving); this._spawnT = 3; }
+    if (chasing.length < want && (this._spawnT = (this._spawnT || 0) - dt) <= 0) { this.spawnUnit(target, driving); this._spawnT = 5; } // (3.3.35, Darío: «menos tercos») refuerzos cada 5 s (eran 3)
     const pv = driving ? Math.abs(driving.speed) : 0, sg = driving && driving.speed < 0 ? -1 : 1;
     const tv = driving ? { vx: Math.sin(driving.heading) * driving.speed, vz: Math.cos(driving.heading) * driving.speed, v: pv } : { vx: 0, vz: 0, v: 0 };
     // potencia de las patrullas: algo más que un turismo en el pueblo; en la autovía y las nacionales, la que haga
@@ -258,7 +258,7 @@ export class Police {
       const d = Math.hypot(u.pos.x - target.x, u.pos.z - target.z);
       if (u.hold) u.update(dt, null); // control de carretera: parados cruzados en la calzada hasta que llegas
       else {
-        const P = u.pursuer; P.traps = this.traps; P.youMain = !!this.onMain; P.pit = this.wanted >= 2;
+        const P = u.pursuer; P.traps = this.traps; P.youMain = !!this.onMain; P.pit = this.wanted >= 3; // (3.3.35) empujar para cruzarte, solo con 3 estrellas o más (eran 2)
         if ((P.mainT = (P.mainT || 0) - dt) <= 0) { P.mainT = 0.5 + Math.random() * 0.3; P.main = !!this.mainRoad?.(u.pos.x, u.pos.z); }
         const V = SPEC[u.kind].g3[1], need = yourV ? yourV * 1.08 / V : 1;
         u.tuneK = u.leaving ? 1 : P.main || this.onMain ? Math.max(1.3, need) : Math.max(1.1, Math.min(need, 1.25));
@@ -290,7 +290,7 @@ export class Police {
       // despistarlos: lejos de todas las patrullas un buen rato
       // (3.2.48) con el helicóptero encima cuesta el doble; a partir de 3 estrellas bajan de una en una
       // (3.3.28) en la autovía y las nacionales se ve de lejos: hay que sacarles más ventaja y durante más rato
-      const lostD = this.onMain ? 320 : 140, lostS = this.onMain ? 18 : 14;
+      const lostD = this.onMain ? 230 : 120, lostS = this.onMain ? 13 : 11; // (3.3.35, Darío: «demasiado tercos») eran 320/140 m y 18/14 s
       if (nearest > lostD) { this.lostT += dt * (this.heli && !this.heli.leaving ? 0.5 : 1); if (this.lostT > lostS) { this.wanted--; this.lostT = 0; if (!this.wanted) { this.toast('😮‍💨 Les has dado esquinazo', 'La policía deja de buscarte'); this.clear(); } else this.toast('😮‍💨 Pierden tu pista', `${'★'.repeat(this.wanted)} Baja una estrella: sigue escondiéndote`); } }
       else this.lostT = 0;
     }
@@ -317,7 +317,7 @@ export class Police {
       return;
     }
     const tr = this.traps; this.blockT -= dt;
-    if (!tr || !driving || this.wanted === 0 || this.blockT > 0 || this.chaseT < 12 || !this.onMain) return;
+    if (!tr || !driving || this.wanted === 0 || this.blockT > 0 || this.chaseT < 25 || !this.onMain || this.wanted < 2) return; // (3.3.35) controles solo con 2 estrellas y tras 25 s de persecución
     if (Math.abs(driving.speed) < 18) return;
     this.blockT = 8; // si no hay sitio, prueba enseguida otra vez
     const s = tr.roadAt(target.x, target.z); if (!s) return;
@@ -336,7 +336,7 @@ export class Police {
       c.hold = true; c.speed = 0; cars.push(c);
     }
     this.block = { cars, x: w.x, z: w.z, ux: w.ux, uz: w.uz, t: 0 };
-    this.blockT = 50 + Math.random() * 30;
+    this.blockT = 90 + Math.random() * 40;
     this.toast('🚧 Control de la Guardia Civil', `Te cortan el paso más adelante en ${w.s.label || 'la carretera'}`);
   }
   // (3.2.48) helicóptero de la policía con 5 estrellas: da vueltas encima de ti a 45 m y se va cuando bajan
