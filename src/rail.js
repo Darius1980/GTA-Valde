@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { GeoBuilder, OUT_C, TUN_RECTS, TUN_P, TUN_D } from './world.js';
 import { textTex } from './models.js';
 import { SegGrid } from './spatial.js';
+import { servicio, estado, cuando, pisan, horarioRegional } from './horario.js';
+export const AVE_SANABRIA = [-28714, -9896]; // edificio de la estación Sanabria AV (OSM)
 
 const GAUGE = 1.435, SPEED = 75; // ancho internacional; ~270 km/h
 // (3.1.9) el regional de la convencional: 2 coches, hasta 120 km/h, para en cada estación del mapa; 6 composiciones
@@ -431,14 +433,73 @@ export class Rail {
     mk(dark, new THREE.MeshBasicMaterial({ color: 0x050505 }));
     if (tube.pos.length) mk(tube, new THREE.MeshStandardMaterial({ color: 0x8c877e, roughness: 0.95, vertexColors: true, side: THREE.DoubleSide }));
     this.buildCatenary();
-    // trenes: uno de cada sentido cada dos horas; el sentido de cada vía, circulando por la derecha
-    const A = hs[0], B = hs[1];
-    if (A) {
-      A.dir = 1; if (B) { const k = Math.floor(A.p.length / 2), q = B.p[nearestIdx(B, A.p[k][0], A.p[k][1])], s = (q[0] - A.p[k][0]) * A.nrm[k][0] + (q[1] - A.p[k][1]) * A.nrm[k][1]; A.dir = s > 0 ? 1 : -1; B.dir = -A.dir; }
-      // normal (-dz, dx) apunta a la izquierda del avance: si la otra vía está a la izquierda, se circula por la derecha
-      this.lines = [A, B].filter(Boolean); this.lines.forEach((T, i) => { T.offset = i; T.lastSlot = null; });
-    }
+    this.buildAve(); // (3.3.38) AVE con horario fijo, igual para todos
     this.carMats = null; scene.add(this.group);
+  }
+  // (3.3.38) AVE: todos son servicios Zamora – Sanabria AV – Galicia y vuelta, con horario fijo cada 15 min por sentido.
+  // Hacia Galicia (W): enlace + vía larga A. Hacia Zamora (E): A desde la raya hasta donde empieza la otra vía (B), toda B
+  // y otra vez A hasta el enlace. En los dos trozos de vía única (cerca de Zamora y al final, hacia la raya) no se cruzan:
+  // el que llega a Zamora es el mismo tren que sale luego hacia Galicia, y el que viene de la raya espera en Sanabria AV.
+  buildAve() {
+    const Lk = this.tracks.find(t => t.ave), hs = this.tracks.filter(t => t.hs), A = hs[0]; let B = hs[1];
+    if (!Lk || !A) return;
+    const sA0 = A.acc[Lk.aStart || 0], near = (T, x, z) => { let b = 0, bd = Infinity; for (let k = 0; k < T.p.length; k++) { const d = (T.p[k][0] - x) ** 2 + (T.p[k][1] - z) ** 2; if (d < bd) { bd = d; b = k; } } return [b, Math.sqrt(bd)]; };
+    const path = (parts) => {
+      const p = [];
+      for (const [T, s0, s1] of parts) {
+        const ks = []; for (let k = 0; k < T.p.length; k++) if (T.acc[k] >= Math.min(s0, s1) - 0.01 && T.acc[k] <= Math.max(s0, s1) + 0.01) ks.push(k);
+        if (s1 < s0) ks.reverse();
+        for (const k of ks) { const q = T.p[k], l = p[p.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 1) p.push(q); }
+      }
+      const acc = [0]; for (let k = 1; k < p.length; k++) acc.push(acc[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]));
+      return { p, acc, len: acc[acc.length - 1] };
+    };
+    const W = path([[Lk, 0, Lk.len], [A, sA0, A.len]]);
+    let E, sJ = A.len, sBe = sA0;
+    if (B) { const [kJ, dJ] = near(A, B.p[0][0], B.p[0][1]), [kE, dE] = near(A, B.p[B.p.length - 1][0], B.p[B.p.length - 1][1]);
+      if (dJ < 20 && dE < 20 && A.acc[kE] < A.acc[kJ]) { sJ = A.acc[kJ]; sBe = Math.max(sA0, A.acc[kE]); } else B = null; }
+    E = B ? path([[A, A.len, sJ], [B, 0, B.len], [A, sBe, sA0], [Lk, Lk.len, 0]]) : path([[A, A.len, sA0], [Lk, Lk.len, 0]]);
+    const [kS] = near(A, ...AVE_SANABRIA), cZ = 130, cS = Lk.len + A.acc[kS] - sA0 - 60, o = {};
+    this.pose(W, cS, o); const [kSE] = near(E, o.x, o.z), cSE = E.acc[kSE], cZE = E.len - cZ;
+    const P = { V: 75, a: 0.7, b: 0.9 }, H = 900, M = 30, TURN = 240, LTR = 200;
+    const svcW = servicio({ u0: cZ + 100, stops: [{ u: cZ + 100, dwell: TURN }, { u: cS + 100, dwell: 60 }], u1: W.len + 260, v1: P.V, ...P });
+    const mkE = (x) => servicio({ u0: -260, v0: P.V, stops: [{ u: cSE + 100, dwell: 60, wait: x }, { u: cZE + 100, dwell: 0 }], u1: cZE + 100, ...P });
+    // tramo de vía única del final (de donde empieza B hasta la raya): el que va a Galicia lo pisa desde que llega a él
+    // hasta que sale del mapa; el que vuelve, desde que aparece hasta que deja atrás el desvío. Se busca la espera en
+    // Sanabria AV del que vuelve para que no coincidan.
+    const uJW = Lk.len + sJ - sA0, w0 = cuando(svcW, uJW), w1 = svcW.T;
+    let x = 0, svcE = mkE(0), phiE = 0;
+    for (; x < H; x += 10) {
+      svcE = mkE(x); phiE = ((-svcE.T) % H + H) % H;
+      if (!B || !pisan(w0, w1, phiE, phiE + cuando(svcE, A.len - sJ + LTR), H, M)) break;
+    }
+    this.ave = { W, E, H, lines: [{ id: 'W', T: W, svc: svcW, phi: 0 }, { id: 'E', T: E, svc: svcE, phi: phiE }],
+      stops: { zW: cZ, sW: cS, sE: cSE, zE: cZE }, wait: x };
+    this.aveTrips = []; this.aveMap = new Map(); this.avePool = [];
+  }
+  // trenes del AVE en circulación en el instante t
+  aveAt_(t) {
+    const want = new Set(), o = {};
+    for (const L of this.ave.lines) {
+      const { svc, phi } = L, H = this.ave.H;
+      for (let n = Math.ceil((t - phi - svc.T) / H); n <= Math.floor((t - phi) / H); n++) {
+        const tau = t - phi - n * H; if (tau < 0 || tau > svc.T) continue;
+        const key = L.id + n; want.add(key); let q = this.aveMap.get(key);
+        if (!q) { q = { k: key, L: L.id, T: L.T, dir: 1, cars: null }; this.aveMap.set(key, q); this.aveTrips.push(q); }
+        estado(svc, tau, o); q.s = o.u; q.v = o.v; q.mode = o.mode; q.timer = o.timer; q.stop = o.stop; q.fin = tau >= svc.T - 0.01;
+      }
+    }
+    for (const [key, q] of this.aveMap) if (!want.has(key)) {
+      if (q.cars) { for (const c of q.cars) c.visible = false; this.avePool.push(q.cars); q.cars = null; }
+      q.gone = true; this.aveMap.delete(key); this.aveTrips.splice(this.aveTrips.indexOf(q), 1);
+    }
+  }
+  // segundos hasta que el AVE de la línea id está parado en su parada i (0 la primera)
+  aveNext(id, i) {
+    const L = this.ave?.lines.find(l => l.id === id); if (!L) return null;
+    const ph = L.svc.ph.filter(p => p.k !== 'run' && p.i === i); if (!ph.length) return null;
+    const a = ph[0].t0, e = ph[ph.length - 1].t1, H = this.ave.H, x = (((this.now() - L.phi - a) % H) + H) % H;
+    return x < e - a ? 0 : H - x;
   }
   // (3.3.16) bóveda de un túnel largo, de boca a boca: herradura de hormigón que se oscurece hacia dentro, con lámparas
   buildBore(T, ti, k0, k1, colliders) {
@@ -650,45 +711,48 @@ export class Rail {
     const lm = new THREE.Mesh(line.build(), new THREE.MeshBasicMaterial({ color: 0xf2f2ee, side: THREE.DoubleSide }));
     const lb = new THREE.Mesh(loopB.build(), this.balMat), ls = new THREE.Mesh(loopS.build(), this.steelMat); lb.receiveShadow = ls.receiveShadow = true;
     this.group.add(pm, lm, lb, ls);
-    // composiciones: la mitad sale de cada extremo, escalonadas; se simula una hora para empezar en marcha normal
-    const last = this.stations.length + 1; this.regNodes = [-600, ...this.stations.map(st => st.s), T.len + 600];
-    // (3.3) con la línea entera de Zamora a la raya (118 km) van más composiciones, repartidas a lo largo de un viaje
-    const NT = Math.max(REG.N, 2 * Math.round(T.len / 40000)), trip = T.len / REG.V * 1.15 + REG.DWELL * this.stations.length, gap = T.len > 50000 ? trip / (NT / 2) : 650;
-    this.regTrains = Array.from({ length: NT }, (_, k) => { const dir = k % 2 ? -1 : 1, node = dir > 0 ? 0 : last;
-      return { k, dir, node, s: this.regNodes[node], v: 0, mode: 'turn', timer: 20 + (k >> 1) * gap, blk: -1, target: -1, cars: null }; });
-    for (let i = 0; i < Math.max(3600, trip * 1.2); i++) this.regStep(this.regTrains, 1);
+    // (3.3.38) horario fijo, igual para todos los jugadores (horario.js): cada sentido sale cada H s de su extremo y en la
+    // vía única los que van hacia Zamora esperan en la vía de cruce de una estación a que pase el que viene de frente
+    this.regNodes = [-600, ...this.stations.map(st => st.s), T.len + 600];
+    this.regH = horarioRegional(this.regNodes);
+    this.regTrains = []; this.regMap = new Map(); this.regPool = [];
   }
-  regStep(Q, dt) {
-    const N = this.regNodes, last = N.length - 1;
-    for (const q of Q) {
-      if (q.mode === 'turn' || q.mode === 'dwell') { q.timer -= dt; if (q.timer > 0) continue; q.mode = 'ready'; }
-      if (q.mode === 'ready') {
-        const b = q.dir > 0 ? q.node : q.node - 1, to = q.node + q.dir;
-        if (Q.some(o => o !== q && ((o.mode === 'run' && o.blk === b) || (to !== 0 && to !== last && o.dir === q.dir && o.node === to && o.mode !== 'run')))) continue;
-        q.mode = 'run'; q.blk = b; q.target = to; q.v = 0;
+  // reloj común: segundos del servidor (main.js pone online.srvNow); sin conexión, el del aparato
+  now() { return this.clock ? this.clock() : Date.now() / 1000; }
+  // trenes del regional en circulación en el instante t (los objetos se conservan mientras dura su viaje)
+  regAt_(t) {
+    const H = this.regH, N = this.regNodes, last = N.length - 1, want = new Set(), o = {};
+    for (const [dir, svc, phi] of [[1, H.plus, 0], [-1, H.minus, H.phi]]) {
+      const n0 = Math.ceil((t - phi - svc.T) / H.H), n1 = Math.floor((t - phi) / H.H);
+      for (let n = n0; n <= n1; n++) {
+        const key = (dir > 0 ? 'p' : 'm') + n, tau = t - phi - n * H.H; if (tau < 0 || tau > svc.T) continue;
+        want.add(key); let q = this.regMap.get(key);
+        if (!q) { q = { k: key, dir, cars: null }; this.regMap.set(key, q); this.regTrains.push(q); }
+        estado(svc, tau, o);
+        const toN = (i) => dir > 0 ? i : last - i;
+        q.s = dir > 0 ? N[0] + o.u : N[last] - o.u; q.v = o.v; q.mode = o.mode; q.timer = o.timer; q.wait = o.ready || 0;
+        if (o.mode === 'run') { q.node = toN(o.from); q.target = toN(o.to); q.blk = dir > 0 ? q.node : q.target; }
+        else { q.node = q.target = toN(o.stop); q.blk = -1; }
+        q.fin = tau >= svc.T - 0.01;
       }
-      if (q.mode === 'run') {
-        const d = (N[q.target] - q.s) * q.dir;
-        q.v = Math.min(REG.V, q.v + REG.A * dt, Math.max(1, Math.sqrt(2 * REG.A * Math.max(0, d))));
-        if (q.v * dt >= d) { q.s = N[q.target]; q.v = 0; q.node = q.target; q.blk = -1; if (q.node === 0 || q.node === last) { q.mode = 'turn'; q.timer = REG.TURN; q.dir = -q.dir; } else { q.mode = 'dwell'; q.timer = REG.DWELL; } }
-        else q.s += q.dir * q.v * dt;
-      }
+    }
+    for (const [key, q] of this.regMap) if (!want.has(key)) {
+      if (q.cars) { for (const c of q.cars) c.visible = false; this.regPool.push(q.cars); q.cars = null; }
+      q.gone = true; this.regMap.delete(key); this.regTrains.splice(this.regTrains.indexOf(q), 1);
     }
   }
   // parado (o esperando el cruce) en la estación i
-  regAt(q, i) { return q.node === i + 1 && q.mode !== 'run' && q.mode !== 'turn'; }
-  // adelanta el tiempo de los regionales (paso de 1 s) hasta que se cumple done() o pasan max s
-  regAdvance(max, done = () => false) { for (let t = 0; t < max; t++) { this.regStep(this.regTrains, 1); if (done()) return t + 1; } return max; }
-  // segundos hasta que un tren (de ese sentido, o de cualquiera) está parado en la estación i
+  regAt(q, i) { return q.node === i + 1 && (q.mode === 'dwell' || q.mode === 'ready'); }
+  // segundos hasta que un tren (de ese sentido, o de cualquiera) está parado en la estación i: sale del horario
   regNext(i, dir = 0) {
-    const now = performance.now(), key = i + '_' + dir, c = (this.regCache ||= {})[key];
-    if (c && now - c.at < 2000) return { ...c.r, wait: Math.max(0, c.r.wait - (now - c.at) / 1000) };
-    const Q = this.regTrains.map(q => ({ ...q, cars: null })); let r = null;
-    for (let t = 0; t <= 9000; t += 2) {
-      const q = Q.find(q => this.regAt(q, i) && (!dir || q.dir === dir)); if (q) { r = { k: q.k, wait: t, dir: q.dir }; break; }
-      this.regStep(Q, 2);
+    const H = this.regH, t = this.now(); let best = null;
+    for (const [d, svc, phi] of [[1, H.plus, 0], [-1, H.minus, H.phi]]) {
+      if (dir && d !== dir) continue;
+      const si = d > 0 ? i + 1 : this.regNodes.length - 1 - (i + 1), ph = svc.ph.filter(p => p.k !== 'run' && p.i === si); if (!ph.length) continue;
+      const a = ph[0].t0, e = ph[ph.length - 1].t1, x = (((t - phi - a) % H.H) + H.H) % H.H, wait = x < e - a ? 0 : H.H - x;
+      if (!best || wait < best.wait) best = { wait, dir: d };
     }
-    this.regCache[key] = { at: now, r: r || { wait: 9000, dir }, }; return r;
+    return best;
   }
   // desplazamiento lateral del tren en s: los que van hacia Zamora (dir -1) pasan por la vía de cruce de cada estación
   regLat(s, dir) {
@@ -732,14 +796,14 @@ export class Rail {
     return cars;
   }
   updateReg(dt, focus, cars, skip) {
-    for (let r = Math.min(dt, 0.5); r > 1e-4; r -= 0.1) this.regStep(this.regTrains, Math.min(0.1, r));
+    this.regAt_(this.now());
     const T = this.regT, o = {}, half = REG.CAR / 2;
     let near = Infinity, nearV = 0;
     for (const tr of this.regTrains) {
       this.pose(T, tr.s, o);
       const far = Math.hypot(o.x - focus.x, o.z - focus.z) > 3500 && tr !== this.riding;
       if (far || tr.s < -60 || tr.s > T.len + 60) { if (tr.cars) for (const c of tr.cars) c.visible = false; continue; }
-      if (!tr.cars) tr.cars = this.makeRegional();
+      if (!tr.cars) { tr.cars = this.regPool.pop() || this.makeRegional(); for (const c of tr.cars) c.visible = true; }
       tr.cars.forEach((c, i) => {
         const s = tr.s + tr.dir * (i === 0 ? half : -half), inside = s < 0 || s > T.len || T.f[Math.min(T.f.length - 1, Math.floor(s / 10))] === 't';
         c.visible = true; if (s < 0 || s > T.len) { c.visible = false; return; } // (3.3.16) los túneles son huecos: el tren se ve entrar
@@ -788,26 +852,23 @@ export class Rail {
     if (this.chunks && (this.fr = (this.fr || 0) + 1) % 8 === 0) for (const c of this.chunks) { const d = Math.hypot(c.x - focus.x, c.z - focus.z) - c.r; c.b.visible = d < 3200; c.st.visible = d < 700; }
     this.near = Infinity; this.approach = 0; this.hit = null;
     if (this.regT) this.updateReg(dt, focus, cars, skip);
-    if (!this.lines) return;
-    // salidas: vía 0 a las horas pares, vía 1 a las impares (cada dos horas en cada sentido)
-    for (const T of this.lines) {
-      const slot = Math.floor((hour - T.offset + 24) / 2);
-      if (T.lastSlot !== null && slot !== T.lastSlot) this.trains.push({ T, s: T.dir > 0 ? -250 : T.len + 250, cars: this.makeTrain() });
-      T.lastSlot = slot;
-    }
-    const o = {}, pos = new THREE.Vector3();
+    if (!this.ave) return;
+    this.aveAt_(this.now());
+    const o = {};
     let near = this.near, nearV = -this.approach;
-    for (const tr of [...this.trains]) {
-      tr.s += tr.T.dir * SPEED * dt;
-      const done = tr.T.dir > 0 ? tr.s - 220 > tr.T.len : tr.s + 220 < 0;
-      if (done) { for (const c of tr.cars) this.group.remove(c); this.trains.splice(this.trains.indexOf(tr), 1); continue; }
+    for (const tr of this.aveTrips) {
+      this.pose(tr.T, tr.s, o);
+      const far = Math.hypot(o.x - focus.x, o.z - focus.z) > 6000 && tr !== this.ridingAve;
+      if (far || tr.s < -60 || tr.s - 210 > tr.T.len) { if (tr.cars) for (const c of tr.cars) c.visible = false; continue; }
+      if (!tr.cars) tr.cars = this.avePool.pop() || this.makeTrain();
       tr.cars.forEach((c, i) => {
-        const s = tr.s - tr.T.dir * (12.3 + i * 25.1);
+        const s = tr.s - (12.3 + i * 25.1);
         const inside = s < 0 || s > tr.T.len; // (3.3.16) por dentro del túnel también se ve
         c.visible = !inside; if (inside) return;
-        this.pose(tr.T, s, o); c.position.set(o.x, o.y, o.z); c.rotation.set(0, 0, 0); c.rotation.y = o.h + (tr.T.dir < 0 ? Math.PI : 0); c.rotateX(-o.pitch * tr.T.dir);
+        this.pose(tr.T, s, o); c.position.set(o.x, o.y, o.z); c.rotation.set(0, 0, 0); c.rotation.y = o.h; c.rotateX(-o.pitch);
         const d = Math.hypot(o.x - focus.x, o.z - focus.z);
-        if (d < near) { near = d; nearV = ((o.x - focus.x) * Math.sin(c.rotation.y) + (o.z - focus.z) * Math.cos(c.rotation.y)) / (d || 1); }
+        if (d < near && tr.v > 1) { near = d; nearV = ((o.x - focus.x) * Math.sin(c.rotation.y) + (o.z - focus.z) * Math.cos(c.rotation.y)) / (d || 1); }
+        if (tr.v < 1 || tr === this.ridingAve) return; // parado en el andén no arrolla; yendo dentro, tampoco
         if (d < 2.6 && Math.abs(o.y - focus.y) < 3) this.hit = { x: o.x, z: o.z, h: c.rotation.y };
         // coches sin nadie dentro (aparcados o del tráfico) que están en la vía: el tren se los lleva por delante
         if (cars && d < 400) { const sh = Math.sin(c.rotation.y), ch = Math.cos(c.rotation.y);
@@ -900,7 +961,7 @@ function mergeGeos(list) {
 export class TrainSound {
   constructor(engine, ambient) { this.engine = engine; this.ambient = ambient; }
   update(rail, cabin = 0) {
-    const ctx = this.engine.ctx; if (!ctx || !rail?.lines) return;
+    const ctx = this.engine.ctx; if (!ctx || !rail?.tracks?.length) return;
     if (!this.g) {
       const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); let l = 0;
       for (let i = 0; i < d.length; i++) { l = (l + 0.04 * (Math.random() * 2 - 1)) / 1.04; d[i] = l * 3 + (Math.random() * 2 - 1) * 0.15; }

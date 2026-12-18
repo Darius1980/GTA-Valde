@@ -5,6 +5,7 @@
 // Los trenes los mueve Rail (rail.js: regStep / regNext). (3.1.11) Vía única: se cruzan en las estaciones; los que van
 // hacia Zamora paran en la vía de cruce, con su propio andén al otro lado.
 import * as THREE from 'three';
+import { cine } from './cine.js';
 const FARE = 2;
 // (3.1.14) interior del coche (en sus coordenadas: x a lo ancho, y arriba, z a lo largo): suelo, techo con luces, paredes con
 // las ventanas abiertas (la carrocería por fuera no se ve desde dentro, así que se ve el paisaje), testeros y filas de asientos 2+2
@@ -76,7 +77,7 @@ export class Tren {
       this.hint = `🚆 El regional a ${DEST[q.dir]} está parado en el ${q.dir > 0 ? 'andén de la estación' : 'andén de enfrente'}: ponte a su lado para subir`;
     } else {
       const nx = this.dirsAt(i).map(d => { const w = this.rail.regNext(i, d); return w ? `a ${DEST[d]} (${d > 0 ? 'andén de la estación' : 'andén de enfrente'}) en ${mins(w.wait)}` : ''; }).filter(Boolean);
-      this.hint = `🚉 ${st.name} · próximo tren ${nx.join(' · ')} · (E / 🚪) para esperarlo`; this.act = '⏳';
+      this.hint = `🚉 ${st.name} · próximo tren ${nx.join(' · ')} · (E / 🚪) ver el horario`; this.act = '⏳';
     }
   }
   // E / 🚪 en el andén: subir o esperar. Devuelve true si lo ha usado
@@ -88,11 +89,10 @@ export class Tren {
       if (this.wallet.money < FARE) { this.toast('🚆 Billete', `Cuesta ${FARE} € y no te llega`); this.sound?.('fail'); return true; }
       this.wallet.money -= FARE; this.board(h.tr, h.i, player); return true;
     }
-    // esperar: el próximo de cualquier sentido llega en unos segundos
+    // (3.3.38) los trenes son los mismos para todos y van con horario: no se puede adelantar el tiempo para esperar
     let best = null; for (const d of this.dirsAt(h.i)) { const w = this.rail.regNext(h.i, d); if (w && (!best || w.wait < best.wait)) best = w; }
     if (!best) return false;
-    if (best.wait > 28) { this.rail.regAdvance(best.wait - 25); this.rail.regCache = {}; this.toast('⏳ Esperando al tren', `El regional a ${DEST[best.dir]} está entrando en ${st.name}`); }
-    else this.toast('🚆 Ya llega', `El regional a ${DEST[best.dir]} entra en la estación`);
+    this.toast('🕐 Horario del regional', `El próximo, a ${DEST[best.dir]}, entra en ${st.name} en ${mins(best.wait)}. Salen cada hora en cada sentido, a la misma hora para todos los jugadores`);
     return true;
   }
   board(tr, i, player) {
@@ -104,42 +104,44 @@ export class Tren {
     this.ride = { tr, car, from: i, km0: tr.s, seat: [xs, FLOOR + 0.45, zs], yaw0: car.rotation.y }; this.rail.riding = tr;
     this.camState.yaw = car.rotation.y + 0.9 * Math.sign(xs); this.camState.pitch = 0.2; // mirando por la ventanilla, algo hacia delante
     player.mesh.visible = false; player.speed = 0;
-    this.sound?.('ok'); this.toast(`🚆 Regional a ${DEST[tr.dir]}`, `Billete: ${FARE} €. En cada estación puedes bajarte con ${this.touch?.() ? '🚪' : 'E'}; «Siguiente parada ⏭» adelanta el viaje`);
+    this.sound?.('ok'); this.toast(`🚆 Regional a ${DEST[tr.dir]}`, `Billete: ${FARE} €. En cada estación puedes bajarte con ${this.touch?.() ? '🚪' : 'E'}; «Siguiente parada ⏭» te deja ya en la próxima`);
     this.#panel();
   }
   #panel() {
     document.getElementById('trenov')?.remove();
     const el = this.ov = document.createElement('div'); el.id = 'trenov';
-    el.innerHTML = `<b></b><span class="nx"></span><div><button data-a="skip">Siguiente parada ⏭</button><button data-a="out">🚪 Bajar</button></div>`;
+    el.innerHTML = `<b></b><span class="nx"></span><div><button data-a="cine" title="Vista de cine">🎬</button><button data-a="skip">Siguiente parada ⏭</button><button data-a="out">🚪 Bajar</button></div>`;
     for (const b of el.querySelectorAll('button')) {
-      const go = (e) => { e.stopPropagation(); e.preventDefault?.(); if (b.dataset.a === 'skip') this.skipNext(); else this.alight(); };
+      const go = (e) => { e.stopPropagation(); e.preventDefault?.(); if (b.dataset.a === 'cine') { const on = cine.toggle(); b.classList.toggle('off', !on); this.toast('🎬 Vista de cine', on ? 'La cámara va haciendo planos alrededor del tren (si la mueves tú, se para un rato)' : 'Apagada: la cámara normal'); } else if (b.dataset.a === 'skip') this.skipNext(); else this.alight(); };
       b.addEventListener('click', go); b.addEventListener('touchstart', go, { passive: false });
     }
     for (const ev of ['touchstart', 'mousedown', 'pointerdown']) el.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    el.querySelector('[data-a=cine]').classList.toggle('off', !cine.on); cine.reset();
     document.body.appendChild(el);
   }
-  // adelanta hasta que el tren está parado en la próxima estación
+  // (3.3.38) el tren es de todos y no se puede adelantar: «Siguiente parada ⏭» te deja ya en el andén de la próxima
+  // estación (el tren sigue su horario y llega allí cuando le toca)
   skipNext() {
     const r = this.ride; if (!r) return;
     const tr = r.tr;
     if (tr.mode !== 'run') { this.toast('🚆 Parado', `Estás en ${this.stations[tr.node - 1]?.name || 'la estación'}: bájate o espera a que arranque`); return; }
-    const to = tr.target; this.rail.regAdvance(4000, () => tr.node === to && tr.mode !== 'run'); this.rail.regCache = {};
-    this.rail.update(0, this.dayNight.hour, this.player.pos); this.update(0);
-    this.outer?.prime(this.player.pos, this.dayNight.far);
+    const i = tr.target - 1, st = this.stations[i]; if (!st) return;
+    if (this.outer?.reducido && !this.outer.inside(st.px, st.pz)) { this.toast('🚆 Versión ligera', `${st.name} queda fuera: bájate en la próxima que esté dentro`); return; }
+    this.alight(false, { i, dir: tr.dir });
   }
-  alight(auto = false) {
+  alight(auto = false, jump = null) {
     const r = this.ride; if (!r) return;
     const tr = r.tr, stopped = tr.mode === 'dwell' || tr.mode === 'ready';
-    if (!stopped) { this.toast('🚆 En marcha', 'Espera a la próxima estación para bajarte (o pulsa «Siguiente parada ⏭»)'); return; }
-    const st = this.stations[tr.node - 1], p = this.player, al = Math.max(-45, Math.min(45, (r.car.position.x - st.px) * Math.sin(st.h) + (r.car.position.z - st.pz) * Math.cos(st.h)));
-    const off = tr.dir > 0 ? 0 : -(4.3 + 6.5) * st.side, x = st.px + Math.sin(st.h) * al - Math.cos(st.h) * off, z = st.pz + Math.cos(st.h) * al + Math.sin(st.h) * off; // al andén de su vía
+    if (!stopped && !jump) { this.toast('🚆 En marcha', 'Espera a la próxima estación para bajarte (o pulsa «Siguiente parada ⏭»)'); return; }
+    const st = this.stations[jump ? jump.i : tr.node - 1], dir = jump ? jump.dir : tr.dir, p = this.player, al = jump ? 0 : Math.max(-45, Math.min(45, (r.car.position.x - st.px) * Math.sin(st.h) + (r.car.position.z - st.pz) * Math.cos(st.h)));
+    const off = dir > 0 ? 0 : -(4.3 + 6.5) * st.side, x = st.px + Math.sin(st.h) * al - Math.cos(st.h) * off, z = st.pz + Math.cos(st.h) * al + Math.sin(st.h) * off; // al andén de su vía
     p.pos.set(x, this.terrain.height(x, z, st.y + 1), z); p.heading = st.h + Math.PI / 2 * st.side; p.mesh.visible = true; p.speed = 0;
     this.camState.yaw = p.heading + Math.PI;
     if (r.car.userData.inside) r.car.userData.inside.visible = false;
     this.ride = null; this.rail.riding = null; this.ov?.remove(); this.ov = null;
-    const km = Math.abs(r.tr.s - r.km0) / 1000;
+    const km = Math.abs((jump ? st.s : r.tr.s) - r.km0) / 1000;
     if (this.placeEl) this.placeEl.textContent = st.name;
-    this.toast(`🚉 ${st.name}`, auto ? 'Fin de trayecto en esta zona: el tren sigue fuera del mapa' : `Has bajado del tren (${km.toFixed(1).replace('.', ',')} km de viaje)`);
+    this.toast(`🚉 ${st.name}`, auto ? 'Fin de trayecto en esta zona: el tren sigue fuera del mapa' : jump ? `Viaje adelantado (${km.toFixed(1).replace('.', ',')} km): el tren sigue su horario para los demás` : `Has bajado del tren (${km.toFixed(1).replace('.', ',')} km de viaje)`);
     this.onArrive?.(st);
   }
   // cada fotograma: con el jugador dentro, lo lleva en su asiento y pone el panel al día
@@ -148,7 +150,7 @@ export class Tren {
     const p = this.player, c = r.car, tr = r.tr, nS = this.stations.length;
     c.updateMatrixWorld(true); p.pos.set(...r.seat); c.localToWorld(p.pos);
     p.heading = c.rotation.y; p.mesh.visible = false; p.mesh.position.copy(p.pos);
-    if (tr.mode === 'turn' || tr.s < 0 || tr.s > this.rail.regT.len) { this.ride = null; this.rail.riding = null; this.ov?.remove(); const st = this.stations[r.from]; p.pos.set(st.px, st.y, st.pz); p.mesh.visible = true; return; } // no debería pasar
+    if (tr.gone || tr.s < 0 || tr.s > this.rail.regT.len) { const i = Math.max(0, Math.min(nS - 1, tr.dir > 0 ? tr.node - 1 : tr.node - 1)); this.alight(true, { i: Math.max(0, Math.min(nS - 1, i)), dir: tr.dir }); return; } // (3.3.38) con la pestaña oculta el tren pudo acabar su viaje
     const stop = tr.mode === 'dwell' || tr.mode === 'ready', lastSt = tr.dir > 0 ? tr.node === nS : tr.node === 1;
     // (3.3.37) en la versión ligera el viaje acaba en la última estación dentro del círculo del pueblo de salida
     const nxSt = this.stations[tr.node - 1 + tr.dir], outNext = stop && this.outer?.reducido && nxSt && !this.outer.inside(nxSt.px, nxSt.pz);
@@ -157,7 +159,7 @@ export class Tren {
     const nx = stop ? null : this.stations[tr.target - 1];
     const title = `🚆 Regional a ${DEST[tr.dir]} · ${Math.round(Math.abs(tr.v) * 3.6)} km/h`;
     const here = stop ? esc(this.stations[tr.node - 1]?.name || '') : '';
-    const line = tr.mode === 'dwell' ? `Parado en <b>${here}</b> · sale en ${Math.ceil(tr.timer)} s` : tr.mode === 'ready' ? `Parado en <b>${here}</b> · esperando el cruce con el tren de sentido contrario` : nx ? `Próxima parada: <b>${esc(nx.name)}</b> · ${(Math.abs(nx.s - tr.s) / 1000).toFixed(1).replace('.', ',')} km` : '';
+    const line = tr.mode === 'dwell' ? `Parado en <b>${here}</b> · sale en ${Math.ceil(tr.timer)} s` : tr.mode === 'ready' ? `Parado en <b>${here}</b> · esperando el cruce con el de sentido contrario · sale en ${Math.ceil(tr.timer)} s` : nx ? `Próxima parada: <b>${esc(nx.name)}</b> · ${(Math.abs(nx.s - tr.s) / 1000).toFixed(1).replace('.', ',')} km` : '';
     if (this.ov.dataset.t !== title + line) { this.ov.dataset.t = title + line; this.ov.querySelector('b').textContent = title; this.ov.querySelector('.nx').innerHTML = line; }
     this.ov.classList.toggle('stop', stop);
   }
@@ -172,6 +174,7 @@ export class Tren {
       const d = new THREE.Vector3(-Math.sin(Y) * cp, -Math.sin(P), -Math.cos(Y) * cp).transformDirection(c.matrixWorld);
       camera.up.set(0, 1, 0); camera.lookAt(camera.position.x + d.x, camera.position.y + d.y, camera.position.z + d.z); return;
     }
+    if (cine.apply(camera, camState, terrain, this.ride.tr.cars, Math.abs(this.ride.tr.v || 0))) return; // (3.3.38) vista de cine
     const cp = Math.cos(camState.pitch), d = 15, tx = c.position.x, ty = c.position.y + 2.6, tz = c.position.z;
     let x = tx + Math.sin(camState.yaw) * cp * d, y = ty + Math.sin(camState.pitch) * d + 1.5, z = tz + Math.cos(camState.yaw) * cp * d;
     y = Math.max(y, terrain.height(x, z) + 1.2);

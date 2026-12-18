@@ -503,6 +503,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   const ranking = new Ranking({ toast: (a, b) => missions.toast(a, b) }); race.onResult = (r) => ranking.result(r); ranking.race = race;
   window.__crashEv?.('init: online');
   const online = new Online({ scene, ranking, dayNight, region, personScale: data.personScale || 1, carScale: data.carScale || 1, toast: (a, b) => missions.toast(a, b) }); // otros jugadores conectados
+  if (rail) rail.clock = () => online.srvNow(); // (3.3.38) los trenes, con el reloj del servidor: los mismos para todos
   // (3.2, Darío) los vecinos y el tráfico, iguales para los jugadores que están cerca (npcsync.js)
   const resumeAI = (c) => { // un coche del tráfico que copiabas sigue solo desde donde está
     const x = c.pos.x, z = c.pos.z, h = c.heading; let n = null, cruise = 6.5;
@@ -1882,7 +1883,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     if (document.hidden) { hiddenAt = performance.now(); if (!paused) setPause(true); else radio.setPaused(true, true); return; } // al cambiar de pestaña o de app
     const away = hiddenAt ? (performance.now() - hiddenAt) / 1000 : 0; hiddenAt = 0; if (away < 2) return;
     try { if (!dayNight.shared) for (let t = away; t > 0; t -= 1) dayNight.tick(Math.min(1, t)); weather.tick(away, dayNight);
-      if (rail && tren?.riding) for (let t = Math.min(away, 600); t > 0; t -= 0.5) { rail.update(Math.min(0.5, t), dayNight.hour, player.pos, dayNight.n, null, driving); tren.update(Math.min(0.5, t)); if (!tren.riding) break; }
+      if (rail && tren?.riding) { rail.update(0, dayNight.hour, player.pos, dayNight.n, null, driving); tren.update(0); } // (3.3.38) los trenes van por el reloj: ya están donde tocan
     } catch (e) { console.error(e); }
   });
   // contador de FPS (se activa en el menú de pausa): fotogramas por segundo, el peor salto y lo que tarda el juego en cada uno

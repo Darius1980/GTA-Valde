@@ -4,13 +4,14 @@
 // otra estación. «Llegar ⏭» adelanta el viaje. Las vías del AVE en el mapa empiezan a 2 km de la estación de Zamora
 // (la playa de vías no viene en los datos): addAveLink añade ese enlace antes de nivelar el terreno.
 import * as THREE from 'three';
+import { cine } from './cine.js';
 import { GeoBuilder } from './world.js';
 import { textTex } from './models.js';
 import { stationKit } from './rail.js';
 import { buildInterior, FLOOR, ROWS } from './tren.js';
 
-const FARE = 15, VMAX = 75, ACC = 0.7, DEC = 0.9, HALF = 110, CAR = 25.1;
-const ZAMORA = [37549, 51342], SANABRIA = [-28714, -9896]; // edificios de las estaciones (OSM)
+const FARE = 15, HALF = 110;
+const ZAMORA = [37549, 51342]; // edificio de la estación (OSM)
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nearest = (t, x, z) => { let b = 0, bd = Infinity; for (let k = 0; k < t.p.length; k++) { const d = (t.p[k][0] - x) ** 2 + (t.p[k][1] - z) ** 2; if (d < bd) { bd = d; b = k; } } return [b, Math.sqrt(bd)]; };
 
@@ -46,38 +47,45 @@ function aveLinkAlongReg(rail, A, st) {
   const Q = [], F = [];
   if (d0 <= d1) for (let k = st.k; k >= 0; k--) { Q.push([...T.p[k]]); F.push(T.f?.[k] || 'n'); } // del andén al arranque de su vía
   else for (let k = st.k; k < T.p.length; k++) { Q.push([...T.p[k]]); F.push(T.f?.[k] || 'n'); }
+  // (3.3.38, Darío: «que no vayan por la misma vía») el enlace ya no va por encima de la vía del regional: va a su lado
+  // (por fuera de la vía de cruce y su andén en Zamora, luego a 4,6 m) y entra en la vía larga donde esta ya va al lado de
+  // la convencional (la vía larga empieza encima de ella)
+  let kA = 0; for (let k = 1; k < A.p.length; k++) { let acc = 0; for (let i = 1; i <= k; i++) acc += Math.hypot(A.p[i][0] - A.p[i - 1][0], A.p[i][1] - A.p[i - 1][1]); const [, d] = nearest(R, A.p[k][0], A.p[k][1]); if (acc >= 450 && d >= 4) { kA = k; break; } if (acc > 3000) break; }
+  const J = kA ? A.p[kA] : B, [jJ] = nearest(R, J[0], J[1]), nR = (k) => { const a = R.p[Math.max(0, k - 1)], b = R.p[Math.min(R.p.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+  const jEnd = kA ? jJ : jB, nJ = nR(jEnd), latJ = kA ? (J[0] - R.p[jEnd][0]) * nJ[0] + (J[1] - R.p[jEnd][1]) * nJ[1] : 0, sg = Math.sign(latJ) || 1;
+  const lat = (sR) => kA ? (sR < 40 ? 12 * sg * sR / 40 : sR < 320 ? 12 * sg : sR < 650 ? 12 * sg + (latJ - 12 * sg) * (sR - 320) / 330 : latJ) : 0;
   const g = Q[Q.length - 1], r0 = R.p[0], n = Math.max(1, Math.round(Math.hypot(r0[0] - g[0], r0[1] - g[1]) / 10)); // hueco entre las dos vías
   for (let i = 1; i < n; i++) { const u = i / n; Q.push([g[0] + (r0[0] - g[0]) * u, g[1] + (r0[1] - g[1]) * u, g[2] + (r0[2] - g[2]) * u]); F.push('n'); }
-  for (let k = 0; k <= jB; k++) { Q.push([...R.p[k]]); F.push(R.f?.[k] || 'n'); }
-  Q[Q.length - 1] = [B[0], B[1], B[2]];
+  let sR = 0; for (let k = 0; k <= jEnd; k++) { if (k) sR += Math.hypot(R.p[k][0] - R.p[k - 1][0], R.p[k][1] - R.p[k - 1][1]); const nn = nR(k), L = lat(sR); Q.push([R.p[k][0] + nn[0] * L, R.p[k][1] + nn[1] * L, R.p[k][2]]); F.push(R.f?.[k] || 'n'); }
+  Q[Q.length - 1] = [J[0], J[1], J[2]];
   // la altura de la vía larga en el desvío no casa del todo con la convencional: se reparte en los últimos 400 m
-  const dy = B[2] - R.p[jB][2], m = Math.min(40, Q.length - 1);
+  const dy = J[2] - R.p[jEnd][2], m = Math.min(40, Q.length - 1);
   for (let i = 1; i < m; i++) Q[Q.length - 1 - i][2] += dy * (1 - i / m);
-  rail.tracks.push({ name: 'Enlace AVE estación de Zamora', p: Q, f: F.join(''), hs: false, ave: true, gmax: 0 });
+  rail.tracks.push({ name: 'Enlace AVE estación de Zamora', p: Q, f: F.join(''), hs: false, ave: true, gmax: 0, aStart: kA });
   return true;
 }
 
 export class Ave {
+  // (3.3.38) ya no hay un AVE para cada uno: se coge uno de los del horario común (Rail.buildAve), que ven todos.
+  // Andenes: Zamora (salen hacia Sanabria AV y llegan los de vuelta), Sanabria AV junto a la vía A (llegan desde Zamora;
+  // siguen hacia Galicia, fuera del mapa) y Sanabria AV junto a la vía B (salen hacia Zamora).
   constructor(o) {
     Object.assign(this, o); this.ride = null; this.hint = ''; this.act = ''; this.here = null; this.stations = [];
-    const R = this.rail, Lk = R?.tracks.find(t => t.ave), A = R?.tracks.find(t => t.hs); if (!Lk || !A) return;
-    const [kS, dS] = nearest(A, ...SANABRIA); if (dS > 200) return;
-    this.L = Lk; this.A = A; this.len = Lk.len + A.acc[kS];
-    const side = (s) => { // el andén, al lado donde no hay otra vía
-      const o = this.pose(s, {}), n = [-Math.cos(o.h), Math.sin(o.h)];
-      for (const t of R.tracks) { if (t === Lk || t === A) continue; const [k, d] = nearest(t, o.x, o.z); const q = t.p[k], lat = (q[0] - o.x) * n[0] + (q[1] - o.z) * n[1]; if (d < 14 && Math.abs(lat) > 2.5) return lat > 0 ? -1 : 1; }
+    const R = this.rail, av = R?.ave; if (!av) return;
+    this.stations = [{ name: 'Zamora', T: av.W, s: av.stops.zW, line: 'W', stop: 0 }, { name: 'Sanabria AV', T: av.W, s: av.stops.sW, line: 'W', stop: 1 }, { name: 'Sanabria AV', T: av.E, s: av.stops.sE, line: 'E', stop: 0 }];
+    const side = (st) => { // el andén, al lado donde no hay otra vía
+      const o = R.pose(st.T, st.s, {}), n = [-Math.cos(o.h), Math.sin(o.h)];
+      for (const t of R.tracks) { const [k, d] = nearest(t, o.x, o.z); const q = t.p[k], lat = (q[0] - o.x) * n[0] + (q[1] - o.z) * n[1]; if (d < 14 && Math.abs(lat) > 2.5) return lat > 0 ? -1 : 1; }
       return 1;
     };
-    this.stations = [{ name: 'Zamora', s: HALF + 20 }, { name: 'Sanabria AV', s: this.len - 60 }];
-    for (const st of this.stations) { st.side = side(st.s); this.#build(st); }
+    for (const st of this.stations) { st.side = side(st); this.#build(st); }
   }
-  pose(s, o) { return s < this.L.len ? this.rail.pose(this.L, s, o) : this.rail.pose(this.A, s - this.L.len, o); }
   get riding() { return !!this.ride; }
   get canAlight() { return !!this.ride && this.ride.tr.mode !== 'run'; }
   #build(st) {
-    const R = this.rail, o = {}, plat = new GeoBuilder(), line = new GeoBuilder(), sd = st.side;
-    const at = (s, off, dy) => { this.pose(s, o); const n = [-Math.cos(o.h), Math.sin(o.h)]; return [o.x + n[0] * off * sd, o.y + dy, o.z + n[1] * off * sd]; };
-    this.pose(st.s, o); st.y = o.y + 0.55; st.h = o.h; { const n = [-Math.cos(o.h), Math.sin(o.h)]; st.px = o.x + n[0] * 3.25 * sd; st.pz = o.z + n[1] * 3.25 * sd; }
+    const pose = (s, o) => this.rail.pose(st.T, s, o), R = this.rail, o = {}, plat = new GeoBuilder(), line = new GeoBuilder(), sd = st.side;
+    const at = (s, off, dy) => { pose(s, o); const n = [-Math.cos(o.h), Math.sin(o.h)]; return [o.x + n[0] * off * sd, o.y + dy, o.z + n[1] * off * sd]; };
+    pose(st.s, o); st.y = o.y + 0.55; st.h = o.h; { const n = [-Math.cos(o.h), Math.sin(o.h)]; st.px = o.x + n[0] * 3.25 * sd; st.pz = o.z + n[1] * 3.25 * sd; }
     for (let s = st.s - HALF; s < st.s + HALF - 0.1; s += 5) {
       const A = (off, dy) => at(s, off, dy), B = (off, dy) => at(s + 5, off, dy), v0 = (s - st.s) / 3, v1 = v0 + 5 / 3;
       plat.quad(A(1.75, 0.55), A(5.75, 0.55), B(5.75, 0.55), B(1.75, 0.55), [0, v0], [1, v0], [1, v1], [0, v1]);
@@ -94,12 +102,12 @@ export class Ave {
     const metal = new THREE.MeshStandardMaterial({ color: 0x5d6670, metalness: 0.5, roughness: 0.5 }), roof = new THREE.MeshStandardMaterial({ color: 0x8a949c, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide });
     const tex = textTex(st.name + ' · AVE', '#5b2a7a', '#ffffff', 1024, 120), sm = new THREE.MeshBasicMaterial({ map: tex }), sdm = new THREE.MeshBasicMaterial({ color: 0x5b2a7a });
     for (const ds of [-75, 0, 75]) { if (!ds) continue; // (3.3.8) el del centro, bajo la marquesina
-      const [x, y, z] = at(st.s + ds, 5.1, 0.55), sg = new THREE.Group(); sg.position.set(x, y, z); this.pose(st.s + ds, o); sg.rotation.y = o.h;
+      const [x, y, z] = at(st.s + ds, 5.1, 0.55), sg = new THREE.Group(); sg.position.set(x, y, z); pose(st.s + ds, o); sg.rotation.y = o.h;
       for (const zz of [-1.7, 1.7]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.6, 0.08), metal); p.position.set(0, 1.3, zz); sg.add(p); }
       const sign = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 4), [sm, sm, sdm, sdm, sdm, sdm]); sign.position.set(0, 2.45, 0); sg.add(sign); g.add(sg);
     }
     { // (3.3.8) marquesina de 60 m con bancos, farolas y reloj, como en las estaciones del regional
-      const [x, y, z] = at(st.s, 3.75, 0.55), kg = new THREE.Group(); kg.position.set(x, y, z); this.pose(st.s, o); kg.rotation.y = o.h + (sd > 0 ? 0 : Math.PI); kg.updateMatrixWorld();
+      const [x, y, z] = at(st.s, 3.75, 0.55), kg = new THREE.Group(); kg.position.set(x, y, z); pose(st.s, o); kg.rotation.y = o.h + (sd > 0 ? 0 : Math.PI); kg.updateMatrixWorld();
       kg.add(stationKit({ len: 2 * HALF, w: 4, cLen: 60, colliders: this.colliders, place: (a, b) => { const v = new THREE.Vector3(a, 0, b).applyMatrix4(kg.matrixWorld); return [v.x, v.z]; } })); g.add(kg);
     }
     R.group.add(g);
@@ -112,87 +120,77 @@ export class Ave {
     }
     return null;
   }
+  // tren del horario parado en el andén i (el que se puede coger)
+  parado(i) { const st = this.stations[i]; return this.rail.aveTrips.find(q => q.L === st.line && q.stop === st.stop && (q.mode === 'dwell' || q.mode === 'ready') && !q.fin) || null; }
+  dest(i) { return i === 0 ? 1 : 0; }
   look(player, busy) {
     this.hint = ''; this.act = ''; this.here = null;
     if (busy || this.ride || !this.stations.length) return;
     const at = this.stationAt(player.pos); if (!at) return;
-    const to = this.stations[1 - at[0]];
+    const [i, al] = at, mins = (w) => w < 60 ? 'menos de 1 min' : `${Math.round(w / 60)} min`;
+    if (i === 1) { const w = this.rail.aveNext('E', 0); this.hint = `🚄 Sanabria AV · aquí llegan los de Zamora (siguen hacia Galicia) · hacia Zamora: andén de enfrente, próximo en ${mins(w)}`; return; }
+    const to = this.stations[this.dest(i)];
     if (this.outer?.reducido && !this.outer.inside(to.px, to.pz)) { this.hint = `🚄 AVE a ${to.name}: queda fuera de la versión ligera (empieza allí para ir)`; return; } // (3.3.37)
-    this.here = { i: at[0], al: at[1] };
-    this.hint = `🚄 AVE a ${to.name} · billete ${FARE} € · (E / 🚪) para subir`; this.act = '🚄';
+    const tr = this.parado(i); this.here = { i, al, tr };
+    if (tr) { this.hint = `🚄 AVE a ${to.name} · sale en ${Math.ceil(tr.timer)} s · billete ${FARE} € · (E / 🚪) para subir`; this.act = '🚄'; }
+    else this.hint = `🚄 AVE a ${to.name} · próximo en ${mins(this.rail.aveNext(this.stations[i].line, this.stations[i].stop))} (el mismo horario para todos) · cada ${this.rail.ave.H / 60} min`;
   }
   use(player) {
     const h = this.here; if (!h) return false;
+    if (!h.tr) { this.toast('🚄 AVE', 'Todavía no ha llegado: el horario es el mismo para todos los jugadores'); return true; }
     if (this.wallet.money < FARE) { this.toast('🚄 Billete', `Cuesta ${FARE} € y no te llega`); this.sound?.('fail'); return true; }
+    const tr = h.tr; if (!tr.cars) return true;
     this.wallet.money -= FARE;
-    const from = this.stations[h.i], to = this.stations[1 - h.i], dir = h.i === 0 ? 1 : -1;
-    const tr = { dir, s: from.s + dir * 100, v: 0, target: to.s + dir * 100, mode: 'dwell', timer: 6, cars: this.rail.makeTrain() };
-    this.#place(tr);
-    const ci = Math.max(0, Math.min(7, Math.round((dir * (tr.s - (from.s + dir * h.al)) - 12.3) / CAR))), car = tr.cars[ci];
+    const to = this.stations[this.dest(h.i)];
+    const car = tr.cars.reduce((b, c) => c.position.distanceToSquared(player.pos) < b.position.distanceToSquared(player.pos) ? c : b, tr.cars[0]);
     if (!car.userData.inside) car.add(car.userData.inside = buildInterior());
     const zs = ROWS[(Math.random() * (ROWS.length - 2) | 0) + 1], xs = Math.random() < 0.5 ? -1.03 : 1.03;
-    this.ride = { tr, car, from: h.i, to: 1 - h.i, seat: [xs, FLOOR + 0.45, zs], yaw0: car.rotation.y, t: performance.now() };
+    this.ride = { tr, car, from: h.i, to: this.dest(h.i), s0: tr.s, seat: [xs, FLOOR + 0.45, zs], yaw0: car.rotation.y, arr: 0 }; this.rail.ridingAve = tr;
     this.camState.yaw = car.rotation.y + 0.9 * Math.sign(xs); this.camState.pitch = 0.2;
     player.mesh.visible = false; player.speed = 0;
-    this.sound?.('ok'); this.toast(`🚄 AVE a ${to.name}`, `Billete: ${FARE} €. Sale en unos segundos; «Llegar ⏭» adelanta el viaje`);
+    this.sound?.('ok'); this.toast(`🚄 AVE a ${to.name}`, `Billete: ${FARE} €. Sale en ${Math.ceil(tr.timer)} s; «Llegar ⏭» te deja ya en ${to.name}`);
     this.#panel(); return true;
-  }
-  #place(tr) {
-    const o = {};
-    tr.cars.forEach((c, i) => {
-      const s = tr.s - tr.dir * (12.3 + i * CAR); this.pose(Math.max(0, Math.min(this.len, s)), o);
-      c.position.set(o.x, o.y, o.z); c.rotation.set(0, 0, 0); c.rotation.y = o.h + (tr.dir < 0 ? Math.PI : 0); c.rotateX(-o.pitch * tr.dir);
-    });
   }
   #panel() {
     document.getElementById('trenov')?.remove();
     const el = this.ov = document.createElement('div'); el.id = 'trenov';
-    el.innerHTML = `<b></b><span class="nx"></span><div><button data-a="skip">Llegar ⏭</button><button data-a="out">🚪 Bajar</button></div>`;
+    el.innerHTML = `<b></b><span class="nx"></span><div><button data-a="cine" title="Vista de cine">🎬</button><button data-a="skip">Llegar ⏭</button><button data-a="out">🚪 Bajar</button></div>`;
     for (const b of el.querySelectorAll('button')) {
-      const go = (e) => { e.stopPropagation(); e.preventDefault?.(); if (b.dataset.a === 'skip') this.skipNext(); else this.alight(); };
+      const go = (e) => { e.stopPropagation(); e.preventDefault?.(); if (b.dataset.a === 'cine') { const on = cine.toggle(); b.classList.toggle('off', !on); this.toast('🎬 Vista de cine', on ? 'La cámara va haciendo planos alrededor del tren (si la mueves tú, se para un rato)' : 'Apagada: la cámara normal'); } else if (b.dataset.a === 'skip') this.skipNext(); else this.alight(); };
       b.addEventListener('click', go); b.addEventListener('touchstart', go, { passive: false });
     }
     for (const ev of ['touchstart', 'mousedown', 'pointerdown']) el.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    el.querySelector('[data-a=cine]').classList.toggle('off', !cine.on); cine.reset();
     document.body.appendChild(el);
   }
-  skipNext() {
-    const tr = this.ride?.tr; if (!tr || tr.mode === 'arr') return;
-    const left = (tr.target - tr.s) * tr.dir; if (left > 900) { tr.s = tr.target - tr.dir * 900; tr.v = Math.sqrt(2 * DEC * 900) * 0.98; }
-    tr.mode = 'run'; this.#place(tr); this.update(0);
-    this.outer?.prime(this.player.pos, this.dayNight.far);
-  }
-  alight(auto = false) {
+  // el tren es de todos y no se puede adelantar: «Llegar ⏭» te deja directamente en el andén de llegada
+  skipNext() { if (this.ride) this.alight(false, true); }
+  arrived() { const r = this.ride, tr = r?.tr; return !!tr && (tr.gone || tr.fin || (tr.stop === 1 && tr.mode !== 'run')); }
+  alight(auto = false, skip = false) {
     const r = this.ride; if (!r) return;
-    const tr = r.tr;
-    if (tr.mode === 'run') { this.toast('🚄 En marcha', 'Espera a llegar a la estación (o pulsa «Llegar ⏭»)'); return; }
-    const st = this.stations[tr.mode === 'arr' ? r.to : r.from], p = this.player;
-    if (tr.mode !== 'arr') this.wallet.money += FARE; // aún no había salido: se devuelve el billete
-    const al = Math.max(-HALF + 5, Math.min(HALF - 5, (r.car.position.x - st.px) * Math.sin(st.h) + (r.car.position.z - st.pz) * Math.cos(st.h)));
+    const tr = r.tr, arr = this.arrived(), atStart = !arr && tr.mode !== 'run' && tr.stop === 0;
+    if (!arr && !atStart && !skip) { this.toast('🚄 En marcha', 'Espera a llegar a la estación (o pulsa «Llegar ⏭»)'); return; }
+    const st = this.stations[arr || skip ? r.to : r.from], p = this.player;
+    if (atStart && !skip) this.wallet.money += FARE; // aún no había salido: se devuelve el billete
+    const al = arr && !tr.gone ? Math.max(-HALF + 5, Math.min(HALF - 5, (r.car.position.x - st.px) * Math.sin(st.h) + (r.car.position.z - st.pz) * Math.cos(st.h))) : 0;
     const n = [-Math.cos(st.h) * st.side, Math.sin(st.h) * st.side], x = st.px + Math.sin(st.h) * al + n[0] * 0.5, z = st.pz + Math.cos(st.h) * al + n[1] * 0.5;
     p.pos.set(x, this.terrain.height(x, z, st.y + 1), z); p.heading = Math.atan2(n[0], n[1]); p.mesh.visible = true; p.speed = 0;
     this.camState.yaw = p.heading + Math.PI; this.outer?.prime(p.pos, this.dayNight.far);
-    for (const c of tr.cars) this.rail.group.remove(c);
-    this.ride = null; this.ov?.remove(); this.ov = null;
+    if (r.car.userData.inside) r.car.userData.inside.visible = false;
+    this.ride = null; this.rail.ridingAve = null; this.ov?.remove(); this.ov = null;
     if (this.placeEl) this.placeEl.textContent = st.name;
-    this.toast(`🚉 ${st.name}`, tr.mode === 'arr' ? `Has llegado en AVE (${(Math.abs(r.tr.target - (this.stations[r.from].s + tr.dir * 100)) / 1000).toFixed(0)} km)` : 'Te has bajado antes de salir: te devuelven el billete');
+    this.toast(`🚉 ${st.name}`, arr ? 'Has llegado en AVE' : skip ? 'Has llegado (viaje adelantado: el tren sigue su horario para los demás)' : 'Te has bajado antes de salir: te devuelven el billete');
     this.onArrive?.(st);
   }
-  update(dt0) {
+  update() {
     const r = this.ride; if (!r) return;
-    const now = performance.now(), dt = typeof dt0 === 'number' ? dt0 : Math.min(0.1, (now - r.t) / 1000); r.t = now;
     const tr = r.tr;
-    if (tr.mode === 'dwell') { tr.timer -= dt; if (tr.timer <= 0) { tr.mode = 'run'; this.toast('🚄 Salimos', `Próxima parada: ${this.stations[r.to].name}`); } }
-    else if (tr.mode === 'run') {
-      const left = (tr.target - tr.s) * tr.dir;
-      tr.v = Math.min(tr.v + ACC * dt, VMAX, Math.sqrt(2 * DEC * Math.max(0, left)) + 0.3);
-      tr.s += tr.dir * Math.min(tr.v * dt, Math.max(0, left));
-      if (left - tr.v * dt <= 0.3) { tr.s = tr.target; tr.v = 0; tr.mode = 'arr'; tr.timer = 2.5; }
-    } else if (tr.mode === 'arr') { tr.timer -= dt; if (tr.timer <= 0) { this.alight(true); return; } }
-    this.#place(tr);
+    if (this.arrived()) { r.arrT ||= performance.now(); if (tr.gone || tr.fin || performance.now() - r.arrT > 2500) { this.alight(true); return; } }
     const p = this.player, c = r.car; c.updateMatrixWorld(true); p.pos.set(...r.seat); c.localToWorld(p.pos); p.heading = c.rotation.y; p.mesh.visible = false; p.mesh.position.copy(p.pos);
     if (!this.ov) return;
-    const to = this.stations[r.to], title = `🚄 AVE a ${to.name} · ${Math.round(tr.v * 3.6)} km/h`;
-    const line = tr.mode === 'dwell' ? `En <b>${esc(this.stations[r.from].name)}</b> · sale en ${Math.ceil(tr.timer)} s` : tr.mode === 'arr' ? `Llegando a <b>${esc(to.name)}</b>` : `Próxima parada: <b>${esc(to.name)}</b> · ${(Math.abs(tr.target - tr.s) / 1000).toFixed(1).replace('.', ',')} km`;
+    const to = this.stations[r.to], from = this.stations[r.from], title = `🚄 AVE a ${to.name} · ${Math.round(tr.v * 3.6)} km/h`;
+    const left = to.T === tr.T ? to.s + 100 - tr.s : (tr.T.len - 30 - tr.s);
+    const line = tr.mode !== 'run' && tr.stop === 0 ? `En <b>${esc(from.name)}</b> · sale en ${Math.ceil(tr.timer)} s` : this.arrived() ? `Llegando a <b>${esc(to.name)}</b>` : `Próxima parada: <b>${esc(to.name)}</b> · ${(Math.max(0, left) / 1000).toFixed(1).replace('.', ',')} km`;
     if (this.ov.dataset.t !== title + line) { this.ov.dataset.t = title + line; this.ov.querySelector('b').textContent = title; this.ov.querySelector('.nx').innerHTML = line; }
     this.ov.classList.toggle('stop', tr.mode !== 'run');
   }
@@ -206,6 +204,7 @@ export class Ave {
       const d = new THREE.Vector3(-Math.sin(Y) * cp, -Math.sin(P), -Math.cos(Y) * cp).transformDirection(c.matrixWorld);
       camera.up.set(0, 1, 0); camera.lookAt(camera.position.x + d.x, camera.position.y + d.y, camera.position.z + d.z); return;
     }
+    if (cine.apply(camera, camState, terrain, this.ride.tr.cars, Math.abs(this.ride.tr.v || 0))) return; // (3.3.38) vista de cine
     const cp = Math.cos(camState.pitch), d = 18, tx = c.position.x, ty = c.position.y + 2.6, tz = c.position.z;
     let x = tx + Math.sin(camState.yaw) * cp * d, y = ty + Math.sin(camState.pitch) * d + 1.5, z = tz + Math.cos(camState.yaw) * cp * d;
     y = Math.max(y, terrain.height(x, z) + 1.2);

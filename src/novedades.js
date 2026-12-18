@@ -2,6 +2,13 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.38', fecha: '18/12/2026', cambios: [
+    '🚆 Los trenes son los mismos para todos: van con horario según la hora real, así que si ves llegar un tren a la estación, el que juega contigo ve ese mismo tren en el mismo sitio. Antes cada uno tenía los suyos.',
+    '🕐 Regional: sale uno cada hora en cada sentido. En la vía única se cruzan en las estaciones, por la vía de cruce, y si hace falta uno espera en el andén a que pase el de frente. Nunca hay dos en el mismo tramo.',
+    '🚄 AVE: uno cada 15 minutos en cada sentido, cada uno por su vía; el que llega a Zamora da la vuelta y sale hacia Sanabria AV. Ya no pasa por encima de la vía del regional al salir de Zamora: va por la suya, al lado. En Sanabria AV, los que van a Zamora salen del andén del otro lado.',
+    '🎬 Vista de cine en el tren: la cámara va haciendo planos (alrededor del tren, a ras de vía, fija viéndolo pasar, desde el aire, de frente...) con acercamientos y alejamientos. Botón 🎬 en el panel del viaje; si mueves la cámara tú, se para un rato.',
+    '⏭ Como el tren es de todos, ya no se puede adelantar el tiempo: «Siguiente parada» y «Llegar» te dejan directamente en la estación, y el tren sigue su horario.',
+  ] },
   { v: '3.3.37', fecha: '18/12/2026', cambios: [
     '🗺️ Eliges dónde empezar ANTES de que cargue nada: el mapa de pueblos sale a los 2 segundos y luego se carga el mundo ya en ese sitio (antes se cargaba todo, elegías y volvía a colocarlo).',
     '📱 Versión ligera para móviles normalitos: si tu móvil va justo (o es un iPhone), carga solo lo que hay a 12 km del pueblo que elijas, con texturas más pequeñas y menos árboles, coches y gente. Usa menos de la mitad de memoria. En el mapa de salida puedes cambiar entre «versión ligera» y «mapa entero». Para ir más lejos: Pausa → «Empezar en otro pueblo».',
