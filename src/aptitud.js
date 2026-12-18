@@ -125,7 +125,7 @@ export async function showAptitud({ renderer, gl0, quality, onApply }) {
   box.className = 'res ' + r.level;
   const dets = [r.gpu && r.gpu.replace(/^ANGLE \(|\)$/g, '').slice(0, 60), r.mem && `${r.mem} GB`, r.cores && `${r.cores} núcleos`, r.ms != null && `prueba ${r.ms} ms`].filter(Boolean).join(' · ');
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  const tip = r.level === 'no' ? 'Puedes intentarlo igualmente en calidad baja. Cierra antes otras apps y pestañas.'
+  const tip = r.level === 'no' ? 'Puedes intentarlo igualmente en calidad baja y con la versión ligera del mapa. Cierra antes otras apps y pestañas.'
     : r.level === 'baja' ? (quality === 'auto' ? 'Empezamos en calidad baja (se ve menos lejos, con menos detalle y sin sombras). Cierra otras apps y pestañas para que vaya mejor.' : '')
     : r.level === 'media' ? (quality === 'auto' ? 'Empezamos en calidad media.' : '') : '';
   box.innerHTML = `<div class="at">${icon} ${esc(r.title)}</div>`

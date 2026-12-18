@@ -2,6 +2,13 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.37', fecha: '18/12/2026', cambios: [
+    '🗺️ Eliges dónde empezar ANTES de que cargue nada: el mapa de pueblos sale a los 2 segundos y luego se carga el mundo ya en ese sitio (antes se cargaba todo, elegías y volvía a colocarlo).',
+    '📱 Versión ligera para móviles normalitos: si tu móvil va justo (o es un iPhone), carga solo lo que hay a 12 km del pueblo que elijas, con texturas más pequeñas y menos árboles, coches y gente. Usa menos de la mitad de memoria. En el mapa de salida puedes cambiar entre «versión ligera» y «mapa entero». Para ir más lejos: Pausa → «Empezar en otro pueblo».',
+    '🏙️ Al empezar en una ciudad (Zamora, Benavente…) ya no apareces en una explanada solo con la carretera: la pantalla de carga espera a que estén hechos los edificios de alrededor.',
+    '🏗️ Los edificios de las ciudades salen antes al llegar en coche (se construyen según se ve y por tiempo, no a trocitos), y un aviso «Cargando edificios de la zona…» te dice cuándo faltan.',
+    '🚪 Al salir de un bar, tienda o local ya no está todo vacío: mientras estás dentro, el pueblo de fuera se queda cargado.',
+  ] },
   { v: '3.3.36', fecha: '18/12/2026', cambios: [
     '🔍 Prueba del dispositivo al entrar: antes de descargar el mapa, el juego mira la tarjeta gráfica, la memoria y si se cerró las veces anteriores, hace una prueba gráfica de un segundo y te dice si tu móvil u ordenador es apto, apto en calidad media o baja, o no apto. Con la calidad en «Auto» empieza ya en la recomendada; si no es apto, puedes intentarlo igualmente en calidad baja.',
     '📱 Si el juego se cerró cargando o al poco de jugar, la próxima vez empieza con menos calidad él solo.',

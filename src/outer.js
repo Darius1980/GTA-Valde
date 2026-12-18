@@ -259,18 +259,19 @@ export class Outer {
       T.obj = new THREE.Group(); T.cols = []; T.treeCells = []; T.steps = [];
       const g = T.obj;
       for (let i = 0; i < T.roads.length; i += 25) { const part = T.roads.slice(i, i + 25); T.steps.push(() => g.add(buildRoads({ roads: part, style: 'rural', step: 6, lift: 0.14, groundMat: this.terrainMat, places: this.places }, this.terrain, this.tex, null))); }
-      for (let i = 0; i < T.b.length; i += 250) { const part = T.b.slice(i, i + 250); T.steps.push(() => g.add(buildBuildings({ buildings: part, style: 'rural' }, this.terrain, this.tex, this.colliders))); }
+      const BS = this.bStep || 250; for (let i = 0; i < T.b.length; i += BS) { const part = T.b.slice(i, i + BS); T.steps.push(() => g.add(buildBuildings({ buildings: part, style: 'rural' }, this.terrain, this.tex, this.colliders))); }
       if (T.rivers) T.steps.push(() => g.add(this.riverMesh(T.rivers)));
       if (T.trees.length) T.steps.push(() => this.buildTrees(T));
       if (!T.steps.length) T.steps.push(() => {});
+      this.group.add(g); // (3.3.37) se ve según se va haciendo (antes, solo al acabar la tesela entera: en las ciudades tardaba)
     }
     const g = T.obj;
     this.colliders.record(true);
     T.steps.shift()();
     T.cols.push(...this.colliders.record(false));
     if (T.steps.length) return false;
-    this.share(g);
-    T.built = true; this.group.add(g); this.treeVis(T, this.lastPos || { x: T.cx, z: T.cz }, this.lastFar || 2800);
+    this.share(g); if (this.soltar) for (const o of g.children) if (!o.isInstancedMesh) this.soltar(o); // (3.3.37) las encinas no
+    T.built = true; this.treeVis(T, this.lastPos || { x: T.cx, z: T.cz }, this.lastFar || 2800);
     return true;
   }
   // encinas por zonas de 500 m, cada una con su esfera: las que no se ven, o quedan lejos, no se dibujan
@@ -320,8 +321,8 @@ export class Outer {
   }
   // (3.3) casas y encinas de una tesela de fuera: se piden una vez y se quedan (aunque la tesela se libere)
   #fetchExt(T) {
-    if (T.loading) return; T.loading = true;
-    fetch(this.base + T.ext).then(r => r.ok ? r.json() : { b: [], trees: [] }).catch(() => null).then(d => {
+    if (T.loading) return T.loadingP; T.loading = true;
+    return T.loadingP = fetch(this.base + T.ext).then(r => r.ok ? r.json() : { b: [], trees: [] }).catch(() => null).then(d => {
       if (!d) { T.loading = false; return; } // sin red: se reintenta en la próxima pasada
       for (const b of d.b || []) this.#urbanize(b);
       T.extFile = T.ext; T.b0 = T.b.length; T.tr0 = T.trees.length; // (3.3.2) para soltarlo al liberar la tesela
@@ -339,11 +340,14 @@ export class Outer {
       else if (!c.empty && d2 < (R + 400) ** 2) want.push([d2, c]);
     }
     want.sort((a, b) => a[0] - b[0]);
-    for (const [, c] of want.slice(0, budget)) { const m = this.makeChunk(c.ci, c.cj); if (!m) { c.empty = true; continue; } c.obj = m; this.group.add(m); m.visible = true; }
+    for (const [, c] of want.slice(0, budget)) { const m = this.makeChunk(c.ci, c.cj); if (!m) { c.empty = true; continue; } c.obj = m; this.soltar?.(m); this.group.add(m); m.visible = true; }
     return want.length > budget;
   }
   // (3.3) ¿se puede estar aquí? Dentro de la caja del mapa y de este lado de la raya con Portugal
-  inside(x, z, pad = 0) {
+  // (3.3.37) en la versión ligera, además, dentro del círculo alrededor del pueblo de salida (sinCirculo: sin mirarlo)
+  get reducido() { return this.data.reducido || null; }
+  inside(x, z, pad = 0, sinCirculo = false) {
+    const L = this.data.reducido; if (L && !sinCirculo && (x - L.x) ** 2 + (z - L.z) ** 2 > (L.R - pad) ** 2) return false;
     const B = this.data.box; if (B && (x < B[0] + pad || x > B[1] - pad || z < B[2] + pad || z > B[3] - pad)) return false;
     if (!B) { const h = this.data.half - pad; if (Math.abs(x) > h || Math.abs(z) > h) return false; }
     const S = this.data.spain; if (!S) return true;
@@ -361,7 +365,13 @@ export class Outer {
     const R = far + 150; this.lastPos = { x: pos.x, z: pos.z }; this.lastFar = far;
     if (!this._c || ((this._c + 1) & 3) === 0 || this._cMore) this._cMore = this.#chunks(pos, R, this._c ? 2 : 999); this._c = (this._c || 0) + 1; // la primera vez, todo lo que se ve
     const q = this.queue;
-    if ((this._t = (this._t || 0) + 1) % 10) { if (q.length && (this._t & 1) === 0 && this.buildStep(q[0])) q.shift(); return; }
+    // (3.3.37, Darío: al llegar a Zamora solo se veía la carretera) se construye por tiempo, no un trozo cada dos fotogramas:
+    // unos ms por fotograma, y bastantes más si lo que falta está a tu alrededor
+    if ((this._t = (this._t || 0) + 1) % 10) {
+      if (q.length) { const t0 = performance.now(), urg = this.#dist(q[0], pos) < 350, B = urg ? (this.budgetUrg ?? 16) : (this.budget ?? 5);
+        do { if (this.buildStep(q[0])) q.shift(); } while (q.length && performance.now() - t0 < B); }
+      return;
+    }
     this.scan(pos, Math.min(R, far * 0.6 + 150)); this.detail(pos); this.midUpdate(pos); // (1.91) calles, casas y encinas: hasta ~60 % de la niebla (el relieve con la foto, hasta el final)
   }
   scan(pos, R) {
@@ -371,18 +381,40 @@ export class Outer {
       // (1.91) se construye a menos de 100 m del límite de la vista (antes 300) y se libera a 700 m (antes 1,5 km):
       // menos teselas cargadas a la vez, y lo que queda atrás deja sitio a lo que viene
       if (T.built) { T.obj.visible = d < R; if (d > R + (this.freeAt ?? 700)) this.free(T); /* (3.2.33) en iPhone se liberan antes */ else if (T.obj.visible) this.treeVis(T, pos, this.lastFar); }
-      else if (d < R + 100 && T.ext) this.#fetchExt(T);
+      else if (d < R + 900 && T.ext) this.#fetchExt(T); // (3.3.37) las casas de fuera se piden antes, para tenerlas al llegar
       else if (d < R + 100 && !this.queue.includes(T)) want.push([d, T]);
     }
     // lo que ya no hace falta sale de la cola (una tesela a medias se termina para no dejar trozos sueltos)
     this.queue = this.queue.filter(T => T.obj || this.#near(T, pos, R + 100));
     want.sort((a, b) => a[0] - b[0]); for (const [, T] of want) this.queue.push(T);
-    this.queue.sort((a, b) => (b.obj ? 1 : 0) - (a.obj ? 1 : 0) || this.#dist(a, pos) - this.#dist(b, pos));
+    this.queue.sort((a, b) => this.#dist(a, pos) - (a.obj ? 300 : 0) - this.#dist(b, pos) + (b.obj ? 300 : 0)); // la más cercana primero (la empezada, con ventaja)
+  }
+  // (3.3.37) ¿falta por construir algo a tu alrededor? (para el aviso «Cargando edificios…»)
+  busyNear(pos, r = 300) {
+    for (const T of this.tiles.values()) if (!T.built && (T.ext || T.loading || T.b.length || T.roads.length) && this.#dist(T, pos) < r) return true;
+    return false;
   }
   #dist(T, pos) { return Math.hypot(Math.max(Math.abs(pos.x - T.cx) - TILE / 2, 0), Math.max(Math.abs(pos.z - T.cz) - TILE / 2, 0)); }
   #near(T, pos, R) { return this.#dist(T, pos) < R; }
   // construir ya lo que rodea al jugador (al cargar una partida lejos del pueblo)
   prime(pos, far) { while (this.#chunks(pos, far + 150, 64)); this.update(pos, far); this.scan(pos, Math.min(far + 150, far * 0.6 + 150)); while (this.queue.length) this.build(this.queue.shift()); }
+  // (3.3.37, Darío: al empezar en Zamora solo se veía la carretera) antes de quitar la pantalla de carga: pide las casas de
+  // las teselas de fuera que rodean el sitio, espera a tenerlas (como mucho maxMs) y lo construye todo
+  async ready(pos, far, maxMs = 15000) {
+    const R = Math.min(far + 150, far * 0.6 + 150) + 100, ps = [];
+    for (const T of this.tiles.values()) if (T.ext && this.#dist(T, pos) < R) ps.push(this.#fetchExt(T));
+    if (ps.length) await Promise.race([Promise.all(ps), new Promise(r => setTimeout(r, maxMs))]);
+    // lo que tienes alrededor (450 m), por partes y dejando respirar al navegador entre una y otra: hacerlo todo de golpe
+    // en Zamora subía la memoria a 1 GB (los restos de construir no se pueden recoger hasta que se suelta el hilo)
+    while (this.#chunks(pos, far + 150, 16)) await new Promise(r => setTimeout(r, 0));
+    this.scan(pos, Math.min(far + 150, far * 0.6 + 150));
+    const t1 = performance.now() + maxMs;
+    for (;;) {
+      const T = this.queue.find(T => this.#dist(T, pos) < 450); if (!T || performance.now() > t1) break;
+      if (this.buildStep(T)) this.queue.splice(this.queue.indexOf(T), 1);
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
   placeName(x, z) {
     let best = null, bd = 1400;
     for (const p of this.places) { const d = Math.hypot(p.c[0] - x, p.c[1] - z); if (d < bd && p.kind !== 'locality' && p.kind !== 'isolated_dwelling') { bd = d; best = p; } }

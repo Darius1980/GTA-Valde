@@ -116,7 +116,9 @@ export class Ave {
     this.hint = ''; this.act = ''; this.here = null;
     if (busy || this.ride || !this.stations.length) return;
     const at = this.stationAt(player.pos); if (!at) return;
-    const to = this.stations[1 - at[0]]; this.here = { i: at[0], al: at[1] };
+    const to = this.stations[1 - at[0]];
+    if (this.outer?.reducido && !this.outer.inside(to.px, to.pz)) { this.hint = `🚄 AVE a ${to.name}: queda fuera de la versión ligera (empieza allí para ir)`; return; } // (3.3.37)
+    this.here = { i: at[0], al: at[1] };
     this.hint = `🚄 AVE a ${to.name} · billete ${FARE} € · (E / 🚪) para subir`; this.act = '🚄';
   }
   use(player) {

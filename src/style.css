@@ -699,3 +699,11 @@ body:not(.touch) #guia .row { padding: 2px 0; }
 #apt.no { border-color: #e5533d; }
 #loading.picking #apt { display: none; }
 @media (max-aspect-ratio: 1/1) { #loading:has(#apt) #aviso { display: none; } }
+/* (3.3.37) aviso mientras se construyen los edificios de alrededor, y versión ligera en el mapa de salida */
+#cargaz { position: fixed; left: 50%; top: 118px; transform: translate(-50%, -8px); z-index: 30; pointer-events: none; padding: 6px 14px; border-radius: 18px; background: rgba(20,10,6,.82); color: #f5c542; font: 600 14px Valde, system-ui, sans-serif; border: 1.5px solid rgba(245,197,66,.6); opacity: 0; transition: opacity .4s, transform .4s; }
+#cargaz.on { opacity: 1; transform: translate(-50%, 0); }
+#msal .mundo { font-size: 12.5px; line-height: 1.3; padding: 6px 9px; border-radius: 9px; background: rgba(245,197,66,.12); border: 1px solid rgba(245,197,66,.4); flex: 1 1 100%; }
+#msal .mundo b { color: #f5c542; }
+#msal .mundo span { opacity: .85; }
+#msal .mundo button { margin-left: 6px; font: 600 12px Valde, system-ui, sans-serif; padding: 3px 9px; border-radius: 7px; border: 1px solid rgba(245,197,66,.7); background: transparent; color: #f5c542; cursor: pointer; }
+#msal .mfoot { flex-wrap: wrap; }

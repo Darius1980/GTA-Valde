@@ -150,7 +150,9 @@ export class Tren {
     p.heading = c.rotation.y; p.mesh.visible = false; p.mesh.position.copy(p.pos);
     if (tr.mode === 'turn' || tr.s < 0 || tr.s > this.rail.regT.len) { this.ride = null; this.rail.riding = null; this.ov?.remove(); const st = this.stations[r.from]; p.pos.set(st.px, st.y, st.pz); p.mesh.visible = true; return; } // no debería pasar
     const stop = tr.mode === 'dwell' || tr.mode === 'ready', lastSt = tr.dir > 0 ? tr.node === nS : tr.node === 1;
-    if (stop && lastSt && (tr.mode === 'ready' || tr.timer < 1.2)) { this.alight(true); return; }
+    // (3.3.37) en la versión ligera el viaje acaba en la última estación dentro del círculo del pueblo de salida
+    const nxSt = this.stations[tr.node - 1 + tr.dir], outNext = stop && this.outer?.reducido && nxSt && !this.outer.inside(nxSt.px, nxSt.pz);
+    if (stop && (lastSt || outNext) && (tr.mode === 'ready' || tr.timer < 1.2)) { this.alight(true); return; }
     if (!this.ov) return;
     const nx = stop ? null : this.stations[tr.target - 1];
     const title = `🚆 Regional a ${DEST[tr.dir]} · ${Math.round(Math.abs(tr.v) * 3.6)} km/h`;
