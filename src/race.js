@@ -97,8 +97,22 @@ class RaceDriver {
   }
   // le han dado un golpe: pierde velocidad y tarda en recuperarse
   bump(rel) { if (rel > 6) this.stun = Math.max(this.stun, 0.5 + Math.min(1, rel * 0.05)); this.slip = Math.max(this.slip, 0.5); this.slipDir = Math.random() < 0.5 ? -1 : 1; } // la velocidad ya la cambia el choque
+  // (3.3.40) un empujón de lado lo saca de su carril (se mueve por el recorrido, no por la física)
+  shove(dx, dz) {
+    const o = this.path.at(this.s, 0), n = this.path.at(this.s, 1);
+    this.lane = THREE.MathUtils.clamp(this.lane + (dx * (n.x - o.x) + dz * (n.z - o.z)), -2.6, 2.6);
+  }
+  // lateral (en metros, como lane) de un punto respecto al recorrido a la altura de este rival
+  latOf(x, z) { const o = this.path.at(this.s, 0), n = this.path.at(this.s, 1); return (x - o.x) * (n.x - o.x) + (z - o.z) * (n.z - o.z); }
   update(dt) {
     const c = this.car;
+    if (this.go && !this.done) this.tGo = (this.tGo || 0) + dt;
+    if (this.held > 0) this.held -= dt; // (3.3.40) parado por la Guardia Civil
+    // (3.3.40) tiempos de paso por cada punto de control, para los parciales del jugador
+    if (this.SP && this.clock != null) { this.splits ||= []; while (this.s >= (this.splits.length + 1) * this.SP) this.splits.push(this.clock); }
+    // (3.3.40, Darío) salida tranquila: los primeros 25 s (o 500 m) ni taponan ni embisten; luego, a por todas
+    const calm = (this.tGo || 0) < 25 && this.s < 500;
+    let cap = Infinity;
     if (this.go && !this.done) {
       // errores: a veces se va largo en una curva o se distrae
       this.nextMistake -= dt;
@@ -108,31 +122,88 @@ class RaceDriver {
       // tapona: si el jugador viene pegado detrás, se cruza en su trayectoria para que no le adelante
       const P = this.player, gap = this.playerS - this.s;
       this.blocking = false;
-      if (P && gap < 4 && gap > -35) { // (1.99) tapona desde más lejos y, si vas a su lado, te cierra el hueco
+      if (P && calm && gap > -1 && gap < 10 + c.speed * 0.6) {
+        // en la salida, si vas justo delante, se abre al otro lado para adelantarte limpio y, si no cabe, no te embiste
+        const lat = this.latOf(P.pos.x, P.pos.z);
+        if (Math.abs(lat - this.lane) < 2.4) {
+          this.baseLane = lat > 0 ? Math.min(lat - 2.5, -1.1) : Math.max(lat + 2.5, 1.1); this.baseLane = THREE.MathUtils.clamp(this.baseLane, -2.2, 2.2); this.nextLane = 2;
+          if (Math.abs(lat - this.lane) < 2.1 && gap < 7 + c.speed * 0.3) cap = Math.max(0, (P.speed || 0) - 1);
+        }
+      } else if (P && gap < 4 && gap > -35) { // (1.99) tapona desde más lejos y, si vas a su lado, te cierra el hueco
         this.blocking = true;
         const o = this.path.at(this.s, 0), n = this.path.at(this.s, 1), nx = n.x - o.x, nz = n.z - o.z, nn = nx * nx + nz * nz || 1;
         this.baseLane = THREE.MathUtils.clamp(((P.pos.x - o.x) * nx + (P.pos.z - o.z) * nz) / nn, -1.1, 1.1); this.nextLane = 1.2;
       }
+      // (3.3.40) coches del tráfico por delante: intenta esquivarlos por el otro lado, pero reacciona tarde y a veces les da
+      if (this.others && (this.scanT = (this.scanT || 0) - dt) <= 0) {
+        this.scanT = 0.15; this.dodge = null;
+        const fx = Math.sin(c.heading), fz = Math.cos(c.heading), reach = 6 + c.speed * 0.9;
+        for (const o of this.others) {
+          if (o === c || o.racer || o === P || !o.mesh?.visible) continue;
+          const ox = o.pos.x - c.pos.x, oz = o.pos.z - c.pos.z; if (ox * ox + oz * oz > reach * reach) continue;
+          const ahead = ox * fx + oz * fz; if (ahead < 0) continue;
+          const lat = this.latOf(o.pos.x, o.pos.z); if (Math.abs(lat - this.lane) > 2.3) continue;
+          this.dodge = lat > 0 ? lat - 2.6 : lat + 2.6; break;
+        }
+      }
+      if (this.dodge != null && !this.blocking) { this.baseLane = THREE.MathUtils.clamp(this.dodge, -2.4, 2.4); this.nextLane = 1.5; }
     }
     this.stun = Math.max(0, this.stun - dt); this.slip = Math.max(0, this.slip - dt);
     const health = 0.55 + 0.45 * c.health / 100;
     let target = !this.go || this.done || c.wrecked ? 0 : this.pace * health * (1 - Math.min(0.45, this.path.turn(this.s, 10 + c.speed) * 0.38));
     // si se queda atrás aprieta (hasta un 20 % más), para que no baste con una buena salida
-    const behind = (this.playerS ?? this.s) - this.s; if (behind > 15) target *= 1 + Math.min(0.3, (behind - 15) / 200);
+    const behind = (this.playerS ?? this.s) - this.s; if (behind > 15 && !calm) target *= 1 + Math.min(0.3, (behind - 15) / 200);
+    target = Math.min(target, cap);
     if (this.stun > 0) target *= 0.3;
+    if (this.held > 0) target = 0;
     if (this.slip > 0) target *= 0.55;
     c.speed += THREE.MathUtils.clamp(target - c.speed, -9 * dt, 7 * dt); // (3.3.28) aceleran un 20 % más
     if (c.speed < 0) c.speed *= 0.9;
     this.s += Math.max(0, c.speed) * dt;
     // carril: cambia de vez en cuando y, al equivocarse, se abre hacia fuera
     const laneT = this.baseLane + (this.slip > 0 ? this.slipDir * 1.4 : 0);
-    this.lane += (laneT - this.lane) * Math.min(1, dt * (this.blocking ? 2.6 : 1.5));
+    this.lane += (laneT - this.lane) * Math.min(1, dt * (this.blocking ? 2.6 : this.dodge != null ? 2 : 1.5));
     const p = this.path.at(this.s, this.lane), q = this.path.at(this.s + 2 + c.speed * 0.3, this.lane);
     c.pos.x += (p.x - c.pos.x) * Math.min(1, dt * 4); c.pos.z += (p.z - c.pos.z) * Math.min(1, dt * 4);
     let e = Math.atan2(q.x - c.pos.x, q.z - c.pos.z) - c.heading; e = Math.atan2(Math.sin(e), Math.cos(e));
     c.heading += e * Math.min(1, dt * 6); c.steer = THREE.MathUtils.clamp(-e * 2, -0.6, 0.6);
     if (this.s >= this.path.length - 1) this.done = true;
   }
+}
+
+// (3.3.40) golpe entre un rival y otro coche (otro rival o uno del tráfico): se separan, se reparten el impulso
+// según la masa, se abollan los dos y el rival pierde ritmo y se sale de su carril
+function crash(A, B) {
+  let best = null;
+  for (const [ax, az] of A.circles()) for (const [bx, bz] of B.circles()) {
+    const dx = ax - bx, dz = az - bz, d = Math.hypot(dx, dz), D = A.R + B.R;
+    if (d < D && d > 1e-6 && (!best || D - d > best.pen)) best = { dx, dz, d, pen: D - d, ax, az, bx, bz };
+  }
+  if (!best) return;
+  const nx = best.dx / best.d, nz = best.dz / best.d, ma = A.spec.mass || 1, mb = B.spec.mass || 1, wa = mb / (ma + mb), wb = 1 - wa;
+  const pa = best.pen * wa, pb = best.pen * wb;
+  A.pos.x += nx * pa; A.pos.z += nz * pa; A.ai.shove(nx * pa * 1.6, nz * pa * 1.6);
+  B.pos.x -= nx * pb; B.pos.z -= nz * pb; if (B.racer) B.ai.shove(-nx * pb * 1.6, -nz * pb * 1.6);
+  const fa = [Math.sin(A.heading), Math.cos(A.heading)], fb = [Math.sin(B.heading), Math.cos(B.heading)];
+  const vax = fa[0] * A.speed, vaz = fa[1] * A.speed, vbx = fb[0] * B.speed, vbz = fb[1] * B.speed;
+  const vrel = (vax - vbx) * nx + (vaz - vbz) * nz; if (vrel >= 0) return; // ya se separan
+  const j = -1.25 * vrel / (1 / ma + 1 / mb), hitV = -vrel;
+  const along = (vx, vz, f) => vx * f[0] + vz * f[1];
+  A.speed = Math.max(0, along(vax + nx * j / ma, vaz + nz * j / ma, fa));
+  const bs = along(vbx - nx * j / mb, vbz - nz * j / mb, fb); B.speed = B.ai?.bump ? Math.max(0, bs) : Math.max(0, bs) * 0.5;
+  if (!B.racer) { // el del tráfico da un bandazo y se queda parado un rato
+    const side = (-nx * fb[1] + nz * fb[0]); B.heading += THREE.MathUtils.clamp(side * hitV * 0.04, -0.5, 0.5);
+    if (B.ai) B.ai.wait = -3;
+  }
+  A.ai.bump(hitV + 2); if (B.ai?.bump) B.ai.bump(hitV + 2);
+  if (hitV > 1.5) {
+    const heavy = Math.sqrt(Math.max(ma, mb)), base = (Math.max(0, hitV - 1.5) * 1.6 + 1.5) * heavy;
+    A.damage(base * 2 * mb / (ma + mb), ...localPt(A, best.bx, best.bz)); B.damage(base * 2 * ma / (ma + mb), ...localPt(B, best.ax, best.az));
+  }
+}
+function localPt(car, x, z) {
+  const dx = (x - car.pos.x) / car.s, dz = (z - car.pos.z) / car.s, fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+  return [dx * fz - dz * fx, dx * fx + dz * fz];
 }
 
 export class Race {
@@ -368,16 +439,16 @@ export class Race {
     document.getElementById('rankbox')?.remove();
     this.circuit = circuit; this.path = circuit.path; this.trial = trial; this.SP = circuit.sp || 45;
     this.state = 'countdown'; this.t = 3.5; this.car = car; this.away = 0; this.away10 = false; for (const c of this.centers) if (c.beam) c.beam.visible = false;
-    // parrilla: el jugador delante a la derecha, tres rivales
+    // parrilla: tres rivales delante y el jugador cuarto, detrás a la derecha
     const lanes = [-1.3, 1.3]; // (3.3.28) más separados: en la parrilla se tocaban y el coche salía girado
     const place = (c, s, lane) => { const p = this.path.at(s, lane), q = this.path.at(s + 3, lane), h = Math.atan2(q.x - p.x, q.z - p.z); if (c.place) c.place(p.x, p.z, h); else { c.pos.x = p.x; c.pos.z = p.z; c.heading = h; } c.speed = 0; };
-    if (slot >= 0) place(car, 14 - Math.floor(slot / 2) * 8, lanes[1 - slot % 2]); else place(car, 14, lanes[1]); // (3.3.28) entre jugadores, cada uno en su hueco de la parrilla
+    if (slot >= 0) place(car, 14 - Math.floor(slot / 2) * 8, lanes[1 - slot % 2]); else place(car, 14, lanes[1]); // (3.3.40, Darío) sale cuarto, detrás de los tres rivales, para no llevarse los golpes de atrás · (3.3.28) entre jugadores, cada uno en su hueco de la parrilla
     const cols = [0xf2c200, 0x1b7f3a, 0xe8e8e8];
-    this.rivals = (trial || slot >= 0 ? [] : [[14, lanes[0], 17.3 * 1.2], [6, lanes[1], 18.6 * 1.2], [6, lanes[0], 16.1 * 1.2]]).map(([s, lane, pace], k) => {
+    this.rivals = (trial || slot >= 0 ? [] : [[22, lanes[0], 17.3 * 1.2], [22, lanes[1], 18.6 * 1.2], [14, lanes[0], 16.1 * 1.2]]).map(([s, lane, pace], k) => {
       const c = this.makeCar(cols[k]); c.ai = new RaceDriver(c, this.path, lane, pace * circuit.pace, s); c.racer = true; return c;
     });
     this.onStart?.(car);
-    this.next = 1; this.ncp = Math.floor(this.path.length / this.SP); this.placeCp();
+    this.splitTxt = ''; this.gapBehind = null; this.next = 1; this.ncp = Math.floor(this.path.length / this.SP); this.placeCp();
     if (slot >= 0) this.toast(`👥 ${circuit.name}`, `${(this.path.length / 1000).toFixed(1)} km · carrera entre ${this.mp.ps.length} jugadores: sigue los círculos azules`);
     else if (trial) this.toast(`⏱️ Contrarreloj: ${circuit.name}`, `${(this.path.length / 1000).toFixed(1)} km · récord: ${this.rec(circuit.name)}`);
     else this.toast(`🏁 ${circuit.name}`, `${(this.path.length / 1000).toFixed(1)} km · ${circuit.long ? `carrera hasta ${circuit.to}: ` : ''}sigue los círculos azules y llega el primero`);
@@ -411,14 +482,14 @@ export class Race {
       return;
     }
     this.time = this.mp ? this.online.srvNow() - this.mp.t0 : this.time + dt;
-    { const ps = this.playerS(); for (const r of this.rivals) { r.ai.playerS = ps; r.ai.player = this.car; } }
-    // los rivales también se tocan entre ellos
-    for (let i = 0; i < this.rivals.length; i++) for (let j = i + 1; j < this.rivals.length; j++) {
-      const A = this.rivals[i], B = this.rivals[j], d = Math.hypot(A.pos.x - B.pos.x, A.pos.z - B.pos.z);
-      if (d < 2.1 * A.s && !A.ai.done && !B.ai.done) {
-        const rel = Math.abs(A.speed - B.speed) + 2;
-        const back = A.ai.s < B.ai.s ? A : B, front = back === A ? B : A; back.ai.bump(rel); back.ai.baseLane = front.ai.lane > 0 ? -1 : 1; back.ai.nextLane = 4; (back === A ? B : A).ai.slip = Math.max((back === A ? B : A).ai.slip, 0.4);
-        A.damage(rel, 0, A.ai.s < B.ai.s ? 1.8 : -1.8); B.damage(rel, 0, A.ai.s < B.ai.s ? -1.8 : 1.8);
+    { const ps = this.playerS(); for (const r of this.rivals) { r.ai.playerS = ps; r.ai.player = this.car; r.ai.SP = this.SP; r.ai.clock = this.time; } }
+    // (3.3.40) los rivales chocan entre ellos y con los coches del tráfico (con el del jugador ya lo hace car.js)
+    for (const r of this.rivals) r.ai.others = this.world.cars;
+    for (let i = 0; i < this.rivals.length; i++) { const A = this.rivals[i]; if (A.ai.done) continue;
+      for (const B of this.world.cars) {
+        if (B === A || B === this.car || !B.mesh?.visible || B.boat || (B.racer && (this.rivals.indexOf(B) <= i || B.ai?.done))) continue;
+        if (Math.abs(A.pos.x - B.pos.x) > 8 || Math.abs(A.pos.z - B.pos.z) > 8) continue;
+        crash(A, B);
       }
     }
     // fuera del coche: 20 s para volver a subir antes de perder la carrera
@@ -430,6 +501,7 @@ export class Race {
       if (this.away > 20) return this.end('Has abandonado la carrera', 'No has vuelto al coche a tiempo', false);
     } else { this.away = 0; this.away10 = false; }
     if (Math.hypot(pos.x - this.cp.position.x, pos.z - this.cp.position.z) < 9) {
+      if (!this.mp && !this.trial && this.rivals.length) this.#split(this.next);
       this.next++; this.sound?.('ok');
       if (this.next > this.ncp) {
         const name = this.circuit.name, old = this.records[name], record = !old || this.time < old;
@@ -461,8 +533,27 @@ export class Race {
     }
     const pos1 = 1 + this.rivals.filter(r => r.ai.s > ps).length;
     if (this.trial) this.write(`⏱️ Punto <b>${Math.min(this.next, this.ncp)}/${this.ncp}</b> · <b>${this.time.toFixed(1)} s</b> · récord ${this.rec(this.circuit.name)}`);
-    else if (this.circuit.long) this.write(`🏁 ${this.circuit.to} · <b>${pos1}º de 4</b> · quedan ${(Math.max(0, this.path.length - ps) / 1000).toFixed(1)} km · ${this.time.toFixed(0)} s`);
-    else this.write(`🏁 Punto <b>${Math.min(this.next, this.ncp)}/${this.ncp}</b> · ${pos1}º de 4 · ${this.time.toFixed(0)} s`);
+    else {
+      // (3.3.40, Darío) parcial: segundos que te lleva el de delante (rojo) o que le llevas al de detrás (verde), 6 s tras cada punto
+      if (this.gapBehind && this.gapBehind.k === this.splitK) { const r = this.gapBehind.r, t = r.ai.splits?.[this.splitK - 1]; if (t != null) { this.splitTxt = this.#gapTxt(this.splitAhead, t - this.splitT); this.splitShow = this.time; this.gapBehind = null; } }
+      const sp = this.splitTxt && this.time - this.splitShow < 6 ? `<br>${this.splitTxt}` : '';
+      if (this.circuit.long) this.write(`🏁 ${this.circuit.to} · <b>${pos1}º de 4</b> · quedan ${(Math.max(0, this.path.length - ps) / 1000).toFixed(1)} km · ${this.time.toFixed(0)} s${sp}`);
+      else this.write(`🏁 Punto <b>${Math.min(this.next, this.ncp)}/${this.ncp}</b> · ${pos1}º de 4 · ${this.time.toFixed(0)} s${sp}`);
+    }
+  }
+  // al pasar por un punto de control: diferencia con el rival que va justo delante y, cuando pase, con el de detrás
+  #split(k) {
+    this.splitK = k; this.splitT = this.splitShow = this.time;
+    let ahead = null; for (const r of this.rivals) { const t = r.ai.splits?.[k - 1]; if (t != null && (!ahead || t > ahead.t)) ahead = { t, r }; }
+    this.splitAhead = ahead ? this.time - ahead.t : null;
+    let behind = null; for (const r of this.rivals) if (r.ai.splits?.[k - 1] == null && !r.ai.done && (!behind || r.ai.s > behind.ai.s)) behind = r;
+    this.gapBehind = behind ? { k, r: behind } : null;
+    this.splitTxt = this.#gapTxt(this.splitAhead, null);
+  }
+  #gapTxt(ahead, behind) {
+    const a = ahead != null ? `<b style="color:#ff6b5e">+${ahead.toFixed(1)} s</b> del de delante` : '';
+    const b = behind != null ? `<b style="color:#6fe08a">−${behind.toFixed(1)} s</b> al de detrás` : '';
+    return (a || b) ? `⏱ ${[a, b].filter(Boolean).join(' · ')}` : '';
   }
   // clasificación de la carrera entre jugadores, cuando han llegado todos (o al minuto)
   #results() {

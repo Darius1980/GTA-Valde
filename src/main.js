@@ -784,6 +784,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   // (1.48) controles de velocidad de la Guardia Civil en la autovía y las nacionales
   const speedTraps = new SpeedTraps({ scene, world, region, police, cars, scale: data.carScale || 1, isMobile, toast, sound, avoid: retos.radars || [] });
   police.traps = speedTraps; police.mainRoad = (x, z) => speedTraps.roadAt(x, z, 16); // (3.3.28) autovía y nacionales: persecución más dura y controles
+  police.racers = () => race.state === 'running' ? race.rivals : []; // (3.3.40) también persigue a los rivales de las carreras
   const alarms = new CarAlarms({ engine, police, toast }); // (1.58) alarma al coger un coche aparcado ajeno
   const _lisDir = new THREE.Vector3(), _lis = { x: 0, y: 0, z: 0, fx: 0, fz: 1 }; // oyente: la cámara
   window.__crashEv?.('init: sonido');

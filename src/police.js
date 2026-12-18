@@ -229,7 +229,34 @@ export class Police {
     this.units.splice(this.units.indexOf(c), 1);
     if (this.block) this.block.cars = this.block.cars.filter(b => b !== c);
   }
+  // (3.3.40, Darío) la Guardia Civil también va a por los rivales de las carreras: si uno pasa por un pueblo a más de
+  // 60 km/h un rato, sale una patrulla a por él; si se le pega unos segundos, lo para (pierde 10 s) y se va
+  #racers(dt, inside) {
+    const R = this.racers?.() || [], mine = this.units.filter(u => u.alt && !u.leaving);
+    for (const u of mine) {
+      const r = u.alt, d = Math.hypot(u.pos.x - r.pos.x, u.pos.z - r.pos.z);
+      u.altT = (u.altT || 0) + dt;
+      if (!R.includes(r) || r.ai?.done || u.altT > 90 || d > 600 || u.wrecked) { u.leaving = true; continue; }
+      u.bustR = d < 7 ? (u.bustR || 0) + dt : Math.max(0, (u.bustR || 0) - dt * 0.5);
+      if (u.bustR > 2.5 && !(r.ai.held > 0)) {
+        r.ai.held = 10; u.leaving = true;
+        if (Math.hypot(r.pos.x - this.focus.x, r.pos.z - this.focus.z) < 900) this.toast?.(`🚓 La ${SPEC[u.kind]?.name || 'Guardia Civil'} para a un rival`, 'Le ha pillado corriendo por el pueblo: pierde 10 segundos');
+      }
+    }
+    if (inside || !R.length || !this.inTown) return;
+    if ((this._rT = (this._rT || 0) - dt) > 0) return;
+    for (const r of R) {
+      if (r.ai?.done || r.ai?.held > 0 || mine.some(u => u.alt === r)) { r.copT = 0; continue; }
+      if (Math.abs(r.speed) > 16.7 && this.inTown(r.pos.x, r.pos.z)) r.copT = (r.copT || 0) + dt; else r.copT = Math.max(0, (r.copT || 0) - dt);
+      if (r.copT > 3 && mine.length < (this.maxUnits > 3 ? 2 : 1)) {
+        const n = this.units.length; this.spawnUnit(r.pos, r); const u = this.units.length > n ? this.units[this.units.length - 1] : null;
+        if (u) { u.alt = r; u.altT = 0; r.copT = 0; this._rT = 20; if (Math.hypot(r.pos.x - this.focus.x, r.pos.z - this.focus.z) < 900) this.toast?.('🚨 ¡La Guardia Civil va a por los rivales!', 'Una patrulla persigue a un corredor que iba demasiado rápido por el pueblo'); }
+        break;
+      }
+    }
+  }
   update(dt, target, driving, center, inside) {
+    this.focus = target;
     if (this.cool > 0) this.cool -= dt;
     // exceso de velocidad en el casco urbano (más de 60 km/h)
     if (driving && Math.abs(driving.speed) > 16.7 && (this.inTown ? this.inTown(target.x, target.z) : Math.hypot(target.x - center[0], target.z - center[1]) < 260)) {
@@ -237,7 +264,8 @@ export class Police {
     } else this.speedT = Math.max(0, this.speedT - dt);
 
     const want = inside ? 0 : Math.min(this.maxUnits, this.wanted);
-    const chasing = this.units.filter(u => !u.leaving && !u.hold);
+    const chasing = this.units.filter(u => !u.leaving && !u.hold && !u.alt);
+    this.#racers(dt, inside);
     // (3.3.28) ¿vas por la autovía o una nacional? (allí te ven de lejos y te cortan el paso más adelante)
     if ((this._mainT -= dt) <= 0) { this._mainT = 0.4; this.onMain = this.mainRoad?.(target.x, target.z) || null; }
     if (chasing.length < want && (this._spawnT = (this._spawnT || 0) - dt) <= 0) { this.spawnUnit(target, driving); this._spawnT = 5; } // (3.3.35, Darío: «menos tercos») refuerzos cada 5 s (eran 3)
@@ -262,9 +290,14 @@ export class Police {
         if ((P.mainT = (P.mainT || 0) - dt) <= 0) { P.mainT = 0.5 + Math.random() * 0.3; P.main = !!this.mainRoad?.(u.pos.x, u.pos.z); }
         const V = SPEC[u.kind].g3[1], need = yourV ? yourV * 1.08 / V : 1;
         u.tuneK = u.leaving ? 1 : P.main || this.onMain ? Math.max(1.3, need) : Math.max(1.1, Math.min(need, 1.25));
-        P.update(dt, target, u.leaving, tv);
+        if (u.alt) { // (3.3.40) va a por un rival de la carrera, no a por ti
+          const R = u.alt, rv = { vx: Math.sin(R.heading) * R.speed, vz: Math.cos(R.heading) * R.speed, v: Math.abs(R.speed) };
+          P.pit = true; P.youMain = !!this.mainRoad?.(R.pos.x, R.pos.z); u.tuneK = u.leaving ? 1 : Math.max(1.3, (R.ai?.pace || 20) * 1.35 / SPEC[u.kind].g3[1]);
+          P.update(dt, R.pos, u.leaving, rv);
+        } else P.update(dt, target, u.leaving, tv);
         u.update(dt, P);
       }
+      if (u.alt) { const s = u.mesh.userData.siren; if (s) { const on = !u.leaving && (this.flash * 6 | 0) % 2; s[0].emissiveIntensity = on ? 6 : 0.2; s[1].emissiveIntensity = on ? 0.2 : 6; } if (u.leaving) { u.leaveT += dt; if (u.leaveT > 8 && d > 60 || u.leaveT > 30) this.removeUnit(u); } continue; }
       if (!u.leaving && d < nearest && (!u.hold || d < 30)) { nearest = d; nearU = u; }
       // luces azules alternas
       const s = u.mesh.userData.siren; if (s) { const on = !u.leaving && (this.flash * 6 | 0) % 2; s[0].emissiveIntensity = on ? 6 : 0.2; s[1].emissiveIntensity = on ? 0.2 : 6; }
@@ -368,7 +401,7 @@ export class Police {
     if (H.leaving && H.t > 25) { this.scene.remove(m); this.heli = null; }
   }
   get heliPos() { return this.heli && !this.heli.leaving ? this.heli.mesh.position : null; }
-  clear() { this.ticket = null; this.wanted = 0; this.bustT = 0; this.lostT = 0; this.chaseT = 0; for (const u of this.units) { u.leaving = true; u.hold = false; u.leaveT = 0; } this.block = null; }
+  clear() { this.ticket = null; this.wanted = 0; this.bustT = 0; this.lostT = 0; this.chaseT = 0; for (const u of this.units) { if (u.alt) continue; u.leaving = true; u.hold = false; u.leaveT = 0; } this.block = null; }
   // volumen de la sirena según la patrulla más cercana
   get siren() { return this.units.some(u => !u.leaving) ? Math.max(0, 1 - this.nearest / 250) : 0; }
 }
