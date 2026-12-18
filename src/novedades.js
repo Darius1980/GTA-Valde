@@ -2,13 +2,15 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.41', fecha: '18/12/2026', cambios: [
+    '🚓 Guardia Civil más tranquila: sus coches ya no corren más que el tuyo, se te echan menos encima, solo te empujan para cruzarte el coche con 4 estrellas, los refuerzos llegan cada 8 s, los controles en la carretera salen solo con 3 estrellas y tras 40 s, y se les despista antes (110 m y 9 s en el pueblo, 200 m y 11 s en la autovía y las nacionales).',
+    '⏱ Marcador de diferencias arriba a la izquierda: todos los corredores en orden, con los segundos que te lleva cada uno (+, en rojo) o que le llevas tú (−, en verde), al momento.',
+  ] },
   { v: '3.3.40', fecha: '18/12/2026', cambios: [
     '🏁 Carreras contra la CPU: ahora sales cuarto, detrás de los tres rivales, así no te llevas los golpes de los que vienen detrás.',
     '😇 Salida limpia: los primeros 25 segundos (o 500 m) los rivales no te taponan ni te embisten; si vas justo delante, se abren para adelantarte o levantan el pie. Después, a por todas: te cierran el hueco y te bloquean como antes.',
     '💥 Los rivales también se llevan golpes: chocan entre ellos y con los coches del tráfico, se abollan, pierden velocidad y se salen de su carril. Intentan esquivar el tráfico, pero a veces no les da tiempo.',
     '🚓 La Guardia Civil también va a por los rivales: si un corredor pasa por un pueblo a más de 60 km/h, sale una patrulla a por él, lo empuja y, si lo alcanza, lo para y pierde 10 segundos.',
-    '🚓 Guardia Civil más tranquila: sus coches ya no corren más que el tuyo, se te echan menos encima, solo te empujan para cruzarte el coche con 4 estrellas, los refuerzos llegan cada 8 s, los controles en la carretera salen solo con 3 estrellas y tras 40 s, y se les despista antes (110 m y 9 s en el pueblo, 200 m y 11 s en la autovía y las nacionales).',
-    '⏱ Marcador de diferencias arriba a la izquierda: todos los corredores en orden, con los segundos que te lleva cada uno (+, en rojo) o que le llevas tú (−, en verde), al momento.',
   ] },
   { v: '3.3.39', fecha: '18/12/2026', cambios: [
     '📣 «Lo último en la comarca» (en la pausa) funciona mejor: al abrirlo carga todo lo de los últimos días, no solo lo que pasó desde que entraste, y también se apunta lo de quien juega sin nombre.',
