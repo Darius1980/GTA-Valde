@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.44', fecha: '19/12/2026', cambios: [
+    '📣 «Lo último en la comarca» dice ahora cómo va: «Al día» con cuántas cosas hay, o qué falla si no puede leer el registro del servidor (antes se quedaba vacío sin decir nada). Si una petición se queda colgada, se vuelve a intentar sola.',
+  ] },
   { v: '3.3.43', fecha: '19/12/2026', cambios: [
     '🔌 El coche eléctrico se carga solo mientras está guardado en tu garaje: en 20 minutos de juego tiene la batería llena. En el garaje ves cómo va la carga.',
     '🚆 Los puentes y viaductos del tren regional ya tienen tablero, pretiles y pilas. Antes la vía iba flotando en el aire, como en el viaducto de 300 m junto a Robledo.',

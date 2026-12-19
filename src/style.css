@@ -513,6 +513,7 @@ body.touch #actfeed div { font-size: 13px; padding: 5px 10px; }
 .actlog li > time small { display: block; font-weight: 400; font-size: 11px; opacity: .6; }
 .actlog li.day { display: block; padding: 10px 4px 4px; border-bottom: 1px solid #f5c54255; color: #f5c542; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
 .actlog b { color: #f5c542; }
+.actst { margin: 2px 0 8px; font-size: 12px; opacity: .75; } .actst.bad { opacity: 1; color: #ffb4a8; }
 /* (3.3) guía de cruces y carteles, abajo en el centro (src/guia.js) */
 #guia { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 2; pointer-events: none; display: flex; align-items: flex-end; gap: 8px;
   max-width: min(620px, calc(100vw - 560px)); font-family: Valde, system-ui, sans-serif; }

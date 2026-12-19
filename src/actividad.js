@@ -77,12 +77,16 @@ export class Actividad {
     this.busy = true;
     const ev = pend.slice(0, 5);
     try {
-      const r = await fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: this.ranking.cred?.id, key: this.ranking.cred?.key, after: this.seq, ev, ...(all ? { all: 1 } : {}) }) });
-      if (r.status === 403) { this.t = performance.now() / 1000 + 5; this.busy = false; return; } // aún sin presencia: se queda en la cola
-      if (!r.ok) throw new Error(r.status);
-      const j = await r.json(); this.fails = 0; pend.splice(0, ev.length);
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000); // (3.3.44) que una petición colgada no deje el registro parado para siempre
+      const r = await fetch(this.url, { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: this.ranking.cred?.id, key: this.ranking.cred?.key, after: this.seq, ev, ...(all ? { all: 1 } : {}) }) });
+      clearTimeout(to);
+      if (r.status === 403) { this.err = 'el servidor no reconoce tu conexión (403)'; this.t = performance.now() / 1000 + 5; this.busy = false; this.redraw?.(); return; } // aún sin presencia: se queda en la cola
+      if (!r.ok) throw new Error('error ' + r.status);
+      const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (_) { throw new Error('respuesta rara del servidor: ' + txt.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)); }
+      this.fails = 0; this.err = null; this.okAt = Date.now(); pend.splice(0, ev.length);
       this.#take(j);
-    } catch (_) { this.fails++; if (this.fails > 6) pend.length = 0; }
+    } catch (e) { this.fails++; this.err = String(e?.message || e) || 'sin conexión'; if (this.fails > 6) pend.length = 0; window.__crashEv?.('actividad: ' + this.err); }
+    this.redraw?.();
     this.busy = false;
   }
   #take({ e = [], s = 0 }) {
@@ -109,6 +113,7 @@ export class Actividad {
     const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox';
     const draw = () => { box.innerHTML = `<div class="rk"><div class="rkh"><b>📣 Lo último en la comarca</b><button data-r="x">✕</button></div><p><small>Lo que han hecho los jugadores en los últimos días: compras, carreras, accidentes, pueblos por los que han pasado… Lo más llamativo de los demás también sale arriba en la pantalla mientras juegas.</small></p>${this.html()}</div>`;
       box.querySelector('[data-r=x]').addEventListener('click', () => { clearInterval(iv); box.remove(); }); };
+    this.redraw = () => { if (box.isConnected && !box.querySelector('.actlog:hover')) draw(); };
     draw(); const iv = setInterval(() => { if (!box.isConnected) clearInterval(iv); else if (!box.querySelector('.actlog:hover')) draw(); }, 4000);
     document.body.appendChild(box);
     for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
@@ -117,7 +122,11 @@ export class Actividad {
   // registro para la pausa: lo último que ha pasado, lo más nuevo arriba
   html() {
     if (!this.url) return '<p>Lo que hacen los demás jugadores se ve jugando en valdesantamaria.com, en GitHub o en la app.</p>';
-    if (!this.list.length) return '<p>Todavía no ha pasado nada… ¡sé el primero en dar que hablar!</p>';
+    // (3.3.44) cómo va la conexión con el servidor, para saber qué pasa si no sale nada
+    const st = this.err ? `<p class="actst bad">⚠️ No se puede leer el registro: ${esc(this.err)}. Se vuelve a intentar solo cada pocos segundos.</p>`
+      : !this.okAt ? '<p class="actst">⏳ Cargando lo último…</p>'
+      : `<p class="actst">🟢 Al día · ${this.list.length} cosa${this.list.length === 1 ? '' : 's'} en el registro</p>`;
+    if (!this.list.length) return st + (this.okAt && !this.err ? '<p>Todavía no ha pasado nada… ¡sé el primero en dar que hablar!</p>' : '');
     // (3.3.39, Darío) el texto a la izquierda y la hora (la de aquí, en punto) a la derecha, por días
     const now = Date.now() / 1000, me = this.ranking.cred?.id;
     const ago = (s) => s < 90 ? 'ahora' : s < 3600 ? `hace ${Math.round(s / 60)} min` : s < 86400 ? `hace ${Math.round(s / 3600)} h` : '';
@@ -130,6 +139,6 @@ export class Actividad {
       if (dn !== last) { out += `<li class="day">${dn}</li>`; last = dn; }
       out += `<li${x.p === me ? ' class="me"' : ''}><span>${actText(x)}${actWhereTxt(x)}</span><time>${two(d.getHours())}:${two(d.getMinutes())}${a ? `<small>${a}</small>` : ''}</time></li>`;
     }
-    return '<ul class="actlog">' + out + '</ul>';
+    return st + '<ul class="actlog">' + out + '</ul>';
   }
 }

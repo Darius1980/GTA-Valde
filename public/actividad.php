@@ -12,6 +12,18 @@ if (!defined('VALDE_ADMIN')) {
   header('Access-Control-Allow-Headers: Content-Type');
   header('Cache-Control: no-store');
   if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') exit;
+  // (3.3.44) ?estado: comprobación pública sin datos de nadie (cuántas cosas hay, de cuándo es la última y si se puede escribir)
+  if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['estado'])) {
+    $f = __DIR__ . '/actividad_data.php'; $raw = @file_get_contents($f); $g = "<?php http_response_code(404); exit; ?>\n";
+    if ($raw !== false && strncmp($raw, $g, strlen($g)) === 0) $raw = substr($raw, strlen($g));
+    $d = $raw ? json_decode($raw, true) : null; $e = is_array($d) ? (array)($d['e'] ?? []) : []; $k = [];
+    foreach ($e as $x) $k[$x['k'] ?? '?'] = ($k[$x['k'] ?? '?'] ?? 0) + 1;
+    $last = $e ? end($e) : null;
+    echo json_encode(['ok' => 1, 'php' => PHP_VERSION, 'archivo' => $raw !== false, 'bytes' => $raw === false ? 0 : strlen($raw), 'json' => is_array($d), 'escribible' => is_writable($raw !== false ? $f : __DIR__),
+      's' => (int)($d['s'] ?? 0), 'n' => count($e), 'jugadores' => count(array_unique(array_map(fn($x) => $x['p'] ?? '', $e))), 'ultima_hace_s' => $last ? time() - (int)$last['t'] : null, 'tipos' => $k,
+      'presencia' => file_exists(__DIR__ . '/presencia_data.php')], JSON_UNESCAPED_UNICODE);
+    exit;
+  }
   if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); echo '{"error":"usa POST"}'; exit; }
 }
 
