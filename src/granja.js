@@ -278,6 +278,48 @@ export class Granja {
     }
     return P.concat(plan);
   }
+  // ---------- (3.3.49, Darío) cuadro grande a la izquierda con la finca: por dónde has pasado, lo que falta y el tractor ----------
+  #panelOff() { this.panelEl?.remove(); this.panelEl = null; }
+  #panel(w) {
+    if (!this.panelEl) {
+      const el = this.panelEl = document.createElement('div'); el.id = 'fincamap'; el.innerHTML = '<b></b><canvas></canvas><small></small>'; document.body.appendChild(el);
+    }
+    const f = w.f;
+    // girado para que el lado largo de la finca quede en horizontal (las pasadas van a lo ancho), del tamaño justo
+    if (!f.view) { let best = 0, a = 0; for (let i = 0, j = f.p.length - 1; i < f.p.length; j = i++) { const L = Math.hypot(f.p[i][0] - f.p[j][0], f.p[i][1] - f.p[j][1]); if (L > best) { best = L; a = Math.atan2(f.p[i][1] - f.p[j][1], f.p[i][0] - f.p[j][0]); } }
+      const ca = Math.cos(a), sa = Math.sin(a); let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+      for (const [x, z] of f.p) { const u = x * ca + z * sa, v = -x * sa + z * ca; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+      f.view = { a, ca, sa, u: (u0 + u1) / 2, v: (v0 + v1) / 2, w: u1 - u0 || 1, h: v1 - v0 || 1 }; }
+    const V = f.view, el = this.panelEl, cv = el.querySelector('canvas'), dpr = Math.min(2, devicePixelRatio || 1), CW = matchMedia('(pointer: coarse), (max-height: 520px)').matches ? 180 : 260;
+    const CH = Math.round(Math.max(CW * 0.42, Math.min(CW, CW * V.h / V.w)));
+    if (cv.width !== Math.round(CW * dpr) || cv.height !== Math.round(CH * dpr)) { cv.width = Math.round(CW * dpr); cv.height = Math.round(CH * dpr); cv.style.width = CW + 'px'; cv.style.height = CH + 'px'; }
+    const g = cv.getContext("2d"), c = w.car, M = 10, k = Math.min((CW - 2 * M) / V.w, (CH - 2 * M) / V.h) * dpr;
+    const X = (x, z) => cv.width / 2 + ((x * V.ca + z * V.sa) - V.u) * k, Y = (x, z) => cv.height / 2 + ((-x * V.sa + z * V.ca) - V.v) * k;
+    g.clearRect(0, 0, cv.width, cv.height);
+    const poly = () => { g.beginPath(); f.p.forEach(([x, z], i) => i ? g.lineTo(X(x, z), Y(x, z)) : g.moveTo(X(x, z), Y(x, z))); g.closePath(); };
+    // colores: lo que falta / lo hecho, según la labor
+    const COL = { limpiar: ['#55703a', '#7a6542'], arar: ['#8d8a52', '#4e3826'], siembra: ['#6e5233', '#5c9a3a'], fumigar: ['#5c9a3a', '#3f8fb0'], cosecha: ['#d2b04a', '#a59a72'] }[w.kind];
+    g.save(); poly(); g.fillStyle = COL[w.kind === 'limpiar' && !w.trees.some(t => !t.gone) ? 1 : 0]; g.fill(); g.clip();
+    if (w.done) { g.fillStyle = COL[1]; const sz = CELL * k + 0.6; for (const [i, x, z] of this.#cells(f).list) if (w.done.has(i)) { g.beginPath(); g.arc(X(x, z), Y(x, z), sz * 0.72, 0, 7); g.fill(); } }
+    g.restore();
+    poly(); g.lineWidth = 2 * dpr; g.strokeStyle = '#fff'; g.stroke();
+    // lo que queda por recorrer
+    let P = w.path || [], from = w.gi || 0;
+    if (this.auto?.w === w) { const cum = this.auto.cum; from = 1; while (from < P.length && cum[from] < this.auto.s) from++; }
+    if (w.kind !== 'limpiar' && P.length > from) {
+      g.setLineDash([5 * dpr, 4 * dpr]); g.lineWidth = 1.6 * dpr; g.strokeStyle = '#f5c542'; g.beginPath(); g.moveTo(X(c.pos.x, c.pos.z), Y(c.pos.x, c.pos.z));
+      for (let i = from; i < P.length; i++) g.lineTo(X(P[i][0], P[i][1]), Y(P[i][0], P[i][1])); g.stroke(); g.setLineDash([]);
+    }
+    if (w.kind === 'limpiar') for (const t of w.trees) { g.beginPath(); g.arc(X(t.x, t.z), Y(t.x, t.z), (t.gone ? 2 : 4) * dpr, 0, 7); g.fillStyle = t.gone ? '#3b2a1a' : '#1f5a1a'; g.fill(); if (!t.gone) { g.lineWidth = 1.5 * dpr; g.strokeStyle = '#cfe8a8'; g.stroke(); } }
+    // norte
+    { const nx = 0 * V.ca + -1 * V.sa, ny = -0 * V.sa + -1 * V.ca, bx = cv.width - 16 * dpr, by = 16 * dpr; g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.moveTo(bx - nx * 8 * dpr, by - ny * 8 * dpr); g.lineTo(bx + nx * 8 * dpr, by + ny * 8 * dpr); g.stroke(); g.font = `700 ${10 * dpr}px Valde, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', bx + nx * 13 * dpr, by + ny * 13 * dpr); }
+    // el tractor
+    g.save(); g.translate(X(c.pos.x, c.pos.z), Y(c.pos.x, c.pos.z)); { const hx = Math.sin(c.heading), hz = Math.cos(c.heading); g.rotate(Math.atan2(hx * V.ca + hz * V.sa, -(-hx * V.sa + hz * V.ca))); } const a = 9 * dpr;
+    g.fillStyle = '#f5c542'; g.strokeStyle = '#000'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(0, -a); g.lineTo(a * 0.75, a * 0.75); g.lineTo(0, a * 0.33); g.lineTo(-a * 0.75, a * 0.75); g.closePath(); g.fill(); g.stroke(); g.restore();
+    const left = w.kind === 'limpiar' ? w.trees.filter(t => !t.gone).length : 0;
+    el.querySelector('b').textContent = `${LABOR[w.kind][0]} · ${ha(f.a)}${this.auto?.w === w ? ' · 🛰️ GPS' : ''}`;
+    el.querySelector('small').textContent = w.kind === 'limpiar' ? `Quedan ${left} ${left === 1 ? 'árbol' : 'árboles'}` : `Hecho ${Math.round(w.n / w.total * 100)} % de ${Math.round(DONE * 100)} % · amarillo: lo que falta`;
+  }
   #cum(P) { const c = [0]; for (let k = 1; k < P.length; k++) c.push(c[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1])); return c; }
   #at(P, cum, s) {
     if (s <= 0) return P[0]; const N = P.length; if (s >= cum[N - 1]) return P[N - 1];
@@ -336,7 +378,7 @@ export class Granja {
       Object.assign(o, { crop: null, t: 0, sown: [], cut: [], full: false, rastrojo: true, arada: false, fumigada: false });
       this.toast('🌾 ¡Cosecha recogida!', `${kg.toLocaleString('es-ES')} kg de ${CULTIVOS[w.crop].name.toLowerCase()} a tu almacén. Véndelos en la Cooperativa del Tera (Rionegro del Puente)`);
     }
-    this.sound?.('ok'); this.#tool(w.car, null); this.work = null; this.auto = null; this.route = null; this.campos.refresh(w.f); this.save();
+    this.sound?.('ok'); this.#tool(w.car, null); this.work = null; this.auto = null; this.route = null; this.#panelOff(); this.campos.refresh(w.f); this.save();
   }
   update(dt, driving, player) {
     this.offer = null; this.offers = []; this.hint = ''; this.t += dt;
@@ -349,8 +391,9 @@ export class Granja {
     // trabajo con el tractor
     const w = this.work;
     if (w) {
-      if (driving !== w.car) { this.#tool(w.car, null); this.toast(`${LABOR[w.kind][0]} a medias`, 'Vuelve con el tractor cuando quieras para acabar (menú de la finca)'); this.work = null; this.auto = null; this.route = null; this.save(); return ''; }
+      if (driving !== w.car) { this.#tool(w.car, null); this.toast(`${LABOR[w.kind][0]} a medias`, 'Vuelve con el tractor cuando quieras para acabar (menú de la finca)'); this.work = null; this.auto = null; this.route = null; this.#panelOff(); this.save(); return ''; }
       if (w.kind === 'limpiar' || this.campos.at(pos.x, pos.z) === w.f) this.#step(w, pos);
+      if (this.work === w && (this.pT = (this.pT || 0) - dt) <= 0) { this.pT = 0.16; this.#panel(w); }
       // la guía en el mapa: lo que queda del recorrido desde donde vas
       if (this.work === w && w.path) {
         if (w.kind === 'limpiar') { const t = w.trees.filter(q => !q.gone).sort((p, q) => Math.hypot(p.x - pos.x, p.z - pos.z) - Math.hypot(q.x - pos.x, q.z - pos.z))[0]; this.route = t ? [[pos.x, pos.z], [t.x, t.z]] : null; }

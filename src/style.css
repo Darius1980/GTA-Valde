@@ -719,3 +719,8 @@ body:not(.touch) #guia .row { padding: 2px 0; }
 #msal .mundo span { opacity: .85; }
 #msal .mundo button { margin-left: 6px; font: 600 12px Valde, system-ui, sans-serif; padding: 3px 9px; border-radius: 7px; border: 1px solid rgba(245,197,66,.7); background: transparent; color: #f5c542; cursor: pointer; }
 #msal .mfoot { flex-wrap: wrap; }
+/* (3.3.49, Darío) cuadro grande de la finca mientras la trabajas con el tractor */
+#fincamap { position: fixed; left: 14px; top: 50%; transform: translateY(-50%); z-index: 6; pointer-events: none; display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 12px; background: rgba(12, 16, 12, 0.72); color: #fff; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+#fincamap canvas { width: 260px; display: block; }
+#fincamap small { font-size: 11px; opacity: .8; max-width: 260px; }
+@media (pointer: coarse), (max-height: 520px) { #fincamap { top: 64px; transform: none; padding: 6px; } #fincamap canvas { width: 180px; } #fincamap small { max-width: 180px; } }

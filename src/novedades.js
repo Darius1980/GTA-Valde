@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.49', fecha: '20/12/2026', cambios: [
+    '🗺️ Mientras trabajas tu finca con el tractor sale a la izquierda un cuadro grande con la parcela en zoom: lo ya hecho se pinta de otro color (sembrado en verde, arado en marrón, fumigado en azul, cosechado en pajizo), la línea amarilla es lo que te queda por recorrer y la flecha eres tú. Al limpiar se ven los árboles que quedan. Se quita al acabar o al bajarte.',
+  ] },
   { v: '3.3.48', fecha: '19/12/2026', cambios: [
     '📦 Envíos desde tus negocios: en el menú de tu local, «📦 Envíos» enseña los pedidos de tus clientes para casas del pueblo, otros negocios u otros pueblos, con lo que piden y lo que vale.',
     '🚶 Llévalo tú (a pie, en coche, en moto o volando) y al entregarlo a tiempo cobras el pedido y el porte. O 🛵 mándalo con un repartidor: le pagas el porte y cobras el pedido cuando llega.',
