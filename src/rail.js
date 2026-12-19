@@ -378,9 +378,11 @@ export class Rail {
       }
     }
     // viaductos y puentes: un tablero para las dos vías, con pretiles y pilas hasta el fondo
+    // (3.3.43, Darío cerca de Robledo: «esta vía está flotando») también el regional y el enlace: sus puentes y viaductos
+    // (como el de 300 m y 40 m de alto junto a Robledo) no tenían ni tablero ni pilas
     const hs = this.tracks.filter(t => t.hs);
-    if (hs.length) {
-      const A = hs[0], B = hs[1], P = A.p, N = P.length;
+    const viaduct = (A, B) => {
+      const P = A.p, N = P.length;
       // pilas cada ~50 m, pero no en medio de un camino o carretera: se corren unos metros por el tablero
       const near = new SegGrid(64); for (const r of roads) near.addLine(r.p, (r.w || 4) / 2 + 6); // (3.3.10) por cuadrícula (antes, todas las calles por cada pila: ~2 s)
       const onRoad = (k) => !!near.near(P[k][0], P[k][1]);
@@ -415,7 +417,9 @@ export class Rail {
           }
         }
       }
-    }
+    };
+    if (hs.length) viaduct(hs[0], hs[1]);
+    for (const t of this.tracks) if (!t.hs && t.f?.includes('b')) viaduct(t, null);
     const tb = ballastTex();
     const mk = (b, mat, shadow = false) => { if (!b.pos.length) return; const m = new THREE.Mesh(b.build(), mat); m.receiveShadow = true; m.castShadow = shadow; this.group.add(m); };
     const balMat = new THREE.MeshStandardMaterial({ map: tb, roughness: 1, side: THREE.DoubleSide, vertexColors: true }), steelMat = new THREE.MeshStandardMaterial({ color: 0x9a9894, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide, vertexColors: true });

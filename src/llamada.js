@@ -100,7 +100,7 @@ export class Llamada {
     const [p, i] = g, v = this.casas.carsIn(p).splice(i, 1)[0], [sx, sz, sh] = p.out || p.spot;
     const busy = this.cars.some(o => Math.hypot(o.pos.x - sx, o.pos.z - sz) < 3.5), k = busy ? 6.5 : 0;
     const c = this.spawnVehicle(v.kind, v.color, sx + Math.sin(sh) * k, sz + Math.cos(sh) * k, sh);
-    c.owned = true; c.papeles = v.pp !== 0; c.radio = v.radio ?? undefined; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco);
+    c.owned = true; c.papeles = v.pp !== 0; c.radio = v.radio ?? undefined; c.fuel = this.casas.fuelOf?.(v) ?? v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco);
     if (v.health < 100) { c.lastHit = 0; c.damage(100 - v.health, 0, 1.8); }
     this.casas.save(); this.hasT = 0; c.garage = p.name; return c;
   }

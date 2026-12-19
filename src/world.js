@@ -146,7 +146,26 @@ export class Terrain {
 // 1,5 m), y Terrain.ground devuelve la altura de la calzada encima de ella; los arcenes (buildRoads) tapan el escalón.
 const SHOULDER = 4.5, CUT = 8.5, RL_C = 20, NO_LEVEL = new Set(['path', 'track', 'footway', 'steps', 'cycleway', 'bridleway', 'pedestrian']);
 const BIG_LEVEL = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary']);
+// (3.3.43, Darío en el puente de San Francisco de Puebla: «esa rampa, que sea moderada y no semejante muro») si al
+// extremo de un puente llega un tramo corto que sube a pico (la calle de arriba 10 m más alta a 12 m), el extremo del
+// tablero se sube para que la cuesta quede como mucho al 12 % (como mucho 8 m); el tablero sube suave de orilla a orilla
+function bridgeEndLift(terrain, roadSets) {
+  const key = (p) => `${Math.round(p[0])},${Math.round(p[1])}`, ends = new Map();
+  for (const roads of roadSets) for (const r of roads) if (!r.bridge && r.p.length > 1) for (const p of [r.p[0], r.p[r.p.length - 1]]) { const k = key(p); if (!ends.has(k)) ends.set(k, []); ends.get(k).push(r); }
+  for (const roads of roadSets) for (const r of roads) {
+    if (!r.bridge || r.presa || r.alto !== undefined || r.p.length < 2) continue;
+    for (const e of [0, 1]) {
+      const E = e ? r.p[r.p.length - 1] : r.p[0], hE = terrain.ground(E[0], E[1]); let need = 0;
+      for (const q of ends.get(key(E)) || []) {
+        const Q = key(q.p[0]) === key(E) ? q.p : [...q.p].reverse(); let d = 0;
+        for (let i = 1; i < Q.length && d < 40; i++) { d += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]); need = Math.max(need, terrain.ground(Q[i][0], Q[i][1]) - hE - 0.12 * d); }
+      }
+      if (need > 0.5) (r.endY || (r.endY = [null, null]))[e] = hE + Math.min(8, need);
+    }
+  }
+}
 export function levelRoads(terrain, roadSets) {
+  bridgeEndLift(terrain, roadSets);
   const segs = [], add = (s, q) => {
     const R = s.hw + SHOULDER + (Math.max(Math.abs(s.ax), Math.abs(s.az)) < (terrain.E ?? Infinity) + 60 ? CUT : 0); // CUT: el arcén a nivel de las laderas (ground), que solo cuenta dentro del pueblo (3.3: fuera, menos celdas)
     for (let i = Math.floor((Math.min(s.ax, s.bx) - R) / RL_C); i <= Math.floor((Math.max(s.ax, s.bx) + R) / RL_C); i++)
@@ -183,7 +202,8 @@ export function levelRoads(terrain, roadSets) {
     const C = 12, hash = new Map(), key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
     list.forEach((L, li) => L.P.forEach((p, i) => { const k = key(p[0], p[1]); if (!hash.has(k)) hash.set(k, []); hash.get(k).push([li, i]); }));
     const at = (li, x, z, hw) => { let best = null, bd = hw + 1.5; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [lj, j] of hash.get(key(x + a * C, z + b * C)) || []) { if (lj === li) continue; const q = list[lj].P[j], d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = list[lj].Ys[j]; } } return best; };
-    const ends = list.map((L, li) => [L.P[0], L.P[L.P.length - 1]].map(p => at(li, p[0], p[1], L.r.w / 2)));
+    const bEnd = new Map(); for (const roads of roadSets) for (const r of roads) if (r.endY) r.endY.forEach((y, e) => { if (y !== null) { const p = e ? r.p[r.p.length - 1] : r.p[0]; bEnd.set(`${Math.round(p[0])},${Math.round(p[1])}`, y); } });
+    const ends = list.map((L, li) => [L.P[0], L.P[L.P.length - 1]].map(p => at(li, p[0], p[1], L.r.w / 2) ?? bEnd.get(`${Math.round(p[0])},${Math.round(p[1])}`) ?? null));
     list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.N, L.cut, L.fill); });
   }
   for (const { r, P, Ys } of list) { const F = new Float32Array(P.length * 2); P.forEach((p, i) => { F[i * 2] = p[0]; F[i * 2 + 1] = p[1]; }); r.lv = { F, n: P.length, Ys: Float32Array.from(Ys) }; } // perfil propio: la calzada se dibuja con él, plana de lado a lado (3.3.10: en arrays con tipo, ~30 MB menos)
@@ -862,6 +882,32 @@ export function roadBias(mat, k = 0.0015) {
   mat.customProgramCacheKey = () => (key ? key() : '') + 'rb' + k;
   return mat;
 }
+// (3.3.43, Darío en la rotonda de la Plaza de la Fuente Vieja de Puebla: «esto está muy roto») las rotondas pequeñas (un
+// anillo de vías de un solo sentido de menos de 160 m) llevan una isleta a la altura de la calzada, con su bordillo: antes
+// el centro quedaba hundido y los taludes de la calzada caían dentro como un embudo. Fuera se buscan con todas las vías
+// (outer.js) antes de trocearlas por teselas
+export function findIslands(roads) {
+  const ow = roads.filter(r => r.ow && !r.bridge && r.s === 'asphalt' && r.p.length >= 2), K = (p) => `${Math.round(p[0])},${Math.round(p[1])}`, from = new Map();
+  const plen = (P) => P.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - P[i][0], q[1] - P[i][1]), 0);
+  ow.forEach(r => { const k = K(r.p[0]); if (!from.has(k)) from.set(k, []); from.get(k).push(r); });
+  const used = new Set(), out = [];
+  const find = (start, chain, len) => {
+    const last = chain[chain.length - 1], k = K(last.p[last.p.length - 1]);
+    if (k === start && chain.length > 1) return chain;
+    if (chain.length >= 6 || len > 160) return null;
+    for (const q of from.get(k) || []) { if (chain.includes(q) || used.has(q)) continue; const l = plen(q.p); if (len + l > 160) continue; const c = find(start, [...chain, q], len + l); if (c) return c; }
+    return null;
+  };
+  for (const r0 of ow) {
+    if (used.has(r0)) continue; const ring = find(K(r0.p[0]), [r0], plen(r0.p)); if (!ring) continue;
+    const pts = ring.flatMap(r => r.p.slice(0, -1)); if (pts.length < 3) continue;
+    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cz = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    const dists = pts.map(p => Math.hypot(p[0] - cx, p[1] - cz)), hw = Math.min(...ring.map(r => r.w)) / 2, Rin = Math.min(...dists) - hw - 0.2;
+    if (Rin < 1.2 || Rin > 25 || Math.max(...dists) > Math.min(...dists) * 1.7) continue; // no es una rotonda (calle en anillo, manzana)
+    ring.forEach(r => used.add(r)); out.push({ cx, cz, Rin, ring });
+  }
+  return out;
+}
 export function buildRoads(data, terrain, tex, colliders) {
   const byMat = { asphalt: new GeoBuilder(), concrete: new GeoBuilder(), dirt: new GeoBuilder(), sidewalk: new GeoBuilder() };
   const urban = data.style === 'urban', lamps = []; let lampsExtra = [];
@@ -983,6 +1029,20 @@ export function buildRoads(data, terrain, tex, colliders) {
         for (let k = 0; k < S; k++) { const t0 = k / S * 6.2832, t1 = (k + 1) / S * 6.2832, x0 = cx + Math.cos(t0) * hw, z0 = cz + Math.sin(t0) * hw, x1 = cx + Math.cos(t1) * hw, z1 = cz + Math.sin(t1) * hw;
           gb.tri([cx, yc, cz], [x1, y(x1, z1), z1], [x0, y(x0, z0), z0], [cx / 4, cz / 4], [x1 / 4, z1 / 4], [x0 / 4, z0 / 4]); }
       } }
+  }
+  // (3.3.43, Darío en la rotonda de la Plaza de la Fuente Vieja de Puebla: «esto está muy roto») las rotondas pequeñas (un
+  // anillo de vías de un solo sentido de menos de 160 m) llevan una isleta a la altura de la calzada, con su bordillo: antes
+  // el centro quedaba hundido y los taludes de la calzada caían dentro como un embudo
+  if (terrain.rl) for (const { cx, cz, Rin, ring } of data.islands || findIslands(data.roads)) {
+    let ys = 0, n = 0; for (const r of ring) for (const p of r.p) { const y = profileY(r, p[0], p[1]); if (y !== null && y !== undefined) { ys += y; n++; } }
+    const yI = (n ? ys / n : terrain.ground(cx, cz)) + lift + 0.12, S = 24, B = blend ? (Math.max(Math.abs(cx), Math.abs(cz)) > (terrain.E ?? Infinity) - 4 ? blendOut : blend) : byMat.shoulder;
+    for (let k = 0; k < S; k++) {
+      const t0 = k / S * 6.2832, t1 = (k + 1) / S * 6.2832, x0 = cx + Math.cos(t0) * Rin, z0 = cz + Math.sin(t0) * Rin, x1 = cx + Math.cos(t1) * Rin, z1 = cz + Math.sin(t1) * Rin;
+      B.tri([cx, yI, cz], [x1, yI, z1], [x0, yI, z0], [cx / 4, cz / 4], [x1 / 4, z1 / 4], [x0 / 4, z0 / 4]);
+      const gb = byMat.concrete, lo = Math.min(yI - 0.3, terrain.meshGround(x0, z0) - 0.1); // bordillo, hasta el suelo si la isleta queda en alto
+      gb.quad([x0, lo, z0], [x1, lo, z1], [x1, yI, z1], [x0, yI, z0], [k / 4, 0], [(k + 1) / 4, 0], [(k + 1) / 4, 0.3], [k / 4, 0.3]);
+      gb.quad([x1, lo, z1], [x0, lo, z0], [x0, yI, z0], [x1, yI, z1], [(k + 1) / 4, 0], [k / 4, 0], [k / 4, 0.3], [(k + 1) / 4, 0.3]);
+    }
   }
   const group = new THREE.Group();
   const mats = {
@@ -1744,7 +1804,7 @@ function overpasses(roads, terrain) {
     if (!r.bridge || r.p.length < 2 || r.ramped) return;
     const P = r.p, [bx0, bz0, bx1, bz1] = box[bi], conn = new Set([...(ends.get(key(P[0])) || []), ...(ends.get(key(P[P.length - 1])) || [])]);
     const L = P.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - P[i][0], p[1] - P[i][1]), 0); if (L < 8) return;
-    const ha = terrain.ground(P[0][0], P[0][1]), hb = terrain.ground(P[P.length - 1][0], P[P.length - 1][1]);
+    const sameE = (q, e) => q && r.p.length && Math.hypot(q[0] - (e ? r.p[r.p.length - 1] : r.p[0])[0], q[1] - (e ? r.p[r.p.length - 1] : r.p[0])[1]) < 0.5, ha = (sameE(P[0], 0) && r.endY?.[0]) || terrain.ground(P[0][0], P[0][1]), hb = (sameE(P[P.length - 1], 1) && r.endY?.[1]) || terrain.ground(P[P.length - 1][0], P[P.length - 1][1]);
     const clr = [], under = [], uSeg = [];
     roads.forEach((q, qi) => {
       if (qi === bi || q.bridge || conn.has(qi) || q.k === 'path' || q.k === 'footway') return;
@@ -1845,7 +1905,7 @@ export function buildBridges(roads, terrain, tex, colliders) {
     const P = r.deckP || r.p;
     let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
     if (L < 3) continue;
-    const ha = terrain.ground(P[0][0], P[0][1]), hb = terrain.ground(P[P.length - 1][0], P[P.length - 1][1]);
+    const sameE = (q, e) => q && r.p.length && Math.hypot(q[0] - (e ? r.p[r.p.length - 1] : r.p[0])[0], q[1] - (e ? r.p[r.p.length - 1] : r.p[0])[1]) < 0.5, ha = (sameE(P[0], 0) && r.endY?.[0]) || terrain.ground(P[0][0], P[0][1]), hb = (sameE(P[P.length - 1], 1) && r.endY?.[1]) || terrain.ground(P[P.length - 1][0], P[P.length - 1][1]);
     const D = densify(P, 3), Y = [];
     // sobre la vía: gálibo de la catenaria (cae al 15 %); sobre otra carretera, rampas más suaves
     let a2 = 0; for (let i = 0; i < D.length; i++) { if (i) a2 += Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1]); let y = Math.max(ha + (hb - ha) * a2 / L, terrain.ground(D[i][0], D[i][1])) + 0.1; for (const [cx, cz, H, w = 6, sl = 0.15] of r.clr || []) y = Math.max(y, H - Math.max(0, Math.hypot(D[i][0] - cx, D[i][1] - cz) - w) * sl); Y.push(y); }

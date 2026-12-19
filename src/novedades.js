@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.43', fecha: '19/12/2026', cambios: [
+    '🔌 El coche eléctrico se carga solo mientras está guardado en tu garaje: en 20 minutos de juego tiene la batería llena. En el garaje ves cómo va la carga.',
+    '🚆 Los puentes y viaductos del tren regional ya tienen tablero, pretiles y pilas. Antes la vía iba flotando en el aire, como en el viaducto de 300 m junto a Robledo.',
+    '🌉 Puente de San Francisco (Puebla de Sanabria): el tablero sube poco a poco hacia el pueblo y ya no acaba en una cuesta como un muro (10 m de subida en 12 m). Igual en los demás puentes que acaban al pie de una cuesta.',
+    '⭕ Rotondas pequeñas con isleta y bordillo a la altura de la calzada. Antes el centro quedaba hundido y parecía roto, como en la de la Plaza de la Fuente Vieja de Puebla.',
+  ] },
   { v: '3.3.42', fecha: '18/12/2026', cambios: [
     '📯 Reclamos de caza en la Armería El Tera: de corzo (35 €), bramador de ciervo (60 €), de jabalí (30 €), de perdiz (25 €) y chilla para zorro (15 €). Se compran una vez y valen para siempre.',
     '🦌 A pie en el monte, lejos del pueblo, pulsa R, 📯 o Y en el mando: suena la llamada y, si hay animales de esa especie cerca y es su hora, contestan y vienen hacia ti hasta quedarse a unos metros, mirando y con menos miedo. Te avisa de por dónde vienen y a qué distancia.',

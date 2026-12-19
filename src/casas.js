@@ -206,6 +206,9 @@ export class Casas {
     this.save(); this.toast(`🏠 ${p.name}`, `Ya era de ${who || 'otro jugador'}: te devolvemos ${p.price} €${inside.length ? (out.length ? '. Tus coches están delante, en la calle' : '. Tus coches están en otro garaje tuyo') : ''}`);
   }
   carsIn(p) { return this.state.cars[p.id] || (this.state.cars[p.id] = []); }
+  // (3.3.43, Darío: «que el eléctrico se recargue cuando esté en nuestro garaje») batería de un coche guardado: el eléctrico
+  // se enchufa al entrar y se carga entero en 20 min de juego real (un día del juego); los de gasolina, como los dejaste
+  fuelOf(v) { const f = v.fuel ?? 1; return v.kind === 'ev' && v.at ? Math.min(1, f + (Date.now() - v.at) / 1.2e6) : f; }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); }
   // cartel de «SE VENDE» en la fachada junto a la puerta, o la plaza del garaje (verde) si ya es tuya
   #marks(p) {
@@ -245,7 +248,7 @@ export class Casas {
   // guarda un coche (datos) en un garaje; why: 'guardar' (lo has dejado tú), 'grua' (abandonado) o 'boom' (ha explotado)
   store(c, p = this.room(c.pos.x, c.pos.z)) {
     if (!p) return false;
-    this.carsIn(p).push({ kind: c.kind, color: c.color, fuel: +c.fuel.toFixed(3), health: Math.round(c.health), tune: c.tune || 0, deco: c.deco || null, pp: c.papeles ? 1 : 0, radio: c.radio ?? null });
+    this.carsIn(p).push({ kind: c.kind, color: c.color, fuel: +c.fuel.toFixed(3), at: Date.now(), health: Math.round(c.health), tune: c.tune || 0, deco: c.deco || null, pp: c.papeles ? 1 : 0, radio: c.radio ?? null });
     this.save(); return p;
   }
   // a pie: E junto a la puerta de una en venta (comprar) o junto a tu garaje (sacar un coche)
@@ -283,7 +286,7 @@ export class Casas {
     const v = this.carsIn(p).splice(i, 1)[0]; if (!v) return null; const [sx, sz, sh] = p.out || p.spot;
     const busy = cars.some(o => Math.hypot(o.pos.x - sx, o.pos.z - sz) < 3.5), k = busy ? 6.5 : 0;
     const c = spawnVehicle(v.kind, v.color, sx + Math.sin(sh) * k, sz + Math.cos(sh) * k, sh);
-    c.owned = true; c.papeles = v.pp !== 0; c.radio = v.radio ?? undefined; c.fuel = v.fuel ?? 1; c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); if (v.health < 100) { c.lastHit = 0; c.damage(100 - v.health, 0, 1.8); }
+    c.owned = true; c.papeles = v.pp !== 0; c.radio = v.radio ?? undefined; c.fuel = this.fuelOf(v); c.tune = v.tune || 0; if (v.deco) c.setDeco(v.deco); if (v.health < 100) { c.lastHit = 0; c.damage(100 - v.health, 0, 1.8); }
     this.save(); this.sound?.('ok'); this.toast('🚗 Fuera del garaje', `${this.carsIn(p).length ? `Te quedan ${this.carsIn(p).length} dentro` : 'El garaje queda vacío'}`);
     this.onOut?.(c); return c;
   }
@@ -292,7 +295,7 @@ export class Casas {
     document.getElementById('rankbox')?.remove();
     const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox';
     const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0').slice(-6);
-    box.innerHTML = `<div class="rk"><div class="rkh"><b>🏠 ${p.name}: ¿cuál sacas?</b><button data-r="x">✕</button></div><div class="it">${this.carsIn(p).map((v, i) => `<div class="ii"><i style="display:inline-block;width:28px;height:28px;border-radius:50%;background:${hex(v.color)};border:2px solid #0006"></i><div><b>${SPEC[v.kind]?.name || v.kind}</b><small>⛽ ${Math.round((v.fuel ?? 1) * 100)} % · ${v.health < 100 ? `daños ${100 - Math.round(v.health)} %` : 'sin daños'}${v.tune ? ` · potencia ${v.tune}` : ''}</small></div><button data-i="${i}">Sacar</button></div>`).join('')}</div></div>`;
+    box.innerHTML = `<div class="rk"><div class="rkh"><b>🏠 ${p.name}: ¿cuál sacas?</b><button data-r="x">✕</button></div><div class="it">${this.carsIn(p).map((v, i) => `<div class="ii"><i style="display:inline-block;width:28px;height:28px;border-radius:50%;background:${hex(v.color)};border:2px solid #0006"></i><div><b>${SPEC[v.kind]?.name || v.kind}</b><small>${v.kind === 'ev' ? `🔌 ${Math.round(this.fuelOf(v) * 100)} %${this.fuelOf(v) < 1 ? ' (cargando)' : ''}` : `⛽ ${Math.round((v.fuel ?? 1) * 100)} %`} · ${v.health < 100 ? `daños ${100 - Math.round(v.health)} %` : 'sin daños'}${v.tune ? ` · potencia ${v.tune}` : ''}</small></div><button data-i="${i}">Sacar</button></div>`).join('')}</div></div>`;
     box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
     for (const b of box.querySelectorAll('[data-i]')) b.addEventListener('click', () => { box.remove(); this.#takeOut(p, +b.dataset.i, spawnVehicle, cars); });
     document.body.appendChild(box);
