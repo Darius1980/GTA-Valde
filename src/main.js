@@ -38,7 +38,7 @@ import { Report } from './report.js';
 import { Colabora } from './colabora.js';
 import { Wildlife, SPECIES as WSPECIES } from './wildlife.js';
 import { Casas } from './casas.js';
-import { Locales } from './locales.js';
+import { Locales, EAT } from './locales.js';
 import { Necesidades } from './necesidades.js';
 import { Hogar } from './hogar.js';
 import { Retos } from './retos.js';
@@ -877,9 +877,8 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     scene.remove(old); scene.add(m); player.mesh = m; old.traverse(o => { if (o.isMesh) o.geometry?.dispose?.(); }); };
   const ropa = new Ropa({ wallet: missions, toast, sound, saved: saved?.ropa, onLook: putLook }); ropa.onChange = () => save();
   putLook(ropa.state.look);
-  const EAT = { cafe: [3, 20], cana: [5, 0], tapa: [20, 0], bocata: [30, 0], menu: [60, 5], asado: [70, 5], refresco: [5, 5], pan: [25, 0], bolleria: [15, 5], botiquin: [0, 0, 40], suero: [0, 10, 20] };
   const consume = (id) => { const e = EAT[id]; if (!e) return; if (e[0]) needs.eat(e[0]); if (e[1]) needs.rest(e[1]); if (e[2]) needs.heal(e[2]); };
-  locales.onConsume = consume;
+  locales.onConsume = consume; locales.needs = needs;
   locales.onChange = () => save(); locales.getCar = () => driving; locales.onTaller = (car, o) => taller.show(car, o); locales.onPay = (it, amt, what) => mundo.push({ op: 'pay', pid: it.id, amt, what }); locales.onShop = (r, o) => caza.shop(r, null, o); locales.onDrop = (it) => mundo.push({ op: 'drop', pid: it.id }); locales.onSale = (it, price) => mundo.push({ op: 'sell', pid: it.id, price }); locales.onBuySale = mundo.on ? (it, price) => mundo.now({ op: 'buy', pid: it.id, price }) : null; locales.onCan = () => { if ((shops.cans || 0) >= 3) return false; shops.cans = (shops.cans || 0) + 1; save(); return true; }; /* (2.3) servicios de los negocios */ locales.camera = camera; locales.canvas = renderer.domElement; locales.input = input; /* (2.2) vista cenital */
   locales.buyRemote = casas.buyRemote; locales.onClaim = (it) => { mundo.push({ op: 'buy', pid: it.id }); locales.pushLook(it); }; locales.onLook = (it, l) => mundo.push({ op: 'look', pid: it.id, l }); /* (2.1) la reforma, para que la vean todos */ // (1.82) también se venden una sola vez
   if (outer) locales.loadFar(base + 'locales.json?v=' + VERSION); // (3.3.12) locales en venta en todos los pueblos del mapa grande
@@ -1118,7 +1117,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
         if (driving.mesh.userData.rider) driving.mesh.userData.rider.visible = false;
         driving.driver = false; player.exitCar(driving); shareCar(driving); driving = null; scene.add(headlight);
       }
-      else if (interiors.inside?.own && interiors.hint) locales.show(interiors.inside);
+      else if (interiors.inside?.own && interiors.hint) locales.menu(interiors.inside); // (3.3.45) comprar algo o editar el local
       else if (interiors.inside?.In && interiors.hint) {
         const r = interiors.inside, bar = r.kind === 'bar', title = `${r.icon} ${r.name}`;
         // (3.0 + 2.9.8) la carta: se elige qué tomar o comprar; en el negocio de otro jugador con equipo, su carta (y cobra él); al final, «Adquirir el local»
@@ -1425,7 +1424,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
       setTimeout(() => {
         if (door.lost) { const [x, z] = data.plaza?.start || data.spawn; player.pos.set(x, terrain.height(x, z), z); toast('🚪 Fuera', 'Te hemos sacado a la calle'); }
         else if (door.enter && (driving || flying)) { interiors.inside = null; } // (1.96) se subió a algo justo al cruzar la puerta
-        else if (door.enter) { const r = door.enter; locales.enter(r); hogar.enter(r); player.pos.set(r.spawn[0], 0, r.spawn[1] - 2); player.heading = Math.PI; toast(`${r.icon} ${r.name}`, 'Sal por la puerta del fondo (círculo blanco)'); }
+        else if (door.enter) { const r = door.enter; locales.enter(r); hogar.enter(r); if (r.own) setTimeout(() => { if (interiors.inside === r) locales.menu(r); }, 400); /* (3.3.45, Darío) al entrar en tu negocio */ player.pos.set(r.spawn[0], 0, r.spawn[1] - 2); player.heading = Math.PI; toast(`${r.icon} ${r.name}`, 'Sal por la puerta del fondo (círculo blanco)'); }
         else if (!driving && !flying) { const r = door.exit, [x, z, a] = r.door; player.pos.set(x + Math.sin(a) * 1.6, 0, z + Math.cos(a) * 1.6); player.pos.y = terrain.height(player.pos.x, player.pos.z); player.heading = a; }
         camState.yaw = player.heading + Math.PI; camera.position.set(player.pos.x - Math.sin(player.heading) * 3, player.pos.y + 2, player.pos.z - Math.cos(player.heading) * 3);
         minimapEl.style.visibility = 'visible'; // (3.2.57, Darío) dentro también: con él se abre la pausa en el móvil (el mapa te pone en la puerta)

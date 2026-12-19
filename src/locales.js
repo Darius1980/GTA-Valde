@@ -4,6 +4,7 @@
 // dinero cada día del juego, más cuanto mejor esté reformado (y con más clientes dentro).
 // Todos los negocios tuyos usan la misma sala, lejos del mapa, que se monta con la reforma del que entras.
 import { saleHtml, bindSale } from './carta.js';
+import { showCarta } from './compra.js';
 import * as THREE from 'three';
 import { makeCharacter, animateCharacter, textTex } from './models.js';
 import { signTex } from './negocios.js';
@@ -42,6 +43,9 @@ const SERV = {
   farmacia: { botiquin: [['botiquin', '🩹', 'Botiquín de viaje', 8]], nevera: [['suero', '🧃', 'Suero y vitaminas', 4]] },
   ferreteria: { panel: [['herr', '🧰', 'Caja de herramientas', 35]], llaves: [['llave', '🗝️', 'Copia de llave', 6]] },
 };
+// (3.3.45) lo que te da cada cosa de la carta de los negocios de los jugadores: [hambre, energía, vida]
+export const EAT = { cafe: [3, 20], cana: [5, 0], tapa: [20, 0], bocata: [30, 0], menu: [60, 5], asado: [70, 5], refresco: [5, 5], pan: [25, 0], bolleria: [15, 5], botiquin: [0, 0, 40], suero: [0, 10, 20] };
+const fxTxt = (id) => { const [f = 0, e = 0, l = 0] = EAT[id] || []; return [f && `🍞 +${f}`, e && `⚡ +${e}`, l && `❤️ +${l}`].filter(Boolean).join(' · '); };
 const EQ_BONUS = 0.08; // cada pieza del equipo sube un 8 % lo que hace el negocio al día
 const isBar = (t) => t === 'bar' || t === 'restaurante';
 // partes que se reforman; cada una con 4 acabados [nombre, precio]. El 0 es lo que había (o nada, en un local vacío)
@@ -693,7 +697,7 @@ export class Locales {
     const draw = () => {
       const b = this.biz(it), m = this.wallet.money;
       box.innerHTML = `<div class="rk"><div class="rkh"><b>${BIZ[b.tipo]?.[0] || '🏪'} ${esc(b.name)}</b><button data-r="x">✕</button></div><p>Tienes <b>${m} €</b>.${own ? ' Es tuyo: a mitad de precio.' : ''}</p>
-        <div class="it">${this.#servList(it).map(([id, ic, n, c]) => { const pr = Math.max(c ? 1 : 0, Math.round(c * k)); return `<div class="ii"><i>${ic}</i><div><b>${esc(n)}</b></div><button data-s="${id}" ${m < pr ? 'disabled' : ''}>${pr ? pr + ' €' : 'Ver'}</button></div>`; }).join('')}</div>${saleHtml(this.saleFor(it.room), m)}</div>`;
+        <div class="it">${this.#servList(it).map(([id, ic, n, c]) => { const pr = Math.max(c ? 1 : 0, Math.round(c * k)); return `<div class="ii"><i>${ic}</i><div><b>${esc(n)}</b>${fxTxt(id) ? `<small>${fxTxt(id)}</small>` : ''}</div><button data-s="${id}" ${m < pr ? 'disabled' : ''}>${pr ? pr + ' €' : 'Ver'}</button></div>`; }).join('')}</div><p><small>🍞 hambre · ⚡ energía · ❤️ vida. Puedes pedir varias cosas.</small></p>${saleHtml(this.saleFor(it.room), m)}</div>`;
       bindSale(box, this.saleFor(it.room));
       box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
       for (const e of box.querySelectorAll('[data-s]')) e.addEventListener('click', () => {
@@ -704,7 +708,7 @@ export class Locales {
         if (this.wallet.money < pr) return;
         if (id === 'garrafa' && !this.onCan?.()) { this.toast('⛽ Ya llevas 3 garrafas', 'No caben más'); return; }
         this.wallet.money -= pr; this.#pay(it, pr, n.toLowerCase()); this.onConsume?.(id); this.sound?.('ok');
-        this.toast(`${ic} ${n}`, `-${pr} €${own ? '' : ' · para ' + (this.ownerOf(it) || 'el dueño')}`); draw();
+        this.toast(`${ic} ${n}`, `-${pr} €${fxTxt(id) ? ' · ' + fxTxt(id) : ''}${own ? '' : ' · para ' + (this.ownerOf(it) || 'el dueño')}`); draw();
       });
     };
     draw(); document.body.appendChild(box);
@@ -734,6 +738,33 @@ export class Locales {
       }
     });
     document.body.appendChild(box);
+  }
+  // (3.3.45, Darío) al entrar en tu negocio (o en la barra) se pregunta: ¿compras algo o editas el local? Con lo que da al día
+  menu(r) {
+    const it = r.own; if (!it) return; const b = this.biz(it); if (!b.tipo) { this.show(r); return; }
+    document.getElementById('rankbox')?.remove(); document.exitPointerLock?.();
+    const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox localbox'; const ex = this.extra?.(r), open = this.isOpen(it), d = this.daily(it), q = Math.round(this.quality(it) * 100);
+    box.innerHTML = `<div class="rk"><div class="rkh"><b>${BIZ[b.tipo][0]} ${esc(b.name)}</b><button data-r="x">✕</button></div>
+      <p>${open ? `Tu negocio está abierto: te da <b>${d} € cada día del juego</b> · reforma al ${q} % · ${this.clients(it)} cliente${this.clients(it) > 1 ? 's' : ''}.` : `<b>Cerrado</b>: ponle ${isBar(b.tipo) ? 'barra' : 'mostrador'} y ${isBar(b.tipo) ? 'mesas' : 'estanterías'} para abrir y empezar a ganar.`} Tienes <b>${this.wallet.money} €</b>.</p>
+      <p>¿Qué quieres hacer?</p><div class="lo">
+      <button data-m="buy" class="pri" ${open ? '' : 'disabled'}><b>🛎️ Comprar algo</b><small>${b.tipo === 'taller' ? 'Entra con el coche hasta la puerta' : 'Para ti, a mitad de precio'}</small></button>
+      <button data-m="edit"><b>🛠️ Editar el local</b><small>Reforma, equipo, muebles, música, venta</small></button>
+      ${ex ? `<button data-m="extra"><b>${esc(ex.label)}</b></button>` : ''}</div><p class="padtip">🎮 Cruceta: elegir · A: aceptar · B: cerrar</p></div>`;
+    box.addEventListener('click', (e) => {
+      const t = e.target.closest('button'); if (!t || t.disabled) return; box.remove();
+      if (t.dataset.m === 'buy') this.buyOwn(r); else if (t.dataset.m === 'edit') this.show(r); else if (t.dataset.m === 'extra') ex.go();
+    });
+    document.body.appendChild(box);
+    for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
+    for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  }
+  // comprar en tu propio negocio: lo que sirve con su equipo, o si no la carta normal de ese tipo de negocio, a mitad de precio
+  buyOwn(r) {
+    const it = r.own; if (!it) return; const b = this.biz(it), shopR = { ...r, tipo: b.tipo, icon: BIZ[b.tipo]?.[0] || '🏪', name: b.name, kind: isBar(b.tipo) ? 'bar' : 'tienda' };
+    if (b.tipo === 'taller') { this.toast(`🛠️ ${b.name}`, 'Sal, coge el coche y acércalo a la puerta del taller: te lo arreglan a mitad de precio'); return; }
+    if (b.tipo === 'armeria') { this.onShop?.(shopR, {}); return; }
+    if (this.hasServ(it)) { this.servBox(it); return; }
+    showCarta(shopR, { wallet: this.wallet, needs: this.needs, toast: this.toast, sound: this.sound, k: 0.5, note: 'Es tuyo: a mitad de precio.' });
   }
   show(r) {
     const it = r.own; if (!it) return;

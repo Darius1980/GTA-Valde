@@ -22,20 +22,21 @@ const CARTA = {
 export function cartaDe(r) { return CARTA[r.tipo] || (r.kind === 'bar' ? CARTA.bar : CARTA.tienda); }
 
 // muestra la carta de un local; wallet = { money }, needs = Necesidades
-export function showCarta(r, { wallet, needs, toast, sound, sale = null, items: only = null }) { // sale: «Adquirir el local» (2.9.8)
+export function showCarta(r, { wallet, needs, toast, sound, sale = null, items: only = null, k = 1, note = '' }) { // (3.3.45) k: precio (tu propio negocio, a mitad); note: línea bajo el saldo // sale: «Adquirir el local» (2.9.8)
   document.getElementById('rankbox')?.remove(); document.exitPointerLock?.();
   const items = only || cartaDe(r), bar = r.kind === 'bar' || r.tipo === 'restaurante';
   const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox localbox cartabox';
+  const pr = (it) => Math.max(1, Math.round(it[2] * k));
   const fx = ([, , , f = 0, e = 0, l = 0]) => [f && `🍞 +${f}`, e && `⚡ +${e}`, l && `❤️ +${l}`].filter(Boolean).join(' · ');
   const draw = () => {
     const m = wallet.money, st = box.querySelector('.rk')?.scrollTop || 0;
     box.innerHTML = `<div class="rk"><div class="rkh"><b>${esc(r.icon || '🏪')} ${esc(r.name || 'Tienda')}</b><button data-r="x">✕</button></div>
-      <p>${bar ? '¿Qué vas a tomar?' : '¿Qué te pongo?'} Tienes <b>${m} €</b>.</p>
-      ${items.length ? `<div class="it">${items.map((it, i) => `<div class="ii"><i>${it[0]}</i><div><b>${esc(it[1])}</b>${fx(it) ? `<small>${fx(it)}</small>` : ''}</div><button data-c="${i}" ${m < it[2] ? 'disabled' : ''}>${it[2]} €</button></div>`).join('')}</div>
+      <p>${bar ? '¿Qué vas a tomar?' : '¿Qué te pongo?'} Tienes <b>${m} €</b>.${note ? ' ' + esc(note) : ''}</p>
+      ${items.length ? `<div class="it">${items.map((it, i) => `<div class="ii"><i>${it[0]}</i><div><b>${esc(it[1])}</b>${fx(it) ? `<small>${fx(it)}</small>` : ''}</div><button data-c="${i}" ${m < pr(it) ? 'disabled' : ''}>${pr(it)} €</button></div>`).join('')}</div>
       <p><small>🍞 hambre · ⚡ energía · ❤️ vida. Puedes pedir varias cosas.</small></p>` : ''}${saleHtml(sale, m)}<p class="padtip">🎮 Cruceta: elegir · A: pedir · B: cerrar</p></div>`;
     box.querySelector('[data-r=x]').addEventListener('click', () => box.remove()); bindSale(box, sale); box.querySelector('.rk').scrollTop = st;
     for (const b of box.querySelectorAll('[data-c]')) b.addEventListener('click', () => {
-      const it = items[+b.dataset.c]; if (!it) return; const [ic, n, c, f = 0, e = 0, l = 0] = it;
+      const it = items[+b.dataset.c]; if (!it) return; const [ic, n, , f = 0, e = 0, l = 0] = it, c = pr(it);
       if (wallet.money < c) { toast(`${r.icon || '🏪'} ${r.name}`, 'No te llega el dinero'); sound?.('fail'); return; }
       wallet.money -= c; if (f) needs?.eat(f); if (e) needs?.rest(e); if (l) needs?.heal(l);
       toast(`${ic} ${n}`, `${bar && (f || e) ? 'Te lo tomas' : 'Comprado'}: -${c} €`); sound?.('ok');
