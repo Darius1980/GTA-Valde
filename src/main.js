@@ -797,6 +797,14 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   const wildlife = new Wildlife({ scene, colliders, ground: (x, z) => terrain.height(x, z), scale: (data.personScale || 1) / 0.88, isMobile, sound: (k, x, z, v) => { if (ambient.ctx) ambient.wild(k, x, z, v); },
     ok: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 9300 && !region?.villageAt(x, z, 380) && !(terrain.rl && terrain.roadAt(x, z)) && !colliders.nearest(x, z, 14) && outer?.waterAt(x, z) == null }); wildlife.stealth = () => player.crouch && !driving && !flying;
   wildlife.pass = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 9300 && !region?.villageAt(x, z, 380) && !colliders.nearest(x, z, 8) && outer?.waterAt(x, z) == null; // (3.3.42) al reclamo cruzan carreteras
+  wildlife.onAttack = (a, dx, dz) => { // (3.3.46) embestida de jabalí: te tira al suelo y te quita vida; en el coche solo lo abolla
+    if (flying) return false;
+    if (driving) { if (driving.boat) return false; driving.damage?.(4, 0, 1); toast('🐗 Jabalí', 'Se ha estrellado contra el coche'); return true; }
+    if (player.fling || player.hitCool > 0) return false;
+    const d = 12 + Math.round(Math.random() * 10); needs.hurt(d); caza.gore(); shake = Math.max(shake, 0.6);
+    player.fling = { vx: dx * 4.5, vz: dz * 4.5, t: 0, rot: 0, spin: (Math.random() < 0.5 ? -1 : 1) * 3 }; player.vy = 3.2; player.grounded = false; player.pos.y += 0.15; player.speed = 0; player.hitCool = 1.2;
+    toast('🐗 ¡Te ha embestido el jabalí!', `-${d} de vida${needs.life < 30 ? '. Ve a curarte: come algo y descansa' : '. Dispárale o apártate de su camino'}`); return true;
+  };
   wildlife.onRunOver = (k, c, hit, a) => { caza.roadkill(a); if (c === driving && hit > 4) toast('💥 Atropello', `Has atropellado un ${SPECIES_NAME[k] || 'animal'}${hit > 12 ? ': el coche se ha llevado un buen golpe' : ''}${['jabali', 'corzo', 'conejo'].includes(k) ? '. Bájate a recogerlo: la carne se vende' : ''}`); };
   const album = new Album({ toast, sound, colliders, pay: (v) => { missions.money += v; } });
   const fotoShop = new FotoShop({ album, toast, sound, money: { get: () => missions.money, add: (v) => { missions.money += v; } } });

@@ -158,6 +158,8 @@ export class Wildlife {
     g.a.splice(g.a.indexOf(a), 1); a.dead = t; a.speed = 0;
     this.groups.push({ kind: a.kind, c: a.pos.clone(), a: [a], flee: 0, h: 0, carcass: true });
   }
+  // (3.3.46) el jabalí se revuelve: embiste al jugador durante unos segundos
+  charge(a, t = 14) { if (a.dead !== undefined) return; a.charge = t; a.hits = 0; a.pass = 0; }
   #drop(g) { for (const a of g.a) { this.scene.remove(a.mesh); a.mesh.traverse(o => o.geometry?.dispose()); } this.groups.splice(this.groups.indexOf(g), 1); }
 
   update(dt, focus, hour, cars, night) {
@@ -215,7 +217,14 @@ export class Wildlife {
         if (a.dead !== undefined) { a.dead -= dt; a.mesh.visible = show; if (a.dead <= 0) { this.scene.remove(a.mesh); a.gone = true; } continue; } // atropellado: queda tumbado un rato
         a.mesh.visible = show; a.t -= dt;
         const ox = g.c.x - a.pos.x, oz = g.c.z - a.pos.z, od = Math.hypot(ox, oz);
-        if (g.flee > 0) {
+        if (a.charge > 0) { // (3.3.46, Darío) jabalí que embiste: va derecho a por ti; al darte sigue de largo y vuelve (hasta 2 veces)
+          a.charge -= dt; const dx = focus.x - a.pos.x, dz = focus.z - a.pos.z, d = Math.hypot(dx, dz) || 1;
+          if (a.pass > 0) a.pass -= dt;
+          else { const h = Math.atan2(dx, dz); a.heading += Math.atan2(Math.sin(h - a.heading), Math.cos(h - a.heading)) * Math.min(1, dt * 5); }
+          a.speed += (8.5 - a.speed) * Math.min(1, dt * 3);
+          if (!(a.pass > 0) && d < 1.3 + 0.35 * sp.size * this.scale && this.onAttack?.(a, dx / d, dz / d)) { a.hits = (a.hits || 0) + 1; a.pass = 1.6; if (a.hits >= 2) a.charge = Math.min(a.charge, 1.6); }
+          if (a.charge <= 0 || d > 120) { a.charge = 0; g.flee = 6 + Math.random() * 2; g.h = Math.atan2(g.c.x - focus.x, g.c.z - focus.z); }
+        } else if (g.flee > 0) {
           let h = g.h + (od > 6 ? Math.atan2(ox, oz) - g.h : 0) * 0.3;
           if (g.kind === 'conejo' || g.kind === 'liebre' || g.kind === 'perdiz') { a.zig -= dt; if (a.zig <= 0) { a.zig = 0.3 + Math.random() * 0.4; a.zo = (Math.random() - 0.5) * 1.6; } h += a.zo; }
           a.heading += Math.atan2(Math.sin(h - a.heading), Math.cos(h - a.heading)) * Math.min(1, dt * 6);
@@ -232,11 +241,25 @@ export class Wildlife {
           a.speed += ((a.walk ? sp.walk : 0) - a.speed) * Math.min(1, dt * 2);
         }
         const px = a.pos.x, pz = a.pos.z;
-        a.pos.x += Math.sin(a.heading) * a.speed * dt; a.pos.z += Math.cos(a.heading) * a.speed * dt;
+        // (3.3.46, Darío) rodean lo que tienen delante: con un árbol, una tapia o una casa en medio se desvían hacia el
+        // lado que más les acerca a donde iban, y si aun así no avanzan, prueban por otro lado (antes se quedaban clavados)
+        if (a.avoid > 0) a.avoid -= dt;
+        const mh = a.heading + (a.avoid > 0 ? a.avoidH : 0), step = a.speed * dt;
+        a.pos.x += Math.sin(mh) * step; a.pos.z += Math.cos(mh) * step; a.mh = mh;
         // las paredes de casas, corrales y tapias no se atraviesan
         if (this.colliders && a.speed > 0) {
-          this.colliders.resolve(a.pos, 0.35 * SPECIES[g.kind].size * this.scale + 0.1);
-          if (this.colliders.inside(a.pos.x, a.pos.z)) { a.pos.x = px; a.pos.z = pz; a.heading += Math.PI * 0.6; }
+          const hit = this.colliders.resolve(a.pos, 0.35 * SPECIES[g.kind].size * this.scale + 0.1);
+          let blocked = !!hit;
+          if (this.colliders.inside(a.pos.x, a.pos.z)) { a.pos.x = px; a.pos.z = pz; blocked = true; }
+          if (blocked && step > 0.005) {
+            const got = Math.hypot(a.pos.x - px, a.pos.z - pz);
+            a.stuck = got < step * 0.5 ? (a.stuck || 0) + dt : Math.max(0, (a.stuck || 0) - dt);
+            if (!(a.avoid > 0)) { // de lado, por la tangente del obstáculo que más se parece a hacia dónde iba
+              const nx = hit ? hit.x : -Math.sin(mh), nz = hit ? hit.z : -Math.cos(mh), side = Math.cos(a.heading) * nx - Math.sin(a.heading) * nz >= 0 ? 1 : -1; // girar hacia donde se aleja del obstáculo
+              a.avoidH = side * (1.1 + Math.random() * 0.4); a.avoid = 0.6 + Math.random() * 0.5;
+            }
+            if (a.stuck > 0.5) { a.avoidH = -Math.sign(a.avoidH || 1) * (1.6 + Math.random() * 0.8); a.avoid = 1 + Math.random() * 0.6; a.stuck = 0; } // por ahí no: al otro lado
+          } else if (a.stuck) a.stuck = Math.max(0, a.stuck - dt);
         }
         // atropello: un coche rápido que lo pilla. El animal muere y el coche se lleva el golpe según lo grande que sea
         // (un jabalí o un corzo a 90 km/h destrozan el morro)
@@ -251,7 +274,7 @@ export class Wildlife {
         }
         if (a.dead !== undefined || !show) continue;
         a.pos.y = this.ground(a.pos.x, a.pos.z) + ((g.kind === 'conejo' || g.kind === 'liebre') && a.speed > 1 ? Math.abs(Math.sin(performance.now() / 70)) * 0.15 : 0);
-        a.mesh.position.copy(a.pos); a.mesh.rotation.y = a.heading;
+        a.mesh.position.copy(a.pos); a.mesh.rotation.y = a.avoid > 0 ? a.mh : a.heading;
         animate(a.mesh, a.speed, dt, g.flee > 0 || a.walk ? 0 : (g.kind === 'lobo' ? 0.4 : 1));
       }
       if (g.a.some(a => a.gone)) g.a = g.a.filter(a => !a.gone);

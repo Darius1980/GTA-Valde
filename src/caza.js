@@ -316,10 +316,10 @@ export class Caza {
       if (miss > r) continue;
       if (!this.#clear(o, c)) continue;
       // más fácil de cerca, centrado y con el animal quieto
-      const p = (miss < r * 0.6 ? 0.95 : 0.75) * Math.min(1, Math.max(0.35, 1 - (t - 50) / 120)) * (a.speed > 3 ? 0.6 : 1);
+      const p = (miss < r * 0.6 ? 0.95 : 0.75) * Math.min(1, Math.max(0.35, 1 - (t - 50) / 120)) * (a.speed > 3 && !(a.charge > 0) ? 0.6 : 1); // el que viene derecho a por ti es más fácil que el que cruza
       if (Math.random() < p) { best = a; bt = t; }
     }
-    if (!best) return;
+    if (!best) { this.#rage(o); return; }
     const a = best, legalSeason = enTemporada(a.kind), night = ctx.night > 0.6 && a.kind !== 'jabali';
     this.wildlife.carcass(a); a.speed = 0; a.pos.y = this.terrain.height(a.pos.x, a.pos.z) + 0.12; a.mesh.position.copy(a.pos); a.mesh.rotation.set(0, a.heading, Math.PI / 2, 'YXZ');
     const P = PRODUCTOS[a.kind], kg = P ? weight(a.kind) : 6;
@@ -367,6 +367,16 @@ export class Caza {
     else if (k === 'perdiz') for (let i = 0; i < 6; i++) am.tone(i % 2 ? 1900 : 1500, t + i * 0.13 + (i > 2 ? 0.25 : 0), 0.09, 0.16 * v, 'square', null, i % 2 ? 0.8 : 1.15); // chu-chu-chuká
     else if (k === 'zorro') for (let i = 0; i < 4; i++) am.tone(2300 + Math.random() * 300, t + i * 0.42, 0.32, 0.14 * v, 'sawtooth', null, 0.55); // conejo que chilla
   }
+  // (3.3.46, Darío) si fallas a un jabalí, se revuelve: el más cercano (a menos de 70 m) viene a por ti
+  #rage(o) {
+    let a = null, bd = 70;
+    for (const x of this.wildlife.list) if (x.kind === 'jabali' && x.dead === undefined && x.mesh.visible) { const d = Math.hypot(x.pos.x - o.x, x.pos.z - o.z); if (d < bd) { bd = d; a = x; } }
+    if (!a || Math.random() > 0.8) return;
+    this.wildlife.charge(a); setTimeout(() => this.#callSound('jabali', 1.3), 250);
+    this.toast('🐗 ¡Cuidado, el jabalí viene a por ti!', `Le has fallado y se ha revuelto (a ${Math.round(bd)} m). Dispárale otra vez o apártate de su camino`);
+  }
+  // el jabalí te alcanza: lo llama wildlife (onAttack) cuando llega a tu lado
+  gore() { this.sound?.('fail'); this.kick = 1; }
   #fine(eur, title, txt) { const paid = Math.min(Math.max(0, this.money.get()), eur); this.money.add(-paid); this.toast(title, `${txt} ${eur} €${paid < eur ? ` (solo tenías ${paid} €)` : ''}. La pieza se la llevan los agentes`); this.sound?.('fail'); }
   // ni casas ni tapias ni el monte en medio
   #clear(o, c) {

@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.46', fecha: '19/12/2026', cambios: [
+    '🌳 Los animales que huyen ya no se quedan clavados contra un árbol, una tapia o una casa: lo rodean por el lado bueno y, si por ahí no pasan, prueban por el otro.',
+    '🐗 Si le fallas el tiro a un jabalí, se revuelve: el más cercano (a menos de 70 m) viene a por ti a toda velocidad. Si te alcanza te tira al suelo y te quita vida; sigue de largo y vuelve a embestir una vez más. Dispárale mientras viene (de frente es más fácil acertar) o apártate.',
+  ] },
   { v: '3.3.45', fecha: '19/12/2026', cambios: [
     '🛎️ Ya puedes comprar en tus propios negocios. Al entrar en uno tuyo (o en su barra o mostrador) te pregunta: «Comprar algo» o «Editar el local». Lo que compras en lo tuyo te sale a mitad de precio.',
     '⚡ En la carta de tu negocio, y en la de los negocios de otros jugadores, ahora pone lo que te da cada cosa: 🍞 hambre, ⚡ energía y ❤️ vida, igual que en los bares y tiendas del pueblo.',
