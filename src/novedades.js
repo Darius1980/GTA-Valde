@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.47', fecha: '19/12/2026', cambios: [
+    '🚜 Al llegar a tu finca con el tractor (dentro o junto a la linde, también parado en el cartel) y parar, te pregunta «¿Qué quieres hacer?». Antes solo salía si parabas dentro del campo, y en el cartel no salía nada.',
+    '🪓 Limpiar el terreno: si hay árboles dentro de tu finca, con la pala forestal (350 € en Agro Valde) los talas y los retiras pasando cerca con el tractor. Una vez talados no vuelven a salir.',
+    '💧 Fumigar: con el pulverizador (450 € en Agro Valde) fumigas lo sembrado mientras crece y la cosecha sale un 15 % mayor (y un 25 % más si además la araste).',
+    '🛰️ Cada labor (limpiar, arar, sembrar, fumigar, cosechar) la puedes hacer conduciendo tú, con la guía en el mapa, o con el GPS: el tractor va solo haciendo pasadas de ida y vuelta por toda la finca. Si tocas la dirección, tomas tú el control.',
+  ] },
   { v: '3.3.46', fecha: '19/12/2026', cambios: [
     '🌳 Los animales que huyen ya no se quedan clavados contra un árbol, una tapia o una casa: lo rodean por el lado bueno y, si por ahí no pasan, prueban por el otro.',
     '🐗 Si le fallas el tiro a un jabalí, se revuelve: el más cercano (a menos de 70 m) viene a por ti a toda velocidad. Si te alcanza te tira al suelo y te quita vida; sigue de largo y vuelve a embestir una vez más. Dispárale mientras viene (de frente es más fácil acertar) o apártate.',

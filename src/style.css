@@ -292,6 +292,9 @@ body.touch #online { top: 42%; font-size: 12px; max-width: 190px; }
 .shopbox .ii small { font-size: 11px; opacity: .7; }
 .shopbox .ii span { color: #47d16c; font-size: 12px; white-space: nowrap; }
 .shopbox .ii button, .shopbox [data-sell] { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 0; background: #47d16c; color: #08200f; cursor: pointer; white-space: nowrap; }
+.shopbox .ii div.fb { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; } /* (3.3.47) labores de la finca: conducir tú o GPS */
+.shopbox .ii div.fb b { min-width: 74px; font-size: 13px; }
+.shopbox .ii div.fb button:nth-of-type(2) { background: #3aa0e2; color: #061a2a; }
 .shopbox button:disabled { background: #555; color: #bbb; cursor: default; }
 .shopbox .rl { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
 .shopbox .rl span { background: #ffffff14; padding: 2px 6px; border-radius: 6px; }

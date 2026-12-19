@@ -277,21 +277,38 @@ export class Outer {
   }
   // encinas por zonas de 500 m, cada una con su esfera: las que no se ven, o quedan lejos, no se dibujan
   buildTrees(T) {
-    const g = T.obj, SUB = 500, by = new Map();
-    for (const tr of T.trees) { const k = Math.floor(tr[0] / SUB) + ',' + Math.floor(tr[1] / SUB); let a = by.get(k); if (!a) by.set(k, a = []); a.push(tr); }
+    const g = T.obj, SUB = 500, by = new Map(); T.treeRefs = [];
+    for (const tr of T.trees) { if (this.treeGone?.(tr[0], tr[1])) continue; /* (3.3.47) los talados en tus fincas */ const k = Math.floor(tr[0] / SUB) + ',' + Math.floor(tr[1] / SUB); let a = by.get(k); if (!a) by.set(k, a = []); a.push(tr); }
     for (const [k, list] of by) {
       const parts = list.map(([x, z, sc]) => treeParts(x, this.terrain.height(x, z), z, sc, treeSpecies(x, z, this.wet), 1.15));
       const trunks = new THREE.InstancedMesh(this.trunk, this.barkMat, list.length), crowns = [];
-      parts.forEach((P, i) => trunks.setMatrixAt(i, P[0]));
+      parts.forEach((P, i) => { trunks.setMatrixAt(i, P[0]); T.treeRefs.push(P.ref = { x: list[i][0], z: list[i][1], trunks, i }); });
       for (let f = 0; f < this.fams.length; f++) {
         const mine = parts.filter(P => P[3] === f); if (!mine.length) continue;
-        const cm = new THREE.InstancedMesh(this.fams[f][1], this.leafMat, mine.length); mine.forEach((P, i) => { cm.setMatrixAt(i, P[1]); cm.setColorAt(i, P[2]); });
+        const cm = new THREE.InstancedMesh(this.fams[f][1], this.leafMat, mine.length); mine.forEach((P, i) => { cm.setMatrixAt(i, P[1]); cm.setColorAt(i, P[2]); P.ref.cm = cm; P.ref.j = i; });
         cm.computeBoundingSphere(); cm.boundingSphere.radius += 10; crowns.push({ mesh: cm, f }); g.add(cm);
       }
       list.forEach(([x, z, sc]) => { const r = 0.35 * sc; this.colliders.addSegment(x - r, z, x + r, z, 'tree'); this.colliders.addSegment(x, z - r, x, z + r, 'tree'); });
       trunks.computeBoundingSphere(); g.add(trunks); const [ci, cj] = k.split(',').map(Number);
       T.treeCells.push({ x: (ci + 0.5) * SUB, z: (cj + 0.5) * SUB, crowns, trunks });
     }
+  }
+  // (3.3.47) encinas de fuera dentro de una caja (las de las teselas cargadas, hechas o no)
+  treesIn(x0, z0, x1, z1) {
+    const out = [];
+    for (const T of this.tiles.values()) { if (T.cx + TILE / 2 < x0 || T.cx - TILE / 2 > x1 || T.cz + TILE / 2 < z0 || T.cz - TILE / 2 > z1) continue;
+      for (const tr of T.trees) if (tr[0] >= x0 && tr[0] <= x1 && tr[1] >= z0 && tr[1] <= z1) out.push(tr); }
+    return out;
+  }
+  // talar una: si su tesela está hecha, se esconde ya; al rehacerla, treeGone la deja fuera
+  fell(x, z) {
+    const T = this.tiles.get(`${Math.floor(x / TILE)},${Math.floor(z / TILE)}`); if (!T?.treeRefs) return;
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const r of T.treeRefs) if (Math.abs(r.x - x) < 0.01 && Math.abs(r.z - z) < 0.01) {
+      r.trunks.setMatrixAt(r.i, zero); r.trunks.instanceMatrix.needsUpdate = true;
+      if (r.cm) { r.cm.setMatrixAt(r.j, zero); r.cm.instanceMatrix.needsUpdate = true; }
+    }
+    this.colliders.removeNear(x, z, 0.3, 'tree');
   }
   treeVis(T, pos, far) {
     const R = Math.max(500, far * 0.7) + 250;

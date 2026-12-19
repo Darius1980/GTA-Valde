@@ -307,6 +307,15 @@ export class Colliders {
       this.rec?.push([this.map, k, seg]);
     }
   }
+  // (3.3.47) quita los segmentos de un tipo cerca de un punto (el árbol talado en tu finca deja de chocar)
+  removeNear(x, z, r, kind) {
+    const c = this.cell;
+    for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) {
+      const k = this.key(i, j), l = this.map.get(k); if (!l) continue;
+      const f = l.filter(s => s.kind !== kind || Math.hypot((s.ax + s.bx) / 2 - x, (s.az + s.bz) / 2 - z) > r);
+      if (f.length !== l.length) { if (f.length) this.map.set(k, f); else this.map.delete(k); }
+    }
+  }
   // las teselas lejanas apuntan lo que añaden para poder quitarlo al liberarlas
   record(on) { const r = this.rec; this.rec = on ? [] : null; return r; }
   removeRecorded(list) {
@@ -1506,6 +1515,12 @@ export class Trees {
     this.zero = new THREE.Matrix4().makeScale(0, 0, 0); this.near = []; this.last = null; this.lastVis = null;
     this.group.add(this.hiTrunk, ...this.hiCrown, ...this.hiLeaves);
     this.hiTrunk.count = 0; for (const m of [...this.hiCrown, ...this.hiLeaves]) m.count = 0;
+  }
+  // (3.3.47) árbol talado (limpiar tu finca): sus matrices pasan a escala 0, de lejos y de cerca, y deja de chocar
+  hide(i, colliders) {
+    if (this.mats[i][0] === this.zero) return; this.mats[i] = [this.zero, this.zero];
+    const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.zero); cr.setMatrixAt(n, this.zero); tr.instanceMatrix.needsUpdate = cr.instanceMatrix.needsUpdate = true;
+    const [x, z] = this.list[i]; colliders?.removeNear(x, z, 0.3, 'tree'); this.last = null;
   }
   // zonas visibles según la distancia (cada 15 m) y los cercanos con el modelo detallado y sombra
   update(pos, far = 2800) {

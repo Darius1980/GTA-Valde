@@ -115,6 +115,11 @@ export class Car {
     const col = this.world.colliders; if (col) for (let i = 0; i < 4 && this.#walls(col); i++);
     this.pos.y = this.world.terrain.height(this.pos.x, this.pos.z); this.#orient(1);
   }
+  // (3.3.47) el tractor guiado por GPS en tu finca (granja.js): va por donde le dicen, pegado al suelo y con las ruedas girando
+  glide(dt, x, z, h, v, steer = 0) {
+    this.pos.x = x; this.pos.z = z; this.heading = h; this.speed = v; this.steer = steer; this.gear = 1;
+    this.pos.y = this.world.terrain.height(x, z, this.pos.y); this.#orient(dt); this.#spin(dt);
+  }
   // (3.2) coche del tráfico que mueve otro jugador (npcsync.js): se pone donde dice él, pegado al suelo y con las ruedas girando
   pose(x, y, z, h, v, dt) {
     this.pos.set(x, y, z); this.heading = h; this.speed = v; this.steer = 0; if (this.health < 100) this.health = 100;

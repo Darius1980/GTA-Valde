@@ -200,7 +200,7 @@ export class EngineSound {
   }
   blip(kind) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, notes = kind === 'ok' ? [660, 880, 1320] : kind === 'chat' ? [880, 1175] : [440, 330, 220], vol = kind === 'chat' ? 0.06 : 0.12; // (1.94) chat: dos notas suaves
+    const t = this.ctx.currentTime, notes = kind === 'ok' ? [660, 880, 1320] : kind === 'chat' ? [880, 1175] : kind === 'tala' ? [150, 110, 70] : [440, 330, 220] /* (3.3.47) tala: crujido grave al caer el árbol */, vol = kind === 'chat' ? 0.06 : 0.12; // (1.94) chat: dos notas suaves
     notes.forEach((f, i) => {
       const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'triangle'; o.frequency.value = f;
       g.gain.setValueAtTime(0, t + i * 0.1); g.gain.linearRampToValueAtTime(vol, t + i * 0.1 + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.1 + 0.25);
