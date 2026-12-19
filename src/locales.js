@@ -4,7 +4,7 @@
 // dinero cada día del juego, más cuanto mejor esté reformado (y con más clientes dentro).
 // Todos los negocios tuyos usan la misma sala, lejos del mapa, que se monta con la reforma del que entras.
 import { saleHtml, bindSale } from './carta.js';
-import { showCarta } from './compra.js';
+import { showCarta, cartaDe } from './compra.js';
 import * as THREE from 'three';
 import { makeCharacter, animateCharacter, textTex } from './models.js';
 import { signTex } from './negocios.js';
@@ -576,7 +576,7 @@ export class Locales {
   update(dt, driving, player, dayNight, input) {
     if (this.vinyl?.parent) this.vinyl.rotation.y += dt * 3.5; // el disco gira
     this.offers = [];
-    this.#music(); if (!this.top && !this.placing) { this.#musicOffer(player); this.#servOffers(player, this.getCar?.()); }
+    this.#envTick(); this.#music(); if (!this.top && !this.placing) { this.#musicOffer(player); this.#servOffers(player, this.getCar?.()); }
     this.#placeUpdate(player, input); if (this.top) { if (!this.interiors.inside?.own) this.endTop(); else this.#topInput(dt, input); }
     if (this.staff) animateCharacter(this.staff, 0, dt);
     // la caja: cada día del juego que pasa, lo que han hecho tus negocios (como mucho 3 días seguidos sin jugar)
@@ -748,15 +748,64 @@ export class Locales {
       <p>${open ? `Tu negocio está abierto: te da <b>${d} € cada día del juego</b> · reforma al ${q} % · ${this.clients(it)} cliente${this.clients(it) > 1 ? 's' : ''}.` : `<b>Cerrado</b>: ponle ${isBar(b.tipo) ? 'barra' : 'mostrador'} y ${isBar(b.tipo) ? 'mesas' : 'estanterías'} para abrir y empezar a ganar.`} Tienes <b>${this.wallet.money} €</b>.</p>
       <p>¿Qué quieres hacer?</p><div class="lo">
       <button data-m="buy" class="pri" ${open ? '' : 'disabled'}><b>🛎️ Comprar algo</b><small>${b.tipo === 'taller' ? 'Entra con el coche hasta la puerta' : 'Para ti, a mitad de precio'}</small></button>
+      ${b.tipo !== 'taller' ? `<button data-m="env" ${open ? '' : 'disabled'}><b>📦 Envíos</b><small>${this.#envSub(it)}</small></button>` : ''}
       <button data-m="edit"><b>🛠️ Editar el local</b><small>Reforma, equipo, muebles, música, venta</small></button>
       ${ex ? `<button data-m="extra"><b>${esc(ex.label)}</b></button>` : ''}</div><p class="padtip">🎮 Cruceta: elegir · A: aceptar · B: cerrar</p></div>`;
     box.addEventListener('click', (e) => {
       const t = e.target.closest('button'); if (!t || t.disabled) return; box.remove();
-      if (t.dataset.m === 'buy') this.buyOwn(r); else if (t.dataset.m === 'edit') this.show(r); else if (t.dataset.m === 'extra') ex.go();
+      if (t.dataset.m === 'buy') this.buyOwn(r); else if (t.dataset.m === 'env') this.envios(r); else if (t.dataset.m === 'edit') this.show(r); else if (t.dataset.m === 'extra') ex.go();
     });
     document.body.appendChild(box);
     for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
     for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  }
+  // (3.3.48, Darío: «desde los negocios comprados también se pueden gestionar envíos») los clientes piden a tu negocio
+  // pedidos para casas del pueblo, otros negocios u otros pueblos. Lo llevas tú (cobras el pedido y el porte) o lo
+  // mandas con un repartidor (le pagas el porte y cobras el pedido cuando llega). Cada 5 min hay pedidos nuevos
+  #envItems(tipo) { return tipo === 'armeria' ? [['🎯', 'Cajas de cartuchos', 12], ['🎣', 'Material de pesca', 15], ['🧢', 'Gorras de caza', 8]] : cartaDe({ tipo, kind: isBar(tipo) ? 'bar' : 'tienda' }); }
+  #envList(it) {
+    this.ped ||= {}; const P = this.ped[it.id], now = Date.now(), n = Math.min(4, 1 + Math.ceil(this.clients(it) / 2));
+    if (P && now - P.t < 5 * 60e3) return P.list;
+    const items = this.#envItems(this.biz(it).tipo), at = [it.door[0], it.door[1]], dests = this.envioDests?.(at, n) || [];
+    const list = dests.map((o, i) => { const k = 1 + Math.floor(Math.random() * 3), pick = [...items].sort(() => Math.random() - 0.5).slice(0, k).map(x => [x, 2 + Math.floor(Math.random() * 5)]);
+      const eur = Math.round(pick.reduce((a, [x, q]) => a + x[2] * q, 0) * (1 + 0.5 * this.quality(it)) * (1 + Math.min(4, o.dist / 2500))); // lejos se pide más (un encargo grande)
+      return { ...o, id: now + '-' + i, txt: pick.map(([x, q]) => `${q} × ${x[1].toLowerCase()}`).join(', '), ic: pick[0][0][0], eur, fee: Math.max(3, Math.min(Math.round(eur * 0.45), Math.round(6 + o.dist * 0.006))), eta: Math.round(60 + o.dist / 9) }; });
+    this.ped[it.id] = { t: now, list }; return list;
+  }
+  #envSub(it) { const p = (this.state.env || []).filter(e => e.id === it.id).length, n = this.ped?.[it.id] && Date.now() - this.ped[it.id].t < 5 * 60e3 ? this.ped[it.id].list.length : null; return `${n == null ? 'Pedidos de los clientes' : n + ' pedido' + (n === 1 ? '' : 's')}${p ? ` · ${p} en camino` : ''}`; }
+  envios(r) {
+    const it = r.own; if (!it) return; document.getElementById('rankbox')?.remove(); document.exitPointerLock?.();
+    const box = document.createElement('div'); box.id = 'rankbox'; box.className = 'albumbox shopbox localbox';
+    const km = (m) => m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(m / 10) * 10 + ' m';
+    const draw = () => {
+      const b = this.biz(it), list = this.#envList(it), m = this.wallet.money, busy = this.jobBusy?.(), go = (this.state.env || []).filter(e => e.id === it.id), left = Math.max(0, Math.ceil((this.ped[it.id].t + 5 * 60e3 - Date.now()) / 60e3));
+      box.innerHTML = `<div class="rk"><div class="rkh"><b>📦 Envíos de ${esc(b.name)}</b><button data-r="x">✕</button></div>
+        <p>Pedidos de tus clientes. <b>Llévalo tú</b> y cobras el pedido y el porte, o <b>mándalo con un repartidor</b>: le pagas el porte y cobras el pedido cuando llegue. Tienes <b>${m} €</b>.</p>
+        ${list.length ? `<div class="it">${list.map(o => `<div class="ii"><i>${o.ic}</i><div><b>${esc(o.label)} · ${km(o.dist)}</b><small>${esc(o.txt)} · <b>${o.eur} €</b></small></div><div class="lo"><button data-yo="${o.id}" ${busy ? 'disabled' : ''}><b>🚶 Yo</b><small>${busy ? 'Ya llevas otro' : '+' + o.eur + ' € y porte'}</small></button><button data-rep="${o.id}" ${m < o.fee ? 'disabled' : ''}><b>🛵 Repartidor</b><small>-${o.fee} € · ${Math.ceil(o.eta / 60)} min</small></button></div></div>`).join('')}</div>`
+          : '<p>Ahora no hay pedidos.</p>'}
+        <p class="n">Pedidos nuevos en ${left} min. Cuanto mejor reformado el negocio, más pedidos y mejor pagados.</p>
+        ${go.length ? `<h4>🛵 En camino</h4><div class="it">${go.map(e => `<div class="ii"><i>🛵</i><div><b>${esc(e.label)}</b><small>Llega en ${Math.max(1, Math.ceil((e.t - Date.now()) / 60e3))} min · cobras ${e.eur} €</small></div></div>`).join('')}</div>` : ''}
+        <button data-back>← Volver</button></div>`;
+      box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
+      box.querySelector('[data-back]').addEventListener('click', () => { box.remove(); this.menu(r); });
+      for (const e of box.querySelectorAll('[data-yo]')) e.addEventListener('click', () => {
+        const o = list.find(q => q.id === e.dataset.yo); if (!o || this.jobBusy?.()) return; list.splice(list.indexOf(o), 1); box.remove();
+        this.startEnvio?.({ from: b.name, dest: o.dest, destName: o.destName, eur: o.eur }, { x: it.door[0], z: it.door[1] }); this.sound?.('ok');
+      });
+      for (const e of box.querySelectorAll('[data-rep]')) e.addEventListener('click', () => {
+        const o = list.find(q => q.id === e.dataset.rep); if (!o || this.wallet.money < o.fee) return; list.splice(list.indexOf(o), 1);
+        this.wallet.money -= o.fee; (this.state.env ||= []).push({ id: it.id, label: o.label, eur: o.eur, t: Date.now() + o.eta * 1000, from: b.name }); this.save(); this.sound?.('ok');
+        this.toast('🛵 Pedido en camino', `${o.label}: -${o.fee} € de porte. Cobras ${o.eur} € cuando llegue (${Math.ceil(o.eta / 60)} min)`); draw();
+      });
+    };
+    draw(); document.body.appendChild(box);
+    for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
+    for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  }
+  #envTick() { // los repartidores que llegan
+    const E = this.state.env; if (!E?.length || (this.envT = (this.envT || 0) + 1) % 30) return; const now = Date.now(), done = E.filter(e => e.t <= now); if (!done.length) return;
+    this.state.env = E.filter(e => e.t > now); for (const e of done) this.wallet.money += e.eur;
+    this.save(); this.sound?.('ok'); this.toast('🛵 Pedidos entregados', done.map(e => `${e.from} → ${e.label.replace(/^\S+ /, '')}: +${e.eur} €`).join(' · '));
   }
   // comprar en tu propio negocio: lo que sirve con su equipo, o si no la carta normal de ese tipo de negocio, a mitad de precio
   buyOwn(r) {

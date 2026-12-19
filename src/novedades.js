@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.48', fecha: '19/12/2026', cambios: [
+    '📦 Envíos desde tus negocios: en el menú de tu local, «📦 Envíos» enseña los pedidos de tus clientes para casas del pueblo, otros negocios u otros pueblos, con lo que piden y lo que vale.',
+    '🚶 Llévalo tú (a pie, en coche, en moto o volando) y al entregarlo a tiempo cobras el pedido y el porte. O 🛵 mándalo con un repartidor: le pagas el porte y cobras el pedido cuando llega.',
+    '⭐ Cada 5 minutos hay pedidos nuevos. Cuanto mejor reformado esté el negocio, más pedidos y mejor pagados.',
+  ] },
   { v: '3.3.47', fecha: '19/12/2026', cambios: [
     '🚜 Al llegar a tu finca con el tractor (dentro o junto a la linde, también parado en el cartel) y parar, te pregunta «¿Qué quieres hacer?». Antes solo salía si parabas dentro del campo, y en el cartel no salía nada.',
     '🪓 Limpiar el terreno: si hay árboles dentro de tu finca, con la pala forestal (350 € en Agro Valde) los talas y los retiras pasando cerca con el tractor. Una vez talados no vuelven a salir.',

@@ -130,6 +130,31 @@ export class Jobs {
     }
     d.marker.visible = false;
   }
+  // (3.3.48, Darío) envíos desde tu propio negocio: posibles destinos (casas cerca, otros negocios, otros pueblos)
+  pedidos(at, n = 3) {
+    const out = [], R = this.region, [x, z] = at, rnd = (a) => a[Math.floor(Math.random() * a.length)];
+    const here = R?.villageAt(x, z, 1500), hn = here ? (here.short || here.name) : null;
+    const away = R && Math.hypot(x - this.center[0], z - this.center[1]) > 1500;
+    const houses = (away ? R.spotsNear(x, z, 80, 600) : this.drops).filter(p => { const k = Math.hypot(p[0] - x, p[1] - z); return k > 80 && k < 600; });
+    const negs = (this.negocios || []).filter(o => { const k = Math.hypot(o.at[0] - x, o.at[1] - z); return k > 150 && k < 9000; });
+    let vils = null; const villages = () => vils ??= (R ? R.toVillages([x, z]).filter(([v, , L]) => v !== here && L > 1500 && L < 14000) : []);
+    for (let i = 0, tries = 0; i < n && tries < 20; tries++) {
+      const k = Math.random(); let o = null;
+      if (k < 0.5 && houses.length) { const p = rnd(houses); o = { kind: 'casa', dest: p, destName: null, label: `🏠 Una casa${hn ? ' de ' + hn : ''}`, dist: Math.hypot(p[0] - x, p[1] - z) * 1.2 }; }
+      else if (k < 0.8 && negs.length) { const g = rnd(negs); o = { kind: 'neg', dest: g.at, destName: g.label, label: `${g.icon || '🏪'} ${g.label}`, dist: Math.hypot(g.at[0] - x, g.at[1] - z) * 1.25 }; }
+      else if (villages().length) { const [v, , L] = rnd(villages()); o = { kind: 'pueblo', dest: R.nodePos(v.node), destName: v.short || v.name, label: `🏘️ ${v.short || v.name}`, dist: L }; }
+      if (o && !out.some(q => q.label === o.label && q.kind !== 'casa')) { out.push(o); i++; }
+    }
+    return out;
+  }
+  envio(o, pos) { // o: { from, dest, destName, dist, eur }; pos: la puerta del negocio
+    this.doneT = 0; const d = { id: 'neg', icon: '📦', name: `Envío de ${o.from}`, bonus: o.eur, needsCar: false, envio: true };
+    this.job = d; this.state = 'go'; this.earned = 0; this.hits = 0; this.km = 0; this._lp = null; this.time0 = 0; this.left = 1; this.destName = null; this.route = null;
+    if (Math.hypot(o.dest[0] - pos.x, o.dest[1] - pos.z) > 700) this.goFar(o.dest, o.destName || 'la casa del pedido', pos);
+    else { this.destName = o.destName; this.setDrop(o.dest, pos, 5); this.fareDist = Math.hypot(o.dest[0] - pos.x, o.dest[1] - pos.z); }
+    this.time += 25; // lo que se tarda en salir del local
+    this.toast(`📦 ${o.from}`, `Lleva el pedido a ${o.destName || 'la casa de la marca verde'} como quieras y a tiempo. Al entregarlo cobras el pedido (${o.eur} €) y el porte`);
+  }
   setDrop(p, pos, speed) { this.place(this.dropM, p); this.dropM.visible = true; this.time = Math.round(20 + Math.hypot(p[0] - pos.x, p[1] - pos.z) / speed); }
   nextLetter(pos) {
     const cand = this.drops.filter(([x, z]) => { const d = Math.hypot(x - pos.x, z - pos.z); return d > 25 && d < 160; });
@@ -176,7 +201,7 @@ export class Jobs {
       let pay;
       if (d.id === 'leche') pay = Math.max(15, 70 + Math.round(Math.max(0, this.time)) - this.hits * 10);
       else if (d.id === 'correo') pay = 12 + Math.max(0, Math.round(this.time / 2));
-      else if (d.id === 'neg') pay = Math.round(18 + Math.min(this.fareDist, 1500) * 0.05 + Math.max(0, this.fareDist - 1500) * 0.025 + Math.max(0, this.time) * 0.5 - this.hits * 5);
+      else if (d.id === 'neg') pay = Math.round(18 + Math.min(this.fareDist, 1500) * 0.05 + Math.max(0, this.fareDist - 1500) * 0.025 + Math.max(0, this.time) * 0.5 - this.hits * 5) + (d.bonus || 0); // (3.3.48) envío de tu negocio: + lo que vale el pedido
       else pay = this.taxiFare(true);
       pay = Math.max(d.id === 'taxi' ? 2 : 5, pay); this.wallet.money += pay; this.earned += pay; this.left--; this.sound?.('ok');
       if (this.left > 0) { this.toast(`+${pay} €`, `Quedan ${this.left} cartas`); this.nextLetter(pos); }
@@ -184,7 +209,7 @@ export class Jobs {
         if (d.id === 'taxi') { const [x, z] = this.dropM.userData.at; this.fare.position.set(x + 1.5, this.world.terrain.height(x, z), z); this.fare.visible = true; this.fareWalk = 5; }
         this.toast(d.id === 'taxi' ? (this.destName ? `🚕 ¡Ya estamos en ${this.destName}!` : '🚕 Carrera completada') : d.id === 'neg' ? (this.destName ? `📦 Pedido entregado en ${this.destName}` : '📦 Pedido entregado') : '¡Trabajo hecho!', `Has ganado ${this.earned} €`); act('trabajo', `${d.id === 'taxi' ? '🚕 taxista' + (this.destName ? ' hasta ' + this.destName : '') : d.id === 'neg' ? '📦 ' + (d.name || 'reparto') : d.id === 'leche' ? '🥛 la leche a la cooperativa' : d.id === 'correo' ? '✉️ el reparto del correo' : d.name || d.id} (+${this.earned} €)`); const sob = Math.max(0, Math.ceil(this.time)); this.finish(); this.doneT = 10; this.ui.mission.innerHTML = `✅ ${d.icon} Entregado con <b>${sob} s</b> de sobra · +${this.earned} €`; return; // (1.98) antes seguía y volvía a pintar el tiempo del pedido
       }
-    } else if (this.time <= 0) this.fail(d.id === 'leche' ? 'La leche se ha calentado' : d.id === 'taxi' ? 'El pasajero ha llegado tarde y no te paga' : d.id === 'neg' ? 'El pedido ha llegado tarde' : 'Se acabó el tiempo del reparto');
+    } else if (this.time <= 0) this.fail(d.id === 'leche' ? 'La leche se ha calentado' : d.id === 'taxi' ? 'El pasajero ha llegado tarde y no te paga' : d.id === 'neg' ? (d.envio ? 'El pedido ha llegado tarde y el cliente no lo paga' : 'El pedido ha llegado tarde') : 'Se acabó el tiempo del reparto');
     if (this.state === 'idle') return;
     if (this.route) { // la ruta del minimapa se va recortando según avanzas
       const rt = this.route; let cut = 0;
