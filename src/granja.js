@@ -7,6 +7,7 @@ import { beam } from './missions.js';
 import { CULTIVOS } from './campos.js';
 import { BoxGrid, bbox } from './spatial.js';
 import { act } from './actividad.js';
+import { apero } from './aperos.js';
 
 const KEY = 'valde.granja';
 // semilla €/ha, minutos hasta madurar, kg/ha, €/kg
@@ -342,17 +343,11 @@ export class Granja {
       if (w.path.length < 2) this.#finish(w);
     }
   }
-  // el apero enganchado al tractor mientras trabaja
+  // el apero enganchado al tractor mientras trabaja (3.3.50: modelos de aperos.js, en las medidas del tractor)
   #tool(car, kind) {
-    if (car.toolMesh) { car.mesh.remove(car.toolMesh); car.toolMesh = null; }
+    if (car.toolMesh) { car.mesh.remove(car.toolMesh); car.toolMesh.traverse(o => o.geometry?.dispose()); car.toolMesh = null; }
     if (!kind) return;
-    const g = new THREE.Group(), m = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0.3 }), add = (w, h, d, mt, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); o.position.set(x, y, z); o.castShadow = true; g.add(o); };
-    if (kind === 'arar') { add(1.8, 0.15, 1.6, m(0xb3261e), 0, 0.7, -2.6); for (let k = -1; k <= 1; k++) add(0.12, 0.7, 0.5, m(0x777777), k * 0.6, 0.35, -2.8 + k * 0.4); }
-    else if (kind === 'siembra') { add(2.6, 0.8, 1, m(0x1d4fa3), 0, 1.0, -2.6); add(2.8, 0.12, 0.3, m(0x333333), 0, 0.25, -2.9); }
-    else if (kind === 'limpiar') { add(2.6, 0.9, 0.25, m(0xe0a21a), 0, 0.55, 2.7); for (let k = -2; k <= 2; k++) add(0.1, 0.1, 0.5, m(0x555555), k * 0.6, 0.12, 2.95); add(0.15, 0.15, 1.2, m(0x333333), -0.9, 0.9, 2.1); add(0.15, 0.15, 1.2, m(0x333333), 0.9, 0.9, 2.1); }
-    else if (kind === 'fumigar') { const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.3, 14), m(0xeeeeee)); tk.rotation.z = Math.PI / 2; tk.position.set(0, 1.25, -2.4); tk.castShadow = true; g.add(tk); add(7, 0.08, 0.08, m(0x2a2a2a), 0, 0.85, -3.1); for (let k = -3; k <= 3; k++) add(0.05, 0.25, 0.05, m(0x1d4fa3), k, 0.7, -3.1); }
-    else { add(3.4, 0.7, 1.1, m(0xf2c230), 0, 0.6, 2.7); add(3.2, 0.12, 0.5, m(0x444444), 0, 0.25, 3.3); }
-    const k = 1 / (car.mesh.scale.x || 1); g.scale.setScalar(k); car.mesh.add(g); car.toolMesh = g;
+    const g = apero(kind); if (!g) return; car.mesh.add(g); car.toolMesh = g;
   }
   #step(w, p) {
     const o = this.state.own[w.f.id]; let got = 0;
@@ -393,6 +388,7 @@ export class Granja {
     if (w) {
       if (driving !== w.car) { this.#tool(w.car, null); this.toast(`${LABOR[w.kind][0]} a medias`, 'Vuelve con el tractor cuando quieras para acabar (menú de la finca)'); this.work = null; this.auto = null; this.route = null; this.#panelOff(); this.save(); return ''; }
       if (w.kind === 'limpiar' || this.campos.at(pos.x, pos.z) === w.f) this.#step(w, pos);
+      w.car.toolMesh?.userData.anim?.(dt, Math.abs(w.car.speed || 0), this.t);
       if (this.work === w && (this.pT = (this.pT || 0) - dt) <= 0) { this.pT = 0.16; this.#panel(w); }
       // la guía en el mapa: lo que queda del recorrido desde donde vas
       if (this.work === w && w.path) {

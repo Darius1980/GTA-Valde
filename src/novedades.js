@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.50', fecha: '20/12/2026', cambios: [
+    '🚜 Aperos de labranza nuevos, más parecidos a los de verdad: pala forestal (cargador frontal con cazo de dientes y garfio), arado de vertedera reversible de 3 cuerpos con su rueda, sembradora de discos con tolva, escalerilla y rodillo, pulverizador con depósito y barras de 12 m abiertas, y cabezal de cosecha con molinete, barra de corte y sinfín.',
+    '⚙️ Se mueven al trabajar: gira el molinete y el sinfín del cabezal, giran los discos, las ruedas y el rodillo, y el pulverizador echa el chorro por las boquillas mientras avanzas.',
+  ] },
   { v: '3.3.49', fecha: '20/12/2026', cambios: [
     '🗺️ Mientras trabajas tu finca con el tractor sale a la izquierda un cuadro grande con la parcela en zoom: lo ya hecho se pinta de otro color (sembrado en verde, arado en marrón, fumigado en azul, cosechado en pajizo), la línea amarilla es lo que te queda por recorrer y la flecha eres tú. Al limpiar se ven los árboles que quedan. Se quita al acabar o al bajarte.',
   ] },
