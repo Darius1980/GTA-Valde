@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.56', fecha: '20/12/2026', cambios: [
+    '💧 Orillas de los embalses en su sitio (Darío): el terreno va en cuadros de 40 m y la ladera de la orilla cortaba el agua hasta 40 m antes del borde de verdad, dejando franjas y cuñas de tierra dentro del agua. Ahora el borde de cada cuadro se ajusta para que el agua llegue justo a la orilla que marca el mapa (franjas de tierra dentro del agua: de unas 2.300 a unas 800 muestras, todas de pocos metros).',
+    '🏞️ Embalse de Valparaíso junto a la presa: el trozo pegado a la presa tenía el agua 2,6 m por debajo del fondo y se veía un llano oscuro en lugar de agua. El nivel del agua ya no queda nunca por debajo del agua que trae el propio relieve.',
+  ] },
   { v: '3.3.55', fecha: '20/12/2026', cambios: [
     '💧 Embalses con fondo de verdad (Darío, hidroavión en Agavanzal): dentro de los embalses quedaban llanos a ras del agua (el relieve del mapa es la lámina del día en que se tomó), y al ir a cargar agua el avión se posaba en «tierra». Ahora el fondo de todos los embalses y lagunas baja bajo el agua, más hondo hacia el centro (hasta 10 m), así que el agua que ves es agua en toda su extensión: los trozos de suelo falso bajan de unos 5.200 puntos medidos a ninguno (quedan solo las islas de verdad y la orilla). Tampoco hay encinas dentro del agua.',
   ] },

@@ -16,9 +16,15 @@ const inWater = (x, z, w) => inPoly(x, z, w.p) && !(w.h || []).some(hl => hl.len
 // nivel de cada lámina: el de su orilla (10 % más bajo + 0,35 m), como hacía outer.js, pero con el relieve sin tocar
 export function pondLevels(terrain, polys) {
   for (const w of polys) {
+    w.x0 = Infinity; w.x1 = -Infinity; w.z0 = Infinity; w.z1 = -Infinity; for (const [x, z] of w.p) { w.x0 = Math.min(w.x0, x); w.x1 = Math.max(w.x1, x); w.z0 = Math.min(w.z0, z); w.z1 = Math.max(w.z1, z); }
     const hs = [];
     for (let i = 0; i < w.p.length; i++) { const a = w.p[i], b = w.p[(i + 1) % w.p.length], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10)); for (let t = 0; t < k; t++) hs.push(terrain.meshGround(a[0] + (b[0] - a[0]) * t / k, a[1] + (b[1] - a[1]) * t / k)); }
     hs.sort((a, b) => a - b); w.lv = hs[Math.floor(hs.length * 0.1)] + 0.35;
+    // (3.3.55b) y no por debajo del agua que trae el relieve dentro (el 30 % más bajo): en el trozo de Valparaíso pegado
+    // a la presa la orilla contaba el pie de la presa y el agua quedaba 2,6 m por debajo de un llano
+    const st = Math.max(25, Math.sqrt((w.x1 - w.x0) * (w.z1 - w.z0) / 400)), ins = [];
+    for (let x = w.x0 + st / 2; x < w.x1; x += st) for (let z = w.z0 + st / 2; z < w.z1; z += st) if (inWater(x, z, w)) ins.push(terrain.meshGround(x, z));
+    if (ins.length >= 8) { ins.sort((a, b) => a - b); w.lv = Math.max(w.lv, ins[Math.floor(ins.length * 0.3)] + 0.35); }
   }
 }
 
@@ -48,6 +54,24 @@ function carveGrid(G, polys, skip) {
     const i = k % n - i0, j = Math.floor(k / n) - j0, m = (d[j * W + i] / 3 - 1) * cell; // metros desde el punto mojado de la orilla
     h[k] = Math.min(h[k], y - Math.min(MAXD, D0 + K * m));
   }
+  // (3.3.55b, Darío: «sigue viendo ese terreno en el agua») con celdas de 40 m, entre el último punto mojado y el primero
+  // seco la ladera cortaba el agua hasta 30-40 m antes del borde del embalse: franjas y cuñas de tierra dentro de la
+  // lámina. El punto seco de al lado se baja lo justo para que la ladera llegue al nivel del agua en el borde de verdad
+  const idx = new Map(); for (const w of polys) for (let a = Math.floor(w.x0 / 1000); a <= Math.floor(w.x1 / 1000); a++) for (let b = Math.floor(w.z0 / 1000); b <= Math.floor(w.z1 / 1000); b++) { const c = a * 4099 + b; if (!idx.has(c)) idx.set(c, []); idx.get(c).push(w); }
+  const wet = (x, z) => (idx.get(Math.floor(x / 1000) * 4099 + Math.floor(z / 1000)) || []).some(w => x >= w.x0 && x <= w.x1 && z >= w.z0 && z <= w.z1 && inWater(x, z, w));
+  const fit = new Map();
+  for (const [k, y] of lv) {
+    const i = k % n, j = Math.floor(k / n), x = ox + i * cell, z = oz + j * cell;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const a = i + di, b = j + dj; if ((!di && !dj) || a < 0 || b < 0 || a >= n || b >= nz) continue;
+      const q = b * n + a; if (lv.has(q) || h[q] <= y) continue;
+      const qx = ox + a * cell, qz = oz + b * cell; if (skip && skip(qx, qz)) continue;
+      let t0 = 0, t1 = 1; for (let s = 0; s < 7; s++) { const t = (t0 + t1) / 2; if (wet(x + (qx - x) * t, z + (qz - z) * t)) t0 = t; else t1 = t; } // borde del agua en el tramo
+      const want = Math.max(y + 0.05, h[k] + (y - h[k]) / Math.max(0.04, (t0 + t1) / 2));
+      const o = fit.get(q); if (o === undefined || want < o) fit.set(q, want);
+    }
+  }
+  for (const [q, v] of fit) h[q] = Math.min(h[q], v);
   return lv.size;
 }
 
