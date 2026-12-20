@@ -215,14 +215,17 @@ export function levelRoads(terrain, roadSets) {
     const m0 = Math.max(Math.abs(r.p[0][0]), Math.abs(r.p[0][1])); if (m0 > 22000 && !BIG_LEVEL.has(r.k)) continue; // (3.3) más allá de 22 km solo las carreteras grandes (memoria); las calles siguen el relieve
     const ring = m0 > 10500, P = densify(r.p, m0 > 22000 ? 20 : ring ? 10 : 4), /* (3.3) más allá de 22 km, cada 20 m */ Y = P.map(([x, z]) => terrain.meshGround(x, z)), far = Math.max(Math.abs(P[0][0]), Math.abs(P[0][1])) > (terrain.E ?? Infinity) - 150; /* (2.10) en el anillo de 10 a 22 km, el relieve es de 40 m: puntos cada 10 m (memoria) */
     // Y: el suelo en el eje, pero nunca por debajo del de los bordes (sin peralte, la calzada no se mete bajo tierra por el lado alto)
+    // (3.3.58, Darío: «la carretera tiene que ir al ras del terreno») fuera de Valde, hasta 0,3 m por debajo del borde alto: el
+    // terreno de ese lado se rebaja (más abajo) en vez de subir toda la carretera y dejar el lado bajo colgando
+    const inV0 = (m0 < 600 && !BIG_LEVEL.has(r.k)) || terrain.fAt(P[0][0], P[0][1]), eg = inV0 ? 0.05 : BIG_LEVEL.has(r.k) ? 0.3 : 0.15;
     for (let i = 0; i < P.length; i++) { const j = Math.min(i, P.length - 2), dx = P[j + 1][0] - P[j][0], dz = P[j + 1][1] - P[j][1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * r.w / 2, nz = dx / l * r.w / 2;
-      Y[i] = Math.max(Y[i], terrain.meshGround(P[i][0] + nx, P[i][1] + nz) - 0.05, terrain.meshGround(P[i][0] - nx, P[i][1] - nz) - 0.05); }
+      Y[i] = Math.max(Y[i], terrain.meshGround(P[i][0] + nx, P[i][1] + nz) - eg, terrain.meshGround(P[i][0] - nx, P[i][1] - nz) - eg); }
     // (3.3.20, reportes de Darío en Puebla de Sanabria: «los desniveles son muy grandes») el alisado era de 60 pasadas
     // también con puntos cada 20 m (un suavizado de ~110 m): en las cuestas dejaba terraplenes de 1,5 m y desmontes que
     // hundían el terreno. Ahora ~35 m sea cual sea la separación de los puntos, y menos relleno y desmonte fuera del pueblo
-    const sp = m0 > 22000 ? 20 : ring ? 10 : 4, inV = m0 < 600 || terrain.fAt(P[0][0], P[0][1]);
+    const sp = m0 > 22000 ? 20 : ring ? 10 : 4, inV = inV0; // (3.3.58) la N-631 y demás carreteras que pasan por Valde ya no van como calle de pueblo (con 1,5 m de terraplén)
     const S = new Float64Array(P.length); for (let i = 1; i < P.length; i++) S[i] = S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
-    const R = inV ? 15 : Math.max(2 * sp, RADIO[r.k] ?? 30), cut = inV ? 0.03 : BIG_LEVEL.has(r.k) ? 0.9 : 0.4, fill = inV ? 1.5 : BIG_LEVEL.has(r.k) ? 1.2 : 0.9;
+    const R = inV ? 15 : Math.max(2 * sp, RADIO[r.k] ?? 30), cut = inV ? 0.03 : BIG_LEVEL.has(r.k) ? 1.6 : 0.35, fill = inV ? 1.5 : BIG_LEVEL.has(r.k) ? 0.55 : 0.35;
     list.push({ r, P, Y, S, R, cut, fill, inV, Ys: SM(Y, S, Y[0], Y[Y.length - 1], R, cut, fill) });
   }
   { // los extremos que llegan a otra carretera toman su altura (alisada)
@@ -234,7 +237,7 @@ export function levelRoads(terrain, roadSets) {
     list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, L.S, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.R, L.cut, L.fill); });
   }
   for (const { r, P, Ys } of list) { const F = new Float32Array(P.length * 2); P.forEach((p, i) => { F[i * 2] = p[0]; F[i * 2 + 1] = p[1]; }); r.lv = { F, n: P.length, Ys: Float32Array.from(Ys) }; } // perfil propio: la calzada se dibuja con él, plana de lado a lado (3.3.10: en arrays con tipo, ~30 MB menos)
-  for (const { r, P, Ys, inV } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2, cap: BIG_LEVEL.has(r.k) ? 3 : r.k === 'unclassified' || r.k === 'track' ? 1 : 0.5 }); // (3.3.57, Darío en Mombuey: «socavones, desniveles imposibles») las calles de los pueblos de fuera (inV solo es Valde y las rejillas finas) vuelven a 0,5 m: con 1 m cada celda de 40 m bajaba hasta la calle más baja que la cruza y las demás quedaban en terraplén
+  for (const { r, P, Ys, inV } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2, up: inV ? 0 : BIG_LEVEL.has(r.k) ? 1.3 : 0.8, cap: BIG_LEVEL.has(r.k) ? 5 : r.k === 'unclassified' || r.k === 'track' ? 1 : 0.5 }); // (3.3.57, Darío en Mombuey: «socavones, desniveles imposibles») las calles de los pueblos de fuera (inV solo es Valde y las rejillas finas) vuelven a 0,5 m: con 1 m cada celda de 40 m bajaba hasta la calle más baja que la cruza y las demás quedaban en terraplén
   // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
   for (const f of terrain.fs || []) grids.push({ h: f.h, n: f.nx, nz: f.nz, cell: f.cell, ox: f.x0, oz: f.z0, fine: f });
@@ -245,6 +248,28 @@ export function levelRoads(terrain, roadSets) {
     if (i < 0 || j < 0 || i >= n - 1 || j >= nz - 1) return;
     for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = (j + b) * n + i + a; G.h[k] -= e; }
   };
+  // (3.3.58, Darío: «la mayoría de carreteras están elevadas… arcenes con caídas irreales; tiene que ir al ras») donde la
+  // rasante alisada pasa por encima del suelo, el terreno SUBE hasta ella (relleno), antes solo bajaba: cada esquina de la
+  // celda de 8 m (alrededor de Valde; la de 40 m no: subirla tapaba otras calles) va a la altura de la calzada en su punto más cercano menos la caída de un talud 1:3 desde 1,5 m fuera del borde,
+  // como mucho `up` m por encima del original. Luego se rebaja como antes (lo que suba de más para otra calle vuelve a bajar)
+  const raised = new Map(); // h0 por rejilla+vértice: el tope cuenta desde el relieve original
+  const raiseAt = (G, x, z, s, gk) => {
+    const n = G.n, nz = G.nz || n; let i = Math.floor((x - G.ox) / G.cell), j = Math.floor((z - G.oz) / G.cell); if (i < 0 || j < 0 || i >= n - 1 || j >= nz - 1) return;
+    const dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz || 1;
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = (j + b) * n + i + a, cx = G.ox + (i + a) * G.cell, cz = G.oz + (j + b) * G.cell;
+      const t = Math.max(0, Math.min(1, ((cx - s.ax) * dx + (cz - s.az) * dz) / L2)), d = Math.hypot(cx - s.ax - dx * t, cz - s.az - dz * t), y = s.ya + (s.yb - s.ya) * t - 0.1 - Math.max(0, d - s.hw - 1.5) / 3;
+      const key = gk + k; let h0 = raised.get(key); if (h0 === undefined) raised.set(key, h0 = G.h[k]);
+      if (y > G.h[k]) G.h[k] = Math.min(y, h0 + s.up); }
+  };
+  for (const s of segs) { if (!s.up) continue;
+    const L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L, nt = Math.max(1, Math.ceil(L / 4));
+    for (let q = 0; q <= nt; q++) for (const o of [-1.3, -0.65, 0, 0.65, 1.3]) {
+      const t = q / nt, x = s.ax + (s.bx - s.ax) * t + nx * s.hw * o, z = s.az + (s.bz - s.az) * t + nz * s.hw * o, y = s.ya + (s.yb - s.ya) * t;
+      if (terrain.meshGround(x, z) > y - 0.2) continue;
+      const m = Math.max(Math.abs(x), Math.abs(z)), inF = terrain.fAt(x, z);
+      if (m <= E && m > 900 && !inF) raiseAt(grids[0], x, z, s, 'i');
+    }
+  }
   for (let pass = 0; pass < 2; pass++) for (const s of segs) {
     const L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L;
     for (const t of [0, 0.25, 0.5, 0.75]) for (const o of [-1.4, -1.2, -1, -0.5, 0, 0.5, 1, 1.2, 1.4]) {
@@ -277,11 +302,17 @@ export function levelRoads(terrain, roadSets) {
       // (3.3.25, Darío en Cernadilla: «las calles parecen un skatepark») y entre todas las calles, como mucho 1,5 m por debajo
       // del relieve original (carreteras; 0,5 m las calles de pueblo): una celda de 40 m en cuesta la cruzan calles a alturas distintas y cada una la bajaba a la suya,
       // así que quedaba al nivel de la más baja y las demás iban en terraplenes de hasta 6 m
-      for (const k of [j * n + i, j * n + i + s, (j + s) * n + i, (j + s) * n + i + s]) { let h0 = orig.get(k); if (h0 === undefined) orig.set(k, h0 = o.h[k]); o.h[k] = Math.max(Math.min(o.h[k], h0 - cap), Math.min(o.h[k], y - 0.09)); }
+      // (3.3.58, Darío: «la carretera tiene que ir al ras; socavones en los laterales») antes las tres o cuatro esquinas bajaban
+      // hasta la calzada aunque estuvieran a 40 m: una zanja de 80 m de ancho y la carretera quedaba alta respecto a ella. Ahora
+      // solo baja el triángulo que pisa el punto, cada esquina según su peso (la cercana casi todo, la lejana casi nada)
+      const u = fx - i, v = fz - j, T = u + v <= 1 ? [[j * n + i, 1 - u - v], [j * n + i + s, u], [(j + s) * n + i, v]] : [[(j + s) * n + i + s, u + v - 1], [(j + s) * n + i, 1 - u], [j * n + i + s, 1 - v]];
+      let den = 0; for (const t of T) { let h0 = orig.get(t[0]); if (h0 === undefined) orig.set(t[0], h0 = o.h[t[0]]); t[2] = h0; t[3] = t[1] * Math.max(0, o.h[t[0]] - (y - 0.09)); den += t[1] * t[3]; }
+      if (den < 1e-9) return; const c = (e + 0.02) / den;
+      for (const [k, w, h0, a] of T) if (a > 0) o.h[k] = Math.max(Math.min(o.h[k], h0 - cap), o.h[k] - Math.min(c * a, o.h[k] - (y - 0.09)));
     };
     const orig = new Map();
     const again = new Uint8Array(segs.length); // segunda pasada solo donde se rebajó algo (lo de al lado pudo cambiar)
-    for (let pass = 0; pass < 2; pass++) for (let si = 0; si < segs.length; si++) {
+    for (let pass = 0; pass < 3; pass++) for (let si = 0; si < segs.length; si++) {
       const s = segs[si]; if (pass && !again[si]) continue;
       const m = Math.min(Math.max(Math.abs(s.ax), Math.abs(s.az)), Math.max(Math.abs(s.bx), Math.abs(s.bz))); if (m < E + 2) continue;
       const L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L;
@@ -1073,7 +1104,7 @@ export function buildRoads(data, terrain, tex, colliders) {
           if (ta - ma > 0.15 || tb - mb > 0.15) { // en talud (pie hacia fuera, hasta 3 m), no en pared
             // (3.3.20, reporte de Darío en Puebla: carreteras «muy altas», como en un muro) el pie del talud se busca hacia fuera,
             // a 1:1,5, hasta donde toca el terreno (como mucho 18 m); antes salía 3 m como mucho y en ladera quedaba una pared
-            const foot = (c, n, t) => { for (let d = 1; d <= 18; d += 1) { const P = e(c, n, hw + d); if (onRoad(P[0], P[1]) || terrain.meshGround(P[0], P[1]) - 0.08 >= t - d / 1.5) return hw + d; } return hw + 18; }; // sin tapar otra calle de al lado
+            const foot = (c, n, t) => { for (let d = 1; d <= 24; d += 1) { const P = e(c, n, hw + d); if (onRoad(P[0], P[1]) || terrain.meshGround(P[0], P[1]) - 0.08 >= t - d / 3) return hw + d; } return hw + 24; }; // sin tapar otra calle de al lado
             const fa = e(a, na, foot(a, na, ta)), fb = e(b, nb, foot(b, nb, tb));
             const q = [[ia[0], ta, ia[1]], [fa[0], Math.min(terrain.meshGround(fa[0], fa[1]) - 0.08, ta), fa[1]], [fb[0], Math.min(terrain.meshGround(fb[0], fb[1]) - 0.08, tb), fb[1]], [ib[0], tb, ib[1]]]; const B = outside(q) ? blendOut : blend, uv = [[0, 0], [0, 1], [1, 1], [1, 0]]; B.quad(...q, ...uv); B.quad(...[...q].reverse(), ...[...uv].reverse()); } // las dos caras (se ve desde los dos lados)
         }
@@ -1767,8 +1798,8 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
 // del trazado de OSM. Antes se recortaban las esquinas 14 m como mucho y en los tramos largos quedaban quiebros.
 // Donde OSM parte una carretera en dos vías (cambio de nombre, de término municipal...) se suaviza como una sola: antes ese
 // punto quedaba fijo y era un quiebro seguro. Los cruces de verdad (puntos que comparten tres o más vías) no se mueven.
-const FILLET_R = { motorway: 400, trunk: 250, primary: 200, secondary: 150, tertiary: 100, unclassified: 60, motorway_link: 60, trunk_link: 50, primary_link: 50, secondary_link: 40, tertiary_link: 35, track: 25, service: 10, residential: 12, living_street: 8, path: 6, footway: 6, cycleway: 8, pedestrian: 6, steps: 0 };
-const FILLET_SHIFT = { motorway: 8, trunk: 6, primary: 6, secondary: 5, tertiary: 4, unclassified: 3, track: 3, residential: 1.2, living_street: 1, service: 1.2 };
+const FILLET_R = { motorway: 400, trunk: 250, primary: 200, secondary: 150, tertiary: 100, unclassified: 60, motorway_link: 60, trunk_link: 50, primary_link: 50, secondary_link: 40, tertiary_link: 35, track: 25, service: 10, residential: 18, living_street: 12, path: 6, footway: 6, cycleway: 8, pedestrian: 6, steps: 0 };
+const FILLET_SHIFT = { motorway: 10, trunk: 8, primary: 7, secondary: 6, tertiary: 5, unclassified: 4, track: 3.5, residential: 2.5, living_street: 1.8, service: 2 }; // (3.3.58, Darío: «las curvas tienen que ser curvas, no ángulos rectos») con 1,2 m un codo de 90° de una calle salía con radio 3 m, casi en ángulo
 function filletPolyline(P, R0, shiftMax, fixed) {
   const n = P.length; if (n < 3 || R0 <= 0) return { out: P.map(p => [p[0], p[1]]), at: P.map((_, i) => i) };
   const len = []; for (let i = 0; i < n - 1; i++) len.push(Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]));

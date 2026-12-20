@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.58', fecha: '20/12/2026', cambios: [
+    '🛣️ Carreteras al ras del terreno (Darío): el terreno bajo la carretera se rebajaba en zanjas de hasta 80 m de ancho y la carretera quedaba en alto, con caídas a los lados. Ahora solo se ajusta el trozo de terreno que pisa la carretera; las carreteras que iban a más de 1 m del suelo pasan del 22 % al 6 % (las que quedan son sobre todo rampas de puentes).',
+    '⛰️ Menos terraplén: la carretera sube menos sobre los baches del terreno y, donde aún va un poco alta, el lateral baja en talud tendido (1:3) en vez de caer de golpe. La N-631 y las demás carreteras que cruzan cerca de Valde ya no se tratan como calles del pueblo (iban hasta 1,5 m por encima).',
+    '↪️ Curvas de verdad en las calles: los codos de las calles se redondean con más radio (antes un giro de 90° salía casi en ángulo recto, de 3 m de radio; ahora de 6 a 18 m). Los cruces siguen en ángulo.',
+    '📈 Las subidas y bajadas siguen suaves, sin escalones (como en la 3.3.54).',
+  ] },
   { v: '3.3.57', fecha: '20/12/2026', cambios: [
     '🏘️ Plazas y triángulos entre calles a nivel (reporte de Darío en la Plaza de la Iglesia de Mombuey: «socavones, rotondas huecas, desniveles imposibles»): las calles van niveladas y el terreno de dentro de una plaza rodeada de calles quedaba hasta metro y medio por debajo, como un hoyo con taludes por todos los lados. Ahora las manzanas pequeñas sin casas que quedan encerradas entre calles se rellenan hasta la altura de las calles de alrededor, y se camina y se conduce por encima.',
     '🛣️ Calles de los pueblos sin terraplenes de más: desde la 3.3.54 las calles de todos los pueblos menos Valde podían rebajar el terreno 1 m en cuadros de 40 m, y cada cuadro bajaba hasta la calle más baja que lo cruza, dejando las demás en alto. Vuelven a 0,5 m como antes.',
