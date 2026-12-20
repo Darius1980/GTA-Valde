@@ -76,8 +76,18 @@ export class Terrain {
     return inside ? best : Math.max(best, edge);
   }
   // suelo: con las carreteras niveladas (levelRoads), la calzada va a la altura de su eje, sin peralte
+  // (3.3.57) manzanas sin casas rodeadas de calles (plazas, triángulos de los cruces) rellenas a la altura de las calles
+  addBlock(b) { const C = 64; (this.blk = this.blk || new Map());
+    for (let i = Math.floor(b.x0 / C); i <= Math.floor((b.x0 + b.nx * b.cell) / C); i++) for (let j = Math.floor(b.z0 / C); j <= Math.floor((b.z0 + b.nz * b.cell) / C); j++) { const k = i * 100003 + j; if (!this.blk.has(k)) this.blk.set(k, []); this.blk.get(k).push(b); } }
+  blockY(x, z) {
+    const l = this.blk?.get(Math.floor(x / 64) * 100003 + Math.floor(z / 64)); if (!l) return null;
+    for (const b of l) { const fx = (x - b.x0) / b.cell, fz = (z - b.z0) / b.cell, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= b.nx - 1 || j >= b.nz - 1) continue;
+      const n = b.nx, Y = b.y, a = Y[j * n + i], c = Y[j * n + i + 1], d = Y[(j + 1) * n + i], e = Y[(j + 1) * n + i + 1]; if (!(a === a && c === c && d === d && e === e)) continue;
+      const u = fx - i, v = fz - j; return u + v <= 1 ? a + (c - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (c - e) * (1 - v); }
+    return null;
+  }
   ground(x, z) {
-    let g = this.meshGround(x, z); if (!this.rl) return g;
+    let g = this.meshGround(x, z); if (this.blk) { const b = this.blockY(x, z); if (b !== null && b > g) g = b; } if (!this.rl) return g;
     // (1.43) fuera del pueblo, en ladera: la malla de 8 m no puede subir a menos de una celda de la calzada (si no, sus
     // triángulos asomaban por encima del asfalto: «el monte invade la carretera»). Queda un arcén a nivel y luego el desmonte
     const m = Math.max(Math.abs(x), Math.abs(z));
@@ -197,7 +207,7 @@ export function levelRoads(terrain, roadSets) {
   const SM = (Y, S, a, b, R, cut = 0.03, fill = 1.5) => { let A = Float64Array.from(Y); A[0] = a; A[A.length - 1] = b; const n = A.length;
     const lim = (A, up) => { for (let i = 1; i < n - 1; i++) A[i] = Math.max(Y[i] - cut, up ? Math.min(Y[i] + fill, A[i]) : A[i]); };
     for (let it = 0; it < 4; it++) { A = smoothS(A, S, R); lim(A, true); }
-    A = smoothS(A, S, R * 0.5); lim(A, false); // sin quedar enterrada (el desmonte tiene tope)
+    A = smoothS(A, S, R * 0.5); lim(A, true); // sin quedar enterrada (el desmonte tiene tope) ni en terraplén de más (3.3.57: sin tope arriba, en Mombuey las calles quedaban hasta 1,5 m por encima del suelo)
     return Array.from(A); };
   const list = [];
   for (const roads of roadSets) for (const r of roads) {
@@ -224,7 +234,7 @@ export function levelRoads(terrain, roadSets) {
     list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, L.S, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.R, L.cut, L.fill); });
   }
   for (const { r, P, Ys } of list) { const F = new Float32Array(P.length * 2); P.forEach((p, i) => { F[i * 2] = p[0]; F[i * 2 + 1] = p[1]; }); r.lv = { F, n: P.length, Ys: Float32Array.from(Ys) }; } // perfil propio: la calzada se dibuja con él, plana de lado a lado (3.3.10: en arrays con tipo, ~30 MB menos)
-  for (const { r, P, Ys, inV } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2, cap: BIG_LEVEL.has(r.k) ? 3 : !inV || r.k === 'unclassified' || r.k === 'track' ? 1 : 0.5 });
+  for (const { r, P, Ys, inV } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2, cap: BIG_LEVEL.has(r.k) ? 3 : r.k === 'unclassified' || r.k === 'track' ? 1 : 0.5 }); // (3.3.57, Darío en Mombuey: «socavones, desniveles imposibles») las calles de los pueblos de fuera (inV solo es Valde y las rejillas finas) vuelven a 0,5 m: con 1 m cada celda de 40 m bajaba hasta la calle más baja que la cruza y las demás quedaban en terraplén
   // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
   for (const f of terrain.fs || []) grids.push({ h: f.h, n: f.nx, nz: f.nz, cell: f.cell, ox: f.x0, oz: f.z0, fine: f });
@@ -934,6 +944,60 @@ export function findIslands(roads) {
   }
   return out;
 }
+// (3.3.57, Darío en la Plaza de la Iglesia de Mombuey: «rotondas huecas, desniveles imposibles») las manzanas pequeñas sin
+// casas que quedan encerradas entre calles (plazas, triángulos de los cruces, isletas que no son de un solo sentido) se
+// hundían: las calles van niveladas y la malla de 40 m de dentro queda hasta 1,5 m por debajo, con taludes por todos los
+// lados, como un hoyo. Ahora se buscan (rejilla de 2 m por trozos de 200 m: lo que no es calzada y no toca el borde de la
+// ventana) y, si de verdad quedan por debajo, se rellenan con una superficie que casa con la altura de las calles de alrededor
+export function findBlocks(roads, terrain, blocked, houses = []) {
+  const C = 200, M = 40, cell = 2, segs = [], ch = new Map(), hch = new Map();
+  for (const P of houses) { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } if ((x1 - x0) * (z1 - z0) > 40000) continue;
+    const h = { P, x0, z0, x1, z1 }; for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = i * 100003 + j; if (!hch.has(k)) hch.set(k, []); hch.get(k).push(h); } }
+  const inP = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const xi = P[i][0], zi = P[i][1], xj = P[j][0], zj = P[j][1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+  for (const r of roads) { const L = r.lv; if (!L || r.bridge) continue; const hw = r.w / 2;
+    for (let i = 0; i < L.n - 1; i++) { const s = { ax: L.F[2 * i], az: L.F[2 * i + 1], bx: L.F[2 * i + 2], bz: L.F[2 * i + 3], ya: L.Ys[i], yb: L.Ys[i + 1], hw, big: r.k === 'motorway' || r.k === 'trunk', r };
+      segs.push(s); const k = Math.floor((s.ax + s.bx) / 2 / C) * 100003 + Math.floor((s.az + s.bz) / 2 / C); if (!ch.has(k)) ch.set(k, []); ch.get(k).push(s); } }
+  const out = [], W = Math.round((C + 2 * M) / cell), N = W * W, bld = new Uint8Array(N), road = new Uint8Array(N), ry = new Float32Array(N), rd = new Float32Array(N), comp = new Int32Array(N), stack = new Int32Array(N);
+  for (const [k, list] of ch) {
+    { const rs = new Set(); let self = false; for (const s of list) if (!s.big) { rs.add(s.r); } if (rs.size < 3 && !(rs.size && [...rs].some(r => r.p.length > 3 && Math.hypot(r.p[0][0] - r.p[r.p.length - 1][0], r.p[0][1] - r.p[r.p.length - 1][1]) < 1))) continue; } // una manzana necesita al menos tres calles (o una que vuelve sobre sí)
+    const ci = Math.round(k / 100003), cj = k - ci * 100003, x0 = ci * C - M, z0 = cj * C - M;
+    road.fill(0); rd.fill(1e9); comp.fill(0);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const s of ch.get((ci + a) * 100003 + cj + b) || []) {
+      const R = s.hw + 0.6, i0 = Math.max(0, Math.floor((Math.min(s.ax, s.bx) - R - x0) / cell)), i1 = Math.min(W - 1, Math.ceil((Math.max(s.ax, s.bx) + R - x0) / cell)), j0 = Math.max(0, Math.floor((Math.min(s.az, s.bz) - R - z0) / cell)), j1 = Math.min(W - 1, Math.ceil((Math.max(s.az, s.bz) + R - z0) / cell));
+      const dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz || 1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + i * cell, z = z0 + j * cell, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L2)), d = Math.hypot(x - s.ax - dx * t, z - s.az - dz * t);
+        if (d < R) { const q = j * W + i; road[q] = 1; if (d < rd[q]) { rd[q] = d; ry[q] = s.ya + (s.yb - s.ya) * t; } } }
+    }
+    bld.fill(0); const hs = new Set(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const h of hch.get((ci + a) * 100003 + cj + b) || []) hs.add(h);
+    for (const h of hs) { const i0 = Math.max(0, Math.floor((h.x0 - x0) / cell)), i1 = Math.min(W - 1, Math.ceil((h.x1 - x0) / cell)), j0 = Math.max(0, Math.floor((h.z0 - z0) / cell)), j1 = Math.min(W - 1, Math.ceil((h.z1 - z0) / cell));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * W + i; if (!bld[q] && (inP(h.P, x0 + i * cell, z0 + j * cell) || inP(h.P, x0 + i * cell + 1, z0 + j * cell + 1))) bld[q] = 1; } }
+    let id = 0;
+    for (let q0 = 0; q0 < N; q0++) {
+      if (road[q0] || comp[q0]) continue; id++; let sp = 0, cnt = 0, edge = false, sx = 0, sz = 0; const cells = []; stack[sp++] = q0; comp[q0] = id;
+      while (sp) { const q = stack[--sp], i = q % W, j = (q - i) / W; if (cnt < 700) cells.push(q); cnt++; sx += i; sz += j; if (i === 0 || j === 0 || i === W - 1 || j === W - 1) edge = true;
+        if (i + 1 < W && !road[q + 1] && !comp[q + 1]) { comp[q + 1] = id; stack[sp++] = q + 1; } if (i > 0 && !road[q - 1] && !comp[q - 1]) { comp[q - 1] = id; stack[sp++] = q - 1; }
+        if (j + 1 < W && !road[q + W] && !comp[q + W]) { comp[q + W] = id; stack[sp++] = q + W; } if (j > 0 && !road[q - W] && !comp[q - W]) { comp[q - W] = id; stack[sp++] = q - W; } }
+      const mx = x0 + sx / cnt * cell, mz = z0 + sz / cnt * cell;
+      if (edge || cnt < 5 || cnt * cell * cell > 2500) continue; if (mx < ci * C || mx >= ci * C + C || mz < cj * C || mz >= cj * C + C) continue; // cada manzana, en su trozo
+      // borde: las celdas de calzada que tocan la manzana, con la altura de su calle
+      const bnd = new Map(); let bi0 = W, bi1 = 0, bj0 = W, bj1 = 0;
+      for (const q of cells) { const i = q % W, j = (q - i) / W; bi0 = Math.min(bi0, i); bi1 = Math.max(bi1, i); bj0 = Math.min(bj0, j); bj1 = Math.max(bj1, j);
+        for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = i + u, b = j + v; if (a < 0 || b < 0 || a >= W || b >= W) continue; const n = b * W + a; if (road[n]) bnd.set(n, ry[n]); } }
+      if (bnd.size < 4) continue;
+      let skip = blocked(mx, mz, true); if (!skip) for (const q of cells) if (bld[q]) { skip = true; break; } if (skip) continue;
+      const B = [...bnd].map(([n, y]) => [n % W, Math.floor(n / W), y]), step = Math.max(1, Math.floor(B.length / 48)), BS = B.filter((_, i) => i % step === 0);
+      const fill = (i, j) => { let sw = 0, sv = 0; for (const [a, b, y] of BS) { const w = 1 / ((a - i) ** 2 + (b - j) ** 2 + 0.25) ** 1.5; sw += w; sv += w * y; } return sv / sw; };
+      let dif = 0; const fy = cells.map(q => { const i = q % W, j = (q - i) / W, y = fill(i, j), g = terrain.meshGround(x0 + i * cell, z0 + j * cell); dif += y - g; return Math.max(y - 0.03, g); });
+      if (dif / cnt < 0.3) continue; // no está hundida: se deja el relieve
+      bi0 = Math.max(0, bi0 - 1); bj0 = Math.max(0, bj0 - 1); bi1 = Math.min(W - 1, bi1 + 1); bj1 = Math.min(W - 1, bj1 + 1);
+      const nx = bi1 - bi0 + 1, nz = bj1 - bj0 + 1, Y = new Float32Array(nx * nz).fill(NaN);
+      cells.forEach((q, c) => { const i = q % W, j = (q - i) / W; Y[(j - bj0) * nx + i - bi0] = fy[c]; });
+      for (const [a, b, y] of B) if (a >= bi0 && a <= bi1 && b >= bj0 && b <= bj1) Y[(b - bj0) * nx + a - bi0] = y - 0.03; // hasta el borde de la calzada, a su altura
+      out.push({ x0: x0 + bi0 * cell, z0: z0 + bj0 * cell, nx, nz, cell, y: Y });
+    }
+  }
+  return out;
+}
 export function buildRoads(data, terrain, tex, colliders) {
   const byMat = { asphalt: new GeoBuilder(), concrete: new GeoBuilder(), dirt: new GeoBuilder(), sidewalk: new GeoBuilder() };
   const urban = data.style === 'urban', lamps = []; let lampsExtra = [];
@@ -1070,6 +1134,10 @@ export function buildRoads(data, terrain, tex, colliders) {
       gb.quad([x1, lo, z1], [x0, lo, z0], [x0, yI, z0], [x1, yI, z1], [(k + 1) / 4, 0], [k / 4, 0], [k / 4, 0.3], [(k + 1) / 4, 0.3]);
     }
   }
+  if (data.blocks?.length) { const lf = lift * 0.6; for (const b of data.blocks) { const B = blend ? (Math.max(Math.abs(b.x0), Math.abs(b.z0)) > (terrain.E ?? Infinity) - 4 ? blendOut : blend) : byMat.shoulder; const n = b.nx, Y = b.y, X = (i) => b.x0 + i * b.cell, Z = (j) => b.z0 + j * b.cell; // (3.3.57) manzanas rellenas
+    for (let j = 0; j < b.nz - 1; j++) for (let i = 0; i < n - 1; i++) { const a = Y[j * n + i], c = Y[j * n + i + 1], d = Y[(j + 1) * n + i], e = Y[(j + 1) * n + i + 1]; if (!(a === a && c === c && d === d && e === e)) continue;
+      const A = [X(i), a + lf, Z(j)], Bq = [X(i + 1), c + lf, Z(j)], Cq = [X(i + 1), e + lf, Z(j + 1)], D = [X(i), d + lf, Z(j + 1)];
+      B.tri(A, D, Cq, [A[0] / 4, A[2] / 4], [D[0] / 4, D[2] / 4], [Cq[0] / 4, Cq[2] / 4]); B.tri(A, Cq, Bq, [A[0] / 4, A[2] / 4], [Cq[0] / 4, Cq[2] / 4], [Bq[0] / 4, Bq[2] / 4]); } } }
   const group = new THREE.Group();
   const mats = {
     asphalt: roadBias(new THREE.MeshStandardMaterial({ map: tex.asphalt, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 })), // mate: con 0,95 brillaba al sol como plástico

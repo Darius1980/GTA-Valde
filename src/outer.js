@@ -1,7 +1,7 @@
 // Entorno lejano (radio de 10 km): relieve con ortofoto, carreteras y caminos, pueblos de alrededor y encinas.
 // Todo va por teselas que se construyen al acercarse y se ocultan más allá de la niebla.
 import * as THREE from 'three';
-import { buildBuildings, buildRoads, terrainMaterial, crownFamilies, farLeafMaterial, treeWet, treeSpecies, treeParts, smoothRoads, buildBridges, OUT_C, findIslands } from './world.js';
+import { buildBuildings, buildRoads, terrainMaterial, crownFamilies, farLeafMaterial, treeWet, treeSpecies, treeParts, smoothRoads, buildBridges, OUT_C, findIslands, findBlocks } from './world.js';
 import { weatherize } from './weather.js';
 import { waterMaterial, stillFlow } from './water.js';
 
@@ -119,6 +119,10 @@ export class Outer {
       }
     }
     for (const I of findIslands(data.roads)) { const T = tile(I.cx, I.cz); (T.isl = T.isl || []).push(I); } // (3.3.43) isletas de las rotondas
+    { // (3.3.57) plazas y triángulos sin casas entre calles, rellenos a la altura de las calles (no donde hay casas ni agua)
+      const blocks = findBlocks(data.roads, terrain, (x, z) => { const m = Math.max(Math.abs(x), Math.abs(z)); return m < (terrain.E ?? 0) + 60 || m > 21800 || this.waterAt(x, z) != null; }, data.groups.flatMap(g => g.b.map(b => b.p)));
+      for (const b of blocks) { terrain.addBlock(b); const T = tile(b.x0 + b.nx * b.cell / 2, b.z0 + b.nz * b.cell / 2); (T.blk = T.blk || []).push(b); }
+    }
     for (const r of W.rivers) {
       let cur = null, curT = null; const RP = r.deckP || r.p; // los pasos elevados, con sus rampas
       for (let i = 0; i < RP.length - 1; i++) {
@@ -264,7 +268,7 @@ export class Outer {
     if (!T.obj) {
       T.obj = new THREE.Group(); T.cols = []; T.treeCells = []; T.steps = [];
       const g = T.obj;
-      for (let i = 0; i < T.roads.length; i += 25) { const part = T.roads.slice(i, i + 25); T.steps.push(() => g.add(buildRoads({ roads: part, islands: i === 0 ? T.isl || [] : [], style: 'rural', step: 6, lift: 0.14, groundMat: this.terrainMat, places: this.places }, this.terrain, this.tex, null))); }
+      for (let i = 0; i < T.roads.length; i += 25) { const part = T.roads.slice(i, i + 25); T.steps.push(() => g.add(buildRoads({ roads: part, islands: i === 0 ? T.isl || [] : [], blocks: i === 0 ? T.blk || [] : [], style: 'rural', step: 6, lift: 0.14, groundMat: this.terrainMat, places: this.places }, this.terrain, this.tex, null))); }
       const BS = this.bStep || 250; for (let i = 0; i < T.b.length; i += BS) { const part = T.b.slice(i, i + BS); T.steps.push(() => g.add(buildBuildings({ buildings: part, style: 'rural' }, this.terrain, this.tex, this.colliders))); }
       if (T.rivers) T.steps.push(() => g.add(this.riverMesh(T.rivers)));
       if (T.trees.length) T.steps.push(() => this.buildTrees(T));

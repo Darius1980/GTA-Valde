@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.57', fecha: '20/12/2026', cambios: [
+    '🏘️ Plazas y triángulos entre calles a nivel (reporte de Darío en la Plaza de la Iglesia de Mombuey: «socavones, rotondas huecas, desniveles imposibles»): las calles van niveladas y el terreno de dentro de una plaza rodeada de calles quedaba hasta metro y medio por debajo, como un hoyo con taludes por todos los lados. Ahora las manzanas pequeñas sin casas que quedan encerradas entre calles se rellenan hasta la altura de las calles de alrededor, y se camina y se conduce por encima.',
+    '🛣️ Calles de los pueblos sin terraplenes de más: desde la 3.3.54 las calles de todos los pueblos menos Valde podían rebajar el terreno 1 m en cuadros de 40 m, y cada cuadro bajaba hasta la calle más baja que lo cruza, dejando las demás en alto. Vuelven a 0,5 m como antes.',
+  ] },
   { v: '3.3.56', fecha: '20/12/2026', cambios: [
     '💧 Orillas de los embalses en su sitio (Darío): el terreno va en cuadros de 40 m y la ladera de la orilla cortaba el agua hasta 40 m antes del borde de verdad, dejando franjas y cuñas de tierra dentro del agua. Ahora el borde de cada cuadro se ajusta para que el agua llegue justo a la orilla que marca el mapa (franjas de tierra dentro del agua: de unas 2.300 a unas 800 muestras, todas de pocos metros).',
     '🏞️ Embalse de Valparaíso junto a la presa: el trozo pegado a la presa tenía el agua 2,6 m por debajo del fondo y se veía un llano oscuro en lugar de agua. El nivel del agua ya no queda nunca por debajo del agua que trae el propio relieve.',
