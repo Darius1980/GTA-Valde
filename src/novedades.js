@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.52', fecha: '20/12/2026', cambios: [
+    '🌙 Mira de visión nocturna: cuando se enciende de noche, la retícula del visor también se ve en verde luminoso, como en una mira de verdad, con un punto en el centro. Antes las líneas eran negras y casi no se veían.',
+  ] },
   { v: '3.3.51', fecha: '20/12/2026', cambios: [
     '📦 Tu almacén: botón 📦 arriba (o tecla I, o en la pausa). Ves cuántos kilos tienes de cada cosecha y de leña, la caza y la pesca que llevas, tus semillas, tus aperos y tus fincas, con lo que te dan por cada cosa y dónde venderla.',
     '🪵 Talar da madera: cada árbol que quitas al limpiar tu finca deja leña en tu almacén (según lo grande que sea).',

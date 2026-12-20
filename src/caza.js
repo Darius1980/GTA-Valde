@@ -292,6 +292,7 @@ export class Caza {
     this.padRB = pad && pad.rb;
     const z = this.zoom || (pad && pad.lt > 0.5);
     this.ui.classList.toggle('zoom', !!z); this.gun.visible = !z; this._z = z;
+    this.ui.classList.toggle('nv', this.nv); // (3.3.52, Darío) con la mira nocturna, la retícula también en verde luminoso
     const mg = `${this.mag}x`, me = this.ui.querySelector('.mag'); if (me.textContent !== mg) me.textContent = mg;
     this.gun.position.set(0.16, -0.17 + this.kick * 0.03, -0.32 + this.kick * 0.06); this.gun.rotation.x = this.kick * 0.25;
     const am = `🧨 ${this.s.ammo}`; if (this.ui.querySelector('.ammo').textContent !== am) this.ui.querySelector('.ammo').textContent = am;

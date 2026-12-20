@@ -337,6 +337,14 @@ body.drone #btns .btn.dr { display: flex; }
 #caza.zoom .scope::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #000c; }
 #caza.zoom .scope::after { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: #000c; }
 #caza.zoom .cross { display: none; }
+/* (3.3.52, Darío) mira de visión nocturna: retícula de fósforo verde, con el centro marcado y el borde del tubo verdoso */
+#caza.zoom.nv .scope { background: radial-gradient(circle at 50% 50%, transparent 0, transparent calc(min(38vw, 38vh) - 26px), #0b2a10aa calc(min(38vw, 38vh) - 2px), #000 calc(min(38vw, 38vh) + 2px)); }
+#caza.zoom.nv .scope::before, #caza.zoom.nv .scope::after { background: #8dff9a; box-shadow: 0 0 4px #3dff5a, 0 0 9px #1fd13c; }
+#caza.zoom.nv .scope::before { width: 2px; margin-left: -1px; top: calc(50% - min(38vw, 38vh)); bottom: auto; height: calc(2 * min(38vw, 38vh)); }
+#caza.zoom.nv .scope::after { height: 2px; margin-top: -1px; left: calc(50% - min(38vw, 38vh)); right: auto; width: calc(2 * min(38vw, 38vh)); }
+#caza.zoom.nv .mag { color: #8dff9a; background: #021a06cc; text-shadow: 0 0 6px #3dff5a; }
+#caza.zoom.nv .cross { display: block; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #b5ffbe; box-shadow: 0 0 6px 2px #3dff5a; }
+#caza.zoom.nv .cross::before, #caza.zoom.nv .cross::after { display: none; }
 #caza.zoom .mag { display: block; position: absolute; left: 50%; top: calc(50% + min(38vw, 38vh) - 34px); transform: translateX(-50%); font: 700 15px Valde, system-ui, sans-serif; color: #fff; background: #0008; padding: 2px 8px; border-radius: 8px; }
 #caza.zoom .mk { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 #caza .ammo { position: absolute; right: 16px; top: 50%; font: 700 15px Valde, system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
