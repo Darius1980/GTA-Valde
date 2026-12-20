@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.55', fecha: '20/12/2026', cambios: [
+    '💧 Embalses con fondo de verdad (Darío, hidroavión en Agavanzal): dentro de los embalses quedaban llanos a ras del agua (el relieve del mapa es la lámina del día en que se tomó), y al ir a cargar agua el avión se posaba en «tierra». Ahora el fondo de todos los embalses y lagunas baja bajo el agua, más hondo hacia el centro (hasta 10 m), así que el agua que ves es agua en toda su extensión: los trozos de suelo falso bajan de unos 5.200 puntos medidos a ninguno (quedan solo las islas de verdad y la orilla). Tampoco hay encinas dentro del agua.',
+  ] },
   { v: '3.3.54', fecha: '20/12/2026', cambios: [
     '🛣️ Subidas y bajadas de las carreteras sin escalones (Darío): la rasante se suaviza ahora por metros a lo largo de la carretera (de unos 150 m en la autovía a unos 30 m en las calles), no por puntos. Antes, lejos de Valde y en las curvas, la carretera copiaba los escalones del terreno y cambiaba de pendiente a golpes; los cambios bruscos de pendiente bajan de unos 2.400 a menos de 300 en todo el mapa.',
   ] },

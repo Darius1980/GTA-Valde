@@ -33,12 +33,15 @@ export class Outer {
     // relieve) se hunden por debajo: el embalse se ve lleno hasta su orilla y las lanchas pasan por los brazos
     const W0 = data.water || { polys: [], rivers: [] };
     this.ponds = W0.polys.map(w => {
+      if (w.lv != null) { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of w.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { p: w.p, h: w.h, y: w.lv, x0, x1, z0, z1 }; } // (3.3.55) nivel de embalses.js, sacado antes de hundir el vaso
       const hs = [];
       for (let i = 0; i < w.p.length; i++) { const a = w.p[i], b = w.p[(i + 1) % w.p.length], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10)); for (let t = 0; t < k; t++) hs.push(terrain.ground(a[0] + (b[0] - a[0]) * t / k, a[1] + (b[1] - a[1]) * t / k)); }
       hs.sort((a, b) => a - b); const y = hs[Math.floor(hs.length * 0.1)] + 0.35;
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of w.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       return { p: w.p, y, x0, x1, z0, z1 };
     });
+    this.pg = new Map(); // (3.3.55) rejilla de 1 km con los embalses que la tocan: waterAt sin recorrer los 1.300 trozos
+    for (const w of this.ponds) for (let i = Math.floor(w.x0 / 1000); i <= Math.floor(w.x1 / 1000); i++) for (let j = Math.floor(w.z0 / 1000); j <= Math.floor(w.z1 / 1000); j++) { const k = i * 4099 + j; if (!this.pg.has(k)) this.pg.set(k, []); this.pg.get(k).push(w); }
     for (const w of this.ponds) {
       const i0 = Math.max(0, Math.floor((w.x0 - o) / cell)), i1 = Math.min(n - 1, Math.ceil((w.x1 - o) / cell)), j0 = Math.max(0, Math.floor((w.z0 - oz) / cell)), j1 = Math.min(nz - 1, Math.ceil((w.z1 - oz) / cell));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -125,6 +128,7 @@ export class Outer {
       }
     }
     for (const g of data.groups) for (const b of g.b) { const c = b.p[0]; tile(c[0], c[1]).b.push(b); }
+    { const tb = treeBlock; treeBlock = (x, z) => tb?.(x, z) || this.#wet(x, z); } // (3.3.55) ni una encina dentro del agua (el fondo ya no es un llano)
     for (const tr of data.trees) if (!treeBlock?.(tr[0], tr[1])) tile(tr[0], tr[1]).trees.push(tr); // (2.8) sin los claros del plano
     // (3.3) fuera del cuadrado de 22 km, las casas y encinas de cada tesela están en su fichero (outer_t/<i>_<j>.json)
     this.treeBlock = treeBlock;
@@ -186,9 +190,10 @@ export class Outer {
     }
     return false;
   }
+  #wet(x, z) { const wy = this.waterAt(x, z); return wy != null && this.terrain.meshGround(x, z) < wy - 0.3; }
   // ¿hay agua aquí? (embalses y lagunas): el coche se frena
   waterAt(x, z) {
-    for (const w of this.ponds) {
+    for (const w of this.pg?.get(Math.floor(x / 1000) * 4099 + Math.floor(z / 1000)) || (this.pg ? [] : this.ponds)) {
       if (x < w.x0 || x > w.x1 || z < w.z0 || z > w.z1) continue;
       let c = false; const p = w.p;
       for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c;

@@ -6,6 +6,7 @@ import { Heli, buildHelipad } from './heli.js';
 import { Plane, flattenAirfield, flattenAirfieldOuter, buildAirfield, onAirfield, aeroZone } from './plane.js';
 import { PhotoMode } from './photo.js';
 import { applyRail, fitRailBridges, railUnderpasses, smoothRail, Rail, TrainSound } from './rail.js';
+import { carvePonds } from './embalses.js';
 import { outerPaint, planoTreeBlock, applyPuentes, levelRoads, Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, treeWet, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
 import { Animals } from './animals.js';
 import { Player } from './player.js';
@@ -226,6 +227,7 @@ async function load(map, sal) { // sal (3.3.37): dónde se empieza, elegido ante
   window.__crashEv?.('paso: terreno');
   const terrain = new Terrain(data.terrain, Float32Array.from(hbuf.h, v => v * hbuf.scale));
   if (oOuter) terrain.setOuter(odata.terrain, ohbuf.f32 ? ohbuf.h : Float32Array.from(ohbuf.h, v => v * ohbuf.scale));
+  if (oOuter) carvePonds(terrain, odata.water); /* (3.3.55) fondo de los embalses bajo el agua: no más llanos a ras de agua */
   const airfield = plano?.aerodromo ? flattenAirfield(terrain, plano.aerodromo) : null; // pista de la avioneta (antes de dibujar el suelo)
   const airfields = [airfield, ...(oOuter ? (await fieldsP).map(af => flattenAirfieldOuter(terrain, af)) : [])].filter(Boolean);
   data.terrain.ortho = data.ortho; // límites para el shader
