@@ -26,14 +26,25 @@ export const MAQUINAS = [
   { id: 'arado', name: 'Arado de vertedera', icon: '⛏️', precio: 250, desc: 'Ara la finca antes de sembrar: +25 % de cosecha' },
   { id: 'sembradora', name: 'Sembradora', icon: '🌱', precio: 400, desc: 'Para sembrar con el tractor' },
   { id: 'pulverizador', name: 'Pulverizador', icon: '💧', precio: 450, desc: 'Fumiga lo sembrado mientras crece: +15 % de cosecha' },
+  { id: 'plantadora', name: 'Plantadora de árboles', icon: '🌳', precio: 500, desc: 'Planta en filas los plantones que compres (cooperativas y aquí): para repoblar hectáreas' },
   { id: 'cosechadora', name: 'Cabezal de cosecha', icon: '🌾', precio: 900, desc: 'Se engancha al tractor para segar y recoger el grano' },
   { id: 'dron', name: 'Dron agrícola', icon: '🛸', precio: 1200, desc: 'Fumiga campos cercanos (encargos aquí, en Agro Valde). Se saca con B o 🛸' },
 ];
-const APERO = { limpiar: 'pala', arar: 'arado', siembra: 'sembradora', fumigar: 'pulverizador', cosecha: 'cosechadora' };
-const LABOR = { limpiar: ['🪓 Limpieza', 'limpiar'], arar: ['⛏️ Arado', 'arar'], siembra: ['🌱 Siembra', 'sembrar'], fumigar: ['💧 Fumigado', 'fumigar'], cosecha: ['🌾 Cosecha', 'cosechar'] };
+const APERO = { plantar: 'plantadora', limpiar: 'pala', arar: 'arado', siembra: 'sembradora', fumigar: 'pulverizador', cosecha: 'cosechadora' };
+const LABOR = { limpiar: ['🪓 Limpieza', 'limpiar'], arar: ['⛏️ Arado', 'arar'], siembra: ['🌱 Siembra', 'sembrar'], fumigar: ['💧 Fumigado', 'fumigar'], cosecha: ['🌾 Cosecha', 'cosechar'], plantar: ['🌳 Plantación', 'plantar árboles en filas'] };
+// (3.3.52, Darío) plantones para repoblar: se compran en las cooperativas y en Agro Valde y se plantan en tus fincas,
+// uno a uno a pie (el dibujo que quieras) o en filas con la plantadora. Crecen con el tiempo de verdad; ya grandes se talan para leña.
+export const ARBOLES = {
+  pino: { name: 'Pino', icon: '🌲', precio: 2, min: 60, h: 9, crown: 'cono', hoja: 0x2c5527 },
+  encina: { name: 'Encina', icon: '🌳', precio: 3, min: 120, h: 6, crown: 'bola', hoja: 0x4a5f2c },
+  roble: { name: 'Roble', icon: '🌳', precio: 3, min: 100, h: 9, crown: 'bola', hoja: 0x557a2e },
+  chopo: { name: 'Chopo', icon: '🌿', precio: 2.5, min: 40, h: 14, crown: 'alto', hoja: 0x6f9e3c },
+  castano: { name: 'Castaño', icon: '🌰', precio: 4, min: 90, h: 10, crown: 'bola', hoja: 0x3f6e28 },
+};
+const SP = Object.keys(ARBOLES), MARCOS = [4, 6, 8], PACKS = [10, 50, 250], PLANT_MIN = 2.5;
 const CELL = 4, SWATH = 3.6, DONE = 0.9;
 // (3.3.47) tractor con GPS: pasadas a 6 m (la labor cubre 7,2), a 5 m/s (18 km/h); talar, a menos de 5 m del árbol
-const ROW = 6, VGPS = 5, TALA = 5, NEAR = 15;
+const ROW_W = 6, VGPS = 5, TALA = 5, NEAR = 15;
 // (3.3.51, Darío) leña de los árboles talados: kg por árbol según su tamaño, y lo que pagan por ella
 const LENA_KG = 450, LENA_EUR = 0.06;
 // (3.3.51, Darío) más cooperativas por la comarca, además de la del Tera en Rionegro
@@ -105,8 +116,9 @@ export class Granja {
     const places = outer?.places || villages; // (3.3.51) también las ciudades, para las cooperativas
     Object.assign(this, { scene, world, campos, toast, sound, wallet, villageName, spawnVehicle, fumiga, trees, outer });
     this.auto = null; this.route = null; this.falling = [];
-    this.state = { own: {}, seeds: {}, grano: {}, aperos: {}, madera: 0 };
-    try { const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.own) this.state = { own: s.own, seeds: s.seeds || {}, grano: s.grano || {}, aperos: s.aperos || {}, madera: s.madera || 0 }; } catch (_) {}
+    this.state = { own: {}, seeds: {}, grano: {}, aperos: {}, madera: 0, plantones: {} };
+    try { const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.own) this.state = { own: s.own, seeds: s.seeds || {}, grano: s.grano || {}, aperos: s.aperos || {}, madera: s.madera || 0, plantones: s.plantones || {} }; } catch (_) {}
+    this.bosques = new Map(); this.marco = 6; this.plantSp = null;
     this.offers = [];
     this.offer = null; this.hint = ''; this.work = null; this.cells = new Map();
     // fincas en venta: unas pocas cerca de cada pueblo, junto a un camino o carretera
@@ -156,7 +168,8 @@ export class Granja {
     this.t = 0;
     // (3.3.47) lo ya talado en tus fincas no vuelve a salir
     if (outer) outer.treeGone = (x, z) => this.treeGone(x, z);
-    for (const id in this.state.own) { const o = this.state.own[id]; if (!o.limpia && !o.talados?.length) continue; const f = campos.list.find(q => q.id === id); if (f) for (const t of this.#treesOf(f, true)) if (this.treeGone(t.x, t.z)) this.#hideTree(t); }
+    for (const id in this.state.own) { const o = this.state.own[id]; if (!o.limpia && !o.talados?.length) continue; const f = campos.list.find(q => q.id === id); if (f) for (const t of this.#treesOf(f, true)) if (t.i !== -2 && this.treeGone(t.x, t.z)) this.#hideTree(t); }
+    for (const id in this.state.own) if (this.state.own[id].arb?.length) { const f = campos.list.find(q => q.id === id); if (f) this.#forest(f); }
   }
   // ---------- (3.3.47, Darío) árboles que invaden tu finca: se talan con la pala forestal ----------
   treeGone(x, z) {
@@ -168,11 +181,12 @@ export class Granja {
     const out = [], T = this.trees, inF = (x, z) => x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 && inPoly(x, z, f.p);
     if (T) for (let i = 0; i < T.list.length; i++) { const [x, z, sc] = T.list[i]; if (inF(x, z) && (all || T.mats[i][0] !== T.zero)) out.push({ x, z, sc: sc || 1, i }); }
     for (const [x, z, sc] of this.outer?.treesIn(f.x0, f.z0, f.x1, f.z1) || []) if (inF(x, z) && (all || !this.treeGone(x, z))) out.push({ x, z, sc: sc || 1, i: -1 });
+    for (const a of this.state.own[f.id]?.arb || []) if (this.#arbStage(a) >= 1) out.push({ x: a[0], z: a[1], sc: ARBOLES[SP[a[2]]].h / 12, i: -2, a, f }); // los que plantaste, ya grandes
     return out;
   }
-  #hideTree(t) { if (t.i >= 0) this.trees.hide(t.i, this.world.colliders); else this.outer?.fell(t.x, t.z); }
+  #hideTree(t) { if (t.i === -2) { const o = this.state.own[t.f.id]; if (o?.arb) { o.arb = o.arb.filter(a => a !== t.a); this.#forest(t.f); } return; } if (t.i >= 0) this.trees.hide(t.i, this.world.colliders); else this.outer?.fell(t.x, t.z); }
   #fell(w, t, from) {
-    const o = this.state.own[w.f.id]; (o.talados = o.talados || []).push(tkey(t.x, t.z)); this.#hideTree(t);
+    const o = this.state.own[w.f.id]; if (t.i !== -2) (o.talados = o.talados || []).push(tkey(t.x, t.z)); this.#hideTree(t);
     const kg = Math.round(LENA_KG * Math.max(0.5, Math.min(2, t.sc)) ** 2); this.state.madera = (this.state.madera || 0) + kg; w.kg = (w.kg || 0) + kg;
     // cae hacia el lado contrario al tractor y luego se lo lleva (se hunde)
     const g = new THREE.Group(), y = this.world.terrain.height(t.x, t.z), s = t.sc;
@@ -188,6 +202,84 @@ export class Granja {
       if (a.t > 2.4) a.g.position.y = a.y - (a.t - 2.4) * 1.6; }
     for (const a of this.falling.filter(q => q.t > 5)) { this.scene.remove(a.g); a.g.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); }); }
     this.falling = this.falling.filter(q => q.t <= 5);
+  }
+  // ---------- (3.3.52, Darío) árboles que plantas tú: repoblar tus fincas ----------
+  #arbStage(a) { return Math.max(0, Math.min(1, (Date.now() - a[3]) / (ARBOLES[SP[a[2]]].min * 60000))); }
+  #arbGeo() {
+    if (this.arbGeo) return this.arbGeo;
+    const tr = new THREE.CylinderGeometry(0.65, 1, 1, 6); tr.translate(0, 0.5, 0);
+    const cono = new THREE.ConeGeometry(1, 1, 8); const bola = new THREE.IcosahedronGeometry(1, 1); const alto = new THREE.IcosahedronGeometry(1, 1);
+    const tubo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true); tubo.translate(0, 0.5, 0);
+    return this.arbGeo = { tr, cono, bola, alto, tubo,
+      bark: new THREE.MeshStandardMaterial({ color: 0x75604a, roughness: 1 }),
+      tubeM: new THREE.MeshStandardMaterial({ color: 0xcfd8b0, roughness: 0.7, side: THREE.DoubleSide }),
+      leaf: SP.map(k => new THREE.MeshStandardMaterial({ color: ARBOLES[k].hoja, roughness: 1, flatShading: true })) };
+  }
+  // los árboles plantados de una finca: tronco y copa por especie (instanciados), del tamaño que tengan, y su tubo protector de pequeños
+  #forest(f) {
+    const o = this.state.own[f.id], prev = this.bosques.get(f.id), C = this.world.colliders;
+    if (prev) { this.scene.remove(prev.g); prev.g.traverse(m => m.isInstancedMesh && m.dispose()); for (const [x, z] of prev.cols) C?.removeNear(x, z, 0.6, 'plantado'); this.bosques.delete(f.id); }
+    const A = o?.arb; if (!A?.length) return;
+    const G = this.#arbGeo(), g = new THREE.Group(), cols = [], T = this.world.terrain, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const small = A.filter(a => this.#arbStage(a) < 0.35); let growing = false;
+    for (let si = 0; si < SP.length; si++) {
+      const L = A.filter(a => a[2] === si); if (!L.length) continue; const S = ARBOLES[SP[si]];
+      const tr = new THREE.InstancedMesh(G.tr, G.bark, L.length), cr = new THREE.InstancedMesh(G[S.crown], G.leaf[si], L.length);
+      L.forEach((a, k) => {
+        const st = this.#arbStage(a), H = S.h * (0.05 + 0.95 * st ** 0.8), y = T.height(a[0], a[1]), r = (hash(tkey(a[0], a[1])) % 628) / 100; if (st < 1) growing = true;
+        q.setFromAxisAngle(up, r);
+        const [th, tr0, cy, cr0, cs] = S.crown === 'cono' ? [0.35, 0.018, 0.62, 0.22, 0.75] : S.crown === 'alto' ? [0.3, 0.016, 0.56, 0.15, 2.9] : [0.45, 0.032, 0.62, 0.4, 0.8];
+        m4.compose(v.set(a[0], y, a[1]), q, sc.set(Math.max(0.012, tr0 * H), th * H, Math.max(0.012, tr0 * H))); tr.setMatrixAt(k, m4);
+        m4.compose(v.set(a[0], y + cy * H, a[1]), q, sc.set(cr0 * H, S.crown === 'cono' ? cs * H : cr0 * H * cs, cr0 * H)); cr.setMatrixAt(k, m4);
+        if (st >= 0.4) { const R = Math.max(0.22, tr0 * H); C?.addSegment(a[0] - R, a[1], a[0] + R, a[1], 'plantado'); C?.addSegment(a[0], a[1] - R, a[0], a[1] + R, 'plantado'); cols.push([a[0], a[1]]); }
+      });
+      for (const m of [tr, cr]) { m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); g.add(m); }
+    }
+    if (small.length) { const t = new THREE.InstancedMesh(G.tubo, G.tubeM, small.length);
+      small.forEach((a, k) => { m4.compose(v.set(a[0], T.height(a[0], a[1]), a[1]), q.identity(), sc.set(0.07, 0.6, 0.07)); t.setMatrixAt(k, m4); }); t.computeBoundingSphere(); g.add(t); }
+    this.scene.add(g); this.bosques.set(f.id, { g, cols, growing });
+  }
+  #axis(f) { let best = 0, a = 0; for (let i = 0, j = f.p.length - 1; i < f.p.length; j = i++) { const L = Math.hypot(f.p[i][0] - f.p[j][0], f.p[i][1] - f.p[j][1]); if (L > best) { best = L; a = Math.atan2(f.p[i][1] - f.p[j][1], f.p[i][0] - f.p[j][0]); } }
+    const dx = Math.cos(a), dz = Math.sin(a); return { dx, dz, nx: -dz, nz: dx }; }
+  // los hoyos de la plantación: una malla de «marco» m en filas paralelas al lado largo, sin pisar árboles que ya hay
+  #plantPts(f, gap) {
+    const { dx, dz, nx, nz } = this.#axis(f), o = this.state.own[f.id]; let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const [x, z] of f.p) { const u = x * dx + z * dz, v = x * nx + z * nz; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const busy = [...(o.arb || []).map(a => [a[0], a[1], gap * 0.6]), ...this.#treesOf(f).filter(t => t.i !== -2).map(t => [t.x, t.z, 2.5])], out = [];
+    for (let v = v0 + gap / 2; v < v1; v += gap) for (let u = u0 + gap / 2; u < u1; u += gap) {
+      const x = dx * u + nx * v, z = dz * u + nz * v; if (!inPoly(x, z, f.p) || toEdge(x, z, f.p) < 1.5) continue;
+      if (busy.some(([bx, bz, r]) => Math.abs(bx - x) < r && Math.abs(bz - z) < r && Math.hypot(bx - x, bz - z) < r)) continue;
+      out.push([out.length, x, z]); }
+    return out;
+  }
+  #plantones() { return SP.reduce((n, k) => n + (this.state.plantones[k] || 0), 0); }
+  #spNow() { const P = this.state.plantones; return P[this.plantSp] > 0 ? this.plantSp : SP.find(k => P[k] > 0) || null; }
+  #plantAt(f, x, z, sp) {
+    const o = this.state.own[f.id]; if (!(this.state.plantones[sp] > 0)) return false;
+    (o.arb = o.arb || []).push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, SP.indexOf(sp), Date.now()]); this.state.plantones[sp]--; return true;
+  }
+  // a pie: uno donde estás (así se hace el dibujo que quieras)
+  #plantHere(f, pos, sp) {
+    const o = this.state.own[f.id];
+    if (!inPoly(pos.x, pos.z, f.p)) { this.toast('🌳 Plantar', 'Métete dentro de la finca'); return; }
+    if ((o.arb || []).some(a => Math.hypot(a[0] - pos.x, a[1] - pos.z) < PLANT_MIN) || this.#treesOf(f).some(t => t.i !== -2 && Math.hypot(t.x - pos.x, t.z - pos.z) < 2)) { this.toast('🌳 Muy pegado', `Sepáralo al menos ${String(PLANT_MIN).replace('.', ',')} m de otro árbol`); this.sound?.('fail'); return; }
+    if (!this.#plantAt(f, pos.x, pos.z, sp)) return;
+    this.plantSp = sp; this.save(); this.#forest(f); this.sound?.('ok');
+    const S = ARBOLES[sp], n = this.state.plantones[sp] || 0;
+    this.toast(`${S.icon} ${S.name} plantado`, `Será grande en unos ${S.min} min (cuenta aunque cierres el juego). ${n ? `Te quedan ${n}` : 'Era el último de esta especie'}`);
+  }
+  // los plantones a la venta (cooperativas y Agro Valde)
+  #viveroHtml() {
+    const P = this.state.plantones, m = this.wallet.money;
+    return `<h4>🌳 Plantones para repoblar</h4><p><small>Plántalos en tus fincas: a pie, uno a uno donde quieras (para hacer el dibujo que te guste), o en filas con el tractor y la plantadora (${eur(MAQUINAS.find(q => q.id === 'plantadora').precio)} en Agro Valde). Crecen con el tiempo; ya grandes, se pueden talar para leña.</small></p>
+      <div class="it">${SP.map(k => { const S = ARBOLES[k], has = P[k] || 0;
+        return `<div class="ii"><i>${S.icon}</i><div><b>${S.name}</b><small>${S.precio.toFixed(2).replace('.', ',')} € el plantón · grande en ${S.min} min · unos ${S.h} m${has ? ` · tienes ${has}` : ''}</small></div>${PACKS.map(n => `<button data-pl="${k}" data-pn="${n}" ${m < S.precio * n ? 'disabled' : ''}>${n} · ${eur(S.precio * n)}</button>`).join('')}</div>`; }).join('')}</div>`;
+  }
+  #bindVivero(box, draw) {
+    for (const b of box.querySelectorAll('[data-pl]')) b.addEventListener('click', () => {
+      const k = b.dataset.pl, n = +b.dataset.pn, S = ARBOLES[k], cost = Math.round(S.precio * n); if (this.wallet.money < cost) return;
+      this.wallet.money -= cost; this.state.plantones[k] = (this.state.plantones[k] || 0) + n; this.plantSp = k; this.save(); this.sound?.('ok');
+      this.toast(`${S.icon} Plantones comprados`, `${n} de ${S.name.toLowerCase()}: -${eur(cost)}. Llévalos a tu finca y plántalos`); draw(); });
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); }
   mine(f) { return !!this.state.own[f.id]; }
@@ -233,13 +325,14 @@ export class Granja {
   }
   get flags() {
     const out = this.sale.map(f => [f.gate[0], f.gate[1], this.mine(f) ? 'finca' : 'fincav', this.mine(f) ? `🌾 Tu finca (${ha(f.a)})` : `🏷️ Finca en venta: ${ha(f.a)} por ${eur(f.price)}`]);
-    if (this.shop) out.push([this.shop.spot[0], this.shop.spot[1], 'agro', '🌱 Agro Valde: semillas y maquinaria; compra grano y leña']); for (const c of this.coops) out.push([c.spot[0], c.spot[1], 'coop', `🌾 ${c.name}: compra tu grano y tu leña`]);
+    if (this.shop) out.push([this.shop.spot[0], this.shop.spot[1], 'agro', '🌱 Agro Valde: semillas y maquinaria; compra grano y leña']); for (const c of this.coops) out.push([c.spot[0], c.spot[1], 'coop', `🌾 ${c.name}: compra tu grano y tu leña; vende plantones`]);
     return out;
   }
   // la línea de arriba mientras siembras o cosechas
   line() {
     const w = this.work; if (!w) return '';
     const gps = this.auto ? ' · 🛰️ GPS (toca la dirección para conducir tú)' : '';
+    if (w.kind === 'plantar') { const S = ARBOLES[w.sp]; return `${S.icon} Plantando ${S.name.toLowerCase()} a ${w.gap} m · <b>${w.n}</b> de ${w.total} · te quedan ${this.state.plantones[w.sp] || 0} plantones${gps}`; }
     if (w.kind === 'limpiar') { const left = w.trees.filter(t => !t.gone).length; return `🪓 Limpiando la finca · quedan <b>${left}</b> ${left === 1 ? 'árbol' : 'árboles'}${w.kg ? ` · 🪵 ${kgs(w.kg)} de leña` : ''}${gps}`; }
     const pc = Math.round(w.n / w.total * 100);
     return `${LABOR[w.kind][0]}${w.crop ? ' ' + CULTIVOS[w.crop].name.toLowerCase() : ''} con el tractor · <b>${pc} %</b> de ${Math.round(DONE * 100)} %${gps}`;
@@ -257,6 +350,12 @@ export class Granja {
       const trees = this.#treesOf(f); if (!trees.length) { o.limpia = true; this.save(); this.toast('🪓 Finca limpia', 'No queda ningún árbol dentro'); return; }
       this.work = { kind, f, car, trees, n: 0, total: trees.length };
       this.toast('🪓 A limpiar', `${trees.length} ${trees.length === 1 ? 'árbol' : 'árboles'} dentro de la finca: acércate con la pala y se talan y se retiran. ${how}`);
+    } else if (kind === 'plantar') {
+      const sp = want && this.state.plantones[want] > 0 ? want : this.#spNow(); if (!sp) { this.toast('🌳 Sin plantones', 'Cómpralos en una cooperativa o en Agro Valde'); return; }
+      const gap = this.marco || 6, pts = this.#plantPts(f, gap); if (!pts.length) { this.toast('🌳 Plantar', 'Ya no queda sitio libre en la finca con ese marco'); return; }
+      this.plantSp = sp; this.work = { kind, f, sp, gap, car, pts, done: new Set(), n: 0, total: pts.length };
+      const S = ARBOLES[sp], have = this.state.plantones[sp];
+      this.toast(`🌳 A plantar ${S.name.toLowerCase()}`, `${pts.length} hoyos a ${gap} m (tienes ${have} plantones${have < pts.length ? ': se planta hasta que se acaben' : ''}). ${how}`);
     } else if (kind === 'arar' || kind === 'fumigar') {
       this.work = { kind, f, crop: kind === 'fumigar' ? o.crop : null, car, done: new Set(), n: 0, total: cells.list.length };
       this.toast(LABOR[kind][0], (kind === 'arar' ? 'Arada da un 25 % más de cosecha. ' : 'Fumigado da un 15 % más de cosecha. ') + how);
@@ -286,10 +385,9 @@ export class Granja {
       while (left.length) { let bi = 0, bd = Infinity; left.forEach((t, i) => { const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; bi = i; } }); const t = left.splice(bi, 1)[0]; P.push([t.x, t.z]); x = t.x; z = t.z; }
       return P;
     }
-    const f = w.f, cells = this.#cells(f).list.filter(([i]) => !w.done.has(i)); if (!cells.length) return P;
-    let best = 0, a = 0; for (let i = 0, j = f.p.length - 1; i < f.p.length; j = i++) { const L = Math.hypot(f.p[i][0] - f.p[j][0], f.p[i][1] - f.p[j][1]); if (L > best) { best = L; a = Math.atan2(f.p[i][1] - f.p[j][1], f.p[i][0] - f.p[j][0]); } }
-    const dx = Math.cos(a), dz = Math.sin(a), nx = -dz, nz = dx, rows = new Map();
-    let v0 = Infinity; for (const [, x, z] of cells) v0 = Math.min(v0, x * nx + z * nz);
+    const f = w.f, cells = (w.pts || this.#cells(f).list).filter(([i]) => !w.done.has(i)); if (!cells.length) return P;
+    const { dx, dz, nx, nz } = this.#axis(f), rows = new Map(), ROW = w.gap || ROW_W; // (3.3.52) plantando, una pasada por cada fila de hoyos
+    let v0 = Infinity; for (const [, x, z] of cells) v0 = Math.min(v0, x * nx + z * nz); if (w.pts) v0 -= ROW / 2;
     for (const [, x, z] of cells) { const u = x * dx + z * dz, k = Math.round((x * nx + z * nz - v0 - ROW / 2) / ROW); const r = rows.get(k); if (r) { r[0] = Math.min(r[0], u); r[1] = Math.max(r[1], u); } else rows.set(k, [u, u]); }
     const ks = [...rows.keys()].sort((p, q) => p - q), W = (u, v) => [dx * u + nx * v, dz * u + nz * v];
     // cuatro maneras de empezar (por cada esquina): la más cercana al tractor
@@ -323,9 +421,12 @@ export class Granja {
     g.clearRect(0, 0, cv.width, cv.height);
     const poly = () => { g.beginPath(); f.p.forEach(([x, z], i) => i ? g.lineTo(X(x, z), Y(x, z)) : g.moveTo(X(x, z), Y(x, z))); g.closePath(); };
     // colores: lo que falta / lo hecho, según la labor
-    const COL = { limpiar: ['#55703a', '#7a6542'], arar: ['#8d8a52', '#4e3826'], siembra: ['#6e5233', '#5c9a3a'], fumigar: ['#5c9a3a', '#3f8fb0'], cosecha: ['#d2b04a', '#a59a72'] }[w.kind];
+    const COL = { limpiar: ['#55703a', '#7a6542'], arar: ['#8d8a52', '#4e3826'], siembra: ['#6e5233', '#5c9a3a'], fumigar: ['#5c9a3a', '#3f8fb0'], cosecha: ['#d2b04a', '#a59a72'], plantar: ['#8d7a52', '#2f8a2a'] }[w.kind];
     g.save(); poly(); g.fillStyle = COL[w.kind === 'limpiar' && !w.trees.some(t => !t.gone) ? 1 : 0]; g.fill(); g.clip();
-    if (w.done) { g.fillStyle = COL[1]; const sz = CELL * k + 0.6; for (const [i, x, z] of this.#cells(f).list) if (w.done.has(i)) { g.beginPath(); g.arc(X(x, z), Y(x, z), sz * 0.72, 0, 7); g.fill(); } }
+    if (w.pts) { // plantando: los árboles que ya había, los hoyos que faltan y los recién plantados
+      g.fillStyle = '#1f4a1a'; for (const a of this.state.own[f.id].arb || []) { g.beginPath(); g.arc(X(a[0], a[1]), Y(a[0], a[1]), 2.4 * dpr, 0, 7); g.fill(); }
+      for (const [i, x, z] of w.pts) { const d = w.done.has(i); g.beginPath(); g.arc(X(x, z), Y(x, z), (d ? 3 : 1.6) * dpr, 0, 7); g.fillStyle = d ? '#7fd35a' : 'rgba(255,255,255,.55)'; g.fill(); } }
+    else if (w.done) { g.fillStyle = COL[1]; const sz = CELL * k + 0.6; for (const [i, x, z] of this.#cells(f).list) if (w.done.has(i)) { g.beginPath(); g.arc(X(x, z), Y(x, z), sz * 0.72, 0, 7); g.fill(); } }
     g.restore();
     poly(); g.lineWidth = 2 * dpr; g.strokeStyle = '#fff'; g.stroke();
     // lo que queda por recorrer
@@ -343,7 +444,7 @@ export class Granja {
     g.fillStyle = '#f5c542'; g.strokeStyle = '#000'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(0, -a); g.lineTo(a * 0.75, a * 0.75); g.lineTo(0, a * 0.33); g.lineTo(-a * 0.75, a * 0.75); g.closePath(); g.fill(); g.stroke(); g.restore();
     const left = w.kind === 'limpiar' ? w.trees.filter(t => !t.gone).length : 0;
     el.querySelector('b').textContent = `${LABOR[w.kind][0]} · ${ha(f.a)}${this.auto?.w === w ? ' · 🛰️ GPS' : ''}`;
-    el.querySelector('small').textContent = w.kind === 'limpiar' ? `Quedan ${left} ${left === 1 ? 'árbol' : 'árboles'}` : `Hecho ${Math.round(w.n / w.total * 100)} % de ${Math.round(DONE * 100)} % · amarillo: lo que falta`;
+    el.querySelector('small').textContent = w.kind === 'plantar' ? `Plantados ${w.n} de ${w.total} · amarillo: lo que falta` : w.kind === 'limpiar' ? `Quedan ${left} ${left === 1 ? 'árbol' : 'árboles'}` : `Hecho ${Math.round(w.n / w.total * 100)} % de ${Math.round(DONE * 100)} % · amarillo: lo que falta`;
   }
   #cum(P) { const c = [0]; for (let k = 1; k < P.length; k++) c.push(c[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1])); return c; }
   #at(P, cum, s) {
@@ -361,7 +462,7 @@ export class Granja {
     a.v += Math.max(-3 * dt, Math.min(1.5 * dt, vT - a.v)); a.s += a.v * dt;
     c.glide(dt, x, z, h, a.v, Math.max(-0.5, Math.min(0.5, err * 1.5)));
     if (a.s >= L && this.work === w) { // acabó el recorrido y aún queda: otra pasada por lo que falta (como mucho tres)
-      if (++w.passes > 3 || (w.kind !== 'limpiar' && w.n / w.total >= DONE * 0.97)) { this.#finish(w); return; }
+      if (++w.passes > 3 || (w.kind !== 'limpiar' && w.kind !== 'plantar' && w.n / w.total >= DONE * 0.97) || (w.kind === 'plantar' && w.n >= w.total)) { this.#finish(w); return; }
       if (w.kind === 'limpiar') w.trees = w.trees.filter(t => !this.treeGone(t.x, t.z));
       w.path = this.#plan(w, c.pos); a.cum = this.#cum(w.path); a.s = 0;
       if (w.path.length < 2) this.#finish(w);
@@ -379,6 +480,10 @@ export class Granja {
       for (const t of w.trees) if (!t.gone && Math.hypot(t.x - p.x, t.z - p.z) < TALA) { t.gone = true; this.#fell(w, t, p); got++; }
       if (!got) return; w.n += got; if (w.trees.every(t => t.gone)) this.#finish(w); else this.save(); return;
     }
+    if (w.kind === 'plantar') { // (3.3.52) un plantón en cada hoyo por el que pasa la plantadora
+      for (const [i, x, z] of w.pts) if (!w.done.has(i) && Math.hypot(x - p.x, z - p.z) < 2.2) { if (!this.#plantAt(w.f, x, z, w.sp)) { this.#finish(w, true); return; } w.done.add(i); got++; }
+      if (!got) return; w.n += got; this.forestT = this.forestT || 0.5; if (w.n >= w.total) this.#finish(w); else this.save(); return;
+    }
     const cells = this.#cells(w.f), R2 = SWATH * SWATH;
     for (const [i, x, z] of cells.list) if (!w.done.has(i)) { const dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < R2) { w.done.add(i); got++; } }
     if (!got) return;
@@ -386,9 +491,11 @@ export class Granja {
     this.dirtyT = this.dirtyT || 0.25;
     if (w.n / w.total >= DONE) this.#finish(w); else this.save();
   }
-  #finish(w) {
+  #finish(w, out = false) {
     const o = this.state.own[w.f.id];
-    if (w.kind === 'limpiar') { o.limpia = true; o.talados = []; for (const t of w.trees) if (!t.gone) this.#hideTree(t); this.toast('🪓 ¡Finca limpia!', `Árboles talados y retirados${w.kg ? `: ${kgs(w.kg)} de leña a tu almacén (la compran Agro Valde y la cooperativa)` : ''}. Ahora, a arar y sembrar`); }
+    if (w.kind === 'plantar') { const S = ARBOLES[w.sp], left = this.state.plantones[w.sp] || 0; this.#forest(w.f);
+      this.toast(out ? `${S.icon} Se acabaron los plantones` : `${S.icon} ¡Plantación hecha!`, `${w.n} ${S.name.toLowerCase()}${w.n === 1 ? '' : 's'} plantados. Serán grandes en unos ${S.min} min (cuenta aunque cierres el juego)${out ? '. Compra más en una cooperativa o en Agro Valde y sigue' : left ? `. Te quedan ${left}` : ''}`); }
+    else if (w.kind === 'limpiar') { o.limpia = true; o.talados = []; for (const t of w.trees) if (!t.gone) this.#hideTree(t); this.toast('🪓 ¡Finca limpia!', `Árboles talados y retirados${w.kg ? `: ${kgs(w.kg)} de leña a tu almacén (la compran Agro Valde y la cooperativa)` : ''}. Ahora, a arar y sembrar`); }
     else if (w.kind === 'arar') { o.arada = true; o.rastrojo = false; this.toast('⛏️ ¡Arada!', 'Ahora siémbrala: la cosecha saldrá un 25 % mayor'); }
     else if (w.kind === 'fumigar') { o.fumigada = true; this.toast('💧 ¡Fumigada!', `El ${CULTIVOS[w.crop].name.toLowerCase()} dará un 15 % más. Ahora, a esperar que crezca`); }
     else if (w.kind === 'siembra') { o.full = true; o.sown = []; o.t = Date.now(); this.toast('🌱 ¡Sembrado!', `El ${CULTIVOS[w.crop].name.toLowerCase()} estará listo para cosechar en unos ${SEMILLAS[w.crop].min} minutos (cuenta aunque cierres el juego). Mientras crece, puedes fumigarlo`); }
@@ -404,6 +511,8 @@ export class Granja {
     const pos = driving ? driving.pos : player.pos;
     // los campos que crecen: rehacer de vez en cuando lo que se ve
     if ((this.tg = (this.tg || 0) - dt) <= 0) { this.tg = 20; for (const id in this.state.own) { const o = this.state.own[id]; if (o.crop && o.t && this.stage(o) < 1.0001) { const f = this.campos.list.find(q => q.id === id); if (f && Math.hypot(f.c[0] - pos.x, f.c[1] - pos.z) < 400) this.campos.refresh(f); } } }
+    if ((this.tb = (this.tb || 0) - dt) <= 0) { this.tb = 20; for (const [id, b] of [...this.bosques]) if (b.growing) { const f = this.campos.list.find(q => q.id === id); if (f && Math.hypot(f.c[0] - pos.x, f.c[1] - pos.z) < 700) this.#forest(f); } }
+    if (this.forestT > 0 && (this.forestT -= dt) <= 0) { this.forestT = 0; if (this.work?.pts) this.#forest(this.work.f); }
     if (this.dirtyT > 0 && (this.dirtyT -= dt) <= 0) { this.dirtyT = 0; if (this.work) this.campos.refresh(this.work.f); }
     for (const b of [this.shop?.beam, ...this.coops.map(c => c.beam)]) if (b) b.userData.col.material.opacity = 0.2 + 0.08 * Math.sin(performance.now() / 330);
     if (this.falling.length) this.#fallStep(dt);
@@ -425,7 +534,7 @@ export class Granja {
     // tiendas
     const near = (s) => s && Math.hypot(pos.x - s.spot[0], pos.z - s.spot[1]) < 7;
     if (near(this.shop)) { if (driving && Math.abs(driving.speed) > 1.5) return '🌱 Para en Agro Valde'; this.offer = { id: 'agro', text: this.#stockTotal() >= 1 ? '🌱 Agro Valde: semillas, maquinaria y vender' : '🌱 Agro Valde: semillas y maquinaria', go: () => this.showShop() }; return ''; }
-    for (const c of this.coops) if (near(c)) { if (driving && Math.abs(driving.speed) > 1.5) return '🌾 Para en la cooperativa'; this.offer = { id: 'coop' + c.name, text: `🌾 ${c.name}: vender la cosecha y la leña`, go: () => this.showCoop(c) }; return ''; }
+    for (const c of this.coops) if (near(c)) { if (driving && Math.abs(driving.speed) > 1.5) return '🌾 Para en la cooperativa'; this.offer = { id: 'coop' + c.name, text: `🌾 ${c.name}: vender cosecha y leña, comprar plantones`, go: () => this.showCoop(c) }; return ''; }
     // carteles de las fincas
     for (const f of this.sale) {
       if (Math.abs(f.gate[0] - pos.x) > 9 || Math.abs(f.gate[1] - pos.z) > 9 || Math.hypot(f.gate[0] - pos.x, f.gate[1] - pos.z) > 7) continue;
@@ -436,6 +545,12 @@ export class Granja {
     if (f) {
       const o = this.state.own[f.id], tractor = driving?.kind === 'tractor', st = o.crop && o.full ? this.stage(o) : 0;
       const what = !o.crop ? '' : !o.full ? '🌱 Siembra a medias' : st < 1 ? `🌱 ${CULTIVOS[o.crop].name}: ${Math.round(st * 100)} % crecido (faltan ${Math.ceil((1 - st) * SEMILLAS[o.crop].min)} min)` : `🌾 ${CULTIVOS[o.crop].name} listo para cosechar`;
+      if (!driving && this.#plantones() && inPoly(pos.x, pos.z, f.p)) { // (3.3.52) a pie, con plantones: plantar uno aquí
+        const sp = this.#spNow(), S = ARBOLES[sp], others = SP.filter(k => k !== sp && this.state.plantones[k] > 0);
+        this.offers.push({ id: `plantar${f.id}:${sp}:${(o.arb || []).length}`, text: `${S.icon} Plantar aquí un ${S.name.toLowerCase()} (te quedan ${this.state.plantones[sp]})`, go: () => this.#plantHere(f, pos, sp) });
+        if (others.length) this.offers.push({ id: `plantsp${sp}`, text: `🔁 Plantar otra especie: ${ARBOLES[others[0]].name.toLowerCase()}`, go: () => { this.plantSp = others[0]; } });
+        return `🌳 ${(o.arb || []).length} árboles plantados${what ? ' · ' + what : ''}`;
+      }
       if (!tractor) return what ? `${what} · trae un tractor para trabajarla` : '🚜 Para trabajar tu finca trae un tractor (Agro Valde o el concesionario)';
       if (Math.abs(driving.speed) > 2) return '🚜 Para el tractor para ver qué hacer en tu finca';
       this.offer = { id: 'fincamenu' + f.id, text: '🚜 Tu finca: ¿qué quieres hacer?', go: () => this.showFinca(f, driving) };
@@ -458,16 +573,22 @@ export class Granja {
       const btns = (k, extra = '') => falta(k) ? '' : `<div class="fb"><button data-go="${k}" data-m="man"${extra}>🕹️ Conduzco yo</button><button data-go="${k}" data-m="gps"${extra}>🛰️ Automático (GPS)</button></div>`;
       const row = (ico, name, state, k, can, extra) => `<div class="ii ${state.startsWith('✔') ? 'got' : ''}"><i>${ico}</i><div><b>${name}</b><small>${state}${can && falta(k) ? ' · ' + falta(k) : ''}</small>${can ? (extra ?? btns(k)) : ''}</div></div>`;
       const sow = !o.crop ? (seeds.length ? (falta('siembra') ? '' : seeds.map(k => `<div class="fb"><b>${CULTIVOS[k].name}</b><button data-go="siembra" data-m="man" data-c="${k}">🕹️ Yo</button><button data-go="siembra" data-m="gps" data-c="${k}">🛰️ GPS</button></div>`).join('')) : '') : null;
+      const arb = o.arb || [], grandes = arb.filter(a => this.#arbStage(a) >= 1).length, plantados = this.#treesOf(f).filter(t => t.i === -2).length, pSp = SP.filter(k => this.state.plantones[k] > 0);
+      const plantEx = falta('plantar') ? '' : pSp.length ? `<div class="fb"><b>Marco</b>${MARCOS.map(m => `<button data-marco="${m}"${this.marco === m ? ' class="on"' : ''}>${this.marco === m ? '✔ ' : ''}${m} m</button>`).join('')}</div>`
+        + pSp.map(k => `<div class="fb"><b>${ARBOLES[k].icon} ${ARBOLES[k].name} (${this.state.plantones[k]})</b><button data-go="plantar" data-m="man" data-c="${k}">🕹️ Yo</button><button data-go="plantar" data-m="gps" data-c="${k}">🛰️ GPS</button></div>`).join('') : '';
+      const plantSt = `${arb.length ? `${arb.length} plantados${grandes ? ` (${grandes} ya grandes)` : ''} · ` : ''}${pSp.length ? `Elige la distancia entre árboles (marco) y la especie: a ${this.marco} m caben unos ${Math.round(f.a / (this.marco * this.marco))}` : 'Compra plantones en una cooperativa o en Agro Valde'} · A pie, con plantones, los plantas uno a uno donde quieras`;
       return `<div class="rkh"><b>🚜 Tu finca · ${ha(f.a)}</b><button data-r="x">✕</button></div>
       <p>¿Qué quieres hacer? Elige la labor y si llevas tú el tractor (con la guía en el mapa) o va solo con el GPS; tocando la dirección tomas el control.</p>
       <div class="it">
-        ${row('🪓', 'Limpiar el terreno', nT ? `Hay ${nT} ${nT === 1 ? 'árbol' : 'árboles'} dentro: se talan y se retiran` : '✔ Sin árboles dentro', 'limpiar', nT > 0)}
+        ${row('🪓', 'Limpiar el terreno', nT ? `Hay ${nT} ${nT === 1 ? 'árbol' : 'árboles'} dentro${plantados ? ` (${plantados} plantados por ti, ya grandes)` : ''}: se talan y se retiran (dan leña)` : '✔ Sin árboles dentro', 'limpiar', nT > 0)}
         ${row('⛏️', 'Arar', o.arada ? '✔ Arada (+25 % de cosecha)' : o.crop ? 'Ya está sembrada' : 'Opcional: +25 % de cosecha', 'arar', !o.crop && !o.arada)}
         ${row('🌱', 'Sembrar', o.crop ? (o.full ? `✔ Sembrada de ${CULTIVOS[o.crop].name.toLowerCase()}` : `${CULTIVOS[o.crop].name}: siembra a medias`) : seeds.length ? 'Elige qué sembrar' : `No tienes semilla para ${ha(f.a)}: cómprala en Agro Valde`, 'siembra', !o.crop ? seeds.length > 0 : !o.full, o.crop ? undefined : sow)}
         ${row('💧', 'Fumigar', o.fumigada ? '✔ Fumigada (+15 % de cosecha)' : o.crop && o.full && st < 1 ? 'Mientras crece: +15 % de cosecha' : 'Después de sembrar, mientras crece', 'fumigar', !!(o.crop && o.full && st < 1 && !o.fumigada))}
         ${row('🌾', 'Cosechar', o.crop && o.full ? (st < 1 ? `${CULTIVOS[o.crop].name}: ${Math.round(st * 100)} % crecido, faltan ${Math.ceil((1 - st) * SEMILLAS[o.crop].min)} min` : '¡Lista para cosechar!') : 'Cuando haya crecido lo sembrado', 'cosecha', !!(o.crop && o.full && st >= 1))}
+        ${row('🌳', 'Plantar árboles', plantSt, 'plantar', pSp.length > 0, plantEx)}
       </div>`;
-    }, (box) => {
+    }, (box, draw) => {
+      for (const b of box.querySelectorAll('[data-marco]')) b.addEventListener('click', () => { this.marco = +b.dataset.marco; draw(); });
       for (const b of box.querySelectorAll('[data-go]')) b.addEventListener('click', () => { box.remove(); this.#start(b.dataset.go, f, car, { gps: b.dataset.m === 'gps', crop: b.dataset.c || null }); });
     });
   }
@@ -483,7 +604,8 @@ export class Granja {
     const ids = Object.keys(this.state.own); if (!ids.length) return '<p>Aún no tienes fincas. Busca los carteles rojos de «SE VENDE» en los campos de los pueblos (salen en el mapa).</p>';
     return '<div class="it">' + ids.map(id => { const f = this.campos.list.find(q => q.id === id), o = this.state.own[id]; if (!f) return '';
       const st = o.crop && o.full ? this.stage(o) : 0, what = !o.crop ? (o.rastrojo ? 'Segada, lista para sembrar' : 'Sin sembrar') : !o.full ? `${CULTIVOS[o.crop].name}: siembra a medias` : st >= 1 ? `${CULTIVOS[o.crop].name}: ¡lista para cosechar!` : `${CULTIVOS[o.crop].name}: ${Math.round(st * 100)} % crecido`;
-      return `<div class="ii"><i>🌾</i><div><b>${esc(f.name || this.villageName(f.c[0], f.c[1]))} · ${ha(f.a)}</b><small>${what}</small></div></div>`; }).join('') + '</div>';
+      const arb = o.arb?.length ? ` · 🌳 ${o.arb.length} árboles plantados (${o.arb.filter(a => this.#arbStage(a) >= 1).length} grandes)` : '';
+      return `<div class="ii"><i>🌾</i><div><b>${esc(f.name || this.villageName(f.c[0], f.c[1]))} · ${ha(f.a)}</b><small>${what}${arb}</small></div></div>`; }).join('') + '</div>';
   }
   showShop() {
     const need = Object.keys(this.state.own).map(id => this.campos.list.find(q => q.id === id)?.a || 0);
@@ -495,10 +617,11 @@ export class Granja {
       <h4>Maquinaria y aperos</h4><div class="it">${MAQUINAS.map(q => { const has = q.id !== 'tractor' && this.state.aperos[q.id];
         return `<div class="ii ${has ? 'got' : ''}"><i>${q.icon}</i><div><b>${q.name}</b><small>${q.desc}</small></div>${has ? '<span>✔ Tuyo</span>' : `<button data-m="${q.id}" ${this.wallet.money < q.precio ? 'disabled' : ''}>Comprar · ${eur(q.precio)}</button>`}</div>`; }).join('')}</div>
       ${this.state.aperos.dron ? `<h4>Fumigar con el dron</h4>${this.fumiga?.active ? '<p>Ya tienes un encargo de fumigación en marcha.</p>' : '<p><button data-fd>🛸 Pedir un encargo de fumigación cerca</button></p>'}` : ''}
+      ${this.#viveroHtml()}
       <h4>Vender tu cosecha y tu leña</h4>${this.#stockHtml('Aquí también te compramos el grano que coseches y la leña de los árboles que tales, al mismo precio que las cooperativas.')}
       <h4>Tus fincas</h4>${this.#mineList()}`,
     (box, draw) => {
-      box.querySelector('[data-sell]')?.addEventListener('click', () => this.#sellAll(draw));
+      box.querySelector('[data-sell]')?.addEventListener('click', () => this.#sellAll(draw)); this.#bindVivero(box, draw);
       for (const b of box.querySelectorAll('[data-m]')) b.addEventListener('click', () => {
         const q = MAQUINAS.find(m => m.id === b.dataset.m); if (!q || this.wallet.money < q.precio) return;
         if (q.id === 'tractor') { const s = this.shop.site, x = s.x + Math.sin(s.h) * 12, z = s.z + Math.cos(s.h) * 12; const c = this.spawnVehicle?.('tractor', 0x2f7d32, x, z, s.h + Math.PI / 2); if (!c) return; c.owned = true; c.papeles = true; }
@@ -565,14 +688,16 @@ export class Granja {
       <h4>🦌 Caza y pesca (${items.length})</h4>${items.length ? `<div class="it">${items.map(it => { const P = PRODUCTOS[it.k], [v, w] = best(it); return `<div class="ii"><i>${P.icon}</i><div><b>${P.name} · ${kgT(it.kg)} kg</b><small>${v ? `Hasta ${v} € en ${TN[w] || w}` : ''}</small></div></div>`; }).join('')}</div>
         <p><small>La caza, en la carnicería y los restaurantes; el pescado, en restaurantes, tiendas y pescaderías.</small></p>` : '<p>Nada. Con licencia y escopeta o caña (Armería El Tera, en Valde) puedes cazar y pescar.</p>'}
       ${sd.length ? `<h4>🌱 Semillas</h4><div class="rl">${sd.map(([k, h]) => `<span>${CULTIVOS[k].name}: para ${String(+h.toFixed(2)).replace('.', ',')} ha</span>`).join('')}</div>` : ''}
+      ${this.#plantones() ? `<h4>🌳 Plantones</h4><div class="rl">${SP.filter(k => this.state.plantones[k] > 0).map(k => `<span>${ARBOLES[k].icon} ${ARBOLES[k].name}: ${this.state.plantones[k]}</span>`).join('')}</div>` : ''}
       ${ap.length ? `<h4>🚜 Aperos</h4><div class="rl">${ap.map(q => `<span>${q.icon} ${q.name}</span>`).join('')}</div>` : ''}
       <h4>🌾 Tus fincas</h4>${this.#mineList()}`; }, () => {});
   }
   showCoop(c = this.coop) {
     this.#box(() => `<div class="rkh"><b>🌾 ${esc(c?.name || 'Cooperativa')}</b><button data-r="x">✕</button></div>
-      <p>Compramos toda tu cosecha y la leña al precio del día.</p>
+      <p>Compramos toda tu cosecha y la leña al precio del día. Y tenemos plantones para repoblar.</p>
       ${this.#stockHtml('No tienes nada en el almacén. Cosecha tus fincas con el tractor (o limpia los árboles: dan leña) y vuelve.')}
+      ${this.#viveroHtml()}
       <h4>Tus fincas</h4>${this.#mineList()}`,
-    (box, draw) => box.querySelector('[data-sell]')?.addEventListener('click', () => this.#sellAll(draw)));
+    (box, draw) => { box.querySelector('[data-sell]')?.addEventListener('click', () => this.#sellAll(draw)); this.#bindVivero(box, draw); });
   }
 }

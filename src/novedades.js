@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.53', fecha: '20/12/2026', cambios: [
+    '🌳 Planta árboles en tus fincas: en las cooperativas y en Agro Valde venden plantones de pino, encina, roble, chopo y castaño (de 2 a 4 € cada uno, en lotes de 10, 50 o 250).',
+    '✍️ A pie, dentro de tu finca y con plantones, «Plantar aquí»: uno a uno donde quieras, para hacer el dibujo que te guste. Si llevas varias especies, puedes cambiar de una a otra.',
+    '🚜 O en filas con el tractor y la plantadora (500 € en Agro Valde): en el menú de la finca, «Plantar árboles», eliges la distancia entre árboles (4, 6 u 8 m) y la especie, y lo haces tú o con el GPS. En el cuadro de la izquierda ves los hoyos que faltan.',
+    '🌲 Crecen con el tiempo de verdad (aunque cierres el juego): de plantón con su tubo protector a árbol grande en 40 min (chopo) a 2 h (encina). Ya grandes, con «Limpiar el terreno» los talas y te dan leña.',
+  ] },
   { v: '3.3.52', fecha: '20/12/2026', cambios: [
     '🌙 Mira de visión nocturna: cuando se enciende de noche, la retícula del visor también se ve en verde luminoso, como en una mira de verdad, con un punto en el centro. Antes las líneas eran negras y casi no se veían.',
   ] },

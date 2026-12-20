@@ -151,5 +151,27 @@ function cabezal() {
   return g;
 }
 
-const MAKERS = { limpiar: pala, arar: arado, siembra: sembradora, fumigar: pulverizador, cosecha: cabezal };
+
+// ---------- (3.3.52) plantadora de árboles: reja que abre el surco, disco, ruedas que aprietan y bandeja de plantones ----------
+function plantadora() {
+  const g = new THREE.Group(), { box, cyl, tube } = kit(g);
+  kit(g).hitch(-1.8, 0.6);
+  box(1.9, 0.14, 0.14, MAT.verde, 0, 0.62, -1.85); box(0.14, 0.14, 1.5, MAT.verde, 0, 0.62, -2.55);   // bastidor en T
+  const disc = cyl(0.32, 0.32, 0.02, MAT.acero, 0, 0.3, -2.05, 'x', 20); tube([0, 0.62, -1.95], [0, 0.3, -2.05], 0.03, MAT.gris);   // disco cortador
+  tube([0, 0.62, -2.35], [0, 0.05, -2.45], 0.05, MAT.gris); box(0.06, 0.12, 0.3, MAT.acero, 0, 0.05, -2.5);                     // reja
+  const press = [];
+  for (const s of [-1, 1]) { const w = cyl(0.26, 0.26, 0.1, MAT.goma, 0.2 * s, 0.26, -2.95, 'x', 16); w.rotation.y = 0.35 * s; press.push(w); tube([0.2 * s, 0.26, -2.95], [0.12 * s, 0.62, -2.75], 0.03, MAT.gris); }
+  box(0.42, 0.06, 0.38, MAT.negro, 0, 1.0, -3.15); box(0.42, 0.4, 0.06, MAT.negro, 0, 1.2, -3.36); tube([0, 0.62, -3.05], [0, 0.98, -3.15], 0.04, MAT.gris); // asiento del plantador
+  for (const s of [-1, 1]) { box(0.08, 0.04, 0.3, MAT.negro, 0.22 * s, 0.45, -2.95); }   // reposapiés
+  // bandeja con los plantones
+  box(1.2, 0.05, 0.55, MAT.galv, 0, 1.15, -2.35); for (const s of [-1, 1]) tube([0.5 * s, 0.62, -2.35], [0.5 * s, 1.13, -2.35], 0.025, MAT.galv);
+  const hoja = M(0x3f8a2e, 0.8, 0), tallo = M(0x6b4a2b, 0.9, 0);
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) { const x = -0.48 + i * 0.24, z = -2.47 + j * 0.24;
+    box(0.14, 0.12, 0.14, M(0x2a2a2a, 0.9, 0), x, 1.24, z); cyl(0.012, 0.015, 0.2, tallo, x, 1.38, z, 'y', 5);
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 7), hoja); c.position.set(x, 1.52, z); c.castShadow = true; g.add(c); }
+  g.userData.anim = (dt, v) => { disc.rotation.x += v * dt / 0.32; for (const w of press) w.rotation.x += v * dt / 0.26; };
+  return g;
+}
+
+const MAKERS = { plantar: plantadora, limpiar: pala, arar: arado, siembra: sembradora, fumigar: pulverizador, cosecha: cabezal };
 export function apero(kind) { const f = MAKERS[kind]; return f ? f() : null; }
