@@ -180,9 +180,25 @@ export function levelRoads(terrain, roadSets) {
   // donde el terreno tiene un hoyo o un escalón); los arcenes tapan ese relleno hasta el terreno de al lado
   // (3.3.14, Darío: «la carretera manda y el terreno se adapta») fuera de los pueblos la rasante puede ir hasta `cut` metros
   // por debajo del relieve (desmonte): se alisa más y luego se rebaja el terreno a su altura (más abajo)
-  const SM = (Y, a, b, N, cut = 0.03, fill = 1.5) => { let A = Y.slice(); A[0] = a; A[A.length - 1] = b;
-    for (let n = 0; n < N; n++) { const B = A.slice(); for (let i = 1; i < A.length - 1; i++) B[i] = Math.max(Y[i] - cut, Math.min(Y[i] + fill, (A[i - 1] + 2 * A[i] + A[i + 1]) / 4)); A = B; }
-    return A; };
+  // (3.3.53, Darío: «las subidas y bajadas van como a escalones») el alisado era por puntos (1-2-1), no por metros: con
+  // puntos cada 20 m (más allá de 22 km) eran ~6 pasadas y en las curvas (arcos con puntos cada 1-2 m) casi nada, así que la
+  // rasante copiaba las facetas de 40 m del relieve y cambiaba de pendiente a golpes (un tercio de los tramos >2 %).
+  // Ahora es por distancia a lo largo de la vía (núcleo triangular de radio R según la clase, 4 pasadas ≈ campana), con
+  // los extremos reflejados (la pendiente sigue hasta el cruce) y un último alisado a media R después de los límites
+  const RADIO = { motorway: 150, motorway_link: 60, trunk: 120, trunk_link: 50, primary: 100, primary_link: 45, secondary: 85, secondary_link: 40, tertiary: 65, tertiary_link: 35, unclassified: 45, service: 25, residential: 28, living_street: 18 };
+  const smoothS = (A, S, R) => { const n = A.length, B = new Float64Array(n), a = A[0], b = A[n - 1], L = S[n - 1];
+    for (let i = 0; i < n; i++) { let sw = 0, sv = 0;
+      for (let j = i; j >= 0 && S[i] - S[j] < R; j--) { const w = 1 - (S[i] - S[j]) / R; sw += w; sv += w * A[j]; }
+      for (let j = i + 1; j < n && S[j] - S[i] < R; j++) { const w = 1 - (S[j] - S[i]) / R; sw += w; sv += w * A[j]; }
+      for (let j = 1; j < n && S[i] + S[j] < R; j++) { const w = 1 - (S[i] + S[j]) / R; sw += w; sv += w * (2 * a - A[j]); } // reflejo en el inicio
+      for (let j = n - 2; j >= 0 && 2 * L - S[i] - S[j] < R; j--) { const w = 1 - (2 * L - S[i] - S[j]) / R; sw += w; sv += w * (2 * b - A[j]); } // y en el final
+      B[i] = sv / sw; }
+    B[0] = a; B[n - 1] = b; return B; };
+  const SM = (Y, S, a, b, R, cut = 0.03, fill = 1.5) => { let A = Float64Array.from(Y); A[0] = a; A[A.length - 1] = b; const n = A.length;
+    const lim = (A, up) => { for (let i = 1; i < n - 1; i++) A[i] = Math.max(Y[i] - cut, up ? Math.min(Y[i] + fill, A[i]) : A[i]); };
+    for (let it = 0; it < 4; it++) { A = smoothS(A, S, R); lim(A, true); }
+    A = smoothS(A, S, R * 0.5); lim(A, false); // sin quedar enterrada (el desmonte tiene tope)
+    return Array.from(A); };
   const list = [];
   for (const roads of roadSets) for (const r of roads) {
     if (r.bridge || NO_LEVEL.has(r.k) || r.p.length < 2) continue;
@@ -195,8 +211,9 @@ export function levelRoads(terrain, roadSets) {
     // también con puntos cada 20 m (un suavizado de ~110 m): en las cuestas dejaba terraplenes de 1,5 m y desmontes que
     // hundían el terreno. Ahora ~35 m sea cual sea la separación de los puntos, y menos relleno y desmonte fuera del pueblo
     const sp = m0 > 22000 ? 20 : ring ? 10 : 4, inV = m0 < 600 || terrain.fAt(P[0][0], P[0][1]);
-    const N = far ? Math.max(6, Math.min(60, Math.round(2 * (35 / sp) ** 2))) : 36, cut = inV ? 0.03 : BIG_LEVEL.has(r.k) ? 0.8 : 0.4, fill = inV ? 1.5 : 0.9;
-    list.push({ r, P, Y, N, cut, fill, Ys: SM(Y, Y[0], Y[Y.length - 1], N, cut, fill) });
+    const S = new Float64Array(P.length); for (let i = 1; i < P.length; i++) S[i] = S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+    const R = inV ? 15 : Math.max(2 * sp, RADIO[r.k] ?? 30), cut = inV ? 0.03 : BIG_LEVEL.has(r.k) ? 0.9 : 0.4, fill = inV ? 1.5 : BIG_LEVEL.has(r.k) ? 1.2 : 0.9;
+    list.push({ r, P, Y, S, R, cut, fill, inV, Ys: SM(Y, S, Y[0], Y[Y.length - 1], R, cut, fill) });
   }
   { // los extremos que llegan a otra carretera toman su altura (alisada)
     const C = 12, hash = new Map(), key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
@@ -204,10 +221,10 @@ export function levelRoads(terrain, roadSets) {
     const at = (li, x, z, hw) => { let best = null, bd = hw + 1.5; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [lj, j] of hash.get(key(x + a * C, z + b * C)) || []) { if (lj === li) continue; const q = list[lj].P[j], d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = list[lj].Ys[j]; } } return best; };
     const bEnd = new Map(); for (const roads of roadSets) for (const r of roads) if (r.endY) r.endY.forEach((y, e) => { if (y !== null) { const p = e ? r.p[r.p.length - 1] : r.p[0]; bEnd.set(`${Math.round(p[0])},${Math.round(p[1])}`, y); } });
     const ends = list.map((L, li) => [L.P[0], L.P[L.P.length - 1]].map(p => at(li, p[0], p[1], L.r.w / 2) ?? bEnd.get(`${Math.round(p[0])},${Math.round(p[1])}`) ?? null));
-    list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.N, L.cut, L.fill); });
+    list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, L.S, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.R, L.cut, L.fill); });
   }
   for (const { r, P, Ys } of list) { const F = new Float32Array(P.length * 2); P.forEach((p, i) => { F[i * 2] = p[0]; F[i * 2 + 1] = p[1]; }); r.lv = { F, n: P.length, Ys: Float32Array.from(Ys) }; } // perfil propio: la calzada se dibuja con él, plana de lado a lado (3.3.10: en arrays con tipo, ~30 MB menos)
-  for (const { r, P, Ys } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2, cap: BIG_LEVEL.has(r.k) ? 1.5 : r.k === 'unclassified' || r.k === 'track' ? 1 : 0.5 });
+  for (const { r, P, Ys, inV } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2, cap: BIG_LEVEL.has(r.k) ? 3 : !inV || r.k === 'unclassified' || r.k === 'track' ? 1 : 0.5 });
   // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
   for (const f of terrain.fs || []) grids.push({ h: f.h, n: f.nx, nz: f.nz, cell: f.cell, ox: f.x0, oz: f.z0, fine: f });

@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.54', fecha: '20/12/2026', cambios: [
+    '🛣️ Subidas y bajadas de las carreteras sin escalones (Darío): la rasante se suaviza ahora por metros a lo largo de la carretera (de unos 150 m en la autovía a unos 30 m en las calles), no por puntos. Antes, lejos de Valde y en las curvas, la carretera copiaba los escalones del terreno y cambiaba de pendiente a golpes; los cambios bruscos de pendiente bajan de unos 2.400 a menos de 300 en todo el mapa.',
+  ] },
   { v: '3.3.53', fecha: '20/12/2026', cambios: [
     '🌳 Planta árboles en tus fincas: en las cooperativas y en Agro Valde venden plantones de pino, encina, roble, chopo y castaño (de 2 a 4 € cada uno, en lotes de 10, 50 o 250).',
     '✍️ A pie, dentro de tu finca y con plantones, «Plantar aquí»: uno a uno donde quieras, para hacer el dibujo que te guste. Si llevas varias especies, puedes cambiar de una a otra.',
