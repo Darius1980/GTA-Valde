@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.59', fecha: '20/12/2026', cambios: [
+    '🏪 Arreglado (Darío): al entrar o salir de un bar, una tienda, tu negocio o tu casa, arriba salía «Villar de Farfón» (y en el mapa te ponía allí, y en «Lo último en la comarca» decía que habías llegado a Villar de Farfón). Ahora siempre cuenta el pueblo de la puerta por la que has entrado.',
+  ] },
   { v: '3.3.58', fecha: '20/12/2026', cambios: [
     '🛣️ Carreteras al ras del terreno (Darío): el terreno bajo la carretera se rebajaba en zanjas de hasta 80 m de ancho y la carretera quedaba en alto, con caídas a los lados. Ahora solo se ajusta el trozo de terreno que pisa la carretera; las carreteras que iban a más de 1 m del suelo pasan del 22 % al 6 % (las que quedan son sobre todo rampas de puentes).',
     '⛰️ Menos terraplén: la carretera sube menos sobre los baches del terreno y, donde aún va un poco alta, el lateral baja en talud tendido (1:3) en vez de caer de golpe. La N-631 y las demás carreteras que cruzan cerca de Valde ya no se tratan como calles del pueblo (iban hasta 1,5 m por encima).',

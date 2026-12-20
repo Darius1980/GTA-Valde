@@ -954,6 +954,9 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   camera.position.copy(player.pos).add(new THREE.Vector3(0, 3, -6));
 
   const placeEl = document.getElementById('place'); placeEl.textContent = data.title;
+  // (3.3.59) los cuartos de bares, tiendas y casas están todos juntos junto a Valde (el pueblo más cercano es Villar de Farfón):
+  // estando en uno, para el nombre del pueblo, el mapa y el registro cuenta su puerta, aunque la puerta aún no te haya «metido» o ya te haya soltado
+  const roomDoor = (x, z) => interiors.inside?.door || (interiors.inRoom(x, z) ? (interiors.away || interiors.last)?.door || data.plaza?.start || data.spawn : null);
   // (3.3.37) la pantalla de carga se quita cuando están hechas las casas de alrededor (en las ciudades de fuera del
   // cuadrado de 22 km vienen de otro fichero: antes se empezaba en una explanada con solo la carretera)
   const reveal = async () => {
@@ -1382,7 +1385,8 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
       if (driving && !driving.boat && (frameNo & 3) === 0) { const wy = outer.waterAt(p.x, p.z); if (wy != null && p.y < wy + 0.3) { driving.speed *= 0.7; if (Math.abs(driving.speed) < 0.5 && (frameNo & 127) === 0) toast('¡Al agua!', 'Los coches no flotan: sal marcha atrás'); } }
       if ((frameNo & 31) === 0) { // el pueblo más cercano; fuera del casco, con la distancia
         // dentro de un bar o tienda el cuarto está en otro sitio del mapa: cuenta el pueblo de la puerta
-        const dr = interiors.inside?.door, tx = dr ? dr[0] : target.x, tz = dr ? dr[1] : target.z;
+        // (3.3.59, Darío) también en el instante de salir (la puerta ya te ha soltado pero sigues en el cuarto): antes salía «Villar de Farfón»
+        const dr = roomDoor(target.x, target.z), tx = dr ? dr[0] : target.x, tz = dr ? dr[1] : target.z;
         const v = region?.villageAt(tx, tz, Infinity), d = v ? Math.hypot(v.c[0] - tx, v.c[1] - tz) : 0;
         const nm = !v ? (outer.placeName(tx, tz) || data.title) : d < 650 ? v.name : `${v.name} · ${(d / 1000).toFixed(1).replace('.', ',')} km`;
         if (placeEl.textContent !== nm) placeEl.textContent = nm;
@@ -1550,7 +1554,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
       }
     }
     const airLine = () => { const t = race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at; return t ? [t] : null; };
-    const inDoor = interiors.inside?.door; // (3.1.3) dentro de un bar o tienda, el mapa te pone en su puerta (el cuarto está en otro sitio del mapa)
+    const inDoor = roomDoor(target.x, target.z); // (3.1.3) dentro de un bar o tienda, el mapa te pone en su puerta (el cuarto está en otro sitio del mapa)
     if ((frameNo++ & 1) === 0) minimap.draw(inDoor ? inDoor[0] : target.x, inDoor ? inDoor[1] : target.z, hd, flying ? flying.heading + Math.PI : driving ? driving.heading + Math.PI : camState.yaw, cars, driving, mapState = { px: inDoor ? inDoor[0] : target.x, pz: inDoor ? inDoor[1] : target.z, heading: hd, walkers, others: online.dots, flags: [...race.starts, ...jobs.flags, ...shops.flags, ...deposito.flags, ...casas.flags, ...locales.flags, ...taller.flags, ...retos.flags, ...granja.flags, ...interiors.flags, ...planes.filter(pl => !pl.hidro).map(pl => [pl.f.park.x, pl.f.park.z, 'air', '✈️ Aeródromo' + (pl.f.name ? ' de ' + pl.f.name : '') + ': avioneta y helicóptero']), ...boats.map(b => [b.home[0], b.home[1], 'lancha', '🚤 Lancha']), ...MIRADORES.map(m => [m.x, m.z, 'mirador', '🔭 ' + m.name]), ...llamada.flags], target: race.target || jobs.target || missions.target || fly.target || fumiga.target || (bombero.target && [bombero.target.x, bombero.target.z]) || waypoint?.at, route: flying ? airLine() : race.route || jobs.route || granja.route || waypoint?.route || llamada.route /* (1.98) volando, línea recta al destino */, targetColor: race.target ? '#3aa0e2' : bombero.active && !fly.target && !fumiga.target ? bombero.targetColor : jobs.active || missions.state === 'deliver' ? '#47d16c' : !missions.target && waypoint ? '#d64fd8' : '#f5c542' });
     if (!photo.view) camera.fov += ((caza.fov ?? (fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving) { const g = driving.spec?.ev ? '⚡' : String(driving.gear); if (gearBtn.dataset.g !== g) { gearBtn.dataset.g = g; gearBtn.textContent = g; } }
