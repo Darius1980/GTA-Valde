@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.60', fecha: '20/12/2026', cambios: [
+    '🧠 Menos memoria (Darío): ahora el juego solo guarda lo que tienes alrededor. Las casas y encinas de toda la comarca ya no se quedan en memoria: se tienen las de unos 3 km a tu alrededor, y según te mueves se sueltan las que dejas atrás y se cargan las que vienen (como en los demás juegos de mundo abierto).',
+    '📉 Lo que ya está en la tarjeta gráfica (suelo, calles, casas, puentes, agua, vía) ya no se guarda dos veces, también en los móviles buenos y en el ordenador (antes solo en la versión ligera). Medido: en Valde de 474 a ~386 MB, en Mombuey de 472 a ~383 MB y en Zamora de 595 a ~404 MB.',
+    '🌳 Los árboles del pueblo ocupan menos (sus datos van compactos).',
+  ] },
   { v: '3.3.59', fecha: '20/12/2026', cambios: [
     '🏪 Arreglado (Darío): al entrar o salir de un bar, una tienda, tu negocio o tu casa, arriba salía «Villar de Farfón» (y en el mapa te ponía allí, y en «Lo último en la comarca» decía que habías llegado a Villar de Farfón). Ahora siempre cuenta el pueblo de la puerta por la que has entrado.',
   ] },

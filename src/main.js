@@ -204,6 +204,7 @@ async function load(map, sal) { // sal (3.3.37): dónde se empieza, elegido ante
   // (3.3) relieve lejano en binario (int16 en decímetros, filas en diferencias, gzip); los mapas de antes, en JSON
   const outerP = fetch(base + 'outer.json' + WV).then(r => r.ok ? r.json() : null).then(async od => {
     if (!od) return [null, null];
+    od.raw = { nb: (od.groups || []).reduce((s, g) => s + (g.b?.length || 0), 0), nt: (od.trees || []).length }; // (3.3.60) para comprobar las teselas outer_o
     const t = od.terrain; if (!t.bin) return [od, await fetch(base + 'terrain_outer.json' + WV).then(r => r.ok ? r.json() : null)];
     let buf = new Uint8Array(await (await fetch(base + t.bin + WV)).arrayBuffer());
     if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); // (el servidor puede haberlo descomprimido ya)
@@ -258,7 +259,7 @@ async function load(map, sal) { // sal (3.3.37): dónde se empieza, elegido ante
   const colliders = new Colliders();
   for (const f of airfields) { const a = buildAirfield(f, terrain, colliders), h = buildHelipad(f, terrain); scene.add(a); scene.add(h); f.objs = [a, h]; } // (1.62) con la H del helicóptero
   window.__crashEv?.('paso: puentes');
-  const SU = lite0 ? sueltaAlSubir : (o => o); // (3.3.37) en la versión ligera y en iPhone, sin copia de lo que ya está en la tarjeta
+  const SU = sueltaAlSubir; // (3.3.37) sin copia de lo que ya está en la tarjeta (3.3.60: en todos los aparatos, antes solo en la versión ligera y en iPhone)
   SU(ground);
   scene.add(SU(buildBridges(data.roads, terrain, tex, colliders))); // antes que las calles: su altura pasa por el tablero
   const buildings = buildBuildings(data, terrain, tex, colliders); scene.add(SU(buildings));
@@ -290,28 +291,38 @@ async function load(map, sal) { // sal (3.3.37): dónde se empieza, elegido ante
   const trees = new Trees(data, terrain, tex, colliders, treeWet(odata?.water)); scene.add(trees.group); trees.rocks = rocks; trees.setos = plano ? buildSetos(plano, terrain, colliders, data) : null; if (trees.setos) scene.add(trees.setos); // (3.2.21) setos, vallas y arbustos del plano
   // casas de los otros pueblos quitadas o retocadas en el plano (van con id 'o' y su centro)
   window.__crashEv?.('paso: casas de otros pueblos');
+  // (3.3.60) lo mismo vale para las teselas del cuadrado viejo que se vuelven a pedir al acercarse (outer.fixOld)
+  let fixOB = null;
   if (odata && plano) {
     const cen = (p) => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]), near = (c, q) => Math.hypot(c[0] - q.c[0], c[1] - q.c[1]) < 1.5;
     const qs = (plano.quitar || []).filter(q => q.id === 'o'), fs = (plano.formas || []).filter(q => q.id === 'o'), es = (plano.estilos || []).filter(q => q.id === 'o');
-    if (qs.length || fs.length || es.length) for (const g of odata.groups) {
-      g.b = g.b.filter(b => { const c = cen(b.p); return !qs.some(q => near(c, q)); });
-      for (const e of es) { const b = g.b.find(b => near(cen(b.p), e)); if (b) b.style = e.estilo; } // (3.1.17) estilo de las casas de los otros pueblos
-      for (const fm of fs) { const b = g.b.find(b => near(cen(b.p), fm)); if (b) { const p = []; for (let i = 0; i + 1 < fm.xy.length; i += 2) p.push([fm.xy[i], fm.xy[i + 1]]); if (p.length >= 3) b.p = p; } }
-    }
+    if (qs.length || fs.length || es.length) fixOB = (list) => {
+      list = list.filter(b => { const c = cen(b.p); return !qs.some(q => near(c, q)); });
+      for (const e of es) { const b = list.find(b => near(cen(b.p), e)); if (b) b.style = e.estilo; } // (3.1.17) estilo de las casas de los otros pueblos
+      for (const fm of fs) { const b = list.find(b => near(cen(b.p), fm)); if (b) { const p = []; for (let i = 0; i + 1 < fm.xy.length; i += 2) p.push([fm.xy[i], fm.xy[i + 1]]); if (p.length >= 3) b.p = p; } }
+      return list;
+    };
+    if (fixOB) for (const g of odata.groups) g.b = fixOB(g.b);
   }
-  if (odata) odata.trees = odata.trees.filter(([x, z]) => !airfields.some(f => f !== airfield && onAirfield(f, x, z, 30)));
+  const fixOT = (list) => list.filter(([x, z]) => !airfields.some(f => f !== airfield && onAirfield(f, x, z, 30)));
+  if (odata) odata.trees = fixOT(odata.trees);
   window.__crashEv?.('paso: comarca');
-  const outer = oOuter ? new Outer({ data: odata, terrain, tex, colliders, ortho: oOuter, scene, base, mainMat: ground.material, paint: data.style === 'urban' ? null : outerPaint(plano?.suelo), treeBlock: ((tb, H) => (x, z) => (x > H + 520 && x < H + 960 && Math.abs(z) < 45) || padBlock(x, z) || tb?.(x, z))(planoTreeBlock(plano), data.half || 1000) }) : null; // (3.2.57) sin árboles donde están los cuartos de dentro (se metían en la iglesia)
+  const outer = oOuter ? new Outer({ data: odata, v: VERSION, terrain, tex, colliders, ortho: oOuter, scene, base, mainMat: ground.material, paint: data.style === 'urban' ? null : outerPaint(plano?.suelo), treeBlock: ((tb, H) => (x, z) => (x > H + 520 && x < H + 960 && Math.abs(z) < 45) || padBlock(x, z) || tb?.(x, z))(planoTreeBlock(plano), data.half || 1000) }) : null; // (3.2.57) sin árboles donde están los cuartos de dentro (se metían en la iglesia)
+  if (outer) outer.fixOld = (d) => { // (3.3.60) tesela del cuadrado viejo pedida otra vez: como quedó al cargar
+    let b = d.b || [], t = d.trees || []; const L = odata.reducido;
+    if (L) { const RC = L.R + 1600; b = b.filter(q => (q.p[0][0] - L.x) ** 2 + (q.p[0][1] - L.z) ** 2 < RC * RC); t = t.filter(q => (q[0] - L.x) ** 2 + (q[1] - L.z) ** 2 < L.R * L.R); } // como recortaComarca
+    d.b = fixOB ? fixOB(b) : b; d.trees = fixOT(t);
+  };
   if (outer) { outer.budget = lite0 ? 4 : 6; outer.bStep = lite0 ? 120 : 250; } // (3.3.37) ms por fotograma construyendo lo de alrededor
-  if (outer && lite0) outer.soltar = sueltaAlSubir;
+  if (outer) outer.soltar = sueltaAlSubir; // (3.3.60) en todos los aparatos
   if (outer) outer.freeAt = isIOS ? 250 : 350; // (3.3.2, Darío) antes 700 en ordenador: con el mapa grande la pestaña llegaba a 1,4 GB // (3.2.33) menos teselas guardadas en memoria
   window.__crashEv?.('paso: presas');
   if (outer) buildPresas(scene, terrain, outer); // (2.0) presa de Agavanzal
   if (outer && roads.userData.blendOut) roads.userData.blendOut.material = outer.terrainMat; // taludes de las calles del pueblo que salen a la comarca
   window.__crashEv?.('paso: tren');
-  if (outer?.soltar) for (const c of outer.chunks) if (c.obj) sueltaAlSubir(c.obj);
+  if (outer?.soltar) { for (const c of outer.chunks) if (c.obj) sueltaAlSubir(c.obj); sueltaAlSubir(outer.group, false); } // (3.3.60) también los puentes y el agua de toda la comarca (~37 MB de copia)
   const rail = railData ? new Rail(railData, { terrain, colliders, scene, roads: [...(data.roads || []), ...(odata?.roads || [])], terrainMat: outer?.terrainMat }) : null;
-  if (rail && lite0) sueltaAlSubir(rail.group);
+  if (rail) sueltaAlSubir(rail.group);
   progress(0.95, 'Últimos detalles…');
   await paint();
   window.__crashEv?.('paso: superficies');
@@ -1976,6 +1987,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     }
     requestAnimationFrame(frame);
   }
+  if (outer) setTimeout(() => outer.releaseOld(player.pos, outer.data.raw).catch(e => console.error(e)), 4000); // (3.3.60) soltar las casas y encinas lejanas
   window.__game = { comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });

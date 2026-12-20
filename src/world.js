@@ -1471,7 +1471,7 @@ export function buildWalls(data, terrain, tex, colliders) {
 // (2.0.1, Darío: «todos los árboles son iguales») varias especies, repartidas con sentido: encinares en lo seco,
 // robledales y pinares por manchas, chopos y fresnos en las orillas de ríos y embalses, algún castaño suelto.
 // Tres formas de copa (redonda, a lóbulos y de pino); el resto lo hacen las proporciones y el color de cada especie
-const _dark = new THREE.Color();
+const _dark = new THREE.Color(), _tm = new THREE.Matrix4(), _tc = new THREE.Color();
 export const TREE_SP = { // fam: 0 redonda, 1 a lóbulos, 2 pino · t: tronco [grosor, alto] · c: copa [ancho, alto] · y: centro de la copa
   encina: { fam: 0, t: [1, 1], c: [2.3, 1.55, 2.3], y: 2.45, h: [0.2, 0.25], s: [0.2, 0.28], l: [0.34, 0.42] },
   castano: { fam: 0, t: [1.45, 1.2], c: [3.0, 2.3, 3.0], y: 3.4, h: [0.21, 0.25], s: [0.38, 0.46], l: [0.4, 0.48] },
@@ -1607,11 +1607,13 @@ export class Trees {
       const c = new THREE.InstancedMesh(this.fams[f][0], leafMat, NEAR); c.castShadow = true; this.hiCrown.push(c); /* (2.0.1) el núcleo no recibe sombra: dentro de las hojas salía negro */
       const l = new THREE.InstancedMesh(leafCards(f === 2 ? 90 : 64, f === 2), leafCard, NEAR); l.castShadow = l.receiveShadow = true; l.customDepthMaterial = depth; this.hiLeaves.push(l);
     }
-    this.mats = []; this.colors = []; this.fam = []; this.slot = []; this.kinds = {};
+    // (3.3.60) matrices (tronco y copa) y colores de todos en arrays con tipo: un Matrix4 y un Color por árbol eran ~15 MB
+    const NT = this.list.length; this.M = new Float32Array(NT * 32); this.C = new Float32Array(NT * 3); this.gone = new Uint8Array(NT);
+    this.fam = []; this.slot = []; this.kinds = {};
     const byCell = new Map();
     this.list.forEach(([x, z, sc], i) => {
       const sp = treeSpecies(x, z, wet), [mt, mc, col, f] = treeParts(x, terrain.height(x, z), z, sc, sp);
-      this.mats.push([mt, mc]); this.colors.push(col); this.fam.push(f); this.kinds[sp] = (this.kinds[sp] || 0) + 1;
+      mt.toArray(this.M, i * 32); mc.toArray(this.M, i * 32 + 16); col.toArray(this.C, i * 3); this.fam.push(f); this.kinds[sp] = (this.kinds[sp] || 0) + 1;
       const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let a = byCell.get(k); if (!a) byCell.set(k, a = []); a.push(i);
       const r = 0.3 * sc; colliders.addSegment(x - r, z, x + r, z, 'tree'); colliders.addSegment(x, z - r, x, z + r, 'tree');
     });
@@ -1621,10 +1623,10 @@ export class Trees {
       for (let f = 0; f < NF; f++) {
         const mine = ids.filter(i => this.fam[i] === f); if (!mine.length) continue;
         const crown = new THREE.InstancedMesh(this.fams[f][1], farMat, mine.length);
-        mine.forEach((i, n) => { crown.setMatrixAt(n, this.mats[i][1]); crown.setColorAt(n, this.colors[i]); this.slot[i] = [crown, null, n]; });
+        mine.forEach((i, n) => { crown.setMatrixAt(n, this.mat(i, 1)); crown.setColorAt(n, this.col(i)); this.slot[i] = [crown, null, n]; });
         crown.computeBoundingSphere(); crown.boundingSphere.radius += 10; crowns.push({ mesh: crown, f }); this.group.add(crown);
       }
-      ids.forEach((i, n) => { trunk.setMatrixAt(n, this.mats[i][0]); this.slot[i][1] = trunk; this.slot[i][3] = n; });
+      ids.forEach((i, n) => { trunk.setMatrixAt(n, this.mat(i, 0)); this.slot[i][1] = trunk; this.slot[i][3] = n; });
       trunk.computeBoundingSphere(); trunk.boundingSphere.radius += 8;
       this.group.add(trunk); this.cells.push({ x: (ci + 0.5) * CELL, z: (cj + 0.5) * CELL, crowns, trunk });
     }
@@ -1633,8 +1635,10 @@ export class Trees {
     this.hiTrunk.count = 0; for (const m of [...this.hiCrown, ...this.hiLeaves]) m.count = 0;
   }
   // (3.3.47) árbol talado (limpiar tu finca): sus matrices pasan a escala 0, de lejos y de cerca, y deja de chocar
+  mat(i, w) { return _tm.fromArray(this.M, i * 32 + w * 16); } // (3.3.60) w: 0 tronco, 1 copa (copia de paso: setMatrixAt la copia)
+  col(i) { return _tc.fromArray(this.C, i * 3); }
   hide(i, colliders) {
-    if (this.mats[i][0] === this.zero) return; this.mats[i] = [this.zero, this.zero];
+    if (this.gone[i]) return; this.gone[i] = 1; this.zero.toArray(this.M, i * 32); this.zero.toArray(this.M, i * 32 + 16);
     const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.zero); cr.setMatrixAt(n, this.zero); tr.instanceMatrix.needsUpdate = cr.instanceMatrix.needsUpdate = true;
     const [x, z] = this.list[i]; colliders?.removeNear(x, z, 0.3, 'tree'); this.last = null;
   }
@@ -1651,7 +1655,7 @@ export class Trees {
     if (this.last && Math.hypot(pos.x - this.last.x, pos.z - this.last.z) < 15 && this.last.lite === this.lite) return;
     this.last = { x: pos.x, z: pos.z, lite: this.lite };
     const touched = new Set();
-    for (const i of this.near) { const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.mats[i][0]); cr.setMatrixAt(n, this.mats[i][1]); touched.add(cr); touched.add(tr); }
+    for (const i of this.near) { const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.mat(i, 0)); cr.setMatrixAt(n, this.mat(i, 1)); touched.add(cr); touched.add(tr); }
     this.near = [];
     // (2.0.2) los más cercanos primero: antes se cogían los 600 primeros de la lista y en los sotos espesos
     // algunos árboles de al lado se quedaban con la copa sencilla hasta que te alejabas
@@ -1665,8 +1669,8 @@ export class Trees {
     const cnt = this.hiCrown.map(() => 0);
     this.near.forEach((i, k) => {
       const f = this.fam[i], j = cnt[f]++;
-      this.hiTrunk.setMatrixAt(k, this.mats[i][0]); this.hiCrown[f].setMatrixAt(j, this.mats[i][1]); this.hiCrown[f].setColorAt(j, _dark.copy(this.colors[i]).multiplyScalar(0.85));
-      this.hiLeaves[f].setMatrixAt(j, this.mats[i][1]); this.hiLeaves[f].setColorAt(j, this.colors[i]);
+      this.hiTrunk.setMatrixAt(k, this.mat(i, 0)); this.hiCrown[f].setMatrixAt(j, this.mat(i, 1)); this.hiCrown[f].setColorAt(j, _dark.copy(this.col(i)).multiplyScalar(0.85));
+      this.hiLeaves[f].setMatrixAt(j, this.mat(i, 1)); this.hiLeaves[f].setColorAt(j, this.col(i));
       const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.zero); cr.setMatrixAt(n, this.zero); touched.add(cr); touched.add(tr);
     });
     this.hiTrunk.count = this.near.length; this.hiCrown.forEach((m, f) => { m.count = this.hiLeaves[f].count = cnt[f]; });

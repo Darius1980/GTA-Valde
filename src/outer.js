@@ -8,8 +8,8 @@ import { waterMaterial, stillFlow } from './water.js';
 const TILE = 2000; // teselas de carreteras, edificios y árboles
 
 export class Outer {
-  constructor({ data, terrain, tex, colliders, ortho, scene, base, mainMat, paint = null, treeBlock = null }) {
-    Object.assign(this, { data, terrain, tex, colliders, scene, base, ortho, mainMat });
+  constructor({ data, terrain, tex, colliders, ortho, scene, base, mainMat, paint = null, treeBlock = null, v = '' }) {
+    Object.assign(this, { data, terrain, tex, colliders, scene, base, ortho, mainMat, v });
     this.group = new THREE.Group(); scene.add(this.group);
     this.shared = new Map(); this.surfaces = []; this.U = null;
     this.places = data.places || [];
@@ -137,6 +137,9 @@ export class Outer {
     // (3.3) fuera del cuadrado de 22 km, las casas y encinas de cada tesela están en su fichero (outer_t/<i>_<j>.json)
     this.treeBlock = treeBlock;
     for (const [i, j] of data.ext?.keys || []) { const T = tile((i + 0.5) * TILE, (j + 0.5) * TILE); T.ext = data.ext.dir + `${i}_${j}.json`; }
+    // (3.3.60) las del cuadrado viejo vienen de outer.json, pero también tienen su fichero (outer_o/, vite.config.js): al
+    // acabar de cargar se sueltan las lejanas (releaseOld) y se vuelven a pedir al acercarse, igual que las de fuera
+    for (const T of this.tiles.values()) if (!T.ext && (T.b.length || T.trees.length)) T.oldFile = 'outer_o/' + T.k.replace(',', '_') + '.json';
     // encina: copa ancha y achaparrada, tronco corto
     this.fams = crownFamilies(); this.wet = treeWet(data.water); this.trunk = new THREE.CylinderGeometry(0.13, 0.21, 2, 5); this.trunk.translate(0, 1, 0);
     this.leafMat = farLeafMaterial(tex); // (3.1.8) el mismo tono que los árboles de cerca
@@ -277,10 +280,11 @@ export class Outer {
     }
     const g = T.obj;
     this.colliders.record(true);
-    T.steps.shift()();
+    const nc = g.children.length; T.steps.shift()();
     T.cols.push(...this.colliders.record(false));
+    if (this.soltar) for (let i = nc; i < g.children.length; i++) if (!g.children[i].isInstancedMesh) this.soltar(g.children[i]); // (3.3.37) las encinas no // (3.3.60) cada parte al hacerla, no al acabar la tesela (en las ciudades tardan)
     if (T.steps.length) return false;
-    this.share(g); if (this.soltar) for (const o of g.children) if (!o.isInstancedMesh) this.soltar(o); // (3.3.37) las encinas no
+    this.share(g);
     T.built = true; this.treeVis(T, this.lastPos || { x: T.cx, z: T.cz }, this.lastFar || 2800);
     return true;
   }
@@ -333,7 +337,26 @@ export class Outer {
     this.colliders.removeRecorded(T.cols);
     T.obj = null; T.built = false; T.cols = null; T.treeCells = null; T.steps = null;
     // (3.3.2) las casas y encinas de fuera también se sueltan (se vuelven a pedir si vuelves; el navegador las tiene en caché)
-    if (T.extFile && !T.loading) { T.b.length = T.b0; T.trees.length = T.tr0; T.ext = T.extFile; T.extFile = null; }
+    if (T.extFile && !T.loading) this.#drop(T);
+  }
+  #drop(T) { T.b.length = T.b0; T.trees.length = T.tr0; T.ext = T.extFile; T.extFile = null; }
+  // (3.3.60, Darío: «cargar solo un radio alrededor del jugador e ir vaciando lo que se aleja») las casas y encinas del
+  // cuadrado viejo dejan de estar todas en memoria: al empezar a jugar se sueltan las de las teselas a más de `keep` m
+  // (se vuelven a pedir de outer_o/ al acercarse) y las cercanas se sueltan al liberar su tesela. Solo si el servidor
+  // tiene esos ficheros y son de este outer.json (index.json con los mismos totales); si no, todo sigue como antes.
+  async releaseOld(pos, raw, keep = 3000) {
+    if (!raw || this.oldDone) return null; this.oldDone = true;
+    const ix = await fetch(this.base + 'outer_o/index.json' + (this.v ? '?v=' + this.v : '')).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (!ix || ix.nb !== raw.nb || ix.nt !== raw.nt) { window.__crashEv?.('comarca: sin teselas outer_o, todo en memoria'); return null; }
+    let n = 0, m = 0;
+    for (const T of this.tiles.values()) {
+      if (!T.oldFile || T.ext || T.extFile || T.loading) continue;
+      T.extFile = T.oldFile + (this.v ? '?v=' + this.v : ''); T.b0 = 0; T.tr0 = 0; m++;
+      if (!T.obj && this.#dist(T, this.lastPos || pos) > keep) { this.#drop(T); n++; }
+    }
+    this.data.groups = []; this.data.trees = []; // lo que queda está en sus teselas
+    window.__crashEv?.(`comarca: ${n} de ${m} teselas soltadas`);
+    return { n, m };
   }
   // (3.3) en las villas y ciudades (Zamora, Benavente, Puebla), los bloques de pisos de ladrillo o revocados y los grandes
   // con azotea; las naves y garajes de dentro del casco, como casas (el Catastro los da como agrarios)
@@ -351,7 +374,7 @@ export class Outer {
     if (T.loading) return T.loadingP; T.loading = true;
     return T.loadingP = fetch(this.base + T.ext).then(r => r.ok ? r.json() : { b: [], trees: [] }).catch(() => null).then(d => {
       if (!d) { T.loading = false; return; } // sin red: se reintenta en la próxima pasada
-      for (const b of d.b || []) this.#urbanize(b);
+      if (T.oldFile) this.fixOld?.(d); else for (const b of d.b || []) this.#urbanize(b); // (3.3.60) las del cuadrado viejo, con lo del plano
       T.extFile = T.ext; T.b0 = T.b.length; T.tr0 = T.trees.length; // (3.3.2) para soltarlo al liberar la tesela
       T.b.push(...(d.b || [])); for (const tr of d.trees || []) if (!this.treeBlock?.(tr[0], tr[1])) T.trees.push(tr);
       T.ext = null; T.loading = false;
@@ -409,6 +432,7 @@ export class Outer {
       // menos teselas cargadas a la vez, y lo que queda atrás deja sitio a lo que viene
       if (T.built) { T.obj.visible = d < R; if (d > R + (this.freeAt ?? 700)) this.free(T); /* (3.2.33) en iPhone se liberan antes */ else if (T.obj.visible) this.treeVis(T, pos, this.lastFar); }
       else if (d < R + 900 && T.ext) this.#fetchExt(T); // (3.3.37) las casas de fuera se piden antes, para tenerlas al llegar
+      else if (T.extFile && !T.loading && d > R + 2500) { this.#drop(T); continue; } // (3.3.60) pedidas pero no hechas, y ya muy atrás
       else if (d < R + 100 && !this.queue.includes(T)) want.push([d, T]);
     }
     // lo que ya no hace falta sale de la cola (una tesela a medias se termina para no dejar trozos sueltos)

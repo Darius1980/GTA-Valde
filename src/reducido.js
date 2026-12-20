@@ -66,14 +66,16 @@ function soltar() { this.array = null; }
 const pend = [];
 // después de dibujar un fotograma: lo marcado vuelve a recortarse por la vista
 export function tickSoltar() { if (pend.length) { for (const o of pend) o.frustumCulled = true; pend.length = 0; } }
-export function sueltaAlSubir(obj) {
+// forzar = false (3.3.60): sin dibujarlo antes de tiempo; se suelta cuando se ve por primera vez (lo de toda la comarca,
+// como los puentes y embalses lejanos: si no, se subía todo a la tarjeta de golpe)
+export function sueltaAlSubir(obj, forzar = true) {
   if (!obj) return obj;
   obj.traverse(o => {
     if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.userData.keepArrays) return;
     const g = o.geometry; if (!g || g.userData.keepArrays || g.userData.soltar) return;
     if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox();
     g.userData.soltar = true;
-    if (o.frustumCulled) { o.frustumCulled = false; pend.push(o); } // se dibuja una vez aunque quede detrás de la cámara: así se sube ya y se suelta
+    if (forzar && o.frustumCulled) { o.frustumCulled = false; pend.push(o); } // se dibuja una vez aunque quede detrás de la cámara: así se sube ya y se suelta
     for (const k in g.attributes) { const a = g.attributes[k]; if (!a.isInterleavedBufferAttribute && !a.onUploadCallback?.name?.includes('soltar')) a.onUploadCallback = soltar; }
     if (g.index) g.index.onUploadCallback = soltar;
   });

@@ -179,7 +179,7 @@ export class Granja {
   // árboles dentro de la finca (los del pueblo y las encinas de fuera); sin los ya talados, salvo all
   #treesOf(f, all = false) {
     const out = [], T = this.trees, inF = (x, z) => x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 && inPoly(x, z, f.p);
-    if (T) for (let i = 0; i < T.list.length; i++) { const [x, z, sc] = T.list[i]; if (inF(x, z) && (all || T.mats[i][0] !== T.zero)) out.push({ x, z, sc: sc || 1, i }); }
+    if (T) for (let i = 0; i < T.list.length; i++) { const [x, z, sc] = T.list[i]; if (inF(x, z) && (all || !T.gone[i])) out.push({ x, z, sc: sc || 1, i }); }
     for (const [x, z, sc] of this.outer?.treesIn(f.x0, f.z0, f.x1, f.z1) || []) if (inF(x, z) && (all || !this.treeGone(x, z))) out.push({ x, z, sc: sc || 1, i: -1 });
     for (const a of this.state.own[f.id]?.arb || []) if (this.#arbStage(a) >= 1) out.push({ x: a[0], z: a[1], sc: ARBOLES[SP[a[2]]].h / 12, i: -2, a, f }); // los que plantaste, ya grandes
     return out;
