@@ -864,7 +864,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   const showDroneB = () => { if (granja.state.aperos.dron) document.getElementById('droneb')?.style.removeProperty('display'); }; showDroneB();
   granja.onChange = () => save(); granja.onBuy = () => { save(); showDroneB(); };
   missions.line = () => bombero.line() || fumiga.line() || granja.line() || fly.line(); // (3.3.8) los encargos (fotos, restaurantes) van al botón 📋
-  const hudMenu = new HudMenu({ sources: [() => album.encargo(), () => caza.encargo()] }); // (3.3.8, Darío) 📋 Encargos y 🎒 Actividades
+  const hudMenu = new HudMenu({ sources: [() => album.encargo(), () => caza.encargo()], almacen: () => granja.showAlmacen(caza) }); // (3.3.8, Darío) 📋 Encargos y 🎒 Actividades
   window.__crashEv?.('init: plaza e interiores');
   const plaza = new Plaza({ scene, world, data, center, isMobile, ambient });
   const interiors = new Interiors({ scene, world, data, center, tex, bellTower, plano }); interiors.addNegocios(negocios.list, [...data.buildings, ...(outer?.data?.groups || []).flatMap(g => g.b)]);
@@ -1134,8 +1134,8 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
         if (r.tipo === 'ropa') ropa.show(true);
         else if (r.tipo === 'foto') fotoShop.show();
         else if (r.other && r.tipo === 'armeria') { const sale = locales.saleFor(r); if (sale) showCarta(r, { wallet: missions, needs, toast, sound, sale, items: [] }); else toast(title, 'Esta armería aún no tiene género a la venta'); } /* (2.3) la de otro jugador vende según su equipo */
-        else if (['carniceria', 'restaurante', 'tienda', 'armeria'].includes(r.tipo) && (r.tipo === 'armeria' || caza.s.items.length)) caza.shop(r, r.tipo === 'armeria' ? null : smallBuy, { sale: locales.saleFor(r) }); // (1.64) vender la caza y la pesca
-        else smallBuy();
+        else { const rest = () => { if (['carniceria', 'restaurante', 'tienda', 'armeria'].includes(r.tipo) && (r.tipo === 'armeria' || caza.s.items.length)) caza.shop(r, r.tipo === 'armeria' ? null : smallBuy, { sale: locales.saleFor(r) }); /* (1.64) vender la caza y la pesca */ else smallBuy(); };
+          if (granja.buysFrom(r.tipo)) granja.sellTo(r, rest); else rest(); } // (3.3.51) si llevas grano o leña que usan, te lo compran
       }
       else if (caza.tryPick()) { save(); }
       else if (casas.tryUse(player, spawnVehicle, cars)) { save(); }
@@ -1717,7 +1717,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     <div class="qual"><span>Calidad</span><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     ${input.touch ? '<div class="qual tiltq"><span>📱 Giroscopio en vehículos (gira el móvil como un volante; en el aire, inclínalo para subir o bajar el morro)</span><button data-t="0">No</button><button data-t="0.7">Suave</button><button data-t="1">Normal</button><button data-t="1.4">Fuerte</button></div>' : ''}
     <button data-p="view">👁 Vista en primera persona</button><button data-p="full">⛶ Pantalla completa</button><button data-p="fps">Mostrar FPS</button><button data-p="binds">🎮 Botones del mando</button><div class="binds"></div>
-    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="ropa">🧍 Tu personaje: aspecto y ropa</button><button data-p="chat">💬 Chat con los conectados</button><button data-p="act">📣 Lo último en la comarca</button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="colab">🏘️ Ayuda a mejorar tu pueblo</button><button data-p="help">Controles</button><button data-p="guia">📖 Guía: todo lo que se puede hacer</button><button data-p="stuck">🆘 Estoy atascado: sácame a la calle</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="restart">🗺️ Empezar en otro pueblo (vuelve al mapa de salida)</button><button data-p="sos">🚁 Llamar al 112: rescate en helicóptero</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
+    <button data-p="player">👤 Jugador: <span class="pname"></span></button><button data-p="ropa">🧍 Tu personaje: aspecto y ropa</button><button data-p="chat">💬 Chat con los conectados</button><button data-p="act">📣 Lo último en la comarca</button><button data-p="rank">🏆 Ranking</button><button data-p="album">📒 Álbum de animales</button><button data-p="almacen">📦 Tu almacén</button><button data-p="caza">🦌 Caza y pesca</button><button data-p="retos">🎯 Retos</button><button data-p="bug">🐞 Reportar fallo</button><button data-p="colab">🏘️ Ayuda a mejorar tu pueblo</button><button data-p="help">Controles</button><button data-p="guia">📖 Guía: todo lo que se puede hacer</button><button data-p="stuck">🆘 Estoy atascado: sácame a la calle</button><button data-p="trip">🚕 Desplazarme a otro pueblo</button><button data-p="restart">🗺️ Empezar en otro pueblo (vuelve al mapa de salida)</button><button data-p="sos">🚁 Llamar al 112: rescate en helicóptero</button><button data-p="ev">⚡ Llamar a mi coche eléctrico</button><button data-p="update">🔄 Buscar versión nueva</button><button data-p="exit">Salir del juego</button><p class="ver">Versión ${VERSION} · en desarrollo</p>
     <small>${input.touch ? 'Arrastra el mapa con el dedo; pellizca para acercar' : 'Arrastra el mapa; rueda para acercar · P para seguir'}<span class="padhint"><br>🎮 Stick: mover el mapa · RT/LT: acercar/alejar · A: marcar destino<br>🎮 Cruceta: moverte por el menú · A: elegir · B: seguir jugando</span></small></div>`;
   document.body.appendChild(pauseEl);
   const bigmap = new BigMap(pauseEl.querySelector('#bigmap'), minimap, region?.villages || []);
@@ -1804,6 +1804,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     else if (a === 'colab') colabora.show();
     else if (a === 'album') album.show();
     else if (a === 'caza') caza.panel();
+    else if (a === 'almacen') granja.showAlmacen(caza); // (3.3.51)
     else if (a === 'retos') retos.show();
     else if (a === 'ropa') { setPause(false); ropa.show(false); }
     else if (a === 'binds') { bindsEl.classList.toggle('on'); drawBinds(); }

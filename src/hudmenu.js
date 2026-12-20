@@ -9,7 +9,7 @@ const tap = (el, f) => { el.addEventListener('click', f); el.addEventListener('t
 const stopAll = (el) => { for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) el.addEventListener(ev, e => e.stopPropagation(), { passive: true }); };
 
 export class HudMenu {
-  constructor({ sources = [], sound } = {}) {
+  constructor({ sources = [], sound, almacen } = {}) {
     this.sources = sources; this.sound = sound; this.seen = new Set(); this.open = null;
     const row = document.querySelector('#hud .toprow'), view = document.getElementById('viewb');
     // 📋 encargos
@@ -18,7 +18,10 @@ export class HudMenu {
     // 🎒 actividades
     const ab = this.actB = document.createElement('div'); ab.id = 'actb'; ab.className = 'hpill'; ab.title = 'Actividades: foto, dron, caza, pesca'; ab.textContent = '🎒'; ab.hidden = true;
     const am = this.actM = document.createElement('div'); am.id = 'actmenu'; am.className = 'hmenu'; am.hidden = true;
-    if (row) { row.insertBefore(eb, view); row.insertBefore(ab, view); }
+    // (3.3.51, Darío) 📦 tu almacén: cosecha, leña, caza y pesca que llevas y dónde venderlo (tecla I)
+    const sb = this.almB = document.createElement('div'); sb.id = 'almb'; sb.className = 'hpill'; sb.title = 'Tu almacén (I)'; sb.textContent = '📦';
+    if (almacen) { tap(sb, () => { this.close(); almacen(); }); addEventListener('keydown', e => { if (e.code === 'KeyI' && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) { if (document.querySelector('#rankbox')) document.querySelector('#rankbox').remove(); else almacen(); } }); }
+    if (row) { row.insertBefore(eb, view); row.insertBefore(ab, view); if (almacen) row.insertBefore(sb, view); }
     document.body.append(em, am); stopAll(em); stopAll(am);
     // lo que va dentro de Actividades (se mueven ahí los botones que ya existían, con sus propios manejadores)
     this.items = ['photob', 'droneb'].map(id => document.getElementById(id)).concat([...document.querySelectorAll('#hud .cazab')]).filter(Boolean);

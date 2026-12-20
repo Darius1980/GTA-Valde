@@ -8,6 +8,7 @@ import { CULTIVOS } from './campos.js';
 import { BoxGrid, bbox } from './spatial.js';
 import { act } from './actividad.js';
 import { apero } from './aperos.js';
+import { PRODUCTOS, COMPRAN, precio } from './caza.js';
 
 const KEY = 'valde.granja';
 // semilla €/ha, minutos hasta madurar, kg/ha, €/kg
@@ -33,6 +34,19 @@ const LABOR = { limpiar: ['🪓 Limpieza', 'limpiar'], arar: ['⛏️ Arado', 'a
 const CELL = 4, SWATH = 3.6, DONE = 0.9;
 // (3.3.47) tractor con GPS: pasadas a 6 m (la labor cubre 7,2), a 5 m/s (18 km/h); talar, a menos de 5 m del árbol
 const ROW = 6, VGPS = 5, TALA = 5, NEAR = 15;
+// (3.3.51, Darío) leña de los árboles talados: kg por árbol según su tamaño, y lo que pagan por ella
+const LENA_KG = 450, LENA_EUR = 0.06;
+// (3.3.51, Darío) más cooperativas por la comarca, además de la del Tera en Rionegro
+const COOPS = ['Mombuey', 'Puebla de Sanabria', 'Alcañices', 'Ferreras de Abajo', 'Tábara', 'Camarzana de Tera', 'Santibáñez de Vidriales', 'Carbajales de Alba', 'Benavente', 'Zamora'];
+// y comercios del pueblo que compran parte de lo tuyo (más caro que la cooperativa, pero poca cantidad: kg por visita, y luego un rato sin comprar)
+export const COMPRAN_GRANJA = {
+  panaderia: { trigo: 1.25, centeno: 1.25, lena: 1.1, max: 800 },
+  restaurante: { patata: 1.3, lena: 1.15, max: 500 },
+  tienda: { patata: 1.15, cebada: 1.05, lena: 1.1, max: 600 },
+  bar: { lena: 1.1, max: 400 },
+  carniceria: { alfalfa: 1.1, cebada: 1.1, max: 700 },
+};
+const LENA_NAME = 'Leña';
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const tkey = (x, z) => Math.round(x * 10) + ',' + Math.round(z * 10);
 // distancia de (x, z) a la linde
@@ -40,6 +54,7 @@ const toEdge = (x, z, p) => { let d = Infinity; for (let i = 0, j = p.length - 1
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const kgs = (v) => Math.round(v).toLocaleString('es-ES') + ' kg';
 const eur = (v) => Math.round(v).toLocaleString('es-ES') + ' €';
 const ha = (a) => (a / 10000).toFixed(2).replace('.', ',') + ' ha';
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -87,10 +102,11 @@ function nave(scene, world, site, label, bg, fg, silo) {
 
 export class Granja {
   constructor({ scene, world, campos, roads, houses, villages, villageName, saved, toast, sound, wallet, center, spawnVehicle, fumiga, plano, trees, outer }) {
+    const places = outer?.places || villages; // (3.3.51) también las ciudades, para las cooperativas
     Object.assign(this, { scene, world, campos, toast, sound, wallet, villageName, spawnVehicle, fumiga, trees, outer });
     this.auto = null; this.route = null; this.falling = [];
-    this.state = { own: {}, seeds: {}, grano: {}, aperos: {} };
-    try { const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.own) this.state = { own: s.own, seeds: s.seeds || {}, grano: s.grano || {}, aperos: s.aperos || {} }; } catch (_) {}
+    this.state = { own: {}, seeds: {}, grano: {}, aperos: {}, madera: 0 };
+    try { const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.own) this.state = { own: s.own, seeds: s.seeds || {}, grano: s.grano || {}, aperos: s.aperos || {}, madera: s.madera || 0 }; } catch (_) {}
     this.offers = [];
     this.offer = null; this.hint = ''; this.work = null; this.cells = new Map();
     // fincas en venta: unas pocas cerca de cada pueblo, junto a un camino o carretera
@@ -129,7 +145,14 @@ export class Granja {
     };
     const s1 = marked('agro') || siteNear(center[0], center[1], roads, houses), s2 = marked('cooperativa') || (rion && siteNear(rion.c[0], rion.c[1], roads, houses));
     this.shop = s1 && { ...nave(scene, world, s1, '🌱 AGRO VALDE · SEMILLAS', '#2f5d22', '#f3e7b0', false), site: s1 };
-    this.coop = s2 && { ...nave(scene, world, s2, '🌾 COOPERATIVA DEL TERA', '#7a4a12', '#fff3d0', true), site: s2 };
+    this.coop = s2 && { ...nave(scene, world, s2, '🌾 COOPERATIVA DEL TERA', '#7a4a12', '#fff3d0', true), site: s2, name: 'Cooperativa del Tera' };
+    this.coops = this.coop ? [this.coop] : [];
+    const used = [s1, s2].filter(Boolean).map(q => [q.x, q.z]);
+    for (const n of COOPS) { const v = places.find(q => q.name === n); if (!v) continue;
+      const st = siteNear(v.c[0], v.c[1], roads, houses, used, 900); if (!st) continue; used.push([st.x, st.z]);
+      const short = n.replace(/ de (Sanabria|Tera|Vidriales|Alba|Abajo)$/, '');
+      this.coops.push({ ...nave(scene, world, st, `🌾 COOPERATIVA ${short.toUpperCase()}`, '#7a4a12', '#fff3d0', true), site: st, name: `Cooperativa de ${n}` }); }
+    this.sold = new Map(); // (3.3.51) lo que ya ha comprado cada comercio en este rato
     this.t = 0;
     // (3.3.47) lo ya talado en tus fincas no vuelve a salir
     if (outer) outer.treeGone = (x, z) => this.treeGone(x, z);
@@ -150,6 +173,7 @@ export class Granja {
   #hideTree(t) { if (t.i >= 0) this.trees.hide(t.i, this.world.colliders); else this.outer?.fell(t.x, t.z); }
   #fell(w, t, from) {
     const o = this.state.own[w.f.id]; (o.talados = o.talados || []).push(tkey(t.x, t.z)); this.#hideTree(t);
+    const kg = Math.round(LENA_KG * Math.max(0.5, Math.min(2, t.sc)) ** 2); this.state.madera = (this.state.madera || 0) + kg; w.kg = (w.kg || 0) + kg;
     // cae hacia el lado contrario al tractor y luego se lo lleva (se hunde)
     const g = new THREE.Group(), y = this.world.terrain.height(t.x, t.z), s = t.sc;
     const bark = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x4f6b2e, roughness: 1, flatShading: true });
@@ -208,15 +232,15 @@ export class Granja {
     this.cells.set(f.id, c = { nx, list }); return c;
   }
   get flags() {
-    const out = this.sale.map(f => [f.gate[0], f.gate[1], this.mine(f) ? 'finca' : 'fincav']);
-    if (this.shop) out.push([this.shop.spot[0], this.shop.spot[1], 'agro']); if (this.coop) out.push([this.coop.spot[0], this.coop.spot[1], 'coop']);
+    const out = this.sale.map(f => [f.gate[0], f.gate[1], this.mine(f) ? 'finca' : 'fincav', this.mine(f) ? `🌾 Tu finca (${ha(f.a)})` : `🏷️ Finca en venta: ${ha(f.a)} por ${eur(f.price)}`]);
+    if (this.shop) out.push([this.shop.spot[0], this.shop.spot[1], 'agro', '🌱 Agro Valde: semillas y maquinaria; compra grano y leña']); for (const c of this.coops) out.push([c.spot[0], c.spot[1], 'coop', `🌾 ${c.name}: compra tu grano y tu leña`]);
     return out;
   }
   // la línea de arriba mientras siembras o cosechas
   line() {
     const w = this.work; if (!w) return '';
     const gps = this.auto ? ' · 🛰️ GPS (toca la dirección para conducir tú)' : '';
-    if (w.kind === 'limpiar') { const left = w.trees.filter(t => !t.gone).length; return `🪓 Limpiando la finca · quedan <b>${left}</b> ${left === 1 ? 'árbol' : 'árboles'}${gps}`; }
+    if (w.kind === 'limpiar') { const left = w.trees.filter(t => !t.gone).length; return `🪓 Limpiando la finca · quedan <b>${left}</b> ${left === 1 ? 'árbol' : 'árboles'}${w.kg ? ` · 🪵 ${kgs(w.kg)} de leña` : ''}${gps}`; }
     const pc = Math.round(w.n / w.total * 100);
     return `${LABOR[w.kind][0]}${w.crop ? ' ' + CULTIVOS[w.crop].name.toLowerCase() : ''} con el tractor · <b>${pc} %</b> de ${Math.round(DONE * 100)} %${gps}`;
   }
@@ -364,7 +388,7 @@ export class Granja {
   }
   #finish(w) {
     const o = this.state.own[w.f.id];
-    if (w.kind === 'limpiar') { o.limpia = true; o.talados = []; for (const t of w.trees) if (!t.gone) this.#hideTree(t); this.toast('🪓 ¡Finca limpia!', 'Árboles talados y retirados. Ahora, a arar y sembrar'); }
+    if (w.kind === 'limpiar') { o.limpia = true; o.talados = []; for (const t of w.trees) if (!t.gone) this.#hideTree(t); this.toast('🪓 ¡Finca limpia!', `Árboles talados y retirados${w.kg ? `: ${kgs(w.kg)} de leña a tu almacén (la compran Agro Valde y la cooperativa)` : ''}. Ahora, a arar y sembrar`); }
     else if (w.kind === 'arar') { o.arada = true; o.rastrojo = false; this.toast('⛏️ ¡Arada!', 'Ahora siémbrala: la cosecha saldrá un 25 % mayor'); }
     else if (w.kind === 'fumigar') { o.fumigada = true; this.toast('💧 ¡Fumigada!', `El ${CULTIVOS[w.crop].name.toLowerCase()} dará un 15 % más. Ahora, a esperar que crezca`); }
     else if (w.kind === 'siembra') { o.full = true; o.sown = []; o.t = Date.now(); this.toast('🌱 ¡Sembrado!', `El ${CULTIVOS[w.crop].name.toLowerCase()} estará listo para cosechar en unos ${SEMILLAS[w.crop].min} minutos (cuenta aunque cierres el juego). Mientras crece, puedes fumigarlo`); }
@@ -381,7 +405,7 @@ export class Granja {
     // los campos que crecen: rehacer de vez en cuando lo que se ve
     if ((this.tg = (this.tg || 0) - dt) <= 0) { this.tg = 20; for (const id in this.state.own) { const o = this.state.own[id]; if (o.crop && o.t && this.stage(o) < 1.0001) { const f = this.campos.list.find(q => q.id === id); if (f && Math.hypot(f.c[0] - pos.x, f.c[1] - pos.z) < 400) this.campos.refresh(f); } } }
     if (this.dirtyT > 0 && (this.dirtyT -= dt) <= 0) { this.dirtyT = 0; if (this.work) this.campos.refresh(this.work.f); }
-    for (const b of [this.shop?.beam, this.coop?.beam]) if (b) b.userData.col.material.opacity = 0.2 + 0.08 * Math.sin(performance.now() / 330);
+    for (const b of [this.shop?.beam, ...this.coops.map(c => c.beam)]) if (b) b.userData.col.material.opacity = 0.2 + 0.08 * Math.sin(performance.now() / 330);
     if (this.falling.length) this.#fallStep(dt);
     // trabajo con el tractor
     const w = this.work;
@@ -400,8 +424,8 @@ export class Granja {
     this.route = null;
     // tiendas
     const near = (s) => s && Math.hypot(pos.x - s.spot[0], pos.z - s.spot[1]) < 7;
-    if (near(this.shop)) { if (driving && Math.abs(driving.speed) > 1.5) return '🌱 Para en Agro Valde'; this.offer = { id: 'agro', text: '🌱 Agro Valde: semillas', go: () => this.showShop() }; return ''; }
-    if (near(this.coop)) { if (driving && Math.abs(driving.speed) > 1.5) return '🌾 Para en la cooperativa'; this.offer = { id: 'coop', text: '🌾 Cooperativa: vender la cosecha', go: () => this.showCoop() }; return ''; }
+    if (near(this.shop)) { if (driving && Math.abs(driving.speed) > 1.5) return '🌱 Para en Agro Valde'; this.offer = { id: 'agro', text: this.#stockTotal() >= 1 ? '🌱 Agro Valde: semillas, maquinaria y vender' : '🌱 Agro Valde: semillas y maquinaria', go: () => this.showShop() }; return ''; }
+    for (const c of this.coops) if (near(c)) { if (driving && Math.abs(driving.speed) > 1.5) return '🌾 Para en la cooperativa'; this.offer = { id: 'coop' + c.name, text: `🌾 ${c.name}: vender la cosecha y la leña`, go: () => this.showCoop(c) }; return ''; }
     // carteles de las fincas
     for (const f of this.sale) {
       if (Math.abs(f.gate[0] - pos.x) > 9 || Math.abs(f.gate[1] - pos.z) > 9 || Math.hypot(f.gate[0] - pos.x, f.gate[1] - pos.z) > 7) continue;
@@ -471,8 +495,10 @@ export class Granja {
       <h4>Maquinaria y aperos</h4><div class="it">${MAQUINAS.map(q => { const has = q.id !== 'tractor' && this.state.aperos[q.id];
         return `<div class="ii ${has ? 'got' : ''}"><i>${q.icon}</i><div><b>${q.name}</b><small>${q.desc}</small></div>${has ? '<span>✔ Tuyo</span>' : `<button data-m="${q.id}" ${this.wallet.money < q.precio ? 'disabled' : ''}>Comprar · ${eur(q.precio)}</button>`}</div>`; }).join('')}</div>
       ${this.state.aperos.dron ? `<h4>Fumigar con el dron</h4>${this.fumiga?.active ? '<p>Ya tienes un encargo de fumigación en marcha.</p>' : '<p><button data-fd>🛸 Pedir un encargo de fumigación cerca</button></p>'}` : ''}
+      <h4>Vender tu cosecha y tu leña</h4>${this.#stockHtml('Aquí también te compramos el grano que coseches y la leña de los árboles que tales, al mismo precio que las cooperativas.')}
       <h4>Tus fincas</h4>${this.#mineList()}`,
     (box, draw) => {
+      box.querySelector('[data-sell]')?.addEventListener('click', () => this.#sellAll(draw));
       for (const b of box.querySelectorAll('[data-m]')) b.addEventListener('click', () => {
         const q = MAQUINAS.find(m => m.id === b.dataset.m); if (!q || this.wallet.money < q.precio) return;
         if (q.id === 'tractor') { const s = this.shop.site, x = s.x + Math.sin(s.h) * 12, z = s.z + Math.cos(s.h) * 12; const c = this.spawnVehicle?.('tractor', 0x2f7d32, x, z, s.h + Math.PI / 2); if (!c) return; c.owned = true; c.papeles = true; }
@@ -484,16 +510,69 @@ export class Granja {
       this.wallet.money -= cost; this.state.seeds[k] = +((this.state.seeds[k] || 0) + h).toFixed(3); this.save(); this.sound?.('ok');
       this.toast('🌱 Semilla comprada', `${CULTIVOS[k].name} para ${String(h).replace('.', ',')} ha: -${eur(cost)}`); draw(); }); });
   }
-  showCoop() {
-    const total = () => Object.entries(this.state.grano).reduce((a, [k, kg]) => a + kg * (SEMILLAS[k]?.eur || 0), 0);
-    this.#box(() => { const g = Object.entries(this.state.grano).filter(([, kg]) => kg > 0);
-      return `<div class="rkh"><b>🌾 Cooperativa del Tera</b><button data-r="x">✕</button></div>
-      <p>Compramos toda tu cosecha al precio del día.</p>
-      ${g.length ? `<div class="it">${g.map(([k, kg]) => `<div class="ii"><i>🌾</i><div><b>${CULTIVOS[k].name}</b><small>${kg.toLocaleString('es-ES')} kg × ${SEMILLAS[k].eur.toFixed(2).replace('.', ',')} €/kg</small></div><span>${eur(kg * SEMILLAS[k].eur)}</span></div>`).join('')}</div>
-        <p><button data-sell>Vender todo · ${eur(total())}</button></p>` : '<p>No tienes nada en el almacén. Cosecha tus fincas con el tractor y vuelve.</p>'}
-      <h4>Tus fincas</h4>${this.#mineList()}`; },
-    (box, draw) => box.querySelector('[data-sell]')?.addEventListener('click', () => {
-      const v = Math.round(total()); if (!v) return; this.wallet.money += v; this.state.grano = {}; this.save(); this.sound?.('ok');
-      this.toast('🌾 Cosecha vendida', `+${eur(v)}`); draw(); }));
+  // (3.3.51) lo que tienes en el almacén (grano y leña) y su venta: en la cooperativa y también en Agro Valde
+  #stockTotal() { return Object.entries(this.state.grano).reduce((a, [k, kg]) => a + kg * (SEMILLAS[k]?.eur || 0), 0) + (this.state.madera || 0) * LENA_EUR; }
+  #stockHtml(empty) {
+    const g = Object.entries(this.state.grano).filter(([, kg]) => kg > 0), m = this.state.madera || 0;
+    if (!g.length && !m) return `<p>${empty}</p>`;
+    return `<div class="it">${g.map(([k, kg]) => `<div class="ii"><i>🌾</i><div><b>${CULTIVOS[k].name}</b><small>${kgs(kg)} × ${SEMILLAS[k].eur.toFixed(2).replace('.', ',')} €/kg</small></div><span>${eur(kg * SEMILLAS[k].eur)}</span></div>`).join('')}
+      ${m ? `<div class="ii"><i>🪵</i><div><b>Leña</b><small>${kgs(m)} × ${LENA_EUR.toFixed(2).replace('.', ',')} €/kg</small></div><span>${eur(m * LENA_EUR)}</span></div>` : ''}</div>
+      <p><button data-sell>Vender todo · ${eur(this.#stockTotal())}</button></p>`;
+  }
+  #sellAll(draw) {
+    const v = Math.round(this.#stockTotal()); if (!v) return; const m = this.state.madera || 0;
+    this.wallet.money += v; this.state.grano = {}; this.state.madera = 0; this.save(); this.sound?.('ok');
+    this.toast(m ? '🌾 Cosecha y leña vendidas' : '🌾 Cosecha vendida', `+${eur(v)}`); draw();
+  }
+  // ---------- (3.3.51, Darío) vender a restaurantes y comercios: lo que usan, algo más caro, en poca cantidad ----------
+  buysFrom(tipo) { const B = COMPRAN_GRANJA[tipo]; if (!B) return false; return Object.keys(B).some(k => k !== 'max' && (k === 'lena' ? this.state.madera : this.state.grano[k]) > 0); }
+  sellTo(r, next) {
+    const B = COMPRAN_GRANJA[r.tipo], key = r.name + '@' + (r.door?.[0] | 0), title = `${r.icon || '🏪'} ${esc(r.name)}`;
+    const left = () => { const q = this.sold.get(key); return q && performance.now() - q.t < 20 * 60e3 ? Math.max(0, B.max - q.kg) : B.max; };
+    const offer = () => { let cap = left(); const out = [];
+      for (const k of Object.keys(B)) { if (k === 'max' || cap <= 0) continue; const have = k === 'lena' ? this.state.madera || 0 : this.state.grano[k] || 0; if (have <= 0) continue;
+        const kg = Math.min(have, cap), pr = (k === 'lena' ? LENA_EUR : SEMILLAS[k].eur) * B[k]; cap -= kg; out.push({ k, kg, pr, eur: Math.round(kg * pr) }); }
+      return out; };
+    this.#box(() => { const o = offer(), tot = o.reduce((a, q) => a + q.eur, 0), what = Object.keys(B).filter(k => k !== 'max').map(k => k === 'lena' ? 'leña' : CULTIVOS[k].name.toLowerCase()).join(', ');
+      return `<div class="rkh"><b>${title}</b><button data-r="x">✕</button></div>
+      <p>Te compran ${what}, algo mejor pagado que en la cooperativa, pero solo para lo que gastan: hasta ${kgs(B.max)} cada vez.</p>
+      ${o.length ? `<div class="it">${o.map(q => `<div class="ii"><i>${q.k === 'lena' ? '🪵' : '🌾'}</i><div><b>${q.k === 'lena' ? LENA_NAME : CULTIVOS[q.k].name}</b><small>${kgs(q.kg)} × ${q.pr.toFixed(3).replace(/0$/, '').replace('.', ',')} €/kg</small></div><span>${eur(q.eur)}</span></div>`).join('')}</div>
+        <p><button data-sellb>Vendérselo · ${eur(tot)}</button></p>` : `<p>${left() <= 0 ? 'Por ahora ya no necesitan más: vuelve dentro de un rato.' : 'No tienes nada de lo que compran aquí.'}</p>`}
+      <p><button data-next>${r.tipo === 'restaurante' || r.tipo === 'bar' ? '🍽️ Tomar algo' : '🛒 Comprar algo'}</button></p>`; },
+    (box, draw) => {
+      box.querySelector('[data-next]')?.addEventListener('click', () => { box.remove(); next?.(); });
+      box.querySelector('[data-sellb]')?.addEventListener('click', () => { const o = offer(); if (!o.length) return; let v = 0, kgT = 0;
+        for (const q of o) { if (q.k === 'lena') this.state.madera -= q.kg; else this.state.grano[q.k] -= q.kg; v += q.eur; kgT += q.kg; }
+        const prev = this.sold.get(key), fresh = !prev || performance.now() - prev.t >= 20 * 60e3; this.sold.set(key, { t: fresh ? performance.now() : prev.t, kg: (fresh ? 0 : prev.kg) + kgT });
+        this.wallet.money += v; this.save(); this.sound?.('ok'); this.toast('💶 Vendido', `${kgs(kgT)} a ${r.name}: +${eur(v)}`); draw(); });
+    });
+  }
+  // ---------- (3.3.51, Darío) tu almacén: todo lo que tienes y dónde se vende ----------
+  showAlmacen(caza) {
+    const kgT = (kg) => kg < 10 ? kg.toFixed(1).replace('.', ',') : String(Math.round(kg));
+    const quien = (k) => Object.entries(COMPRAN_GRANJA).filter(([, B]) => B[k]).map(([t]) => ({ panaderia: 'panaderías', restaurante: 'restaurantes', tienda: 'tiendas', bar: 'bares', carniceria: 'carnicerías' })[t]).join(', ');
+    const best = (it) => { let b = 0, w = ''; for (const t in COMPRAN) { if (t === 'pescaderia') continue; const v = precio(it, t); if ((COMPRAN[t] || {})[PRODUCTOS[it.k]?.cat] && v > b) { b = v; w = t; } } return [b, w]; };
+    const TN = { carniceria: 'carnicería', restaurante: 'restaurante', tienda: 'tienda', pescaderia: 'pescadería' };
+    this.#box(() => {
+      const g = Object.entries(this.state.grano).filter(([, kg]) => kg > 0), m = this.state.madera || 0, sd = Object.entries(this.state.seeds).filter(([, h]) => h > 0.001);
+      const items = caza?.s?.items || [], ap = MAQUINAS.filter(q => q.id !== 'tractor' && this.state.aperos[q.id]);
+      const coopN = this.coops.map(c => c.name.replace('Cooperativa de ', '').replace('Cooperativa del ', 'del ')).join(', ');
+      return `<div class="rkh"><b>📦 Tu almacén</b><button data-r="x">✕</button></div>
+      <p>Tienes <b>${eur(this.wallet.money)}</b>.</p>
+      <h4>🌾 Cosecha y leña</h4>${g.length || m ? `<div class="it">${g.map(([k, kg]) => `<div class="ii"><i>${k === 'patata' ? '🥔' : '🌾'}</i><div><b>${CULTIVOS[k].name} · ${kgs(kg)}</b><small>En la cooperativa ${eur(kg * SEMILLAS[k].eur)}${quien(k) ? ` · algo más en ${quien(k)} (poco cada vez)` : ''}</small></div></div>`).join('')}
+        ${m ? `<div class="ii"><i>🪵</i><div><b>Leña · ${kgs(m)}</b><small>En la cooperativa ${eur(m * LENA_EUR)} · algo más en ${quien('lena')} (poco cada vez)</small></div></div>` : ''}</div>
+        <p><small>Compran todo: Agro Valde (en Valde) y las cooperativas (${esc(coopN)}). Están en el mapa.</small></p>` : '<p>Vacío. Cosecha tus fincas o limpia sus árboles (dan leña).</p>'}
+      <h4>🦌 Caza y pesca (${items.length})</h4>${items.length ? `<div class="it">${items.map(it => { const P = PRODUCTOS[it.k], [v, w] = best(it); return `<div class="ii"><i>${P.icon}</i><div><b>${P.name} · ${kgT(it.kg)} kg</b><small>${v ? `Hasta ${v} € en ${TN[w] || w}` : ''}</small></div></div>`; }).join('')}</div>
+        <p><small>La caza, en la carnicería y los restaurantes; el pescado, en restaurantes, tiendas y pescaderías.</small></p>` : '<p>Nada. Con licencia y escopeta o caña (Armería El Tera, en Valde) puedes cazar y pescar.</p>'}
+      ${sd.length ? `<h4>🌱 Semillas</h4><div class="rl">${sd.map(([k, h]) => `<span>${CULTIVOS[k].name}: para ${String(+h.toFixed(2)).replace('.', ',')} ha</span>`).join('')}</div>` : ''}
+      ${ap.length ? `<h4>🚜 Aperos</h4><div class="rl">${ap.map(q => `<span>${q.icon} ${q.name}</span>`).join('')}</div>` : ''}
+      <h4>🌾 Tus fincas</h4>${this.#mineList()}`; }, () => {});
+  }
+  showCoop(c = this.coop) {
+    this.#box(() => `<div class="rkh"><b>🌾 ${esc(c?.name || 'Cooperativa')}</b><button data-r="x">✕</button></div>
+      <p>Compramos toda tu cosecha y la leña al precio del día.</p>
+      ${this.#stockHtml('No tienes nada en el almacén. Cosecha tus fincas con el tractor (o limpia los árboles: dan leña) y vuelve.')}
+      <h4>Tus fincas</h4>${this.#mineList()}`,
+    (box, draw) => box.querySelector('[data-sell]')?.addEventListener('click', () => this.#sellAll(draw)));
   }
 }

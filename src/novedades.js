@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.51', fecha: '20/12/2026', cambios: [
+    '📦 Tu almacén: botón 📦 arriba (o tecla I, o en la pausa). Ves cuántos kilos tienes de cada cosecha y de leña, la caza y la pesca que llevas, tus semillas, tus aperos y tus fincas, con lo que te dan por cada cosa y dónde venderla.',
+    '🪵 Talar da madera: cada árbol que quitas al limpiar tu finca deja leña en tu almacén (según lo grande que sea).',
+    '🌾 Más sitios para vender: además de la Cooperativa del Tera (Rionegro del Puente) hay cooperativas en Mombuey, Puebla de Sanabria, Alcañices, Ferreras de Abajo, Tábara, Camarzana de Tera, Santibáñez de Vidriales, Carbajales de Alba, Benavente y Zamora. Agro Valde también te compra el grano y la leña. Todas salen en el mapa con su nombre.',
+    '🥖 Los comercios te compran lo que usan, un poco mejor pagado pero en poca cantidad cada vez: panaderías (trigo, centeno y leña), restaurantes (patatas y leña), tiendas (patatas, cebada y leña), bares (leña) y carnicerías (alfalfa y cebada). Al entrar llevando algo de eso, te lo preguntan.',
+  ] },
   { v: '3.3.50', fecha: '20/12/2026', cambios: [
     '🚜 Aperos de labranza nuevos, más parecidos a los de verdad: pala forestal (cargador frontal con cazo de dientes y garfio), arado de vertedera reversible de 3 cuerpos con su rueda, sembradora de discos con tolva, escalerilla y rodillo, pulverizador con depósito y barras de 12 m abiertas, y cabezal de cosecha con molinete, barra de corte y sinfín.',
     '⚙️ Se mueven al trabajar: gira el molinete y el sinfín del cabezal, giran los discos, las ruedas y el rodillo, y el pulverizador echa el chorro por las boquillas mientras avanzas.',
