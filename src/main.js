@@ -5,7 +5,7 @@ import { makeTextures, loadPhotos } from './textures.js';
 import { Heli, buildHelipad } from './heli.js';
 import { Plane, flattenAirfield, flattenAirfieldOuter, buildAirfield, onAirfield, aeroZone } from './plane.js';
 import { PhotoMode } from './photo.js';
-import { applyRail, fitRailBridges, railUnderpasses, smoothRail, Rail, TrainSound } from './rail.js';
+import { applyRail, fitRailBridges, railUnderpasses, pairBridges, smoothRail, Rail, TrainSound } from './rail.js';
 import { carvePonds } from './embalses.js';
 import { outerPaint, planoTreeBlock, applyPuentes, levelRoads, Terrain, Colliders, buildTerrain, buildBuildings, buildRoads, buildWalls, buildPlaza, Trees, treeWet, smoothRoads, villageMask, yardWalls, buildBridges, applyPlano, planoWalls, buildRocks, applyLevels, groundPaint } from './world.js';
 import { Animals } from './animals.js';
@@ -243,7 +243,9 @@ async function load(map, sal) { // sal (3.3.37): dónde se empieza, elegido ante
   if (railData) { // terraplenes y trincheras de la vía
     addAveLink(railData); // (3.3.5) vía del AVE hasta la estación de Zamora
     const rl = [data.roads || [], odata?.roads || []];
+    pairBridges(railData); // (3.3.62) las dos vías del AVE, las dos en puente o ninguna
     railUnderpasses(railData, rl, terrain); // (3.3.3) sin muros donde la vía cruzaba una carretera a ras
+    pairBridges(railData); // (3.3.62) y otra vez: los puentes alargados en los cruces, en las dos vías
     const mounds = fitRailBridges(railData, [...rl[0], ...rl[1]], terrain);
     railUnderpasses(railData, rl, terrain, true); // los pasos superiores bajan la vía: los viaductos cercanos se vuelven a mirar
     applyRail(terrain, railData, mounds);

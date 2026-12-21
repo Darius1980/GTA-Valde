@@ -534,7 +534,8 @@ export class Locales {
   }
   // letrero del local ya abierto (con su nombre), sobre la puerta
   #frontSign(it) {
-    const b = this.biz(it); if (it.front) { this.scene.remove(it.front); it.front.material?.map?.dispose(); it.front = null; } this.#origSign(it); if (!b.tipo) return;
+    const b = this.biz(it); if (it.front) { this.scene.remove(it.front); it.front.material?.map?.dispose(); it.front = null; } this.#origSign(it);
+    if (!b.tipo) { if (it.src === 'local') { const sf = storefront(null, it.door, it.door.wall, this.world.terrain, 0.8); this.scene.add(sf); it.front = sf; } return; } // (3.3.62, Darío en Benavente) recién comprado, sin negocio elegido: que se vea la puerta
     const neon = (b.lv?.deco || 0) >= 3 ? (b.col?.neon || '#ff4fd8') : null; // (3.2.59) con el rótulo de neón comprado, el de fuera también es de neón
     const T = this.world.terrain, [x, z, h] = it.door, off = it.src === 'local' ? 0.8 : 0.6, wx = x - Math.sin(h) * (off - 0.05), wz = z - Math.cos(h) * (off - 0.05); /* (3.2.20) el local vacío tiene la puerta a 0,8 m de la pared */
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.75), new THREE.MeshStandardMaterial({ map: neon ? textTex(b.name.toUpperCase(), '#120c18', neon, 1024, 320) : signTex(b.name, b.tipo), roughness: 0.7, emissive: 0xffffff, emissiveIntensity: neon ? 0.9 : 0.08, polygonOffset: true, polygonOffsetFactor: -2 }));

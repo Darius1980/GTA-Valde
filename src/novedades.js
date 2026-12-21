@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.62', fecha: '21/12/2026', cambios: [
+    '🌉 Montamarta (reporte de Darío): donde el AVE pasa por encima de la N-630, las dos vías van ahora sobre el viaducto (antes una iba por el suelo, debajo del tren).',
+    '🛣️ Puente del tren a 4,7 km de Montamarta: la carretera baja y pasa por debajo con gálibo de sobra (antes iba casi pegada al tablero y medio enterrada), y el puente es más largo.',
+    '🛣️ Cerca de Cubillos ya no desaparece la N-630: los tramos rectos muy largos se reparten bien por las zonas del mapa.',
+    '🏪 Local recién comprado (Darío, Benavente): ahora se ve su puerta y sus escaparates aunque aún no hayas elegido qué negocio abrir. Pasaba en todos los locales de fuera.',
+  ] },
   { v: '3.3.61', fecha: '20/12/2026', cambios: [
     '🗺️ Mapa actualizado desde el plano: 19 zonas de árboles más, 15 trazos de suelo más, 1 desnivel más',
   ] },

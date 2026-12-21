@@ -111,7 +111,10 @@ export class Outer {
     }
     this.group.add(buildBridges(data.roads, terrain, tex, colliders));
     for (const r of data.roads) { // cada carretera se trocea por teselas
-      let cur = null, curT = null; const RP = r.deckP || r.p; // los pasos elevados, con sus rampas
+      let cur = null, curT = null, RP = r.deckP || r.p; // los pasos elevados, con sus rampas
+      // (3.3.62, Darío cerca de Cubillos: «la carretera desaparece para reaparecer poco después») un tramo recto largo (la
+      // N-630 tiene tramos de 2 km sin puntos) iba entero a la tesela de su punto medio y solo se veía cerca de ella: se parte
+      if (RP.some((p, i) => i && Math.hypot(p[0] - RP[i - 1][0], p[1] - RP[i - 1][1]) > 200)) RP = RP.flatMap((p, i) => { if (!i) return [p]; const q = RP[i - 1], n = Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / 200); return Array.from({ length: n }, (_, k) => k === n - 1 ? p : [q[0] + (p[0] - q[0]) * (k + 1) / n, q[1] + (p[1] - q[1]) * (k + 1) / n]); });
       for (let i = 0; i < RP.length - 1; i++) {
         const a = RP[i], b = RP[i + 1], T = tile((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
         if (T !== curT) { cur = { ...r, p: [a], deckP: undefined }; curT = T; T.roads.push(cur); } // deckP: el trozo ya va en p

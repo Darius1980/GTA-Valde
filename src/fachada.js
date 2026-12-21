@@ -35,6 +35,8 @@ export function storefront(tipo, door, wall, terrain, off) {
   let L = 2.6, R = 2.6;
   if (wall) { const a = (wall[0] - cx) * tx + (wall[1] - cz) * tz, b = (wall[2] - cx) * tx + (wall[3] - cz) * tz; R = Math.min(2.6, Math.max(a, b) - 0.15); L = Math.min(2.6, -Math.min(a, b) - 0.15); }
   if (L < 0.7 || R < 0.7) { const m = Math.max(0.7, Math.min(L, R)); L = R = m; } // pared rara: centrado en la puerta
+  // (3.3.62, reporte de Darío en Benavente) tipo null = local comprado y aún sin negocio: puerta y escaparates vacíos, sin toldo
+  const empty = !tipo; if (empty) tipo = 'otro';
   const [dark, light] = TONE[tipo] || TONE.otro, g = new THREE.Group(), W = L + R, mid = (R - L) / 2;
   const add = (geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); g.add(o); return o; };
   const frameM = mat('fr', () => std(0x2a2a2a, 0.5, 0.3));
@@ -59,15 +61,15 @@ export function storefront(tipo, door, wall, terrain, off) {
     add(new THREE.PlaneGeometry(0.95, 2.15), glass, 0, 1.075, 0.04); add(new THREE.BoxGeometry(1.07, 0.06, 0.08), frameM, 0, 2.18, 0.05);
     for (const k of [-1, 1]) add(new THREE.BoxGeometry(0.06, 2.15, 0.08), frameM, k * 0.505, 1.075, 0.05);
     // (3.2.50, Darío) escaparates con la foto de lo que vende cada negocio (public/locales/esc_*.jpg, hechas con Magnific)
-    const shop = mat('esc' + tipo, () => { const t = localPhoto('esc', tipo); return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.25, metalness: 0.1, ...PO }); });
+    const shop = empty ? glass : mat('esc' + tipo, () => { const t = localPhoto('esc', tipo); return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.25, metalness: 0.1, ...PO }); });
     for (const [a, b] of [[-L + 0.2, -0.7], [0.7, R - 0.2]]) if (b - a > 0.6) {
       const w = b - a, c = (a + b) / 2; add(new THREE.PlaneGeometry(w, 1.45), shop, c, 1.25, 0.04);
       add(new THREE.BoxGeometry(w + 0.1, 0.07, 0.09), frameM, c, 2.0, 0.05); add(new THREE.BoxGeometry(w + 0.1, 0.07, 0.12), frameM, c, 0.5, 0.06);
     }
     // toldo inclinado
-    const ag = new THREE.PlaneGeometry(W + 0.1, 0.8), uv = ag.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * Math.max(1, Math.round(W * 0.8)));
+    if (!empty) { const ag = new THREE.PlaneGeometry(W + 0.1, 0.8), uv = ag.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * Math.max(1, Math.round(W * 0.8)));
     const aw = add(ag, mat('aw' + tipo, () => new THREE.MeshStandardMaterial({ map: awningTex(dark), roughness: 0.9, side: THREE.DoubleSide })), mid, 2.3, 0.37);
-    aw.rotation.x = -1.05;
+    aw.rotation.x = -1.05; }
     if (tipo === 'farmacia') { const crossM = mat('cr', () => new THREE.MeshBasicMaterial({ color: 0x2ecc71 })); for (const [w, hh] of [[0.5, 0.16], [0.16, 0.5]]) add(new THREE.BoxGeometry(w, hh, 0.1), crossM, Math.min(R - 0.35, 1.6), 2.85, 0.1); }
   }
   const y = Math.max(terrain.height(cx, cz), terrain.height(x, z));

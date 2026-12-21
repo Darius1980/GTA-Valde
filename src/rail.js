@@ -43,9 +43,32 @@ export const CLEAR = 7.6;
 // puente corto sobre una carretera pero el perfil del AVE pasa casi a ras de suelo, el tablero era un muro. Ahí la
 // carretera pasa por encima en un paso superior (como en los demás cruces): se corta un tramo de 30 m como puente y la
 // vía vuelve a ir por tierra (fitRailBridges la baja y levanta los estribos)
+// (3.3.62, Darío cerca de Montamarta: «el tren pasa por arriba pero la vía está por debajo») las dos vías del AVE vienen de
+// OSM por separado y a veces solo una lleva la marca de puente: una seguía en viaducto sobre la N-630 y la otra se bajaba 10 m
+// para pasar por debajo, con el tablero común de las dos flotando encima. Antes de decidir nada, si una vía va en puente, la
+// de al lado (a menos de 20 m) también
+export function pairBridges(rail) {
+  const hs = (rail?.tracks || []).filter(t => t.hs); let n = 0;
+  for (const A of hs) for (const B of hs) {
+    if (A === B) continue; if (typeof B.f === 'string') B.f = B.f.split('');
+    const G = new Map(), C = 40, key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
+    A.p.forEach((p, k) => { if (A.f[k] !== 'b') return; const q = key(p[0], p[1]); if (!G.has(q)) G.set(q, []); G.get(q).push(k); });
+    if (!G.size) continue;
+    B.p.forEach((p, k) => { if (B.f[k] === 'b' || B.f[k] === 't') return; let best = -1, bd = 20;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const ka of G.get(key(p[0] + a * C, p[1] + b * C)) || []) { const d = Math.hypot(A.p[ka][0] - p[0], A.p[ka][1] - p[1]); if (d < bd) { bd = d; best = ka; } }
+      if (best >= 0) { B.f[k] = 'b'; n++; } });
+  }
+  return n;
+}
 export function railUnderpasses(rail, roadLists, terrain, liftOnly = false) {
   if (!rail?.tracks?.length) return 0;
   const SKIP = { path: 1, footway: 1, cycleway: 1, steps: 1, pedestrian: 1, bridleway: 1 }; let n = 0;
+  // (3.3.62) en un cruce casi paralelo (la N-630 bajo la vía, a 20°) la carretera va decenas de metros junto a la vía: el
+  // puente se alarga lo que dure eso, para que el terraplén de la vía no caiga encima de la calzada
+  const extendB = (t, k, v, r, sinA) => { const Q = t.p, ext = Math.min(150, ((r.w || 6) / 2 + 14 + 46) / Math.max(0.1, sinA)); // 46: la explanada de la vía en la malla de 40 m (applyRail) también if (typeof t.f === 'string') t.f = t.f.split('');
+    const ac = Math.hypot(Q[k + 1][0] - Q[k][0], Q[k + 1][1] - Q[k][1]) * v; let a = 0;
+    for (let q = k; q >= 0 && ac - a <= ext; q--) { if (t.f[q] === 'n') t.f[q] = 'b'; if (q) a -= Math.hypot(Q[q][0] - Q[q - 1][0], Q[q][1] - Q[q - 1][1]); }
+    a = 0; for (let q = k + 1; q < Q.length; q++) { a += Math.hypot(Q[q][0] - Q[q - 1][0], Q[q][1] - Q[q - 1][1]); if (a - ac > ext) break; if (t.f[q] === 'n') t.f[q] = 'b'; } };
   // rejilla de 100 m con los tramos de puente de la vía (con el mapa grande son ~500.000 tramos de carretera)
   const GC = 100, grid = new Map(), gk = (i, j) => i * 100003 + j;
   for (const t of rail.tracks) for (let k = 0; k < t.p.length - 1; k++) {
@@ -74,13 +97,19 @@ export function railUnderpasses(rail, roadLists, terrain, liftOnly = false) {
         let k0 = k, k1 = k + 1; while (k0 > 0 && t.f[k0] === 'b') k0--; while (k1 < Q.length - 1 && t.f[k1] === 'b') k1++;
         const dist = (q) => Math.hypot(Q[q][0] - x, Q[q][1] - z), dn = Math.min(t.f[k0] === 'b' ? 1e9 : dist(k0), t.f[k1] === 'b' ? 1e9 : dist(k1));
         const est = Math.max(g0, ry - 0.9 - Math.max(0, dn - 7 - 40) * 0.6); // 40: lo que reparte la malla de fuera (celdas de 40 m)
-        if (ry - 3.2 - est > 4.5) continue; // hay hueco de verdad: se queda el puente de la vía
+        const sinA = Math.abs(den) / ((Math.hypot(rx, rz) || 1e-9) * (Math.hypot(sx, sz) || 1e-9));
+        if (ry - 3.2 - est > 4.5) { (r.railUnder = r.railUnder || []).push([x, z, ry, sinA]);
+          // (3.3.62) en un cruce casi paralelo (la N-630 bajo la vía, a 20°) la carretera va decenas de metros junto a la vía:
+          // el puente se alarga lo que dure eso, para que el terraplén de la vía no caiga encima de la calzada
+          extendB(t, k, v, r, sinA);
+          continue; } // hay hueco de verdad: se queda el puente de la vía (la carretera pasa por debajo con gálibo: levelRoads)
         let len = 0; for (let q = k0; q < k1; q++) len += Math.hypot(Q[q + 1][0] - Q[q][0], Q[q + 1][1] - Q[q][1]);
         if (len > 80 || clr0 > 4.5) { // viaducto: se alarga hasta 60 m a cada lado de la carretera (que el terraplén no la suba)
           if (typeof t.f === 'string') t.f = t.f.split('');
           for (let q = Math.max(0, k - 6); q <= Math.min(Q.length - 1, k + 7); q++) if (t.f[q] === 'n') t.f[q] = 'b';
+          extendB(t, k, v, r, sinA);
           if (clr0 < 4.5) (t.lifts = t.lifts || []).push([k, v, 4.6 - clr0]); // y si el perfil va bajo, se sube la vía en ese tramo
-          continue; }
+          (r.railUnder = r.railUnder || []).push([x, z, ry + Math.max(0, 4.6 - clr0), sinA]); continue; }
         if (liftOnly) { (t.lifts = t.lifts || []).push([k, v, 4.6 - clr0]); continue; } // 2.ª pasada (tras bajar la vía en los pasos superiores): solo se sube
         if (typeof t.f === 'string') t.f = t.f.split(''); // viene como texto de rail.json
         for (let q = k0; q <= k1; q++) if (t.f[q] === 'b') t.f[q] = 'n';

@@ -236,8 +236,19 @@ export function levelRoads(terrain, roadSets) {
     const ends = list.map((L, li) => [L.P[0], L.P[L.P.length - 1]].map(p => at(li, p[0], p[1], L.r.w / 2) ?? bEnd.get(`${Math.round(p[0])},${Math.round(p[1])}`) ?? null));
     list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, L.S, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.R, L.cut, L.fill); });
   }
+  // (3.3.62, Darío en la N-630 cerca de Montamarta: «puente mal hecho, la carretera debe ir más baja») donde la carretera
+  // pasa bajo un puente del tren (railUnderpasses deja el cruce en r.railUnder: x, z, altura de la vía, seno del ángulo)
+  // baja lo justo para tener 4,8 m de gálibo bajo el tablero, en todo el tramo en que van una encima de otra (en un cruce
+  // casi paralelo son decenas de metros), y vuelve a su rasante al 5 %
+  for (const L of list) { if (!L.r.railUnder) continue; const { P, S, Ys } = L;
+    for (const [cx, cz, ry, sn] of L.r.railUnder) {
+      let sc = 0, bd = Infinity; for (let i = 0; i < P.length - 1; i++) { const ax = P[i][0], az = P[i][1], dx = P[i + 1][0] - ax, dz = P[i + 1][1] - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cz - az) * dz) / l2)), d = Math.hypot(ax + dx * t - cx, az + dz * t - cz); if (d < bd) { bd = d; sc = S[i] + t * Math.sqrt(l2); } }
+      if (bd > 6) continue; const cap = ry - 3.2 - 4.8, half = Math.min(150, (3.5 + L.r.w / 2 + 1.5) / Math.max(0.05, sn));
+      for (let i = 1; i < P.length - 1; i++) { const e = Math.abs(S[i] - sc) - half; Ys[i] = Math.min(Ys[i], cap + Math.max(0, e) * 0.05); }
+    }
+  }
   for (const { r, P, Ys } of list) { const F = new Float32Array(P.length * 2); P.forEach((p, i) => { F[i * 2] = p[0]; F[i * 2 + 1] = p[1]; }); r.lv = { F, n: P.length, Ys: Float32Array.from(Ys) }; } // perfil propio: la calzada se dibuja con él, plana de lado a lado (3.3.10: en arrays con tipo, ~30 MB menos)
-  for (const { r, P, Ys, inV } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2, up: inV ? 0 : BIG_LEVEL.has(r.k) ? 1.3 : 0.8, cap: BIG_LEVEL.has(r.k) ? 5 : r.k === 'unclassified' || r.k === 'track' ? 1 : 0.5 }); // (3.3.57, Darío en Mombuey: «socavones, desniveles imposibles») las calles de los pueblos de fuera (inV solo es Valde y las rejillas finas) vuelven a 0,5 m: con 1 m cada celda de 40 m bajaba hasta la calle más baja que la cruza y las demás quedaban en terraplén
+  for (const { r, P, Ys, inV } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2, up: inV ? 0 : BIG_LEVEL.has(r.k) ? 1.3 : 0.8, cap: BIG_LEVEL.has(r.k) ? 5 : r.k === 'unclassified' || r.k === 'track' ? 1 : 0.5 , deep: !!r.railUnder }); // (3.3.57, Darío en Mombuey: «socavones, desniveles imposibles») las calles de los pueblos de fuera (inV solo es Valde y las rejillas finas) vuelven a 0,5 m: con 1 m cada celda de 40 m bajaba hasta la calle más baja que la cruza y las demás quedaban en terraplén
   // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
   for (const f of terrain.fs || []) grids.push({ h: f.h, n: f.nx, nz: f.nz, cell: f.cell, ox: f.x0, oz: f.z0, fine: f });
@@ -312,8 +323,8 @@ export function levelRoads(terrain, roadSets) {
     };
     const orig = new Map();
     const again = new Uint8Array(segs.length); // segunda pasada solo donde se rebajó algo (lo de al lado pudo cambiar)
-    for (let pass = 0; pass < 3; pass++) for (let si = 0; si < segs.length; si++) {
-      const s = segs[si]; if (pass && !again[si]) continue;
+    for (let pass = 0; pass < 8; pass++) for (let si = 0; si < segs.length; si++) {
+      const s = segs[si]; if (pass && !again[si]) continue; if (pass >= 3 && !s.deep) continue; // (3.3.62) bajo los puentes del tren, más pasadas (hasta 2-3 m de desmonte)
       const m = Math.min(Math.max(Math.abs(s.ax), Math.abs(s.az)), Math.max(Math.abs(s.bx), Math.abs(s.bz))); if (m < E + 2) continue;
       const L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L;
       for (const off of [-1.15, 0, 1.15]) {
