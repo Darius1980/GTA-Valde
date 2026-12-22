@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.63', fecha: '22/12/2026', cambios: [
+    '🪧 Junquera de Tera (reporte de Darío): el camino que sale a la N-525 por sus ramales ya tiene cartel de dirección antes del cruce (Rionegro del Puente y Puebla de Sanabria recto, Vega de Tera y Benavente a la derecha). Lo mismo en otros 12 cruces parecidos de la comarca.',
+  ] },
   { v: '3.3.62', fecha: '21/12/2026', cambios: [
     '🌉 Montamarta (reporte de Darío): donde el AVE pasa por encima de la N-630, las dos vías van ahora sobre el viaducto (antes una iba por el suelo, debajo del tren).',
     '🛣️ Puente del tren a 4,7 km de Montamarta: la carretera baja y pasa por debajo con gálibo de sobra (antes iba casi pegada al tablero y medio enterrada), y el puente es más largo.',

@@ -195,7 +195,7 @@ for ref, names, r0 in RAMP.values():  # el cartel al empezar el ramal, para quie
 # más corto global desde el cruce), con sus km de verdad; la flecha, por el rumbo de la salida a 30 m del cruce; sin
 # carteles dentro de las villas y ciudades ni carteles que solo dicen «recto», y uno solo por cruce y sentido.
 def ang(dx, dz): return math.atan2(dx, -dz)
-def from_junction(j, maxd=45000):
+def from_junction(j, maxd=45000, ow_in=False):
     """camino más corto desde el cruce j: para cada pueblo, (índice de la salida, km)"""
     best = {}; dist = {j: 0.0}; cost = {j: 0.0}; ex = {j: -1}; h = [(0.0, j)]; seen = set()
     while h:
@@ -209,6 +209,7 @@ def from_junction(j, maxd=45000):
                 best[p["name"]] = (ex[n], d, p)
         for i, (m, wc, wl, r) in enumerate(adj[n]):
             if m in seen: continue
+            if ow_in and n == j and r.get("ow") and r["k"].endswith("_link") and K2(r["p"][-1]) == K2((X[j], Z[j])): continue  # (3.3.63) no se sale por un ramal de sentido único que llega
             nc = c + wc
             if nc < cost.get(m, 1e18): cost[m] = nc; dist[m] = d + wl; ex[m] = i if n == j else ex[n]; heapq.heappush(h, (nc, m))
     return best
@@ -220,13 +221,16 @@ for j in range(N):
     if len(br) < 3: continue
     kinds = [e[3]["k"] for e in br]
     ramp = any(id(e[3]) in RAMP and K2(e[3]["p"][0]) == K2((X[j], Z[j])) for e in br)
+    old_rule = sum(k in SIGNED for k in kinds) >= 2 or (sum(k in SIGNED for k in kinds) >= 1 and "unclassified" in kinds) \
+        or (ramp and sum(k in SIGNED or k == "unclassified" for k in kinds) >= 1)
     if sum(k in SIGNED for k in kinds) < 2 and not (sum(k in SIGNED for k in kinds) >= 1 and sum(k in ("unclassified",) for k in kinds) >= 1) \
-            and not (ramp and sum(k in SIGNED or k == "unclassified" for k in kinds) >= 1): continue
+            and not (ramp and sum(k in SIGNED or k == "unclassified" for k in kinds) >= 1) \
+            and not (any(k.endswith("_link") for k in kinds) and "unclassified" in kinds): continue  # (3.3.63, Darío en Junquera de Tera) camino que se mete en los ramales de una nacional
     # (3.3.15) los nodos dobles de un mismo cruce ya no se saltan: cada uno ve sus propios ramales (en N-631 / ZA-912 uno
     # tenía el ramal de los que suben y otro el de los que bajan); los carteles repetidos los quita la comprobación de abajo
     if in_big(X[j], Z[j]): continue
     n0 = len(signs)  # (3.3.15, reporte de Darío en el cruce N-631 / ZA-912 de Valde) solo cuenta como hecho si pone algún cartel:
-    best = from_junction(j)  # un nodo del mismo cruce sin carteles (p. ej. el de las dos calzadas de la ZA-912) tapaba al bueno
+    best = from_junction(j, ow_in=not old_rule)  # un nodo del mismo cruce sin carteles (p. ej. el de las dos calzadas de la ZA-912) tapaba al bueno
     per = defaultdict(list)  # salida → [(km, pueblo)]
     for nm, (i, d, p) in best.items(): per[i].append((d, p))
     outs = []
@@ -248,7 +252,11 @@ for j in range(N):
             turn = (a - a0 + math.pi) % (2 * math.pi) - math.pi
             if abs(turn) > 2.7: continue  # volver por donde vienes
             arrow = "s" if abs(turn) < 0.5 else "r" if turn > 0 else "l"
+            if not old_rule and e2[3].get("ow") and e2[3]["k"].endswith("_link") and K2(e2[3]["p"][-1]) == K2((X[j], Z[j])): continue  # (3.3.63) ramal de sentido único que llega al cruce: por ahí no se sale
             ref = e2[3].get("ref", "")
+            if not ref and e2[3]["k"].endswith("_link"):  # (3.3.63) ramal sin matrícula: la de la carretera a la que lleva
+                q = e2[3]["p"][-1] if K2(e2[3]["p"][0]) == K2((X[j], Z[j])) else e2[3]["p"][0]
+                ref = next((t[0].get("ref") for t in mw_at.get(K2(q), ()) if t[0].get("ref")), "") or ""
             if id(e2[3]) in RAMP and K2(e2[3]["p"][0]) == K2((X[j], Z[j])):  # ramal de entrada a la autovía: su matrícula y sus destinos
                 mref, names, _ = RAMP[id(e2[3])]
                 for nm, m in names[:2]: rows.append([arrow, nm, max(1, round(m / 1000)) if m else 0, mref])
