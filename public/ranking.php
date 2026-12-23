@@ -68,7 +68,31 @@ function write_all($all) {
 function keys_of($p) { return isset($p['ks']) ? (array)$p['ks'] : (isset($p['k']) ? [$p['k']] : []); }
 function owns($p, $key) { $h = hash('sha256', $key); foreach (keys_of($p) as $k) if (hash_equals((string)$k, $h)) return true; return false; }
 function pub($p, $id) { return ['id' => $id, 'name' => $p['name'], 'earned' => $p['earned'] ?? 0, 'races' => $p['races'] ?? 0, 'wins' => $p['wins'] ?? 0,
-  'podiums' => $p['podiums'] ?? 0, 'best' => (object)($p['best'] ?? []), 'cuenta' => !empty($p['pin'])]; }
+  'podiums' => $p['podiums'] ?? 0, 'best' => (object)($p['best'] ?? []), 'cuenta' => !empty($p['pin'])] + (isset($p['fuego']) ? ['fuego' => $p['fuego']] : []); }
+// (3.3.64) ranking de bomberos: fuego = {n apagados, p perdidos, l litros, fires: [{w,t,pk,f,l,h,m,d}]}. De cada jugador
+// se guardan solo los incendios que pueden salir en las listas: sus 4 más virulentos y sus 4 más rápidos
+function clean_fires($list) {
+  $out = [];
+  foreach ((array)$list as $f) {
+    if (!is_array($f) || count($out) >= 40) continue;
+    $d = (int)($f['d'] ?? 0); $t = (int)($f['t'] ?? 0); $pk = (int)($f['pk'] ?? 0);
+    if ($d < 1600000000 || $d > time() + 86400 || $t < 5 || $t > 36000 || $pk < 1 || $pk > 200 || isset($out[$d])) continue;
+    $out[$d] = ['w' => clean_name($f['w'] ?? ''), 't' => $t, 'pk' => $pk, 'f' => max($pk, min(200, (int)($f['f'] ?? $pk))), 'l' => max(0, min(1000000, (int)($f['l'] ?? 0))),
+      'h' => empty($f['h']) ? 0 : 1, 'm' => empty($f['m']) ? 0 : 1, 'd' => $d];
+  }
+  $all = array_values($out);
+  $vir = $all; usort($vir, fn($a, $b) => ($b['pk'] <=> $a['pk']) ?: ($b['f'] <=> $a['f']));
+  $fast = $all; usort($fast, fn($a, $b) => $a['t'] <=> $b['t']);
+  $keep = [];
+  foreach (array_merge(array_slice($vir, 0, 4), array_slice($fast, 0, 4)) as $f) $keep[$f['d']] = $f;
+  krsort($keep); return array_values($keep);
+}
+function merge_fuego($a, $b) {
+  $a = (array)$a; $b = (array)$b; $m = [];
+  foreach (['n' => 100000, 'p' => 100000, 'l' => 1000000000] as $k => $max) $m[$k] = max(0, min($max, max((int)($a[$k] ?? 0), (int)($b[$k] ?? 0))));
+  $m['fires'] = clean_fires(array_merge((array)($a['fires'] ?? []), (array)($b['fires'] ?? [])));
+  return $m;
+}
 // junta dos resultados: los contadores se quedan con el mayor y cada circuito con el mejor tiempo
 function merge($a, $b) {
   foreach (['earned', 'races', 'wins', 'podiums'] as $f) $a[$f] = max((int)($a[$f] ?? 0), (int)($b[$f] ?? 0));
@@ -76,6 +100,7 @@ function merge($a, $b) {
   foreach ((array)($b['best'] ?? []) as $c => $t) { if (!isset($best[$c]) || $t < $best[$c]) $best[$c] = $t; $o = old_circ((string)$c); if ($o !== null && $o !== $c) unset($best[$o]); } // el nombre entero sustituye al cortado
   $a['best'] = $best;
   if ($a['wins'] > $a['races']) $a['wins'] = $a['races'];
+  if (isset($a['fuego']) || isset($b['fuego'])) $a['fuego'] = merge_fuego($a['fuego'] ?? [], $b['fuego'] ?? []);
   return $a;
 }
 function save_file($id) { return SAVES . '/' . $id . '.php'; }
@@ -212,6 +237,7 @@ foreach ((array)($in['best'] ?? []) as $c => $t) {
 }
 $row = ['earned' => $num($in['earned'] ?? 0, 100000000), 'races' => $num($in['races'] ?? 0, 1000000), 'wins' => $num($in['wins'] ?? 0, 1000000),
   'podiums' => $num($in['podiums'] ?? 0, 1000000), 'best' => $best];
+if (isset($in['fuego']) && is_array($in['fuego'])) $row['fuego'] = $in['fuego'];
 $p = merge($p ?: ['ks' => [hash('sha256', $key)]], $row);
 $p['name'] = $name; $p['t'] = time();
 $all[$id] = $p; write_all($all);

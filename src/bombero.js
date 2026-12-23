@@ -108,6 +108,7 @@ export class Bombero {
     this.tank = 0; this.c = { x: n.x, z: n.z }; this.name = this.villageName(n.x, n.z); this.prize = this.#prize(n); this.state = 'go'; this.spreadT = SPREAD_S;
     const w = this.#nearWater(n.x, n.z); this.water = w ? { x: w.p.x, z: w.p.z } : null;
     this.limit = this.time = Math.round(420 + n.d / 35 + n.w / 9);
+    this.peak = 0; this.litros = 0; this.monte = n.monte; // (3.3.64) para el ranking de bomberos: lo grande que llegó a ser y el agua soltada
     for (let k = 0; k < 7; k++) { const a = Math.random() * 6.283, r = k ? 10 + Math.random() * 26 : 0; this.#addSpot(n.x + Math.cos(a) * r, n.z + Math.sin(a) * r, 0.5 + Math.random() * 0.4); }
     this.g.visible = true;
     this.fireMark.position.set(n.x, this.terrain.height(n.x, n.z), n.z); this.fireMark.visible = true;
@@ -118,7 +119,7 @@ export class Bombero {
   #clear() { if (this.bucket) this.bucket.visible = this.cable.visible = false; this.eLife?.fill(0); this.ePos?.fill(-1e5); this.aim.visible = false; this.falls = []; this.dropT = 0; for (const f of this.flames) f.visible = false; for (const s of this.smoke) { s.visible = false; s.userData.life = 0; } this.spots = []; this.burnt.count = 0; this.fireMark.visible = this.waterMark.visible = false; this.light.intensity = 0; }
   #end(keep) { this.aim.visible = false; this.dropT = 0; this.canDrop = false; this.state = 'idle'; this.cool = 8; this.next = null; this.fireMark.visible = this.waterMark.visible = false;
     if (keep) { this.fade = 120; for (const s of this.spots) s.i = Math.min(s.i, 0); } else { this.#clear(); this.g.visible = false; } }
-  fail(why) { this.toast('🔥 Incendio perdido', why); this.sound?.('fail'); this.#end(false); }
+  fail(why) { this.toast('🔥 Incendio perdido', why); this.sound?.('fail'); this.onLost?.(); this.#end(false); }
   #emit(x, y, z, vx, vy, vz, life) {
     const i = this.wi = (this.wi + 1) % this.wN, o = i * 3;
     this.wPos[o] = x; this.wPos[o + 1] = y; this.wPos[o + 2] = z; this.wVel[o] = vx; this.wVel[o + 1] = vy; this.wVel[o + 2] = vz; this.wLife[i] = life;
@@ -151,7 +152,7 @@ export class Bombero {
   }
   #drop(pl, dt) {
     const I = this.#impact(pl), fx = Math.sin(pl.heading), fz = Math.cos(pl.heading), sp = pl.speed || 30;
-    const out = Math.min(this.tank, this.cap / DROP_S * dt); this.tank -= out;
+    const out = Math.min(this.tank, this.cap / DROP_S * dt); this.tank -= out; this.litros += out;
     const R = (this.heli ? 11 : 16) + I.agl * 0.3, conc = THREE.MathUtils.clamp(1.9 - I.agl / 50, 0.45, 1.6) * (this.heli ? 1.7 : 1); // el helibalde, más concentrado
     this.falls.push({ x: I.x, z: I.z, R, pw: out / CAP * 5 * conc, t: I.t }); // apaga cuando llega al suelo
     if (this.heli) { const b = this.bucket.position; for (let k = 0; k < Math.ceil(dt * 200); k++) this.#emit(b.x + (Math.random() - 0.5) * 1.5, b.y - 0.8, b.z + (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 3 + fx * sp * 0.3, -3 - Math.random() * 3, (Math.random() - 0.5) * 3 + fz * sp * 0.3, I.t + 0.3); return; }
@@ -194,7 +195,7 @@ export class Bombero {
       for (const s of this.spots) if (s.i < 0 && !s.steam && Math.random() < 0.08 * F && this.spots.some(o => o.i > 0.7 && (o.x - s.x) ** 2 + (o.z - s.z) ** 2 < 500)) s.i = 0.2;
     }
     this.#fire(dt);
-    const n = this.burning;
+    const n = this.burning; if (n > this.peak) this.peak = n;
     if (!n) return this.#finish();
     if (n >= LOSE) return this.fail('El fuego se ha descontrolado y han tenido que venir los hidroaviones de Brigadas');
     if (this.time <= 0) return this.fail('Se acabó el tiempo: el fuego ha llegado demasiado lejos');
@@ -298,6 +299,9 @@ export class Bombero {
   #finish() {
     const bonus = Math.round(this.time / this.limit * this.prize * 0.5 / 10) * 10, total = this.prize + bonus;
     this.pay(total); this.sound?.('ok'); this.count++; try { localStorage.setItem('valde.incendios', String(this.count)); } catch (_) {}
+    // (3.3.64) ranking de bomberos: cuánto tardó, cuántos focos llegó a tener a la vez y en total, el agua soltada
+    const n = this.onDone?.({ w: this.name, t: Math.round(this.limit - this.time), pk: this.peak, f: this.spots.length, l: Math.round(this.litros), h: this.heli ? 1 : 0, m: this.monte ? 1 : 0 });
+    if (n > this.count) this.count = n;
     this.toast('🚒 ¡Incendio apagado!', `${this.name}: +${this.prize} €${bonus ? ` y ${bonus} € por llegar a tiempo` : ''}. Llevas ${this.count} incendios apagados`);
     this.tank = 0; this.#end(true);
   }

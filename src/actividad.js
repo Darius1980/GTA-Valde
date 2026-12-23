@@ -38,6 +38,8 @@ const TXT = {
   atropello: ['🚑', (n) => `A <b>${n}</b> le ha atropellado un coche`],
   rescate: ['🚁', (n) => `<b>${n}</b> ha llamado al 112 y le rescata el helicóptero`],
   premio: ['🏅', (n, a) => `<b>${n}</b> ${a}`],
+  // (3.3.64) «pueblo|focos a la vez|segundos»
+  incendio: ['🚒', (n, a) => { const [v, pk, t] = a.split('|'); return `<b>${n}</b> ha apagado un incendio${v ? ' en ' + v : ''}${pk ? ` (${pk} focos a la vez${t ? `, en ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : ''})` : ''}`; }],
   // (3.3.39, Darío) por dónde se mueve y qué le pasa
   entra: ['👋', (n, a) => `<b>${n}</b> ha empezado a jugar${a ? ' en ' + a : ''}`],
   llega: ['📍', (n, a) => { const [v, m] = a.split('|'); return `<b>${n}</b> ha llegado a ${v}${m ? ' ' + m : ''}`; }],

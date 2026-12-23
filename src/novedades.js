@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.64', fecha: '23/12/2026', cambios: [
+    '🚒 Ranking de bomberos (Darío): en Pausa → 🏆 Ranking hay una pestaña nueva «Bomberos» con quién ha apagado más incendios, los incendios más virulentos (los que llegaron a tener más focos ardiendo a la vez), los que se apagaron más rápido y quién ha soltado más agua. Cada incendio sale con quién lo apagó, el pueblo, si fue con avioneta o con helibalde y el día.',
+    '🏅 Al apagar un incendio te avisa si ha sido el más grande que has apagado o tu récord de rapidez, y sale en «Lo último en la comarca» para los demás. Los incendios que ya habías apagado cuentan en el total.',
+  ] },
   { v: '3.3.63', fecha: '22/12/2026', cambios: [
     '🪧 Junquera de Tera (reporte de Darío): el camino que sale a la N-525 por sus ramales ya tiene cartel de dirección antes del cruce (Rionegro del Puente y Puebla de Sanabria recto, Vega de Tera y Benavente a la derecha). Lo mismo en otros 12 cruces parecidos de la comarca.',
   ] },

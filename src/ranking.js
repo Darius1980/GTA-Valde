@@ -27,12 +27,26 @@ const post = async (url, body, opts = {}) => {
   return { ok: r.ok, status: r.status, j: j || {} };
 };
 const fmtE = (n) => `${Math.round(n).toLocaleString('es-ES')} €`;
+const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
+// (3.3.64) ranking de bomberos. fuego = { n apagados, p perdidos, l litros soltados, fires: los incendios que más
+// cuentan (los más virulentos y los más rápidos), cada uno { w pueblo, t segundos, pk focos a la vez, f focos en total,
+// l litros, h helibalde, m monte, d cuándo } }. Se guardan pocos por jugador: los que pueden salir en las listas
+const FIRES = 8;
+export function keepFires(list) {
+  const seen = new Set(), all = [];
+  for (const f of list || []) { if (!f || typeof f !== 'object' || !(f.d > 0) || seen.has(f.d)) continue; seen.add(f.d); all.push(f); }
+  const vir = [...all].sort((a, b) => b.pk - a.pk || b.f - a.f).slice(0, FIRES / 2), fast = [...all].sort((a, b) => a.t - b.t).slice(0, FIRES / 2);
+  return [...new Set([...vir, ...fast])].sort((a, b) => b.d - a.d);
+}
+const mergeFuego = (a = {}, b = {}) => ({ n: Math.max(+a.n || 0, +b.n || 0), p: Math.max(+a.p || 0, +b.p || 0), l: Math.max(+a.l || 0, +b.l || 0), fires: keepFires([...(a.fires || []), ...(b.fires || [])]) });
+const fireTxt = (f) => `${f.pk} focos a la vez · ${f.f} en total · ${mmss(f.t)}`;
 
 // junta dos estadísticas: los contadores se quedan con el mayor y cada circuito con el mejor tiempo
 function mergeStats(a, b, keepName = false) {
   const m = { ...a, best: { ...(a.best || {}) } };
   for (const f of ['earned', 'races', 'wins', 'podiums']) m[f] = Math.max(+a[f] || 0, +b[f] || 0);
   for (const [c, t] of Object.entries(b.best || {})) if (!(m.best[c] <= t)) m.best[c] = t;
+  if (a.fuego || b.fuego) m.fuego = mergeFuego(a.fuego, b.fuego);
   if (!keepName && b.name) m.name = b.name; if (!m.name) m.name = b.name || '';
   return m;
 }
@@ -53,7 +67,9 @@ export class Ranking {
     this.toast = toast;
     let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) {}
     this.s = Object.assign({ name: '', earned: 0, races: 0, wins: 0, podiums: 0, best: {} }, s && typeof s === 'object' ? s : {});
-    this.db = null; this.uid = null; this.dirty = false; this.lastPush = 0; this.canWrite = true; this.frozen = false;
+    // (3.3.64) los incendios apagados antes de haber ranking de bomberos (solo se contaban en este navegador)
+    if (!this.s.fuego) { const n = +ls.get('valde.incendios') || 0; this.s.fuego = { n, p: 0, l: 0, fires: [] }; if (n) this.dirty = true; }
+    this.db = null; this.uid = null; this.dirty = !!this.dirty; this.lastPush = 0; this.canWrite = true; this.frozen = false;
     this.srv = serverUrl(); this.lastPartida = 0; this.sentPartida = null;
     if (this.srv) {
       let c = readCred();
@@ -104,9 +120,9 @@ export class Ranking {
     if (!force && !wantP && (!this.dirty || now - this.lastPush < 20000)) return;
     if (this.srv && this.cuenta && !Ranking.claimed) { await this.#claim(); if (this.frozen || !Ranking.claimed) { this.dirty = true; return; } }
     this.lastPush = now; this.dirty = false;
-    const { name, earned, races, wins, podiums, best } = this.s;
+    const { name, earned, races, wins, podiums, best, fuego } = this.s;
     if (this.srv) {
-      const body = { id: this.cred.id, key: this.cred.key, sid: SID, name, earned: Math.round(earned), races, wins, podiums, best };
+      const body = { id: this.cred.id, key: this.cred.key, sid: SID, name, earned: Math.round(earned), races, wins, podiums, best, fuego };
       let pj = null;
       if (wantP) { this.lastPartida = now; const d = partidaNow(); pj = JSON.stringify(d); if (pj !== this.sentPartida) body.partida = d; else pj = null; }
       try {
@@ -123,7 +139,7 @@ export class Ranking {
       } catch (_) { this.dirty = true; }
       return;
     }
-    try { await this.db.doc('ranking/' + this.uid).set({ name: name.slice(0, 20), earned: Math.round(earned), races, wins, podiums, best, t: Date.now() }); }
+    try { await this.db.doc('ranking/' + this.uid).set({ name: name.slice(0, 20), earned: Math.round(earned), races, wins, podiums, best, fuego, t: Date.now() }); }
     catch (e) { if (e?.code === 'invalid_argument') this.canWrite = false; else this.dirty = true; }
   }
   update() { if (this.dirty || this.cuenta) this.push(); }
@@ -133,6 +149,17 @@ export class Ranking {
     if (!trial) { this.s.races++; if (place === 1) this.s.wins++; if (place <= 3) this.s.podiums++; }
     const old = this.s.best[name]; if (!old || time < old) this.s.best[name] = Math.round(time * 10) / 10;
     this.#save(); this.push(true);
+  }
+  // (3.3.64) un incendio apagado (r de bombero.js) o perdido (null). Devuelve cuántos lleva apagados
+  fire(r) {
+    const F = this.s.fuego = mergeFuego(this.s.fuego, {});
+    if (!r) { F.p++; this.#save(); return F.n; }
+    F.n++; F.l += r.l || 0; const d = Math.floor(Date.now() / 1000), old = F.fires.map(f => f.d);
+    F.fires = keepFires([...F.fires, { ...r, d: old.includes(d) ? d + 1 : d }]);
+    // ¿es su incendio más virulento o el más rápido? (para avisarle)
+    const nf = F.fires.find(f => f.d >= d), others = F.fires.filter(f => f !== nf); // con el primero apuntado no hay con qué comparar
+    r.mejor = nf && others.length ? [others.every(f => f.pk < nf.pk) ? 'el más grande que has apagado' : '', others.every(f => f.t > nf.t) ? 'tu récord de rapidez' : ''].filter(Boolean) : [];
+    this.#save(); this.push(true); return F.n;
   }
   setName(n) { this.s.name = n.trim().slice(0, 20); this.#save(); this.push(true); }
   // cambia el nombre comprobando en el servidor que no es el de otra cuenta. Devuelve null si va bien,
@@ -293,16 +320,16 @@ export class Ranking {
   async show() {
     const box = document.createElement('div'); box.id = 'rankbox';
     box.innerHTML = `<div class="rk"><div class="rkh"><b>🏆 Ranking</b><button data-r="x">✕</button></div>
-      <div class="rkt"><button data-t="earned" class="on">Dinero ganado</button><button data-t="wins">Carreras ganadas</button><button data-t="best">Récords</button></div>
-      <select hidden></select><div class="rkl">Cargando…</div>
+      <div class="rkt"><button data-t="earned" class="on">Dinero ganado</button><button data-t="wins">Carreras ganadas</button><button data-t="best">Récords</button><button data-t="fuego">🚒 Bomberos</button></div>
+      <select hidden></select><select hidden class="fz"><option value="n">Más incendios apagados</option><option value="pk">Incendios más virulentos</option><option value="t">Apagados más rápido</option><option value="l">Más agua soltada</option></select><div class="rkl">Cargando…</div>
       <div class="rkf"><span>Juegas como <b>${esc(this.s.name || '—')}</b>${this.cuenta ? ' 🔒' : ''}</span><button data-r="name">👤 Cambiar jugador</button></div>
       ${this.srv ? `<div class="rkf rka"><span>${this.cuenta ? 'Tu cuenta tiene PIN: tus puntos y tu partida están guardados en el servidor.' : 'Sin PIN, tus puntos solo están en este navegador.'}</span>
         <button data-r="acc">${this.cuenta ? '🔑 Entrar con otra cuenta' : '🔒 Crear PIN'}</button>${this.cuenta ? '' : '<button data-r="login">🔑 Entrar</button>'}</div>` : ''}</div>`;
     document.body.appendChild(box);
     for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => { if (e.code !== 'Escape') e.stopPropagation(); });
-    const list = box.querySelector('.rkl'), sel = box.querySelector('select');
+    const list = box.querySelector('.rkl'), sel = box.querySelector('select'), fz = box.querySelector('select.fz');
     let rows = null, tab = 'earned', note = '';
-    const me = { id: this.uid || 'yo', name: this.s.name || 'Tú', earned: this.s.earned, wins: this.s.wins, races: this.s.races, best: this.s.best };
+    const me = { id: this.uid || 'yo', name: this.s.name || 'Tú', earned: this.s.earned, wins: this.s.wins, races: this.s.races, best: this.s.best, fuego: this.s.fuego };
     if (this.srv) {
       try {
         const r = await fetch(this.srv, { cache: 'no-store' }); if (!r.ok) throw 0;
@@ -328,8 +355,22 @@ export class Ranking {
     const circuits = [...new Set(rows.flatMap(r => Object.keys(r.best || {})))].sort((a, b) => a.localeCompare(b, 'es'));
     sel.innerHTML = circuits.map(c => `<option>${esc(c)}</option>`).join('');
     const draw = () => {
-      sel.hidden = tab !== 'best';
+      sel.hidden = tab !== 'best'; fz.hidden = tab !== 'fuego';
       let rs, val;
+      if (tab === 'fuego') {
+        const k = fz.value, li = (r, i, v, sub) => `<li class="${r.id === me.id ? 'me' : ''}"><i>${i + 1}</i><span>${esc(r.name)}${sub ? `<small>${sub}</small>` : ''}</span><em>${v}</em></li>`;
+        let html;
+        if (k === 'pk' || k === 't') { // cada incendio por separado, con quién lo apagó
+          const fs = rows.flatMap(r => (r.fuego?.fires || []).map(f => ({ r, f })));
+          fs.sort(k === 'pk' ? (a, b) => b.f.pk - a.f.pk || b.f.f - a.f.f || a.f.t - b.f.t : (a, b) => a.f.t - b.f.t || b.f.pk - a.f.pk);
+          html = fs.length ? `<ol>${fs.slice(0, 50).map(({ r, f }, i) => li(r, i, k === 'pk' ? `🔥 ${f.pk}` : `⏱️ ${mmss(f.t)}`, `${f.m ? 'Monte' : 'Campo'} de ${esc(f.w || '?')}${f.h ? ' · 🚁 helibalde' : ' · ✈️ avioneta'} · ${fireTxt(f)}${f.d ? ' · ' + new Date(f.d * 1000).toLocaleDateString('es-ES') : ''}`)).join('')}</ol>` : '';
+        } else {
+          rs = rows.filter(r => r.fuego?.[k] > 0).sort((a, b) => b.fuego[k] - a.fuego[k] || (b.fuego.n || 0) - (a.fuego.n || 0));
+          html = rs.length ? `<ol>${rs.slice(0, 50).map((r, i) => { const F = r.fuego; return li(r, i, k === 'l' ? `💧 ${Math.round(F.l / 1000).toLocaleString('es-ES')} m³` : `🚒 ${F.n}`, `${F.n} apagados${F.p ? ` · ${F.p} perdido${F.p > 1 ? 's' : ''}` : ''}${k === 'n' && F.l ? ` · ${Math.round(F.l / 1000).toLocaleString('es-ES')} m³ de agua` : ''}`); }).join('')}</ol>` : '';
+        }
+        list.innerHTML = (html || '<p>Todavía nadie ha apagado un incendio. Los encargos de bombero salen en el círculo «ENCARGOS» de los aeródromos, con la avioneta o con el helicóptero (helibalde).</p>') + (note ? `<p class="n">${note}</p>` : '');
+        return;
+      }
       if (tab === 'best') {
         const c = sel.value; if (!c) { list.innerHTML = `<p>Aún no hay récords. Termina una carrera o una contrarreloj.</p>${note ? `<p class="n">${note}</p>` : ''}`; return; }
         rs = rows.filter(r => r.best?.[c]).sort((a, b) => a.best[c] - b.best[c]); val = r => fmtT(r.best[c]);
@@ -338,7 +379,7 @@ export class Ranking {
       list.innerHTML = (rs.length ? `<ol>${rs.slice(0, 50).map((r, i) => `<li class="${r.id === me.id ? 'me' : ''}"><i>${i + 1}</i><span>${esc(r.name)}</span><em>${val(r)}</em></li>`).join('')}</ol>` : '<p>Todavía no hay nadie en esta lista.</p>') + (note ? `<p class="n">${note}</p>` : '');
     };
     draw();
-    sel.addEventListener('change', draw);
+    sel.addEventListener('change', draw); fz.addEventListener('change', draw);
     for (const b of box.querySelectorAll('[data-t]')) b.addEventListener('click', () => { tab = b.dataset.t; box.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
     box.querySelector('[data-r=x]').addEventListener('click', () => box.remove());
     box.querySelector('[data-r=name]').addEventListener('click', () => { box.remove(); this.player(); });

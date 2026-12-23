@@ -874,6 +874,14 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   const campos = new Campos({ list: camposList, terrain, scene, isMobile, villages, blocked: (x, z) => (x > (data.half || 1000) + 560 && x < (data.half || 1000) + 880 && Math.abs(z) < 40) || airfields.some(f => aeroZone(f, x, z)) }); // (1.80) ni dentro de los interiores, que están más allá del borde // (1.77) sin siembra en los aeródromos
   const fumiga = new Fumiga({ scene, campos, ground: (x, z) => terrain.height(x, z), toast, sound, pay: (v) => { missions.money += v; }, villageName });
   const bombero = new Bombero({ scene, terrain, outer, villages, villageName, toast, sound, pay: (v) => { missions.money += v; }, wind: () => weather.wind, wx: () => ({ rain: weather.cur.rain, snow: weather.cur.snow, temp: weather.temp }) });
+  // (3.3.64) ranking de bomberos: cada incendio apagado (o perdido) se apunta en el ranking y en «Lo último en la comarca»
+  bombero.count = Math.max(bombero.count, ranking.s.fuego?.n || 0);
+  bombero.onDone = (r) => {
+    const n = ranking.fire(r); actLog('incendio', `${r.w}|${r.pk}|${Math.round(r.t)}`);
+    if (r.mejor?.length) setTimeout(() => toast('🏅 Ranking de bomberos', `Es ${r.mejor.join(' y ')}: ${r.pk} focos a la vez, apagado en ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}. Míralo en Pausa → 🏆 Ranking → 🚒 Bomberos`), 4500);
+    return n;
+  };
+  bombero.onLost = () => ranking.fire(null);
   const houses = []; for (const b of data.buildings) houses.push(b.p[0]); for (const g of outer?.data.groups || []) for (const b of g.b || []) houses.push(b.p[0]);
   const granja = new Granja({ scene, world, campos, roads: [...data.roads, ...(outer?.data.roads || [])], houses, villages, villageName, saved: saved?.granja, toast, sound, wallet: missions, center, spawnVehicle, fumiga, plano, trees, outer });
   const showDroneB = () => { if (granja.state.aperos.dron) document.getElementById('droneb')?.style.removeProperty('display'); }; showDroneB();

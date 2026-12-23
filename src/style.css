@@ -224,7 +224,10 @@ body.touch.pad #touch { display: none; } /* con mando no hacen falta los control
 #rankbox li.me { background: #f5c54233; }
 #rankbox li i { font-style: normal; font-weight: 800; width: 24px; color: #f5c542; }
 #rankbox li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#rankbox li em { font-style: normal; font-weight: 700; }
+#rankbox li em { font-style: normal; font-weight: 700; white-space: nowrap; }
+#rankbox li span small { display: block; font-size: 11px; opacity: .7; white-space: normal; line-height: 1.3; margin-top: 2px; }
+#rankbox .rkt { flex-wrap: wrap; }
+#rankbox .rkt button { min-width: 92px; }
 #rankbox p { font-size: 13px; opacity: .8; margin: 6px 2px; }
 #rankbox p.n { font-size: 12px; opacity: .6; }
 #rankbox .rkf { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
