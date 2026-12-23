@@ -13,9 +13,11 @@ M = sys.argv[1] if len(sys.argv) > 1 else 'valde'
 D = f'public/world/{M}/'
 OUT = D + 'parcelas/'
 O = json.load(open(D + 'outer.json')); W = json.load(open(D + 'world.json'))
-campos = {f['r'] for f in json.load(open(D + 'campos.json'))}
+campos = {}  # (las referencias de campos.json son solo los 8 últimos caracteres: se repiten en otros municipios; cuenta también dónde está)
+for f in json.load(open(D + 'campos.json')): campos.setdefault(f['r'], []).append((sum(f['p'][0::2]) / (len(f['p']) // 2), sum(f['p'][1::2]) / (len(f['p']) // 2)))
 cen = lambda p: (sum(q[0] for q in p) / len(p), sum(q[1] for q in p) / len(p))
 houses = [cen(b['p']) for b in W['buildings']] + [cen(b['p']) for g in O['groups'] for b in g.get('b', [])]
+for fn in glob.glob(D + 'outer_t/*.json'): houses += [cen(b['p']) for b in json.load(open(fn)).get('b', [])]  # las casas del mapa grande (más allá de 22 km)
 hgrid = {}
 for x, z in houses: hgrid.setdefault((int(x // 100), int(z // 100)), []).append((x, z))
 
@@ -40,9 +42,11 @@ for fn in files:
     for ref, area, xy in json.load(open(fn)):
         if ref in seen: continue
         seen.add(ref)
-        if ref[-8:] in campos: why['campo'] = why.get('campo', 0) + 1; continue
         if area < 600 or area > 600000: why['tamaño'] = why.get('tamaño', 0) + 1; continue
         p = [(xy[k], xy[k + 1]) for k in range(0, len(xy), 2)]
+        if ref[-8:] in campos:
+            c0 = cen(p)
+            if any(math.hypot(c0[0] - a_, c0[1] - b_) < 60 for a_, b_ in campos[ref[-8:]]): why['campo'] = why.get('campo', 0) + 1; continue
         if len(p) > 2 and p[0] == p[-1]: p = p[:-1]
         if len(p) < 3: continue
         per = sum(math.dist(p[i], p[i - 1]) for i in range(len(p)))

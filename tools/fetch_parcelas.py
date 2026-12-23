@@ -51,11 +51,11 @@ print(len(places), "pueblos,", len(tiles), "teselas de 1 km", flush=True)
 
 T0 = time.time(); BUDGET = BUDGET if GRANDE else 75 * 60  # pasado este tiempo se guarda lo que haya
 def get(url):
-    for a in range(2):
+    for a in range(6 if GRANDE else 2):  # (3.3.66) el Catastro corta conexiones si se le pide mucho a la vez: se espera más cada vez
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r: return r.read().decode("utf-8", "replace")
         except Exception as e:
-            print("fallo", e, flush=True); time.sleep(3)
+            print("fallo", e, flush=True); time.sleep(3 if not GRANDE else 5 * 2 ** a)
     return ""
 
 base = "https://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx?"
@@ -90,6 +90,13 @@ def fetch(bx, by, s, depth=0):
     return n
 
 tiles.sort(key=lambda t: math.hypot(t[0] + 0.5, t[1] + 0.5))  # primero lo de cerca de Val
+if GRANDE and os.path.exists(OUT):  # (3.3.66) segunda pasada: se sigue con lo ya bajado y solo se piden las teselas que salieron vacías
+    out = json.load(open(OUT)); seen = {r[0] for r in out}; cnt = {}
+    for ref, area, xy in out:
+        n_ = len(xy) // 2; mx = sum(xy[0::2]) / n_; my = -sum(xy[1::2]) / n_
+        k_ = (int(mx // T), int(my // T)); cnt[k_] = cnt.get(k_, 0) + 1
+    tiles = [t for t in tiles if cnt.get(t, 0) < 3]
+    print("ya bajadas", len(out), "parcelas; faltan", len(tiles), "teselas", flush=True)
 for k, (i, j) in enumerate(tiles):
     t1 = time.time(); n = fetch(cx + i * T, cy + j * T, T)
     print(k, "/", len(tiles), (i, j), n, "total", len(out), f"{time.time() - t1:.0f} s", flush=True)

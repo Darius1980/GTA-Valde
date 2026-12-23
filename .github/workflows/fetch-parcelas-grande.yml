@@ -3,7 +3,7 @@ name: Fetch parcelas (mapa grande)
 on:
   push:
     branches: [claude/project-thread-dsn3vh]
-    paths: [.github/workflows/fetch-parcelas-grande.yml]
+    paths: [.github/workflows/fetch-parcelas-grande.yml, tools/fetch_parcelas.py]
   workflow_dispatch:
 permissions:
   contents: write
@@ -13,6 +13,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
+      max-parallel: 3 # (3.3.66) con 12 a la vez el Catastro cortaba la mitad
       matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
     concurrency: { group: "fetch-parcelas-g${{ matrix.shard }}", cancel-in-progress: true }
     steps:
