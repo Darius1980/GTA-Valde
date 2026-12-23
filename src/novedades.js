@@ -2,10 +2,15 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
-  { v: '3.3.65', fecha: '23/12/2026', cambios: [
+  { v: '3.3.66', fecha: '23/12/2026', cambios: [
     '🏷️ (Darío) Ya se puede comprar cualquier parcela de alrededor de los pueblos: más de 43.000 del Catastro, campos, prados y montes. Párate dentro, a pie o con el coche, y verás su linde en amarillo con mojones, su tamaño, qué es y lo que cuesta.',
     '🌳 Los árboles de tu parcela son tuyos: tálalos uno a uno a pie con la nueva motosierra (120 € en Agro Valde) o todos con la pala forestal del tractor. Dan leña para vender.',
     '🌾 En tus parcelas puedes plantar árboles o poner cereal. Si es monte, primero quítale los árboles; luego a arar y sembrar como en cualquier finca.',
+  ] },
+  { v: '3.3.65', fecha: '23/12/2026', cambios: [
+    '✈️ Daños en avionetas, hidroavión y helicópteros (petición de Darío): cada aparato tiene sus zonas de choque (alas, morro y hélice, fuselaje, aleta y estabilizador de cola, tren o flotadores; en el helicóptero rotor, cabina, botalón, cola y patines) y el golpe se ve justo donde ha sido: la chapa se abolla, la punta del ala se dobla, la aleta se tuerce, la hélice o una pala del rotor se curvan. Muy tocado echa humo.',
+    '🚗💥✈️ Si chocas con el coche contra un avión o un helicóptero, aunque esté aparcado, el aparato se daña (y tu coche también). Lo mismo entre aparatos: si le das con la avioneta al hidroavión, los dos se llevan el golpe, cada uno en la zona donde ha sido. Un golpe en la punta del ala hace girar al avión aparcado.',
+    '🛩️ Los daños cambian cómo vuela: con un ala rota tira hacia ese lado, con la cola tocada el morro baila, con el rotor tocado el helicóptero sube peor y sin rotor de cola se va girando. En el hangar o en su H lo dejan todo como nuevo.',
   ] },
   { v: '3.3.64', fecha: '23/12/2026', cambios: [
     '🚒 Ranking de bomberos (Darío): en Pausa → 🏆 Ranking hay una pestaña nueva «Bomberos» con quién ha apagado más incendios, los incendios más virulentos (los que llegaron a tener más focos ardiendo a la vez), los que se apagaron más rápido y quién ha soltado más agua. Cada incendio sale con quién lo apagó, el pueblo, si fue con avioneta o con helibalde y el día.',
