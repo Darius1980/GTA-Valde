@@ -115,6 +115,15 @@ export class Campos {
     this.override = null; // (granja.js) función f → {crop, stage, mask?} para los campos del jugador
     this.lastKey = ''; this.dirty = new Set();
   }
+  // (3.3.64) una parcela comprada que no era campo (monte, prado…, parcelas.js): entra en la lista para que se vea lo que siembres
+  add(f) {
+    if (this.list.includes(f)) return f; const old = this.list.find(q => q.id === f.id); if (old) return old;
+    f.i = this.list.length; this.list.push(f);
+    for (let i = Math.floor(f.x0 / CHUNK); i <= Math.floor(f.x1 / CHUNK); i++) for (let j = Math.floor(f.z0 / CHUNK); j <= Math.floor(f.z1 / CHUNK); j++) {
+      const k = i + ',' + j; let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(f); for (const [ck, ch] of this.chunks) if (ck === k) { ch.fields = a; this.dirty.add(k); } }
+    const k = Math.floor(f.c[0] / BIG) + ',' + Math.floor(f.c[1] / BIG); let a = this.byBig.get(k); if (!a) this.byBig.set(k, a = []); a.push(f); f.big = k; this.carpetDirty.add(k); this.carpetKey = ''; this.lastKey = '';
+    return f;
+  }
   // campo en (x, z)
   at(x, z) {
     const a = this.grid.get(Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK)); if (!a) return null;

@@ -74,6 +74,7 @@ import { Campos } from './campos.js';
 import { Fumiga } from './fumiga.js';
 import { Bombero } from './bombero.js';
 import { Granja } from './granja.js';
+import { Parcelas } from './parcelas.js';
 import { Caza, ARMERIA } from './caza.js';
 import { Mundo } from './mundo.js';
 import { Llamada } from './llamada.js';
@@ -883,7 +884,8 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   };
   bombero.onLost = () => ranking.fire(null);
   const houses = []; for (const b of data.buildings) houses.push(b.p[0]); for (const g of outer?.data.groups || []) for (const b of g.b || []) houses.push(b.p[0]);
-  const granja = new Granja({ scene, world, campos, roads: [...data.roads, ...(outer?.data.roads || [])], houses, villages, villageName, saved: saved?.granja, toast, sound, wallet: missions, center, spawnVehicle, fumiga, plano, trees, outer });
+  const parcelas = new Parcelas({ url: import.meta.env.BASE_URL + 'world/' + (data.id || 'valde') + '/parcelas/', q: '?v=' + VERSION, scene, terrain }); // (3.3.64) todas las parcelas de alrededor de los pueblos, en venta
+  const granja = new Granja({ scene, world, campos, roads: [...data.roads, ...(outer?.data.roads || [])], houses, villages, villageName, saved: saved?.granja, toast, sound, wallet: missions, center, spawnVehicle, fumiga, plano, trees, outer, parcelas });
   const showDroneB = () => { if (granja.state.aperos.dron) document.getElementById('droneb')?.style.removeProperty('display'); }; showDroneB();
   granja.onChange = () => save(); granja.onBuy = () => { save(); showDroneB(); };
   missions.line = () => bombero.line() || fumiga.line() || granja.line() || fly.line(); // (3.3.8) los encargos (fotos, restaurantes) van al botón 📋
@@ -1998,7 +2000,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     requestAnimationFrame(frame);
   }
   if (outer) setTimeout(() => outer.releaseOld(player.pos, outer.data.raw).catch(e => console.error(e)), 4000); // (3.3.60) soltar las casas y encinas lejanas
-  window.__game = { comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { parcelas, comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

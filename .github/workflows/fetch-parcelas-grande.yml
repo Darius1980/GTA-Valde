@@ -1,0 +1,28 @@
+# (3.3.64) parcelas del Catastro de los pueblos del mapa grande (fuera del cuadro de 20 km de Valde), en 12 trozos a la vez
+name: Fetch parcelas (mapa grande)
+on:
+  push:
+    branches: [claude/project-thread-dsn3vh]
+    paths: [.github/workflows/fetch-parcelas-grande.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
+    concurrency: { group: "fetch-parcelas-g${{ matrix.shard }}", cancel-in-progress: true }
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pyproj
+      - run: python tools/fetch_parcelas.py valde
+        env: { GRANDE: "1", SHARD: "${{ matrix.shard }}", NSHARD: "12", BUDGET_MIN: "300" }
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/valde/parcelas_g${{ matrix.shard }}.json
+          git commit -m "data: parcelas del Catastro, mapa grande, trozo ${{ matrix.shard }}" || exit 0
+          for i in 1 2 3 4 5 6; do git pull --rebase && git push && break; sleep $((RANDOM % 20 + 5)); done

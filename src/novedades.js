@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.65', fecha: '23/12/2026', cambios: [
+    '🏷️ (Darío) Ya se puede comprar cualquier parcela de alrededor de los pueblos: más de 43.000 del Catastro, campos, prados y montes. Párate dentro, a pie o con el coche, y verás su linde en amarillo con mojones, su tamaño, qué es y lo que cuesta.',
+    '🌳 Los árboles de tu parcela son tuyos: tálalos uno a uno a pie con la nueva motosierra (120 € en Agro Valde) o todos con la pala forestal del tractor. Dan leña para vender.',
+    '🌾 En tus parcelas puedes plantar árboles o poner cereal. Si es monte, primero quítale los árboles; luego a arar y sembrar como en cualquier finca.',
+  ] },
   { v: '3.3.64', fecha: '23/12/2026', cambios: [
     '🚒 Ranking de bomberos (Darío): en Pausa → 🏆 Ranking hay una pestaña nueva «Bomberos» con quién ha apagado más incendios, los incendios más virulentos (los que llegaron a tener más focos ardiendo a la vez), los que se apagaron más rápido y quién ha soltado más agua. Cada incendio sale con quién lo apagó, el pueblo, si fue con avioneta o con helibalde y el día.',
     '🏅 Al apagar un incendio te avisa si ha sido el más grande que has apagado o tu récord de rapidez, y sale en «Lo último en la comarca» para los demás. Los incendios que ya habías apagado cuentan en el total.',

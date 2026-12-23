@@ -9,6 +9,7 @@ import { BoxGrid, bbox } from './spatial.js';
 import { act } from './actividad.js';
 import { apero } from './aperos.js';
 import { PRODUCTOS, COMPRAN, precio } from './caza.js';
+import { finca, decode } from './parcelas.js';
 
 const KEY = 'valde.granja';
 // semilla €/ha, minutos hasta madurar, kg/ha, €/kg
@@ -22,6 +23,7 @@ export const SEMILLAS = {
 // (1.48, Darío) maquinaria y aperos de Agro Valde
 export const MAQUINAS = [
   { id: 'tractor', name: 'Tractor', icon: '🚜', precio: 300, desc: 'Te lo dejan en la puerta. Hace falta para todas las labores' },
+  { id: 'motosierra', name: 'Motosierra', icon: '🪚', precio: 120, desc: 'A pie: tala uno a uno los árboles de tus parcelas (dan leña)' },
   { id: 'pala', name: 'Pala forestal', icon: '🪓', precio: 350, desc: 'Se engancha delante del tractor: tala y quita los árboles que invaden tu finca' },
   { id: 'arado', name: 'Arado de vertedera', icon: '⛏️', precio: 250, desc: 'Ara la finca antes de sembrar: +25 % de cosecha' },
   { id: 'sembradora', name: 'Sembradora', icon: '🌱', precio: 400, desc: 'Para sembrar con el tractor' },
@@ -47,6 +49,8 @@ const CELL = 4, SWATH = 3.6, DONE = 0.9;
 const ROW_W = 6, VGPS = 5, TALA = 5, NEAR = 15;
 // (3.3.51, Darío) leña de los árboles talados: kg por árbol según su tamaño, y lo que pagan por ella
 const LENA_KG = 450, LENA_EUR = 0.06;
+// (3.3.64, Darío) cualquier parcela de alrededor de los pueblos se compra: €/ha de campo de cultivo y de monte o prado, y lo que vale cada árbol
+const HA_CAMPO = 1800, HA_MONTE = 1100, EUR_ARBOL = 6, MONTE = 1 / 900; // más de un árbol por cada 900 m²: es monte, hay que limpiarla para sembrar
 // (3.3.51, Darío) más cooperativas por la comarca, además de la del Tera en Rionegro
 const COOPS = ['Mombuey', 'Puebla de Sanabria', 'Alcañices', 'Ferreras de Abajo', 'Tábara', 'Camarzana de Tera', 'Santibáñez de Vidriales', 'Carbajales de Alba', 'Benavente', 'Zamora'];
 // y comercios del pueblo que compran parte de lo tuyo (más caro que la cooperativa, pero poca cantidad: kg por visita, y luego un rato sin comprar)
@@ -112,9 +116,9 @@ function nave(scene, world, site, label, bg, fg, silo) {
 }
 
 export class Granja {
-  constructor({ scene, world, campos, roads, houses, villages, villageName, saved, toast, sound, wallet, center, spawnVehicle, fumiga, plano, trees, outer }) {
+  constructor({ scene, world, campos, roads, houses, villages, villageName, saved, toast, sound, wallet, center, spawnVehicle, fumiga, plano, trees, outer, parcelas }) {
     const places = outer?.places || villages; // (3.3.51) también las ciudades, para las cooperativas
-    Object.assign(this, { scene, world, campos, toast, sound, wallet, villageName, spawnVehicle, fumiga, trees, outer });
+    Object.assign(this, { scene, world, campos, toast, sound, wallet, villageName, spawnVehicle, fumiga, trees, outer, parcelas });
     this.auto = null; this.route = null; this.falling = [];
     this.state = { own: {}, seeds: {}, grano: {}, aperos: {}, madera: 0, plantones: {} };
     try { const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.own) this.state = { own: s.own, seeds: s.seeds || {}, grano: s.grano || {}, aperos: s.aperos || {}, madera: s.madera || 0, plantones: s.plantones || {} }; } catch (_) {}
@@ -122,7 +126,7 @@ export class Granja {
     this.offers = [];
     this.offer = null; this.hint = ''; this.work = null; this.cells = new Map();
     // fincas en venta: unas pocas cerca de cada pueblo, junto a un camino o carretera
-    const R = roads.filter(r => r.k !== 'path' && r.k !== 'footway');
+    const R = this.R = roads.filter(r => r.k !== 'path' && r.k !== 'footway');
     const byV = new Map();
     for (const f of campos.list) {
       if (f.a < 2500 || f.a > 30000 || f.crop === 'patata' || f.noFarm) continue;
@@ -139,6 +143,8 @@ export class Granja {
         f.name = villages[vi].name; f.price = Math.round((f.a / 10000 * 1800 + 350) / 50) * 50; f.gate = gate; this.sale.push(f); n++;
       }
     }
+    // (3.3.64) las parcelas compradas que no eran campos (montes, prados…): su forma va en la partida
+    for (const id in this.state.own) { const o = this.state.own[id]; if (o.p && !campos.list.some(q => q.id === id)) campos.add(finca(id, o.a, decode(o.p))); }
     for (const id in this.state.own) { const f = campos.list.find(o => o.id === id); if (f && !this.sale.includes(f)) { f.gate = this.#gate(f, R) || [f.c[0], f.c[1], 0]; f.name = villageName(f.c[0], f.c[1]); f.price = 0; this.sale.push(f); } }
     this.roadGrid = null; // (solo para buscar las puertas)
     for (const f of this.sale) this.#sign(f);
@@ -338,9 +344,27 @@ export class Granja {
     return `${LABOR[w.kind][0]}${w.crop ? ' ' + CULTIVOS[w.crop].name.toLowerCase() : ''} con el tractor · <b>${pc} %</b> de ${Math.round(DONE * 100)} %${gps}`;
   }
   #buy(f) {
-    if (this.wallet.money < f.price) { this.toast('🏷️ Finca', `Cuesta ${eur(f.price)} y tienes ${eur(this.wallet.money)}`); this.sound?.('fail'); return; }
-    this.wallet.money -= f.price; this.state.own[f.id] = { crop: null }; act('compra', 'una finca para cultivar'); this.save(); this.#sign(f); this.campos.refresh(f); this.sound?.('ok');
-    this.toast('🌾 ¡Finca comprada!', `${ha(f.a)} en ${f.name}. En Agro Valde (en Valde) tienes semillas, tractor y aperos: sembradora para sembrar y cabezal para cosechar`);
+    const price = f.price || this.#priceOf(f);
+    if (this.wallet.money < price) { this.toast('🏷️ Finca', `Cuesta ${eur(price)} y tienes ${eur(this.wallet.money)}`); this.sound?.('fail'); return; }
+    const nT = this.#treesOf(f).length;
+    this.wallet.money -= price; this.state.own[f.id] = { crop: null };
+    // (3.3.64) una parcela de cualquier sitio: si no era campo, su forma se guarda en la partida y entra en los campos (para ver lo que siembres)
+    if (f.extra) { const o = this.state.own[f.id]; o.a = f.a; o.p = []; let px = 0, pz = 0; for (const [x, z] of f.p) { const qx = Math.round(x * 2), qz = Math.round(z * 2); o.p.push(qx - px, qz - pz); px = qx; pz = qz; } f = this.campos.add(f); }
+    if (!this.sale.includes(f)) { f.gate = this.#gate(f, this.R) || [f.c[0], f.c[1], 0]; f.name = f.name || this.villageName(f.c[0], f.c[1]); this.sale.push(f); }
+    act('compra', f.extra ? 'una parcela' : 'una finca para cultivar'); this.save(); this.#sign(f); this.campos.refresh(f); this.parcelas?.outline(null); this.sound?.('ok');
+    this.toast('🌾 ¡Parcela comprada!', `${ha(f.a)} en ${f.name}${nT ? `, con ${nT} ${nT === 1 ? 'árbol' : 'árboles'} que ahora son tuyos (tálalos con la motosierra a pie o con la pala forestal del tractor; dan leña)` : ''}. En Agro Valde (en Valde) tienes semillas, tractor y aperos. Al lado de la linde, para el tractor y te sale el menú de la finca`);
+  }
+  // (3.3.64) lo que cuesta una parcela cualquiera: por hectárea (campo o monte) y por árbol
+  #priceOf(f) {
+    if (f.price) return f.price;
+    const nT = this.#treesOf(f).length, monte = f.extra || f.crop === 'prado';
+    return f.price = Math.round((f.a / 10000 * (monte ? HA_MONTE : HA_CAMPO) + 350 + nT * EUR_ARBOL) / 50) * 50;
+  }
+  // de qué es la parcela, en pocas palabras
+  #kindOf(f) {
+    const nT = this.#treesOf(f).length, L = this.campos.look(f), crop = CULTIVOS[L.crop];
+    const what = nT > f.a * MONTE ? `monte con ${nT} árboles` : f.extra ? (nT ? `tierra con ${nT} ${nT === 1 ? 'árbol' : 'árboles'}` : 'tierra sin árboles') : crop ? `campo de ${crop.name.toLowerCase()}` : L.crop === 'barbecho' ? 'tierra en barbecho' : 'prado';
+    return what;
   }
   #start(kind, f, car, { gps = false, crop: want = null } = {}) {
     const o = this.state.own[f.id], cells = this.#cells(f);
@@ -507,6 +531,12 @@ export class Granja {
     this.sound?.('ok'); this.#tool(w.car, null); this.work = null; this.auto = null; this.route = null; this.#panelOff(); this.campos.refresh(w.f); this.save();
   }
   update(dt, driving, player) {
+    const P = driving ? driving.pos : player.pos; this.pfShow = null; this.parcelas?.tick(P);
+    // (3.3.64) parado un segundo: solo entonces se ofrece la parcela en la que estás (andando por el campo no salta a cada paso)
+    this.still = this.lastP && Math.hypot(P.x - this.lastP.x, P.z - this.lastP.z) < Math.max(0.01, dt * 0.6) ? (this.still || 0) + dt : 0; this.lastP = { x: P.x, z: P.z };
+    const r = this.#update(dt, driving, player); this.parcelas?.outline(this.pfShow); return r;
+  }
+  #update(dt, driving, player) {
     this.offer = null; this.offers = []; this.hint = ''; this.t += dt;
     const pos = driving ? driving.pos : player.pos;
     // los campos que crecen: rehacer de vez en cuando lo que se ve
@@ -551,12 +581,40 @@ export class Granja {
         if (others.length) this.offers.push({ id: `plantsp${sp}`, text: `🔁 Plantar otra especie: ${ARBOLES[others[0]].name.toLowerCase()}`, go: () => { this.plantSp = others[0]; } });
         return `🌳 ${(o.arb || []).length} árboles plantados${what ? ' · ' + what : ''}`;
       }
+      if (!driving) { const t = this.#treeNear(f, pos); if (t) { // (3.3.64) a pie, junto a un árbol de tu parcela: talarlo con la motosierra
+        if (!this.state.aperos.motosierra) return `🪚 Este árbol es tuyo: con una motosierra (${eur(MAQUINAS.find(q => q.id === 'motosierra').precio)} en Agro Valde) lo talas a pie`;
+        this.offers.push({ id: `motosierra${tkey(t.x, t.z)}`, text: '🪚 Talar este árbol (es tuyo)', go: () => this.#saw(f, t, pos) }); return `🪚 Árbol de tu parcela${what ? ' · ' + what : ''}`; } }
       if (!tractor) return what ? `${what} · trae un tractor para trabajarla` : '🚜 Para trabajar tu finca trae un tractor (Agro Valde o el concesionario)';
       if (Math.abs(driving.speed) > 2) return '🚜 Para el tractor para ver qué hacer en tu finca';
       this.offer = { id: 'fincamenu' + f.id, text: '🚜 Tu finca: ¿qué quieres hacer?', go: () => this.showFinca(f, driving) };
       return what;
     }
+    // (3.3.64, Darío: «poder adquirirlos, cualquiera») la parcela en la que estás, si no es tuya: a pie o parado, se compra
+    const pf = Math.abs(pos.y - this.world.terrain.height(pos.x, pos.z)) < 4 && (driving || !player.inCar) ? this.#forSale(pos, driving) : null; // ni volando ni en la lancha
+    this.pfShow = pf;
+    if (pf) { const price = this.#priceOf(pf);
+      this.offers.push({ id: 'parcela' + pf.id, text: `🏷️ Comprar esta parcela (${ha(pf.a)}, ${this.#kindOf(pf)}) por ${eur(price)}`, go: () => this.#buy(pf) });
+      return `🏷️ Parcela de ${ha(pf.a)} · ${this.#kindOf(pf)} · ${eur(price)}`; }
     return '';
+  }
+  #forSale(pos, driving) {
+    if (this.still < 1 || driving && (Math.abs(driving.speed) > 1 || driving.kind === 'plane' || driving.kind === 'heli')) return null;
+    const f = this.campos.at(pos.x, pos.z) || this.parcelas?.at(pos.x, pos.z);
+    if (!f || f.noFarm || this.mine(f) || f.a > 600000) return null;
+    if (this.outer?.waterAt?.(f.c[0], f.c[1]) != null && this.outer.waterAt(pos.x, pos.z) != null) return null; // bajo un embalse
+    return f;
+  }
+  // el árbol de tu finca más cerca de ti (a menos de 3,5 m)
+  #treeNear(f, pos) {
+    if ((this.tn = (this.tn || 0) - 1) > 0 && this.tnF === f) return this.tnT && Math.hypot(this.tnT.x - pos.x, this.tnT.z - pos.z) < 3.5 && !this.tnT.gone ? this.tnT : null;
+    this.tn = 10; this.tnF = f; let best = null, bd = 3.5;
+    for (const t of this.#treesOf(f)) { const d = Math.hypot(t.x - pos.x, t.z - pos.z); if (d < bd) { bd = d; best = t; } }
+    return this.tnT = best;
+  }
+  #saw(f, t, pos) {
+    const w = { f, kg: 0 }; t.gone = true; this.#fell(w, t, pos); this.tn = 0; this.save();
+    const left = this.#treesOf(f).length;
+    this.toast('🪚 ¡Árbol talado!', `${kgs(w.kg)} de leña a tu almacén (la compran Agro Valde, las cooperativas y algunos comercios). ${left ? `Quedan ${left} en esta parcela` : 'Ya no quedan árboles en esta parcela'}`);
   }
   // tu finca en la que estás, o junto a cuya linde estás (a menos de NEAR m)
   #ownNear(pos) {
@@ -567,7 +625,7 @@ export class Granja {
   // el menú de la finca: las labores en orden, cada una conduciendo tú o con el GPS
   showFinca(f, car) {
     this.#box(() => {
-      const o = this.state.own[f.id], A = this.state.aperos, st = o.crop && o.full ? this.stage(o) : 0, nT = this.#treesOf(f).length;
+      const o = this.state.own[f.id], A = this.state.aperos, st = o.crop && o.full ? this.stage(o) : 0, nT = this.#treesOf(f).length, monte = !o.crop && nT > f.a * MONTE; // (3.3.64) en un monte no se siembra hasta quitar los árboles
       const need = f.a / 10000, seeds = Object.keys(SEMILLAS).filter(k => (this.state.seeds[k] || 0) >= need - 1e-6);
       const falta = (k) => { const m = MAQUINAS.find(q => q.id === APERO[k]); return A[APERO[k]] ? '' : `Te falta: ${m.icon} ${m.name.toLowerCase()} (${eur(m.precio)} en Agro Valde)`; };
       const btns = (k, extra = '') => falta(k) ? '' : `<div class="fb"><button data-go="${k}" data-m="man"${extra}>🕹️ Conduzco yo</button><button data-go="${k}" data-m="gps"${extra}>🛰️ Automático (GPS)</button></div>`;
@@ -581,8 +639,8 @@ export class Granja {
       <p>¿Qué quieres hacer? Elige la labor y si llevas tú el tractor (con la guía en el mapa) o va solo con el GPS; tocando la dirección tomas el control.</p>
       <div class="it">
         ${row('🪓', 'Limpiar el terreno', nT ? `Hay ${nT} ${nT === 1 ? 'árbol' : 'árboles'} dentro${plantados ? ` (${plantados} plantados por ti, ya grandes)` : ''}: se talan y se retiran (dan leña)` : '✔ Sin árboles dentro', 'limpiar', nT > 0)}
-        ${row('⛏️', 'Arar', o.arada ? '✔ Arada (+25 % de cosecha)' : o.crop ? 'Ya está sembrada' : 'Opcional: +25 % de cosecha', 'arar', !o.crop && !o.arada)}
-        ${row('🌱', 'Sembrar', o.crop ? (o.full ? `✔ Sembrada de ${CULTIVOS[o.crop].name.toLowerCase()}` : `${CULTIVOS[o.crop].name}: siembra a medias`) : seeds.length ? 'Elige qué sembrar' : `No tienes semilla para ${ha(f.a)}: cómprala en Agro Valde`, 'siembra', !o.crop ? seeds.length > 0 : !o.full, o.crop ? undefined : sow)}
+        ${monte ? row('⛏️', 'Arar y sembrar', `Es monte (${nT} árboles): primero límpiala con la pala o tala los árboles a pie con la motosierra; luego podrás ararla y sembrar cereal`, 'arar', false) : `${row('⛏️', 'Arar', o.arada ? '✔ Arada (+25 % de cosecha)' : o.crop ? 'Ya está sembrada' : 'Opcional: +25 % de cosecha', 'arar', !o.crop && !o.arada)}
+        ${row('🌱', 'Sembrar', o.crop ? (o.full ? `✔ Sembrada de ${CULTIVOS[o.crop].name.toLowerCase()}` : `${CULTIVOS[o.crop].name}: siembra a medias`) : seeds.length ? 'Elige qué sembrar' : `No tienes semilla para ${ha(f.a)}: cómprala en Agro Valde`, 'siembra', !o.crop ? seeds.length > 0 : !o.full, o.crop ? undefined : sow)}`}
         ${row('💧', 'Fumigar', o.fumigada ? '✔ Fumigada (+15 % de cosecha)' : o.crop && o.full && st < 1 ? 'Mientras crece: +15 % de cosecha' : 'Después de sembrar, mientras crece', 'fumigar', !!(o.crop && o.full && st < 1 && !o.fumigada))}
         ${row('🌾', 'Cosechar', o.crop && o.full ? (st < 1 ? `${CULTIVOS[o.crop].name}: ${Math.round(st * 100)} % crecido, faltan ${Math.ceil((1 - st) * SEMILLAS[o.crop].min)} min` : '¡Lista para cosechar!') : 'Cuando haya crecido lo sembrado', 'cosecha', !!(o.crop && o.full && st >= 1))}
         ${row('🌳', 'Plantar árboles', plantSt, 'plantar', pSp.length > 0, plantEx)}
@@ -601,7 +659,7 @@ export class Granja {
     for (const ev of ['touchstart', 'touchmove', 'mousedown', 'pointerdown', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
   }
   #mineList() {
-    const ids = Object.keys(this.state.own); if (!ids.length) return '<p>Aún no tienes fincas. Busca los carteles rojos de «SE VENDE» en los campos de los pueblos (salen en el mapa).</p>';
+    const ids = Object.keys(this.state.own); if (!ids.length) return '<p>Aún no tienes fincas. Cualquier parcela de alrededor de los pueblos se compra: métete en ella a pie (o para el coche dentro) y verás su linde en amarillo y lo que cuesta. También hay carteles rojos de «SE VENDE» (salen en el mapa).</p>';
     return '<div class="it">' + ids.map(id => { const f = this.campos.list.find(q => q.id === id), o = this.state.own[id]; if (!f) return '';
       const st = o.crop && o.full ? this.stage(o) : 0, what = !o.crop ? (o.rastrojo ? 'Segada, lista para sembrar' : 'Sin sembrar') : !o.full ? `${CULTIVOS[o.crop].name}: siembra a medias` : st >= 1 ? `${CULTIVOS[o.crop].name}: ¡lista para cosechar!` : `${CULTIVOS[o.crop].name}: ${Math.round(st * 100)} % crecido`;
       const arb = o.arb?.length ? ` · 🌳 ${o.arb.length} árboles plantados (${o.arb.filter(a => this.#arbStage(a) >= 1).length} grandes)` : '';

@@ -15,21 +15,41 @@ HALF = CFG.get("outer_half", 10000)
 to_utm = Transformer.from_crs(4326, 25830, always_xy=True)
 cx, cy = to_utm.transform(CFG["lon"], CFG["lat"])
 
-osm = json.load(open(os.path.join(ROOT, "data", NAME, "outer", "osm.json")))["elements"]
-places = [(0.0, 0.0, 3200)]
-for e in osm:
-    if e["type"] == "node" and e.get("tags", {}).get("place") in ("village", "town", "hamlet"):
-        x, y = to_utm.transform(e["lon"], e["lat"])
-        if abs(x - cx) < HALF and abs(y - cy) < HALF: places.append((x - cx, y - cy, 2200))
 T = 1000
-tiles = []
-for i in range(-HALF // T, HALF // T):
-    for j in range(-HALF // T, HALF // T):
-        mx, my = (i + 0.5) * T, (j + 0.5) * T
-        if any(math.hypot(mx - px, my - py) < r for px, py, r in places): tiles.append((i, j))
+# (3.3.64) «grande»: los pueblos del mapa grande (96 × 80 km) fuera del cuadro de 20 km que ya está bajado, repartidos
+# en SHARD / NSHARD trozos para bajarlos a la vez (cada uno a data/<mapa>/parcelas_g<SHARD>.json)
+GRANDE = os.environ.get("GRANDE") == "1"
+if GRANDE:
+    SHARD, NSHARD = int(os.environ.get("SHARD", "0")), int(os.environ.get("NSHARD", "1"))
+    OUT = os.path.join(ROOT, "data", NAME, f"parcelas_g{SHARD}.json")
+    O = json.load(open(os.path.join(ROOT, "public", "world", NAME, "outer.json")))
+    R = {"city": 3500, "town": 2600, "village": 1800, "hamlet": 1300}
+    places = [(p["c"][0], -p["c"][1], R[p["kind"]]) for p in O["places"] if p.get("kind") in R]
+    x0, x1, z0, z1 = O["box"]
+    cand = set()
+    for px, py, r in places:
+        for i in range(int((px - r) // T), int((px + r) // T) + 1):
+            for j in range(int((py - r) // T), int((py + r) // T) + 1):
+                if -HALF <= i * T and (i + 1) * T <= HALF and -HALF <= j * T and (j + 1) * T <= HALF: continue  # ya bajado
+                if math.hypot((i + 0.5) * T - px, (j + 0.5) * T - py) < r + 300: cand.add((i, j))
+    tiles = sorted(cand)
+    tiles = [t for k, t in enumerate(tiles) if k % NSHARD == SHARD]
+    BUDGET = float(os.environ.get("BUDGET_MIN", "320")) * 60
+else:
+    osm = json.load(open(os.path.join(ROOT, "data", NAME, "outer", "osm.json")))["elements"]
+    places = [(0.0, 0.0, 3200)]
+    for e in osm:
+        if e["type"] == "node" and e.get("tags", {}).get("place") in ("village", "town", "hamlet"):
+            x, y = to_utm.transform(e["lon"], e["lat"])
+            if abs(x - cx) < HALF and abs(y - cy) < HALF: places.append((x - cx, y - cy, 2200))
+    tiles = []
+    for i in range(-HALF // T, HALF // T):
+        for j in range(-HALF // T, HALF // T):
+            mx, my = (i + 0.5) * T, (j + 0.5) * T
+            if any(math.hypot(mx - px, my - py) < r for px, py, r in places): tiles.append((i, j))
 print(len(places), "pueblos,", len(tiles), "teselas de 1 km", flush=True)
 
-T0 = time.time(); BUDGET = 75 * 60  # pasado este tiempo se guarda lo que haya
+T0 = time.time(); BUDGET = BUDGET if GRANDE else 75 * 60  # pasado este tiempo se guarda lo que haya
 def get(url):
     for a in range(2):
         try:
