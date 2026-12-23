@@ -1,3 +1,4 @@
+import { AeroDanos, peor as peorZona, dzTexto, dzAplica } from './aerodanos.js';
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
@@ -651,8 +652,9 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   const mundo = new Mundo({ ranking });
   planes.forEach((o, i) => { o.vid = 'avion' + i; }); helis.forEach((o, i) => { o.vid = 'heli' + i; });
   const crafts = [...planes, ...helis], shared = new Map(), wrSeen = new Set();
+  const aeroDanos = new AeroDanos({ scene });
   const carData = (c) => ({ vid: c.shared, k: c.kind, x: +c.pos.x.toFixed(2), y: +c.pos.y.toFixed(2), z: +c.pos.z.toFixed(2), h: +c.heading.toFixed(3), c: c.color, f: +c.fuel.toFixed(3), hp: Math.round(c.health), tu: c.tune || 0, d: c.deco || null, own: !!c.owned, pp: c.papeles ? 1 : 0, r: c.radio ?? null });
-  const craftData = (o) => ({ vid: o.vid, k: o.heli ? 'heli' : 'avion', x: +o.pos.x.toFixed(2), y: +o.pos.y.toFixed(2), z: +o.pos.z.toFixed(2), h: +o.heading.toFixed(3), hp: Math.round(o.health ?? 100), r: o.radio ?? null });
+  const craftData = (o) => ({ vid: o.vid, k: o.heli ? 'heli' : 'avion', x: +o.pos.x.toFixed(2), y: +o.pos.y.toFixed(2), z: +o.pos.z.toFixed(2), h: +o.heading.toFixed(3), hp: Math.round(o.health ?? 100), dz: dzTexto(o), r: o.radio ?? null }); // (3.3.64) dz: zonas tocadas
   const shareable = (c) => c && !c.boat && !c.police && !c.stolenPolice && !c.racer && !c.forSale && !c.burnt && !c.wrecked;
   const dropCar = (c) => { if (c === driving) return; setFire(c, 0); scene.remove(c.mesh); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); };
   // ya no está en la calle para nadie (guardado, destrozado...)
@@ -739,7 +741,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
           o.busyBy = null; o.mesh.visible = true; o.radio = e.r ?? undefined;
           if (e.u === me) mundo.push({ op: 'park', car: craftData(o) }); // lo llevabas al cerrar el juego: queda libre
           if (Math.hypot(o.pos.x - e.x, o.pos.z - e.z) > 1 || Math.abs(o.heading - e.h) > 0.05) {
-            o.pos.set(e.x, e.y, e.z); o.heading = e.h; o.speed = 0; o.vy = 0; o.pitch = 0; o.roll = 0; o.onGround = true; o.engine = false; if (e.hp != null) o.health = e.hp; o.sharedMoved = true; o.leftAt = now; /* (2.9.5) también la que dejó otro: vuelve sola */
+            o.pos.set(e.x, e.y, e.z); o.heading = e.h; o.speed = 0; o.vy = 0; o.pitch = 0; o.roll = 0; o.onGround = true; o.engine = false; if (e.hp != null) o.health = e.hp; dzAplica(o, e.dz); o.sharedMoved = true; o.leftAt = now; /* (2.9.5) también la que dejó otro: vuelve sola */
           }
           continue;
         }
@@ -1234,6 +1236,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     for (const pl of planes) if (pl !== flying && (pl.engine || pl.pos.distanceToSquared(player.pos) < 2.25e6)) pl.update(0, null); // la hélice y la postura cuando está aparcada
     for (const h of helis) if (h !== flying && (h.rpm > 0 || h.pos.distanceToSquared(player.pos) < 2.25e6)) h.update(dt, null); // el rotor se para poco a poco
     llamada.update(dt, { player, driving, obstacles: world.obstacles });
+    { const r = aeroDanos.update(dt, { crafts, cars, boats, driving, flying, player, toast, golpe: v => engine.golpe(v) }); if (r && r.o === flying) r.o.pendingCrash = r.why; } // (3.3.64) choques de coches y aparatos entre sí
     for (const c of cars) if (c !== driving && !c.police && !c.puppet) { // (3.2) puppet: lo mueve el juego de otro jugador
       c.update(dt, c.auto || null); // (1.93) el eléctrico que viene solo lo lleva su piloto automático
       // los coches que llegan a un callejón sin salida o al borde del mapa reaparecen lejos del jugador
@@ -1580,7 +1583,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     if (!photo.view) camera.fov += ((caza.fov ?? (fp ? 72 : 60) + (driving && !fp ? Math.min(15, Math.abs(driving.speed) * 0.5) : 0)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     if (driving) { const g = driving.spec?.ev ? '⚡' : String(driving.gear); if (gearBtn.dataset.g !== g) { gearBtn.dataset.g = g; gearBtn.textContent = g; } }
     if (evBtn) { const off = !(!driving && !flying && llamada.has()); if (evBtn.classList.contains('off') !== off) evBtn.classList.toggle('off', off); }
-    const modeTxt = flying?.heli ? `🚁 ${Math.round(flying.altitude)} m · rotor ${Math.round(flying.rpm * 100)} %${flying.health < 99.5 ? ` · daños ${Math.round(100 - flying.health)} %` : ''}` : flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %${flying.health < 99.5 ? ` · daños ${Math.round(100 - flying.health)} %` : ''}` : driving?.boat ? '🚤 Lancha' : driving ? `${driving.spec?.ev ? '⚡' : driving.gear + 'ª'} · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : drone.active ? `🛸 Dron · batería ${drone.batPct} %` : drone.parked ? `A pie · 🛸 ${drone.homing ? 'volviendo' : 'en espera'} ${drone.batPct} %` : 'A pie';
+    const modeTxt = flying?.heli ? `🚁 ${Math.round(flying.altitude)} m · rotor ${Math.round(flying.rpm * 100)} %${flying.health < 99.5 ? ` · daños ${Math.round(100 - flying.health)} %${(z => z ? ` (${z.name.replace(/^(el|la) /, '')})` : '')(peorZona(flying))}` : ''}` : flying ? `✈ ${Math.round(flying.altitude)} m · gas ${Math.round(flying.throttle * 100)} %${flying.health < 99.5 ? ` · daños ${Math.round(100 - flying.health)} %${(z => z ? ` (${z.name.replace(/^(el|la) /, '')})` : '')(peorZona(flying))}` : ''}` : driving?.boat ? '🚤 Lancha' : driving ? `${driving.spec?.ev ? '⚡' : driving.gear + 'ª'} · ${driving.wrecked ? 'averiado' : `daños ${Math.round(100 - driving.health)} %`} <span id="fuel"><i style="width:${Math.round(driving.fuel * 100)}%"></i></span>` : interiors.inside ? interiors.inside.name : drone.active ? `🛸 Dron · batería ${drone.batPct} %` : drone.parked ? `A pie · 🛸 ${drone.homing ? 'volviendo' : 'en espera'} ${drone.batPct} %` : 'A pie';
     if (hud.mode.innerHTML !== modeTxt) hud.mode.innerHTML = modeTxt;
     if ((frameNo & 15) === 0) { const w = weather.label; if (wxEl.textContent !== w) wxEl.textContent = w; }
     if ((frameNo & 15) === 0) clockEl.textContent = (dayNight.n > 0.5 ? '🌙 ' : '') + dayNight.clock;
@@ -1998,7 +2001,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     requestAnimationFrame(frame);
   }
   if (outer) setTimeout(() => outer.releaseOld(player.pos, outer.data.raw).catch(e => console.error(e)), 4000); // (3.3.60) soltar las casas y encinas lejanas
-  window.__game = { comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { aeroDanos, crafts, comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

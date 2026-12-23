@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { textTex } from './models.js';
 import { beam } from './missions.js';
+import { marcar, reparar, vuelo } from './aerodanos.js';
 
 const mat = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 function box(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; }
@@ -178,10 +179,10 @@ export function makePlane({ hidro = false } = {}) {
   const fus = add(fuselageGeo(), new THREE.MeshStandardMaterial({ map: fuselageTex(hidro), roughness: 0.35, metalness: 0.05 }), 0, 1.55, 0);
   // ala alta sobre la cabina, con puntas rojas y luces de navegación (roja a la izquierda, verde a la derecha)
   const SPAN = 11, CH = 1.55, WY = 2.22, WZ = 1.45;
-  add(wingGeo(SPAN, CH), white, 0, WY, WZ);
+  const wing = add(wingGeo(SPAN, CH), white, 0, WY, WZ), tips = [], nav = [];
   for (const sd of [-1, 1]) {
-    const tip = add(new THREE.SphereGeometry(1, 12, 8), red, sd * SPAN / 2, WY + 0.04, WZ - CH * 0.42); tip.scale.set(0.16, 0.08, CH * 0.38);
-    const nl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: sd > 0 ? 0xff3020 : 0x30ff60 })); nl.position.set(sd * (SPAN / 2 + 0.12), WY + 0.04, WZ - 0.25); body.add(nl);
+    const tip = add(new THREE.SphereGeometry(1, 12, 8), red, sd * SPAN / 2, WY + 0.04, WZ - CH * 0.42); tip.scale.set(0.16, 0.08, CH * 0.38); tips.push(tip);
+    const nl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: sd > 0 ? 0xff3020 : 0x30ff60 })); nl.position.set(sd * (SPAN / 2 + 0.12), WY + 0.04, WZ - 0.25); body.add(nl); nav.push(nl);
     rod(body, [sd * 0.55, 1.0, 0.75], [sd * 2.7, WY - 0.02, WZ - 0.5], 0.05, gray); // montante
   }
   // cola: estabilizador horizontal y deriva (roja con franja blanca), barridas hacia atrás
@@ -228,7 +229,7 @@ export function makePlane({ hidro = false } = {}) {
     const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.02, 6, 16, Math.PI), pm); yoke.position.set(0.3, 1.38, 1.2); yoke.rotation.z = Math.PI; body.add(yoke);
     for (const sd of [-1, 1]) { rod(body, [sd * 0.66, 1.66, 1.5], [sd * 0.6, 2.2, 0.85], 0.02, white); const se = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.1), seatM); se.position.set(sd * 0.3, 1.45, 0.05); se.rotation.x = -0.15; body.add(se); }
     rod(body, [0, 2.17, 1.3], [0, 2.17, -0.6], 0.05, white); }
-  g.userData = { body, prop, disc, span: SPAN, wingY: WY + (hidro ? 0.55 : 0), seat: [0.3, 2.08 + (hidro ? 0.55 : 0), 0.42], hidro };
+  g.userData = { body, prop, disc, parts: { wing, tips, nav, fin: [fin, finS], hs }, span: SPAN, wingY: WY + (hidro ? 0.55 : 0), seat: [0.3, 2.08 + (hidro ? 0.55 : 0), 0.42], hidro };
   return g;
 }
 
@@ -244,7 +245,7 @@ export class Plane {
   reset() {
     const p = this.hidro && this.f.parkH || this.f.park; this.pos.set(p.x, this.world.terrain.height(p.x, p.z) + GEAR, p.z);
     this.heading = p.h; this.pitch = 0; this.roll = 0; this.speed = 0; this.vy = 0; this.throttle = 0; this.onGround = true; this.engine = false;
-    this.health = 100; this.hitCool = 0; // (1.48) daños: los golpes pequeños abollan, uno fuerte la estrella
+    this.health = 100; this.hitCool = 0; this.pendingCrash = null; reparar(this); // (1.48) daños: los golpes pequeños abollan, uno fuerte la estrella
     this.#pose(0);
   }
   // (1.99, Darío) cualquier avioneta coge los encargos (bomberos, fumigar) del aeródromo donde haya aterrizado, aunque no sea el suyo
@@ -292,8 +293,10 @@ export class Plane {
   }
   update(dt, input, toast) {
     const T = this.world.terrain, c = this.#controls(input);
+    if (this.pendingCrash) { const why = this.pendingCrash; this.pendingCrash = null; return this.#crash(toast, why); } // (3.3.64) golpe fatal contra un coche u otro aparato
+    const dv = vuelo(this, dt); // (3.3.64) cómo vuela con las alas o la cola tocadas
     this.hitCool = Math.max(0, (this.hitCool || 0) - dt); const pw = (0.55 + 0.45 * Math.max(0, this.health) / 100) * (1 - 0.18 * (this.cargo || 0)); // muy dañada (o cargada de agua, 1.73) tira menos
-    if (this.onGround && this.health < 100 && Math.abs(this.speed) < 1 && (this.fields || [this.f]).some(f => f.park && Math.hypot(this.pos.x - f.park.x, this.pos.z - f.park.z) < 40)) { this.health = Math.min(100, this.health + dt * 12); if (this.health >= 100) toast?.('🔧 Avioneta reparada', 'Los mecánicos del aeródromo la han dejado como nueva'); }
+    if (this.onGround && this.health < 100 && Math.abs(this.speed) < 1 && (this.fields || [this.f]).some(f => f.park && Math.hypot(this.pos.x - f.park.x, this.pos.z - f.park.z) < 40)) { this.health = Math.min(100, this.health + dt * 12); if (this.health >= 100) reparar(this); if (this.health >= 100) toast?.(this.hidro ? '🔧 Hidroavión reparado' : '🔧 Avioneta reparada', 'Los mecánicos del aeródromo la han dejado como nueva'); }
     const VR = 24, STALL = 17, MAXV = 84; // hasta unos 300 km/h
     // palanca de gas: sube y baja mientras se mantiene; si se suelta se queda donde está
     this.throttle = THREE.MathUtils.clamp(this.throttle + (c.up * 0.55 - c.down * 0.8) * dt, 0, 1);
@@ -319,9 +322,10 @@ export class Plane {
       if (Math.abs(this.speed) > 2 && this.hitCool <= 0) { const h = this.#hit(true); if (h && this.#knock(h, toast)) return this.#crash(toast, h.why); }
     } else {
       const stall = this.speed < STALL;
-      const tp = stall ? -0.35 : THREE.MathUtils.clamp(c.pitch * 0.38, -0.45, 0.4);
+      const tp = stall ? -0.35 : THREE.MathUtils.clamp(c.pitch * 0.38 * dv.pitchK, -0.45, 0.4);
       this.pitch += (tp - this.pitch) * Math.min(1, dt * 1.6);
-      this.roll += (c.x * 0.65 - this.roll) * Math.min(1, dt * 2);
+      this.roll += (c.x * 0.65 + dv.roll - this.roll) * Math.min(1, dt * 2); // un ala tocada sustenta menos: tira hacia su lado
+      this.heading -= dv.yaw * dt; // la cola tocada hace bailar el morro
       this.heading -= Math.tan(this.roll) * 9.8 / Math.max(15, this.speed) * dt * 1.4;
       this.heading -= (c.rudder || 0) * 0.32 * dt; // timón
       this.speed += (this.throttle * 9 * pw - 0.0012 * this.speed * this.speed - 9.8 * Math.sin(this.pitch)) * dt;
@@ -369,7 +373,8 @@ export class Plane {
         if (!soft) { // (1.48) un aterrizaje duro rompe algo; muy duro, o de morro, es fatal
           const dmg = Math.max(8, (-this.vy - 4) * 9 + Math.max(0, Math.abs(this.roll) - 0.4) * 60 + Math.max(0, -0.3 - this.pitch) * 90);
           if (this.vy < -13 || this.pitch < -0.6 || (this.health -= dmg) <= 0) return this.#crash(toast, 'Has bajado muy de golpe: quita gas y baja el morro poco a poco');
-          toast?.('💥 Aterrizaje duro', `Tren y chapa tocados: daños ${Math.round(100 - this.health)} %. Repárala parándola junto al hangar`); this.onHit?.(dmg);
+          marcar(this, new THREE.Vector3(this.pos.x, this.pos.y + 0.2 * this.s, this.pos.z), dmg, new THREE.Vector3(0, 1, 0), null);
+          toast?.('💥 Aterrizaje duro', `${this.hidro ? 'Flotadores' : 'Tren'} y chapa tocados: daños ${Math.round(100 - this.health)} %. Repárala parándola junto al hangar`); this.onHit?.(dmg);
         }
         this.onGround = true; this.pos.y = gy + GEAR; this.vy = 0; this.roll = 0; this.pitch = 0;
         toast?.('🛬 Aterrizaje', ((this.fields || [this.f]).some(f => onAirfield(f, this.pos.x, this.pos.z)) ? '¡Bien hecho! ' : 'En pleno campo… ') + (input?.touch ? 'Quita gas con ▼ y mantenlo para frenar' : 'Quita gas y mantén para frenar (Espacio o gatillo izquierdo)'));
@@ -383,9 +388,10 @@ export class Plane {
     if (dmg < 4 && this.onGround) { this.speed *= 0.5; this.hitCool = 0.6; return false; } // un roce
     if (v > 45 || (this.health -= dmg) <= 0) return true;
     this.hitCool = 0.8; const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
+    const z = marcar(this, new THREE.Vector3(h.q.x, h.q.y, h.q.z), dmg, /suelo/.test(h.why) ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(-fx, 0, -fz)); // (3.3.64) se abolla donde ha sido
     this.pos.x -= fx * 1.2; this.pos.z -= fz * 1.2; // fuera del obstáculo
     if (this.onGround) this.speed = -this.speed * 0.15; else { this.speed *= 0.75; this.vy = Math.max(this.vy, 2.5); this.roll += h.q.wing === 'izquierda' ? 0.5 : h.q.wing ? -0.5 : 0; this.heading += (Math.random() - 0.5) * 0.3; }
-    toast?.('💥 ¡Golpe!', `${h.why.replace(/^Has /, 'Has ')}: daños ${Math.round(100 - this.health)} %. ${this.health < 35 ? 'Está muy tocada: aterriza en cuanto puedas' : 'Puedes seguir volando'}`);
+    toast?.('💥 ¡Golpe!', `${h.why.replace(/^Has /, 'Has ')}${z && !h.q.wing ? ` (${z.name})` : ''}: daños ${Math.round(100 - this.health)} %. ${this.health < 35 ? 'Está muy tocada: aterriza en cuanto puedas' : 'Puedes seguir volando'}`);
     this.onHit?.(dmg); return false;
   }
   #help(input) {

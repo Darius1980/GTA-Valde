@@ -198,6 +198,14 @@ export class EngineSound {
     const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.6);
     og.gain.setValueAtTime(0.9 * vol, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.9); o.connect(og); og.connect(ctx.destination); o.start(t); o.stop(t + 1);
   }
+  // (3.3.64) golpe de chapa: un crujido corto de ruido grave, más fuerte cuanto más fuerte el choque (0..1)
+  golpe(vol = 0.5) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime, L = Math.floor(ctx.sampleRate * 0.35), b = ctx.createBuffer(1, L, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.07)) * (i % 900 < 450 ? 1 : 0.6);
+    const s = ctx.createBufferSource(); s.buffer = b; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700 + 1800 * vol;
+    const g = ctx.createGain(); g.gain.value = 0.25 + 0.6 * vol; s.connect(lp); lp.connect(g); g.connect(ctx.destination); s.start(t);
+  }
   blip(kind) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, notes = kind === 'ok' ? [660, 880, 1320] : kind === 'chat' ? [880, 1175] : kind === 'tala' ? [150, 110, 70] : [440, 330, 220] /* (3.3.47) tala: crujido grave al caer el árbol */, vol = kind === 'chat' ? 0.06 : 0.12; // (1.94) chat: dos notas suaves
