@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.67', fecha: '23/12/2026', cambios: [
+    '🍎 (Darío) Frutales para plantar en tus fincas: manzano, peral, cerezo, ciruelo, nogal, almendro, avellano y el castaño. Se compran en las cooperativas y en Agro Valde, como los demás plantones.',
+    '🧺 Ya grandes dan fruta (de la normal y de cáscara: castañas, nueces, almendras, avellanas): se ve madura en la copa. A pie, a su lado, «Recoger»; o toda la finca de una vez con una cuadrilla. Vuelve a madurar cada 30–45 min, y en su temporada de verdad da la cosecha entera; fuera de ella, el 40 % (ahora en invierno ninguno está en temporada: las castañas acaban el 15 de diciembre).',
+    '💶 La fruta va a tu almacén y se vende en Agro Valde y las cooperativas, o algo más cara en tiendas y fruterías, restaurantes, panaderías y bares. Los frutales también se pueden talar para leña.',
+  ] },
   { v: '3.3.66', fecha: '23/12/2026', cambios: [
     '🏷️ (Darío) Ya se puede comprar cualquier parcela de alrededor de los pueblos: más de 43.000 del Catastro, campos, prados y montes. Párate dentro, a pie o con el coche, y verás su linde en amarillo con mojones, su tamaño, qué es y lo que cuesta.',
     '🌳 Los árboles de tu parcela son tuyos: tálalos uno a uno a pie con la nueva motosierra (120 € en Agro Valde) o todos con la pala forestal del tractor. Dan leña para vender.',
