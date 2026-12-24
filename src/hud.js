@@ -63,6 +63,10 @@ export class Minimap {
     // calles con nombre
     g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 2.2; g.lineCap = 'round';
     for (const s of this.streets) { g.beginPath(); s.forEach(([x, z], i) => i ? g.lineTo((x - px) * k, (z - pz) * k) : g.moveTo((x - px) * k, (z - pz) * k)); g.stroke(); }
+    // (3.3.70, Darío) mis parcelas: su área en verde
+    for (const P of extra.areas || []) { if (Math.abs(P[0][0] - px) > R + 2000 || Math.abs(P[0][1] - pz) > R + 2000) continue;
+      g.beginPath(); P.forEach(([x, z], i) => i ? g.lineTo((x - px) * k, (z - pz) * k) : g.moveTo((x - px) * k, (z - pz) * k)); g.closePath();
+      g.fillStyle = 'rgba(120,220,80,0.35)'; g.fill(); g.strokeStyle = '#8fdc5a'; g.lineWidth = 2; g.stroke(); }
     for (const c of cars) if (c !== driving) {
       g.fillStyle = '#4fb3ff'; g.beginPath(); g.arc((c.pos.x - px) * k, (c.pos.z - pz) * k, 3.5, 0, 7); g.fill();
     }
@@ -354,6 +358,7 @@ export class BigMap {
     img(m.img, m.b);
     g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = Math.max(1, Math.min(3, k * 2));
     if (k > 0.3) for (const st of m.streets) { g.beginPath(); st.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
+    for (const P of s.areas || []) { g.beginPath(); P.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.closePath(); g.fillStyle = 'rgba(120,220,80,0.4)'; g.fill(); g.strokeStyle = '#8fdc5a'; g.lineWidth = Math.max(1.5, Math.min(3, k * 3)); g.stroke(); } // (3.3.70) mis parcelas
     if (s.route?.length > 1) { g.strokeStyle = '#d64fd8'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(s.px), Y(s.pz)); s.route.forEach(([x, z]) => g.lineTo(X(x), Y(z))); g.stroke(); }
     for (const o of s.others || []) { const x = X(o[0]), y = Y(o[1]); g.fillStyle = '#2ee66b'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); g.font = '600 13px Valde, system-ui, sans-serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.7)'; const t = ({ coche: '🚗 ', avion: '✈️ ', heli: '🚁 ' }[o[3]] || '') + o[2]; g.strokeText(t, x + 10, y + 4); g.fillStyle = '#fff'; g.fillText(t, x + 10, y + 4); }
     for (const f of s.flags || []) { g.fillStyle = FLAG[f[2]] || '#e2403a'; g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.arc(X(f[0]), Y(f[1]), 5, 0, 7); g.fill(); g.stroke(); }

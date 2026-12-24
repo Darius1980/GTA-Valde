@@ -152,7 +152,7 @@ export class Granja {
     this.auto = null; this.route = null; this.falling = [];
     this.state = { own: {}, seeds: {}, grano: {}, aperos: {}, madera: 0, plantones: {}, fruta: {} };
     try { const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.own) this.state = { own: s.own, seeds: s.seeds || {}, grano: s.grano || {}, aperos: s.aperos || {}, madera: s.madera || 0, plantones: s.plantones || {}, fruta: s.fruta || {} }; } catch (_) {}
-    this.bosques = new Map(); this.marco = 6; this.plantSp = null;
+    this.bosques = new Map(); this.marco = 6; this.plantSp = null; this.shared = new Map(); this.mundo = null;
     this.offers = [];
     this.offer = null; this.hint = ''; this.work = null; this.cells = new Map();
     // fincas en venta: unas pocas cerca de cada pueblo, junto a un camino o carretera
@@ -209,7 +209,7 @@ export class Granja {
   }
   // ---------- (3.3.47, Darío) árboles que invaden tu finca: se talan con la pala forestal ----------
   treeGone(x, z) {
-    const f = this.campos.at(x, z), o = f && this.state.own[f.id]; if (!o) return false;
+    const f = this.campos.at(x, z), o = f && this.#rec(f); if (!o) return false;
     return !!(o.limpia || o.talados?.includes(tkey(x, z)));
   }
   // árboles dentro de la finca (los del pueblo y las encinas de fuera); sin los ya talados, salvo all
@@ -217,7 +217,7 @@ export class Granja {
     const out = [], T = this.trees, inF = (x, z) => x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 && inPoly(x, z, f.p);
     if (T) for (let i = 0; i < T.list.length; i++) { const [x, z, sc] = T.list[i]; if (inF(x, z) && (all || !T.gone[i])) out.push({ x, z, sc: sc || 1, i }); }
     for (const [x, z, sc] of this.outer?.treesIn(f.x0, f.z0, f.x1, f.z1) || []) if (inF(x, z) && (all || !this.treeGone(x, z))) out.push({ x, z, sc: sc || 1, i: -1 });
-    for (const a of this.state.own[f.id]?.arb || []) if (this.#arbStage(a) >= 1) out.push({ x: a[0], z: a[1], sc: ARBOLES[SP[a[2]]].h / 12, i: -2, a, f }); // los que plantaste, ya grandes
+    for (const a of this.#rec(f)?.arb || []) if (this.#arbStage(a) >= 1) out.push({ x: a[0], z: a[1], sc: ARBOLES[SP[a[2]]].h / 12, i: -2, a, f }); // los que plantaste, ya grandes
     return out;
   }
   #hideTree(t) { if (t.i === -2) { const o = this.state.own[t.f.id]; if (o?.arb) { o.arb = o.arb.filter(a => a !== t.a); this.#forest(t.f); } return; } if (t.i >= 0) this.trees.hide(t.i, this.world.colliders); else this.outer?.fell(t.x, t.z); }
@@ -246,7 +246,7 @@ export class Granja {
   #ripe(a) { return this.#fruitAt(a) <= Date.now(); }
   #fruitKg(a) { const k = ARBOLES[SP[a[2]]].fruto; return FRUTOS[k].kg * (enTemporada(k) ? 1 : FUERA); }
   // los frutales de tu finca con la fruta madura
-  #ripeIn(f) { return (this.state.own[f.id]?.arb || []).filter(a => this.#ripe(a)); }
+  #ripeIn(f) { return (this.#rec(f)?.arb || []).filter(a => this.#ripe(a)); }
   #fruitNear(f, pos) { let best = null, bd = 4; for (const a of this.#ripeIn(f)) { const d = Math.hypot(a[0] - pos.x, a[1] - pos.z); if (d < bd) { bd = d; best = a; } } return best; }
   // recoger la fruta de unos árboles: al almacén; con cuadrilla (toda la finca de una vez) se lleva su parte
   #pick(f, L, cuadrilla) {
@@ -272,7 +272,7 @@ export class Granja {
   }
   // los árboles plantados de una finca: tronco y copa por especie (instanciados), del tamaño que tengan, y su tubo protector de pequeños
   #forest(f) {
-    const o = this.state.own[f.id], prev = this.bosques.get(f.id), C = this.world.colliders;
+    const o = this.#rec(f), prev = this.bosques.get(f.id), C = this.world.colliders;
     if (prev) { this.scene.remove(prev.g); prev.g.traverse(m => m.isInstancedMesh && m.dispose()); for (const [x, z] of prev.cols) C?.removeNear(x, z, 0.6, 'plantado'); this.bosques.delete(f.id); }
     const A = o?.arb; if (!A?.length) return;
     const G = this.#arbGeo(), g = new THREE.Group(), cols = [], T = this.world.terrain, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -349,6 +349,50 @@ export class Granja {
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch (_) {} this.onChange?.(); }
   mine(f) { return !!this.state.own[f.id]; }
+  // ---------- (3.3.70, Darío) las parcelas son de un jugador para todos: mundo.php guarda de quién es cada una ----------
+  // lo de una finca: la mía (partida) o la de otro jugador (lo que él comparte: se ve, pero no se toca)
+  #rec(f) { return this.state.own[f.id] || f.remote?.o || null; }
+  pidOf(f) { return `f_${f.id}_${Math.round(f.c[0])}_${Math.round(f.c[1])}`; }
+  // lo que ven los demás de mi finca: forma (si no es un campo), cultivo, árboles plantados y talados
+  #shareOf(f, o) {
+    const m = (v) => v ? Math.round(v / 60000) : 0;
+    const l = { a: f.a, c: o.crop || 0, t: m(o.t), fl: o.full ? 1 : 0, lim: o.limpia ? 1 : 0, tal: (o.talados || []).slice(-400), arb: (o.arb || []).map(a => [Math.round(a[0] * 2), Math.round(a[1] * 2), a[2], m(a[3]), m(a[4])]) };
+    if (o.p) l.fp = o.p;
+    while (JSON.stringify(l).length > 23000 && (l.arb.length || l.tal.length)) { if (l.arb.length > l.tal.length) l.arb.length = Math.floor(l.arb.length * 0.8); else l.tal.length = Math.floor(l.tal.length * 0.8); }
+    return l;
+  }
+  #fromShare(l) { const ms = (v) => v ? v * 60000 : 0; return { crop: l.c || null, t: ms(l.t), full: !!l.fl, limpia: !!l.lim, talados: Array.isArray(l.tal) ? l.tal : [], arb: (Array.isArray(l.arb) ? l.arb : []).map(a => [a[0] / 2, a[1] / 2, a[2] | 0, ms(a[3]), ms(a[4])]).filter(a => SP[a[2]]) }; }
+  // el estado del servidor: de quién es cada parcela. Las mías que no estén, se reclaman; las de otros, se ven como suyas
+  setOwners(P, me, mundo) {
+    this.mundo = mundo; this.me = me; const seen = new Set();
+    for (const [pid, e] of Object.entries(P || {})) {
+      const m = /^f_(.+)_(-?\d+)_(-?\d+)$/.exec(pid); if (!m) continue;
+      const [, id, cx, cz] = m, near = (q) => q.id === id && Math.abs(q.c[0] - cx) < 3 && Math.abs(q.c[1] - cz) < 3;
+      if (e.o === me) continue;
+      let f = this.campos.list.find(near);
+      if (!f && e.l?.fp) { try { f = this.campos.add(finca(id, e.l.a, decode(e.l.fp))); } catch (_) { continue; } }
+      if (!f) continue; seen.add(f);
+      if (this.state.own[f.id]) { // la compré sin conexión y otro llegó antes: es suya; me devuelven lo que pagué
+        const back = this.#priceOf(f); delete this.state.own[f.id]; this.wallet.money += back; this.save();
+        this.toast('🏷️ Parcela de otro jugador', `${e.n || 'Otro jugador'} la compró antes que tú (${ha(f.a)} en ${this.villageName(f.c[0], f.c[1])}). Te devuelven ${eur(back)}`); }
+      const key = JSON.stringify(e.l || null);
+      if (f.remote?.key === key && f.remote.n === e.n) continue;
+      f.remote = { n: e.n || 'otro jugador', o: e.l ? this.#fromShare(e.l) : { crop: null, arb: [] }, key, pid };
+      this.campos.refresh(f); if (f.remote.o.arb.length || this.bosques.has(f.id)) this.#forest(f);
+      for (const t of this.#treesOf(f, true)) if (t.i !== -2 && this.treeGone(t.x, t.z)) this.#hideTree(t);
+      if (f.sign) this.#sign(f);
+    }
+    for (const f of this.campos.list) if (f.remote && !seen.has(f)) { f.remote = null; this.campos.refresh(f); if (this.bosques.has(f.id)) this.#forest(f); if (f.sign) this.#sign(f); } // la vendió
+    // las mías que el servidor aún no tiene (compradas antes de 3.3.70 o sin conexión): se reclaman
+    if (mundo?.on) for (const id in this.state.own) { const f = this.campos.list.find(q => q.id === id); if (!f) continue; const pid = this.pidOf(f); if (!P?.[pid]) { mundo.push({ op: 'buy', pid }); this.shared.delete(pid); } }
+  }
+  // cada rato, lo que ha cambiado en mis fincas se manda para que lo vean los demás
+  #shareTick(dt) {
+    const M = this.mundo; if (!M?.on || !M.ready || (this.shT = (this.shT || 0) - dt) > 0) return; this.shT = 6;
+    for (const id in this.state.own) { const f = this.campos.list.find(q => q.id === id); if (!f) continue; const pid = this.pidOf(f);
+      if (M.p?.[pid]?.o !== this.me) continue; const l = this.#shareOf(f, this.state.own[id]), j = JSON.stringify(l);
+      if (this.shared.get(pid) === j) continue; this.shared.set(pid, j); M.push({ op: 'look', pid, l }); }
+  }
   // punto de la linde más cercano a un camino: ahí va el cartel
   #gate(f, roads) {
     let best = null, bd = 30;
@@ -363,20 +407,20 @@ export class Granja {
   }
   #sign(f) {
     if (f.sign) { this.scene.remove(f.sign); f.sign = null; }
-    const T = this.world.terrain, [x, z, h] = f.gate, g = new THREE.Group(), mine = this.mine(f);
+    const T = this.world.terrain, [x, z, h] = f.gate, g = new THREE.Group(), mine = this.mine(f), other = !mine && f.remote?.n; // (3.3.70) vendida a otro jugador
     const post = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.9 });
     for (const sx of [-0.7, 0.7]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2, 0.1), post); p.position.set(sx, 1, 0); p.castShadow = true; g.add(p); }
     const c = document.createElement('canvas'); c.width = 256; c.height = 140; const k = c.getContext('2d');
     k.fillStyle = mine ? '#2f6b2a' : '#c8261e'; k.fillRect(0, 0, 256, 140); k.fillStyle = '#fff'; k.fillRect(6, 6, 244, 128);
-    k.fillStyle = mine ? '#2f6b2a' : '#c8261e'; k.textAlign = 'center'; k.font = 'bold 40px Valde, system-ui, sans-serif'; k.fillText(mine ? 'TU FINCA' : 'SE VENDE', 128, 50);
-    k.fillStyle = '#222'; k.font = 'bold 26px Valde, system-ui, sans-serif'; k.fillText(mine ? ha(f.a) : `Finca ${ha(f.a)}`, 128, 88); if (!mine) k.fillText(eur(f.price), 128, 122);
+    k.fillStyle = mine ? '#2f6b2a' : '#c8261e'; k.textAlign = 'center'; k.font = 'bold 40px Valde, system-ui, sans-serif'; k.fillText(mine ? 'TU FINCA' : other ? 'VENDIDA' : 'SE VENDE', 128, 50);
+    k.fillStyle = '#222'; k.font = 'bold 26px Valde, system-ui, sans-serif'; k.fillText(mine ? ha(f.a) : `Finca ${ha(f.a)}`, 128, 88); if (other) { k.font = 'bold 22px Valde, system-ui, sans-serif'; k.fillText(String(other).slice(0, 18), 128, 122); } else if (!mine) k.fillText(eur(f.price), 128, 122);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const b = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.88), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, side: THREE.DoubleSide })); b.position.y = 1.75; b.castShadow = true; g.add(b);
     g.position.set(x, T.height(x, z), z); g.rotation.y = h; this.scene.add(g); f.sign = g;
   }
   // lo que se ve en tus fincas: sembrado (por cuadros de 4 m), creciendo según la hora de siembra, y lo ya segado
   #look(f) {
-    const o = this.state.own[f.id]; if (!o) return null;
+    const o = this.#rec(f); if (!o) return null;
     if (!o.crop) return { crop: o.rastrojo ? 'rastrojo' : 'barbecho', stage: 1 };
     const st = this.stage(o), cells = this.#cells(f), sown = o.full ? null : new Set(o.sown || []), cut = new Set(o.cut || []);
     const idx = (x, z) => Math.floor((x - f.x0) / CELL) + Math.floor((z - f.z0) / CELL) * cells.nx;
@@ -389,8 +433,10 @@ export class Granja {
     for (let i = 0; i < nx; i++) for (let j = 0; j < Math.ceil((f.z1 - f.z0) / CELL); j++) { const x = f.x0 + (i + 0.5) * CELL, z = f.z0 + (j + 0.5) * CELL; if (inPoly(x, z, f.p)) list.push([i + j * nx, x, z]); }
     this.cells.set(f.id, c = { nx, list }); return c;
   }
+  // (3.3.70, Darío) mis parcelas, con su área, en el minimapa y en el mapa de la pausa
+  get areas() { const k = Object.keys(this.state.own).join(); if (this.areasK !== k) { this.areasK = k; this.areasL = []; for (const id in this.state.own) { const f = this.campos.list.find(q => q.id === id); if (f) this.areasL.push(f.p); } } return this.areasL; }
   get flags() {
-    const out = this.sale.map(f => [f.gate[0], f.gate[1], this.mine(f) ? 'finca' : 'fincav', this.mine(f) ? `🌾 Tu finca (${ha(f.a)})` : `🏷️ Finca en venta: ${ha(f.a)} por ${eur(f.price)}`]);
+    const out = this.sale.filter(f => this.mine(f) || !f.remote).map(f => [f.gate[0], f.gate[1], this.mine(f) ? 'finca' : 'fincav', this.mine(f) ? `🌾 Tu finca (${ha(f.a)})` : `🏷️ Finca en venta: ${ha(f.a)} por ${eur(f.price)}`]);
     if (this.shop) out.push([this.shop.spot[0], this.shop.spot[1], 'agro', '🌱 Agro Valde: semillas y maquinaria; compra grano y leña']); for (const c of this.coops) out.push([c.spot[0], c.spot[1], 'coop', `🌾 ${c.name}: compra tu grano y tu leña; vende plantones`]);
     return out;
   }
@@ -403,9 +449,15 @@ export class Granja {
     const pc = Math.round(w.n / w.total * 100);
     return `${LABOR[w.kind][0]}${w.crop ? ' ' + CULTIVOS[w.crop].name.toLowerCase() : ''} con el tractor · <b>${pc} %</b> de ${Math.round(DONE * 100)} %${gps}`;
   }
-  #buy(f) {
+  async #buy(f) {
     const price = f.price || this.#priceOf(f);
     if (this.wallet.money < price) { this.toast('🏷️ Finca', `Cuesta ${eur(price)} y tienes ${eur(this.wallet.money)}`); this.sound?.('fail'); return; }
+    if (this.buying) return;
+    if (this.mundo?.on && this.mundo.ready) { // (3.3.70) la compra la apunta el servidor (sin conexión se compra aquí y se reclama al conectar): si otro jugador llegó antes, es suya
+      this.buying = true; const r = await this.mundo.now({ op: 'buy', pid: this.pidOf(f) }); this.buying = false;
+      if (r?.taken) { this.toast('🏷️ Ya tiene dueño', `Esta parcela es de ${r.taken}`); this.sound?.('fail'); f.remote = f.remote || { n: r.taken, o: { crop: null, arb: [] }, key: '', pid: this.pidOf(f) }; return; }
+      if (!r?.ok) { this.toast('🏷️ Sin conexión', 'No se ha podido apuntar la compra. Prueba otra vez en un momento'); this.sound?.('fail'); return; }
+      if (this.wallet.money < price) return; }
     const nT = this.#treesOf(f).length;
     this.wallet.money -= price; this.state.own[f.id] = { crop: null };
     // (3.3.64) una parcela de cualquier sitio: si no era campo, su forma se guarda en la partida y entra en los campos (para ver lo que siembres)
@@ -591,10 +643,10 @@ export class Granja {
     this.sound?.('ok'); this.#tool(w.car, null); this.work = null; this.auto = null; this.route = null; this.#panelOff(); this.campos.refresh(w.f); this.save();
   }
   update(dt, driving, player) {
-    const P = driving ? driving.pos : player.pos; this.pfShow = null; this.parcelas?.tick(P);
+    const P = driving ? driving.pos : player.pos; this.pfShow = null; this.pfOther = null; this.pfColor = 0xffd23a; this.parcelas?.tick(P); this.#shareTick(dt);
     // (3.3.64) parado un segundo: solo entonces se ofrece la parcela en la que estás (andando por el campo no salta a cada paso)
     this.still = this.lastP && Math.hypot(P.x - this.lastP.x, P.z - this.lastP.z) < Math.max(0.01, dt * 0.6) ? (this.still || 0) + dt : 0; this.lastP = { x: P.x, z: P.z };
-    const r = this.#update(dt, driving, player); this.parcelas?.outline(this.pfShow); return r;
+    const r = this.#update(dt, driving, player); this.parcelas?.outline(this.pfShow, this.pfColor); return r;
   }
   #update(dt, driving, player) {
     this.offer = null; this.offers = []; this.hint = ''; this.t += dt;
@@ -628,6 +680,7 @@ export class Granja {
     // carteles de las fincas
     for (const f of this.sale) {
       if (Math.abs(f.gate[0] - pos.x) > 9 || Math.abs(f.gate[1] - pos.z) > 9 || Math.hypot(f.gate[0] - pos.x, f.gate[1] - pos.z) > 7) continue;
+      if (f.remote) return `🔒 Finca de ${f.remote.n}`;
       if (!this.mine(f)) { this.offer = { id: 'finca' + f.id, text: `🏷️ Comprar la finca (${ha(f.a)}) por ${eur(f.price)}`, go: () => this.#buy(f) }; return ''; }
     }
     // (3.3.47, Darío) en tu finca o en su linde, parado con el tractor: «¿qué quieres hacer?»
@@ -661,6 +714,7 @@ export class Granja {
     // (3.3.64, Darío: «poder adquirirlos, cualquiera») la parcela en la que estás, si no es tuya: a pie o parado, se compra
     const pf = Math.abs(pos.y - this.world.terrain.height(pos.x, pos.z)) < 4 && (driving || !player.inCar) ? this.#forSale(pos, driving) : null; // ni volando ni en la lancha
     this.pfShow = pf;
+    if (!pf && this.pfOther) { const o = this.pfOther; this.pfShow = o; this.pfColor = 0xe0503a; return `🔒 Parcela de ${o.remote.n} · ${ha(o.a)}: lo que hay dentro es suyo`; }
     if (pf) { const price = this.#priceOf(pf);
       this.offers.push({ id: 'parcela' + pf.id, text: `🏷️ Comprar esta parcela (${ha(pf.a)}, ${this.#kindOf(pf)}) por ${eur(price)}`, go: () => this.#buy(pf) });
       return `🏷️ Parcela de ${ha(pf.a)} · ${this.#kindOf(pf)} · ${eur(price)}`; }
@@ -670,6 +724,7 @@ export class Granja {
     if (this.still < 1 || driving && (Math.abs(driving.speed) > 1 || driving.kind === 'plane' || driving.kind === 'heli')) return null;
     const f = this.campos.at(pos.x, pos.z) || this.parcelas?.at(pos.x, pos.z);
     if (!f || f.noFarm || this.mine(f) || f.a > 600000) return null;
+    if (f.remote) { this.pfOther = f; return null; } // (3.3.70) de otro jugador: no se vende
     if (this.outer?.waterAt?.(f.c[0], f.c[1]) != null && this.outer.waterAt(pos.x, pos.z) != null) return null; // bajo un embalse
     return f;
   }

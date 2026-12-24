@@ -42,6 +42,9 @@ for fn in files:
     for ref, area, xy in json.load(open(fn)):
         if ref in seen: continue
         seen.add(ref)
+        # (3.3.70, Darío: «los caminos no pueden ser parcelables») en el Catastro de rústica, las parcelas 9000 y más de cada
+        # polígono son dominio público: caminos, arroyos, cañadas, carreteras
+        if len(ref) == 14 and ref[5].isalpha() and ref[9:].isdigit() and int(ref[9:]) >= 9000: why['camino'] = why.get('camino', 0) + 1; continue
         if area < 600 or area > 600000: why['tamaño'] = why.get('tamaño', 0) + 1; continue
         p = [(xy[k], xy[k + 1]) for k in range(0, len(xy), 2)]
         if ref[-8:] in campos:

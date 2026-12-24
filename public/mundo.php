@@ -177,7 +177,7 @@ foreach (array_slice((array)($in['ops'] ?? []), 0, MAX_OPS) as $op) {
   } elseif ($o === 'look' || $o === 'sell' || $o === 'drop') {
     $pid = (string)($op['pid'] ?? ''); $cur = $W['p'][$pid] ?? null;
     if (!$cur || $cur['o'] !== $id) { $res[] = ['error' => 'no es tuyo']; continue; }
-    if ($o === 'look') { $l = $op['l'] ?? null; $j = json_encode($l, JSON_UNESCAPED_UNICODE); if (!is_array($l) || strlen($j) > 4000) { $res[] = ['error' => 'look']; continue; }
+    if ($o === 'look') { $l = $op['l'] ?? null; $j = json_encode($l, JSON_UNESCAPED_UNICODE); if (!is_array($l) || strlen($j) > (strncmp($pid, 'f_', 2) === 0 ? 24000 : 4000)) /* (3.3.70) parcelas: forma y árboles plantados */ { $res[] = ['error' => 'look']; continue; }
       $l['name'] = mb_substr(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)($l['name'] ?? '')), 0, 22); $W['p'][$pid]['l'] = $l; }
     elseif ($o === 'sell') { $pr = (int)($op['price'] ?? 0); if ($pr >= 100 && $pr <= 1000000) $W['p'][$pid]['s'] = $pr; else unset($W['p'][$pid]['s']); }
     else unset($W['p'][$pid]);

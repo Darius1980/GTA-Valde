@@ -45,8 +45,8 @@ export class Parcelas {
   }
   get loaded() { let n = 0; for (const T of this.tiles.values()) n += T.list?.length || 0; return n; }
   // la linde de la parcela en la que estás: una cinta amarilla pegada al suelo y mojones blancos en las esquinas
-  outline(f) {
-    if (f === this.lineF) return; this.lineF = f;
+  outline(f, color = 0xffd23a) {
+    if (f === this.lineF && color === this.lineC) return; this.lineF = f; this.lineC = color;
     if (this.line) { this.scene.remove(this.line); this.line.children[0].geometry.dispose(); this.line.children[1].dispose(); this.line = null; } // (la piedra es compartida: solo la cinta)
     if (!f) return;
     const T = this.terrain, pos = [], W = 0.22, g = new THREE.Group();
@@ -61,8 +61,8 @@ export class Parcelas {
       }
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeBoundingSphere();
-    this.mat = this.mat || new THREE.MeshBasicMaterial({ color: 0xffd23a, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
-    g.add(new THREE.Mesh(geo, this.mat));
+    this.mat = this.mat || new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+    this.mat.color.setHex(color); g.add(new THREE.Mesh(geo, this.mat)); // amarilla: se vende; roja: es de otro jugador
     this.stoneGeo = this.stoneGeo || new THREE.BoxGeometry(0.22, 0.5, 0.22); this.stoneMat = this.stoneMat || new THREE.MeshStandardMaterial({ color: 0xe9e4d6, roughness: 0.8 });
     const corners = f.p.length > 60 ? f.p.filter((_, k) => k % Math.ceil(f.p.length / 60) === 0) : f.p;
     const st = new THREE.InstancedMesh(this.stoneGeo, this.stoneMat, corners.length), m4 = new THREE.Matrix4();

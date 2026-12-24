@@ -2,6 +2,12 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.70', fecha: '24/12/2026', cambios: [
+    '🔒 (Darío) Las parcelas son de quien las compra, para todos los jugadores: nadie más puede comprarlas ni usarlas. Al pasar por la de otro ves su linde en rojo y de quién es; ves lo que ha sembrado y plantado (y la fruta), pero no puedes talar ni recoger nada.',
+    '🗺️ Tus parcelas salen marcadas en verde, con toda su área, en el minimapa y en el mapa de la pausa.',
+    '🛤️ Los caminos, arroyos y cañadas ya no se pueden comprar: las parcelas están a los lados.',
+    '🏷️ Las que compraste antes, quedan a tu nombre en cuanto entres al juego (si otro la compró antes en el servidor, te devuelven el dinero).',
+  ] },
   { v: '3.3.69', fecha: '24/12/2026', cambios: [
     '🏷️ Ya están todas las parcelas del Catastro de los pueblos del mapa grande: unas 350.000 en venta (antes faltaban las de algunos pueblos).',
   ] },

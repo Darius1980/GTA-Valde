@@ -64,7 +64,7 @@ export class Campos {
       const p = []; for (let k = 0; k < f.p.length; k += 2) p.push([f.p[k], f.p[k + 1]]);
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, cx = 0, cz = 0;
       for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); cx += x; cz += z; }
-      return { i, id: f.r || 'c' + i, p, a: f.a, crop: CODES[f.c] || 'prado', stage: f.s ?? 1, x0, x1, z0, z1, c: [cx / p.length, cz / p.length], pueblo: f.v ?? -1 };
+      return { i, id: f.r || 'c' + i, p, a: f.a, crop: CODES[f.c] || 'prado', stage: f.s ?? 1, x0, x1, z0, z1, c: [cx / p.length, cz / p.length], pueblo: f.v ?? -1, noFarm: /^\d{8}$/.test(f.r || '') && +f.r.slice(3) >= 9000 }; // (3.3.70) parcela 9000+: camino o arroyo, no se vende
     });
     this.villages = villages;
     // (1.77, Darío) nada de siembra en pistas, helipuertos ni explanadas: blocked(x, z) dice si ahí no puede crecer nada.
