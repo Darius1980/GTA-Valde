@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.69', fecha: '24/12/2026', cambios: [
+    '🏷️ Ya están todas las parcelas del Catastro de los pueblos del mapa grande: unas 350.000 en venta (antes faltaban las de algunos pueblos).',
+  ] },
   { v: '3.3.68', fecha: '23/12/2026', cambios: [
     '🏷️ Parcelas en venta también en los pueblos del mapa grande, de Sanabria a Zamora: ya son unas 250.000 del Catastro. Igual que en la comarca de Valde, párate dentro de una y verás su linde, qué es y lo que cuesta. Las de algunos pueblos aún se están descargando y llegarán en la próxima versión.',
   ] },
