@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.71', fecha: '24/12/2026', cambios: [
+    '🔒 Arreglado (Darío): las parcelas que otros jugadores compraron antes de la 3.3.70 se podían volver a comprar y no se veían sus árboles, porque el servidor no las conocía hasta que su dueño abriera la versión nueva. Ahora el servidor las coge ya de las partidas guardadas, con sus árboles plantados.',
+  ] },
   { v: '3.3.70', fecha: '24/12/2026', cambios: [
     '🔒 (Darío) Las parcelas son de quien las compra, para todos los jugadores: nadie más puede comprarlas ni usarlas. Al pasar por la de otro ves su linde en rojo y de quién es; ves lo que ha sembrado y plantado (y la fruta), pero no puedes talar ni recoger nada.',
     '🗺️ Tus parcelas salen marcadas en verde, con toda su área, en el minimapa y en el mapa de la pausa.',

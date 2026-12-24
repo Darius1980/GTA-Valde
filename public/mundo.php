@@ -94,6 +94,46 @@ if (empty($W['seed'])) {
   }
   $W['seed'] = 1; $W['ver']++; $dirty = true;
 }
+// (3.3.70b, Darío) las parcelas compradas (granja) en las partidas guardadas de los jugadores con cuenta pasan a ser suyas
+// para todos, con sus árboles, aunque el dueño aún no haya abierto la versión nueva. Se mira cada 10 minutos; la que ya
+// tiene dueño no cambia (si dos tenían la misma, se la queda el que guardó antes).
+if ($now - (int)($W['seedf'] ?? 0) > 600) {
+  $W['seedf'] = $now; $dirty = true;
+  $r = file_exists(RANK) ? (string)file_get_contents(RANK) : ''; if (strncmp($r, GUARD, strlen(GUARD)) === 0) $r = substr($r, strlen(GUARD));
+  $all = json_decode($r, true); if (!is_array($all)) $all = [];
+  $jr = fn($v) => (int)floor($v + 0.5); // como Math.round del juego
+  $campos = null; $saves = [];
+  foreach (glob(__DIR__ . '/partidas/*.php') ?: [] as $file) {
+    $pl = basename($file, '.php'); if (!preg_match('/^[a-z0-9]{12,40}$/', $pl)) continue;
+    $d = json_decode(substr((string)file_get_contents($file), strlen(GUARD)), true); if (!is_array($d)) continue;
+    $sv = json_decode((string)($d['d']['valde.save.v1'] ?? ''), true); $own = $sv['granja']['own'] ?? null;
+    if (is_array($own) && $own) $saves[] = [(int)($d['t'] ?? 0), $pl, $own];
+  }
+  usort($saves, fn($a, $b) => $a[0] <=> $b[0]);
+  foreach ($saves as [$t, $pl, $own]) foreach ($own as $fid => $o) {
+    $fid = (string)$fid; if (!is_array($o) || !preg_match('/^[A-Za-z0-9]{1,16}$/', $fid)) continue;
+    if (isset($o['p']) && is_array($o['p'])) { // parcela de las de fuera de los campos: su forma va en la partida
+      $x = 0; $z = 0; $sx = 0; $sz = 0; $n = 0; $q = $o['p'];
+      for ($k = 0; $k + 1 < count($q); $k += 2) { $x += $q[$k]; $z += $q[$k + 1]; $sx += $x / 2; $sz += $z / 2; $n++; }
+      if (!$n) continue; $cx = $sx / $n; $cz = $sz / $n; $area = (float)($o['a'] ?? 0);
+    } else { // campo de cultivo: su forma está en campos.json
+      if ($campos === null) { $campos = []; $cj = json_decode((string)@file_get_contents(__DIR__ . '/world/valde/campos.json'), true);
+        foreach ((array)$cj as $i => $f) { $cid = (string)($f['r'] ?? ('c' . $i)); if (isset($campos[$cid])) continue; $pp = (array)$f['p']; $sx = 0; $sz = 0; $n = intdiv(count($pp), 2);
+          for ($k = 0; $k < $n; $k++) { $sx += $pp[2 * $k]; $sz += $pp[2 * $k + 1]; } if ($n) $campos[$cid] = [$sx / $n, $sz / $n, (float)($f['a'] ?? 0)]; } }
+      if (!isset($campos[$fid])) continue; [$cx, $cz, $area] = $campos[$fid];
+    }
+    $prop = 'f_' . $fid . '_' . $jr($cx) . '_' . $jr($cz); if (strlen($prop) > 48) continue;
+    if (isset($W['p'][$prop]) && $W['p'][$prop]['o'] !== $pl) continue;
+    if (!isset($W['p'][$prop])) $W['p'][$prop] = ['o' => $pl, 'n' => (string)($all[$pl]['name'] ?? 'Jugador'), 't' => $now];
+    if (isset($W['p'][$prop]['l'])) continue; // lo que ya mandó el dueño desde el juego manda
+    $m = fn($v) => $v ? $jr($v / 60000) : 0; $arb = [];
+    foreach ((array)($o['arb'] ?? []) as $a) if (is_array($a) && count($a) >= 4) $arb[] = [$jr($a[0] * 2), $jr($a[1] * 2), (int)$a[2], $m($a[3]), $m($a[4] ?? 0)];
+    $l = ['a' => $area, 'c' => $o['crop'] ?? 0, 't' => $m($o['t'] ?? 0), 'fl' => empty($o['full']) ? 0 : 1, 'lim' => empty($o['limpia']) ? 0 : 1, 'tal' => array_slice(array_values((array)($o['talados'] ?? [])), -400), 'arb' => array_slice($arb, 0, 700)];
+    if (isset($o['p'])) $l['fp'] = $o['p'];
+    if (strlen(json_encode($l)) <= 24000) $W['p'][$prop]['l'] = $l;
+    $W['ver']++;
+  }
+}
 $num = fn($v, $lim) => round(max(-$lim, min($lim, (float)$v)), 2);
 function clean_car($c, $num) {
   $k = (string)($c['k'] ?? 'sedan'); if (!in_array($k, KINDS, true)) $k = 'sedan';

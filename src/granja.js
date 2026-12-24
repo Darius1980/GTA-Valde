@@ -724,6 +724,7 @@ export class Granja {
     if (this.still < 1 || driving && (Math.abs(driving.speed) > 1 || driving.kind === 'plane' || driving.kind === 'heli')) return null;
     const f = this.campos.at(pos.x, pos.z) || this.parcelas?.at(pos.x, pos.z);
     if (!f || f.noFarm || this.mine(f) || f.a > 600000) return null;
+    if (!f.remote) { const e = this.mundo?.p?.[this.pidOf(f)]; if (e && e.o !== this.me) f.remote = { n: e.n || 'otro jugador', o: e.l ? this.#fromShare(e.l) : { crop: null, arb: [] }, key: '', pid: this.pidOf(f) }; } // (3.3.71) aunque aún no se haya cargado su forma
     if (f.remote) { this.pfOther = f; return null; } // (3.3.70) de otro jugador: no se vende
     if (this.outer?.waterAt?.(f.c[0], f.c[1]) != null && this.outer.waterAt(pos.x, pos.z) != null) return null; // bajo un embalse
     return f;
