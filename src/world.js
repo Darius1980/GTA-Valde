@@ -238,6 +238,14 @@ export function levelRoads(terrain, roadSets) {
     const bEnd = new Map(); for (const roads of roadSets) for (const r of roads) if (r.endY) r.endY.forEach((y, e) => { if (y !== null) { const p = e ? r.p[r.p.length - 1] : r.p[0]; bEnd.set(`${Math.round(p[0])},${Math.round(p[1])}`, y); } });
     const ends = list.map((L, li) => [L.P[0], L.P[L.P.length - 1]].map(p => at(li, p[0], p[1], L.r.w / 2) ?? bEnd.get(`${Math.round(p[0])},${Math.round(p[1])}`) ?? null));
     list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, L.S, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.R, L.cut, L.fill); });
+    // (3.3.89, Darío en Mombuey: «en los cruces con desnivel aparecen parches de una carretera encima de la otra») la calle
+    // que llega a otra más ancha empieza en el eje de esa otra y ya subía (o bajaba) por encima de su calzada: una cuña gris
+    // sobre la carretera principal. Ahora va a la altura de la otra mientras pisa su calzada (más 1 m) y desde ahí sube
+    const hwAt = (li, x, z) => { let best = 0, bd = Infinity; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [lj, j] of hash.get(key(x + a * C, z + b * C)) || []) { if (lj === li) continue; const q = list[lj].P[j], d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = list[lj].r.w / 2; } } return best; };
+    list.forEach((L, li) => { const n = L.P.length, Ltot = L.S[n - 1];
+      ends[li].forEach((y, e) => { if (y === null) return; const E = e ? L.P[n - 1] : L.P[0], hw = hwAt(li, E[0], E[1]); if (hw <= L.r.w / 2) return;
+        const flat = Math.min(hw + 1, Ltot * 0.4), blend = Math.min(8, Ltot * 0.3);
+        for (let i = 0; i < n; i++) { const d = e ? Ltot - L.S[i] : L.S[i]; if (d >= flat + blend) continue; const t = d <= flat ? 1 : 1 - (d - flat) / blend; L.Ys[i] = y + (L.Ys[i] - y) * (1 - t * t * (3 - 2 * t)); } }); });
   }
   // (3.3.62, Darío en la N-630 cerca de Montamarta: «puente mal hecho, la carretera debe ir más baja») donde la carretera
   // pasa bajo un puente del tren (railUnderpasses deja el cruce en r.railUnder: x, z, altura de la vía, seno del ángulo)
@@ -1653,7 +1661,7 @@ export function farLeafMaterial(tex) {
   m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = normalize(mix(objectNormal, vec3(0.0, 1.0, 0.0), 0.55));'); };
   m.customProgramCacheKey = () => 'copaLejos'; return fundirArbol(translucir(m, 'copa'), false); // (3.3.75) borde que se enciende a contraluz
 }
-// (3.3.89, Darío: «transición suave entre el árbol de textura baja y el normal») fundido por tramado: en una franja de
+// (3.3.90, Darío: «transición suave entre el árbol de textura baja y el normal») fundido por tramado: en una franja de
 // distancia (alrededor del radio de los detallados) cada píxel de la copa es del modelo detallado o del sencillo según
 // un ruido de pantalla, con la misma cuenta en los dos, así que se complementan sin huecos ni dobles. TREE_FADE: (x, z
 // del jugador, distancia a la que el detallado ya no se ve, ancho de la franja). Sin texturas ni pasadas nuevas
@@ -1743,7 +1751,7 @@ export class Trees {
   }
   // zonas visibles según la distancia (cada 15 m) y los cercanos con el modelo detallado y sombra
   update(pos, far = 2800) {
-    TREE_FADE.value.x = pos.x; TREE_FADE.value.y = pos.z; // (3.3.89) el fundido sigue al jugador en cada fotograma
+    TREE_FADE.value.x = pos.x; TREE_FADE.value.y = pos.z; // (3.3.90) el fundido sigue al jugador en cada fotograma
     if (!this.lastVis || Math.hypot(pos.x - this.lastVis.x, pos.z - this.lastVis.z) > 15 || Math.abs(far - this.lastVis.far) > 60) {
       this.lastVis = { x: pos.x, z: pos.z, far };
       const L = this.lite, R = Math.max(L ? 350 : 500, far * 0.7) + 200, T = (L ? 150 : 450) + 200, F = (L ? 300 : 900) + 200; // +200: medio lado de la zona
@@ -1770,7 +1778,7 @@ export class Trees {
     ext?.nearTrees(pos, R2, cand);
     if (cand.length > MAX) { cand.sort((a, b) => a[0] - b[0]); cand.length = MAX; }
     for (const c of cand) this.near.push(c[1]);
-    // (3.3.89) franja de fundido: el detallado se desvanece entre Rf - W y Rf (Rf = radio de los elegidos menos los 15 m
+    // (3.3.90) franja de fundido: el detallado se desvanece entre Rf - W y Rf (Rf = radio de los elegidos menos los 15 m
     // que se puede andar sin volver a elegir, así ninguno sale de la lista aún visible). Los de la franja (y 15 m más)
     // conservan también la copa sencilla, que es la que aparece donde se va el detallado
     const Rsel = cand.length >= MAX && cand.length ? Math.sqrt(cand[cand.length - 1][0]) : Math.sqrt(R2), W = this.lite ? 15 : 30, Rf = Rsel - 15;

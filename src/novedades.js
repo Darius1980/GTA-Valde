@@ -2,9 +2,14 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.90', fecha: '25/12/2026', cambios: [
+    '🌳 (Darío) Fundido entre el árbol de lejos y el de cerca: al acercarte, el árbol detallado aparece poco a poco mientras el sencillo se desvanece, en vez de cambiar de golpe.',
+  ] },
   { v: '3.3.89', fecha: '25/12/2026', cambios: [
     '🚤 (Darío) La estela de la lancha ya va bien: la espuma se queda en el agua y se aleja hacia atrás de la popa, en vez de correr hacia la lancha. Al dar gas se ve el remolino de la hélice detrás, y en marcha atrás la estela en V no sale.',
     '🚤 (Darío) La lancha tiene tres marchas, como los coches (Q, botón C o X del mando): 1ª hasta unos 35 km/h, 2ª hasta 65 y 3ª hasta 95 km/h. Antes no pasaba de unos 45. Al frenar baja de marcha sola.',
+    '💧 Embalse junto a Valde (reporte de Darío): ya no hay dos niveles de agua con una franja de tierra recta en medio. Los embalses grandes venían partidos en trozos de 1 km, cada uno con su nivel, y la raya del corte no se hundía. Ahora todo el embalse lleva un solo nivel.',
+    '🛣️ Mombuey (reporte de Darío): las calles que llegan a una carretera más baja ya no se montan encima de ella como una cuña gris. Van a su altura mientras pisan la calzada y suben desde el borde. Vale para todos los cruces con desnivel.',
   ] },
   { v: '3.3.88', fecha: '25/12/2026', cambios: [
     '🌳 Los árboles se ven igual de lejos que de cerca: el mismo verde y el mismo tamaño de copa, redonda y sin caras planas. Los pinos siguen siendo pinos al acercarte (antes de cerca parecían una bola) y los árboles de fuera del pueblo ya tienen hojas y ramas cuando llegas a su lado, como los del pueblo.',

@@ -11,7 +11,11 @@ const inPoly = (x, z, p) => {
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c;
   return c;
 };
-const inWater = (x, z, w) => inPoly(x, z, w.p) && !(w.h || []).some(hl => hl.length > 2 && inPoly(x, z, hl));
+// (3.3.89, Darío junto a Valde: «dos niveles de agua y una franja en medio que corta recto») los embalses grandes
+// vienen partidos en cajas de 1 km (build_outer): un punto de la rejilla justo en la línea del corte (x o z múltiplo de
+// 1000) no estaba dentro de ningún trozo, no se hundía y dejaba una franja de tierra recta. Se mira un pelín desplazado
+const inWater0 = (x, z, w) => inPoly(x, z, w.p) && !(w.h || []).some(hl => hl.length > 2 && inPoly(x, z, hl));
+const inWater = (x, z, w) => inWater0(x + 0.013, z + 0.017, w);
 
 // nivel de cada lámina: el de su orilla (10 % más bajo + 0,35 m), como hacía outer.js, pero con el relieve sin tocar
 export function pondLevels(terrain, polys) {
@@ -26,6 +30,20 @@ export function pondLevels(terrain, polys) {
     for (let x = w.x0 + st / 2; x < w.x1; x += st) for (let z = w.z0 + st / 2; z < w.z1; z += st) if (inWater(x, z, w)) ins.push(terrain.meshGround(x, z));
     if (ins.length >= 8) { ins.sort((a, b) => a - b); w.lv = Math.max(w.lv, ins[Math.floor(ins.length * 0.3)] + 0.35); }
   }
+  // (3.3.89) y los trozos de un mismo embalse (se tocan por un lado del corte) llevan todos el mismo nivel, el más bajo:
+  // cada caja sacaba el suyo de su orilla (el corte contaba como orilla) y quedaban escalones de hasta 1,7 m. Solo si
+  // los niveles se parecen (menos de 2,5 m entre el más alto y el más bajo del grupo): un río que baja sigue en escalones
+  const cuts = new Map(); // línea del corte -> [trozo, desde, hasta]
+  polys.forEach((w, wi) => { const P = w.p; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length];
+    for (const c of [0, 1]) { const v = a[c]; if (Math.abs(b[c] - v) > 0.05 || Math.abs(v / 1000 - Math.round(v / 1000)) > 0.0001) continue;
+      const k = c + ':' + Math.round(v), o = 1 - c; if (!cuts.has(k)) cuts.set(k, []); cuts.get(k).push([wi, Math.min(a[o], b[o]), Math.max(a[o], b[o])]); } } });
+  const par = polys.map((_, i) => i), lo = polys.map(w => w.lv), hi = polys.map(w => w.lv), find = (i) => par[i] === i ? i : (par[i] = find(par[i]));
+  for (const segs of cuts.values()) for (let a = 0; a < segs.length; a++) for (let b = a + 1; b < segs.length; b++) {
+    const [i, a0, a1] = segs[a], [j, b0, b1] = segs[b]; if (i === j || Math.min(a1, b1) - Math.max(a0, b0) < 5) continue;
+    const ri = find(i), rj = find(j); if (ri === rj || Math.max(hi[ri], hi[rj]) - Math.min(lo[ri], lo[rj]) > 2.5) continue;
+    par[rj] = ri; lo[ri] = Math.min(lo[ri], lo[rj]); hi[ri] = Math.max(hi[ri], hi[rj]);
+  }
+  polys.forEach((w, i) => { w.lv = lo[find(i)]; });
 }
 
 // hunde una rejilla { h, n (ancho), nz, cell, ox, oz } dentro de las láminas; skip(x, z) deja puntos sin tocar
