@@ -11,6 +11,7 @@ import { act } from './actividad.js';
 import { apero } from './aperos.js';
 import { PRODUCTOS, COMPRAN, precio } from './caza.js';
 import { finca, decode } from './parcelas.js';
+import { TREE_SP, TREE_FADE, treeParts } from './world.js';
 
 const KEY = 'valde.granja';
 // semilla €/ha, minutos hasta madurar, kg/ha, €/kg
@@ -35,22 +36,23 @@ export const MAQUINAS = [
 ];
 const APERO = { plantar: 'plantadora', limpiar: 'pala', arar: 'arado', siembra: 'sembradora', fumigar: 'pulverizador', cosecha: 'cosechadora' };
 const LABOR = { limpiar: ['🪓 Limpieza', 'limpiar'], arar: ['⛏️ Arado', 'arar'], siembra: ['🌱 Siembra', 'sembrar'], fumigar: ['💧 Fumigado', 'fumigar'], cosecha: ['🌾 Cosecha', 'cosechar'], plantar: ['🌳 Plantación', 'plantar árboles en filas'] };
+// base: forma de árbol del mapa que usa (TREE_SP de world.js) · tono: color de la hoja [h, s, l] de los frutales
 // (3.3.52, Darío) plantones para repoblar: se compran en las cooperativas y en Agro Valde y se plantan en tus fincas,
 // uno a uno a pie (el dibujo que quieras) o en filas con la plantadora. Crecen con el tiempo de verdad; ya grandes se talan para leña.
 export const ARBOLES = {
-  pino: { name: 'Pino', icon: '🌲', precio: 2, min: 60, h: 9, crown: 'cono', hoja: 0x2c5527 },
-  encina: { name: 'Encina', icon: '🌳', precio: 3, min: 120, h: 6, crown: 'bola', hoja: 0x4a5f2c },
-  roble: { name: 'Roble', icon: '🌳', precio: 3, min: 100, h: 9, crown: 'bola', hoja: 0x557a2e },
-  chopo: { name: 'Chopo', icon: '🌿', precio: 2.5, min: 40, h: 14, crown: 'alto', hoja: 0x6f9e3c },
-  castano: { name: 'Castaño', icon: '🌰', precio: 4, min: 90, h: 10, crown: 'bola', hoja: 0x3f6e28, fruto: 'castana' },
+  pino: { name: 'Pino', icon: '🌲', precio: 2, min: 60, h: 9, crown: 'cono', hoja: 0x2c5527, base: 'pino' },
+  encina: { name: 'Encina', icon: '🌳', precio: 3, min: 120, h: 6, crown: 'bola', hoja: 0x4a5f2c, base: 'encina' },
+  roble: { name: 'Roble', icon: '🌳', precio: 3, min: 100, h: 9, crown: 'bola', hoja: 0x557a2e, base: 'roble' },
+  chopo: { name: 'Chopo', icon: '🌿', precio: 2.5, min: 40, h: 14, crown: 'alto', hoja: 0x6f9e3c, base: 'chopo' },
+  castano: { name: 'Castaño', icon: '🌰', precio: 4, min: 90, h: 10, crown: 'bola', hoja: 0x3f6e28, fruto: 'castana', base: 'castano' },
   // (3.3.67, Darío) frutales: además de leña dan fruta, de la normal y de cáscara dura, que se recoge a pie y se vende
-  manzano: { name: 'Manzano', icon: '🍎', precio: 6, min: 70, h: 5, crown: 'bola', hoja: 0x4f7d2f, fruto: 'manzana' },
-  peral: { name: 'Peral', icon: '🍐', precio: 6, min: 70, h: 6.5, crown: 'bola', hoja: 0x46702c, fruto: 'pera' },
-  cerezo: { name: 'Cerezo', icon: '🍒', precio: 7, min: 80, h: 7, crown: 'bola', hoja: 0x3f6b2a, fruto: 'cereza' },
-  ciruelo: { name: 'Ciruelo', icon: '🫐', precio: 5, min: 60, h: 5, crown: 'bola', hoja: 0x4c6e2d, fruto: 'ciruela' },
-  nogal: { name: 'Nogal', icon: '🌳', precio: 8, min: 110, h: 11, crown: 'bola', hoja: 0x52782f, fruto: 'nuez' },
-  almendro: { name: 'Almendro', icon: '🌸', precio: 5, min: 80, h: 5, crown: 'bola', hoja: 0x6a8a3c, fruto: 'almendra' },
-  avellano: { name: 'Avellano', icon: '🌰', precio: 4, min: 50, h: 4, crown: 'bola', hoja: 0x5a7f33, fruto: 'avellana' },
+  manzano: { name: 'Manzano', icon: '🍎', precio: 6, min: 70, h: 5, crown: 'bola', hoja: 0x4f7d2f, fruto: 'manzana', base: 'encina', tono: [0.23, 0.42, 0.44] },
+  peral: { name: 'Peral', icon: '🍐', precio: 6, min: 70, h: 6.5, crown: 'bola', hoja: 0x46702c, fruto: 'pera', base: 'fresno', tono: [0.22, 0.38, 0.42] },
+  cerezo: { name: 'Cerezo', icon: '🍒', precio: 7, min: 80, h: 7, crown: 'bola', hoja: 0x3f6b2a, fruto: 'cereza', base: 'roble', tono: [0.24, 0.36, 0.4] },
+  ciruelo: { name: 'Ciruelo', icon: '🫐', precio: 5, min: 60, h: 5, crown: 'bola', hoja: 0x4c6e2d, fruto: 'ciruela', base: 'encina', tono: [0.22, 0.34, 0.38] },
+  nogal: { name: 'Nogal', icon: '🌳', precio: 8, min: 110, h: 11, crown: 'bola', hoja: 0x52782f, fruto: 'nuez', base: 'castano', tono: [0.2, 0.4, 0.45] },
+  almendro: { name: 'Almendro', icon: '🌸', precio: 5, min: 80, h: 5, crown: 'bola', hoja: 0x6a8a3c, fruto: 'almendra', base: 'roble', tono: [0.21, 0.28, 0.48] },
+  avellano: { name: 'Avellano', icon: '🌰', precio: 4, min: 50, h: 4, crown: 'bola', hoja: 0x5a7f33, fruto: 'avellana', base: 'encina', tono: [0.24, 0.44, 0.44] },
 };
 // la fruta de cada frutal: kg por árbol adulto y cosecha, €/kg en la cooperativa, cada cuántos minutos vuelve a dar,
 // su temporada de verdad (mes, día; fuera de ella da mucha menos) y el color con que se ve en la copa
@@ -261,50 +263,63 @@ export class Granja {
       `${txt} a tu almacén${cuadrilla ? ` (la cuadrilla se ha llevado el ${Math.round(CUADRILLA * 100)} %)` : ''}. Volverán a madurar en unos ${next} min${fuera.length ? `. Fuera de temporada dan poco: ${fuera.map(k => `${FRUTOS[k].name.toLowerCase()} ${tempTxt(k)}`).join('; ')}` : ''}. Véndela en tiendas, fruterías, restaurantes, panaderías, Agro Valde o las cooperativas`);
     act('trabajo', `recoger fruta (${txt})`);
   }
+  // (3.3.90, Darío: «que no sean tan planos, del mismo estilo que los árboles estándar pero con sus frutos») los plantados
+  // usan los modelos de los árboles del mapa (world.js Trees): de cerca, tronco con ramas, núcleo y tarjetas de hojas;
+  // más lejos, la copa sencilla. Cada especie toma la forma de una del mapa (BASE) y su propio tono de hoja.
   #arbGeo() {
     if (this.arbGeo) return this.arbGeo;
-    const tr = new THREE.CylinderGeometry(0.65, 1, 1, 6); tr.translate(0, 0.5, 0);
-    const cono = new THREE.ConeGeometry(1, 1, 8); const bola = new THREE.IcosahedronGeometry(1, 1); const alto = new THREE.IcosahedronGeometry(1, 1);
     const tubo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true); tubo.translate(0, 0.5, 0);
-    return this.arbGeo = { tr, cono, bola, alto, tubo, fruit: new THREE.IcosahedronGeometry(1, 1), fruitM: {},
-      bark: new THREE.MeshStandardMaterial({ color: 0x75604a, roughness: 1 }),
-      tubeM: translucir(new THREE.MeshStandardMaterial({ color: 0xcfd8b0, roughness: 0.7, side: THREE.DoubleSide }), 'tela'),
-      leaf: SP.map(k => translucir(new THREE.MeshStandardMaterial({ color: ARBOLES[k].hoja, roughness: 1, flatShading: true }), 'copa')) };
+    const trunk = new THREE.CylinderGeometry(0.12, 0.2, 2, 6); trunk.translate(0, 1, 0); // el de los árboles lejanos del mapa
+    return this.arbGeo = { tubo, trunk, fruit: new THREE.IcosahedronGeometry(1, 1), fruitM: {},
+      tubeM: translucir(new THREE.MeshStandardMaterial({ color: 0xcfd8b0, roughness: 0.7, side: THREE.DoubleSide }), 'tela') };
   }
-  // los árboles plantados de una finca: tronco y copa por especie (instanciados), del tamaño que tengan, y su tubo protector de pequeños
+  // tronco y copa (matrices) y color del árbol plantado a, del tamaño que tenga ahora
+  #arbParts(a, y) {
+    const S = ARBOLES[SP[a[2]]], B = TREE_SP[S.base], st = this.#arbStage(a), H = S.h * (0.05 + 0.95 * st ** 0.8), sc = H / (B.y + 0.9 * B.c[1]);
+    const [mt, mc, col, fam] = treeParts(a[0], y, a[1], sc, S.base);
+    if (S.tono) { const f = (hash(tkey(a[0], a[1])) % 1000) / 1000; col.setHSL(S.tono[0] + (f - 0.5) * 0.02, S.tono[1], S.tono[2] + (f - 0.5) * 0.05); }
+    return { mt, mc, col, fam, st, H, sc };
+  }
+  // ¿de cerca (modelo detallado) o de lejos? como los árboles del mapa
+  #arbLod(f) { const P = this.lastP; if (!P) return 'hi'; const Z = TREE_FADE.value.z, R = Z > 0 ? Z : this.trees?.hiR ?? (this.trees?.lite ? 60 : 170), dx = Math.max(f.x0 - P.x, 0, P.x - f.x1), dz = Math.max(f.z0 - P.z, 0, P.z - f.z1); return Math.hypot(dx, dz) < R + 10 ? 'hi' : 'mid'; }
+  // los árboles plantados de una finca (instanciados, por forma de copa), su fruta madura y el tubo protector de los pequeños
   #forest(f) {
-    const o = this.#rec(f), prev = this.bosques.get(f.id), C = this.world.colliders;
+    const o = this.#rec(f), prev = this.bosques.get(f.id), C = this.world.colliders, TR = this.trees;
     if (prev) { this.scene.remove(prev.g); prev.g.traverse(m => m.isInstancedMesh && m.dispose()); for (const [x, z] of prev.cols) C?.removeNear(x, z, 0.6, 'plantado'); this.bosques.delete(f.id); }
-    const A = o?.arb; if (!A?.length) return;
-    const G = this.#arbGeo(), g = new THREE.Group(), cols = [], T = this.world.terrain, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    const small = A.filter(a => this.#arbStage(a) < 0.35); let growing = false;
-    for (let si = 0; si < SP.length; si++) {
-      const L = A.filter(a => a[2] === si); if (!L.length) continue; const S = ARBOLES[SP[si]];
-      const tr = new THREE.InstancedMesh(G.tr, G.bark, L.length), cr = new THREE.InstancedMesh(G[S.crown], G.leaf[si], L.length);
-      L.forEach((a, k) => {
-        const st = this.#arbStage(a), H = S.h * (0.05 + 0.95 * st ** 0.8), y = T.height(a[0], a[1]), r = (hash(tkey(a[0], a[1])) % 628) / 100; if (st < 1) growing = true;
-        q.setFromAxisAngle(up, r);
-        const [th, tr0, cy, cr0, cs] = S.crown === 'cono' ? [0.35, 0.018, 0.62, 0.22, 0.75] : S.crown === 'alto' ? [0.3, 0.016, 0.56, 0.15, 2.9] : [0.45, 0.032, 0.62, 0.4, 0.8];
-        m4.compose(v.set(a[0], y, a[1]), q, sc.set(Math.max(0.012, tr0 * H), th * H, Math.max(0.012, tr0 * H))); tr.setMatrixAt(k, m4);
-        m4.compose(v.set(a[0], y + cy * H, a[1]), q, sc.set(cr0 * H, S.crown === 'cono' ? cs * H : cr0 * H * cs, cr0 * H)); cr.setMatrixAt(k, m4);
-        if (st >= 0.4) { const R = Math.max(0.22, tr0 * H); C?.addSegment(a[0] - R, a[1], a[0] + R, a[1], 'plantado'); C?.addSegment(a[0], a[1] - R, a[0], a[1] + R, 'plantado'); cols.push([a[0], a[1]]); }
-      });
-      for (const m of [tr, cr]) { m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); g.add(m); }
-    }
-    // (3.3.67) la fruta madura, en bolitas sobre la copa
+    const A = o?.arb; if (!A?.length || !TR) return;
+    const G = this.#arbGeo(), g = new THREE.Group(), cols = [], T = this.world.terrain, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const lod = this.#arbLod(f), hi = lod === 'hi', P = A.map(a => this.#arbParts(a, T.height(a[0], a[1]))); let growing = false;
+    const fams = [0, 1, 2].map(k => P.map((p, i) => i).filter(i => P[i].fam === k));
+    const add = (geo, mat, list, which, color, depth) => { if (!list.length) return; const m = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((i, k) => { m.setMatrixAt(k, P[i][which]); if (color) m.setColorAt(k, color(P[i])); });
+      m.castShadow = true; m.receiveShadow = which === 'mt' || !!depth; if (depth) m.customDepthMaterial = depth; m.computeBoundingSphere(); g.add(m); };
+    const dark = new THREE.Color();
+    for (let k = 0; k < 3; k++) { const L = fams[k]; if (!L.length) continue;
+      if (hi) { add(k === 2 ? TR.hiTrunkP.geometry : TR.hiTrunk.geometry, TR.hiTrunk.material, L, 'mt');
+        add(TR.hiCrown[k].geometry, TR.hiCrown[k].material, L, 'mc', p => dark.copy(p.col).multiplyScalar(0.85));
+        add(TR.hiLeaves[k].geometry, TR.hiLeaves[k].material, L, 'mc', p => p.col, TR.hiLeaves[k].customDepthMaterial); }
+      else add(G.trunk, TR.hiTrunk.material, L, 'mt');
+      // la copa sencilla también de cerca: los materiales del mapa se funden por distancia (3.3.90, TREE_FADE), cada píxel
+      // es del detallado o del sencillo, así que llevando los dos el cambio es suave, como en los árboles del mapa
+      add(TR.fams[k][1], TR.farMat, L, 'mc', p => p.col); }
+    P.forEach((p, i) => { const a = A[i]; if (p.st < 1) growing = true;
+      if (p.st >= 0.4) { const R = Math.max(0.22, 0.2 * p.sc * TREE_SP[ARBOLES[SP[a[2]]].base].t[0]); C?.addSegment(a[0] - R, a[1], a[0] + R, a[1], 'plantado'); C?.addSegment(a[0], a[1] - R, a[0], a[1] + R, 'plantado'); cols.push([a[0], a[1]]); } });
+    // (3.3.67) la fruta madura: bolitas repartidas por la superficie de la copa (en su espacio, como las hojas), algunas metidas entre ellas
     let next = Infinity;
     for (const k in FRUTOS) {
-      const L = A.filter(a => ARBOLES[SP[a[2]]].fruto === k && this.#arbStage(a) >= 1); if (!L.length) continue;
-      const R = L.filter(a => this.#ripe(a)); for (const a of L) if (!this.#ripe(a)) next = Math.min(next, this.#fruitAt(a)); if (!R.length) continue;
-      const F = FRUTOS[k], n = F.n || 14, m = new THREE.InstancedMesh(G.fruit, G.fruitM[k] ||= new THREE.MeshStandardMaterial({ color: F.color, roughness: 0.55 }), R.length * n);
-      R.forEach((a, i) => { const S = ARBOLES[SP[a[2]]], H = S.h, y = T.height(a[0], a[1]) + 0.62 * H, cr = 0.4 * H, cy = cr * 0.8, rr = rng(hash(tkey(a[0], a[1])) + 7);
-        for (let j = 0; j < n; j++) { const th = rr() * Math.PI * 2, ph = -0.35 + rr() * 1.05, c = Math.cos(ph), d = 0.97 + rr() * 0.06;
-          m4.compose(v.set(a[0] + Math.cos(th) * c * cr * d, y + Math.sin(ph) * cy * d, a[1] + Math.sin(th) * c * cr * d), q.identity(), sc.setScalar(F.r)); m.setMatrixAt(i * n + j, m4); } });
-      m.castShadow = true; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); g.add(m);
+      const L = A.map((a, i) => i).filter(i => ARBOLES[SP[A[i][2]]].fruto === k && P[i].st >= 1); if (!L.length) continue;
+      const R = L.filter(i => this.#ripe(A[i])); for (const i of L) if (!this.#ripe(A[i])) next = Math.min(next, this.#fruitAt(A[i])); if (!R.length) continue;
+      const F = FRUTOS[k], n = (F.n || 14) * (hi ? 1.4 : 0.6) | 0, m = new THREE.InstancedMesh(G.fruit, G.fruitM[k] ||= new THREE.MeshStandardMaterial({ color: F.color, roughness: 0.55 }), R.length * n);
+      R.forEach((i, ri) => { const a = A[i], mc = P[i].mc, rr = rng(hash(tkey(a[0], a[1])) + 7);
+        for (let j = 0; j < n; j++) { const th = rr() * Math.PI * 2, ph = -0.55 + rr() * 1.25, c = Math.cos(ph), d = (hi ? 1.0 : 0.97) + rr() * 0.12; // de cerca, por fuera de las hojas para que se vean
+          v.set(Math.cos(th) * c * d, Math.sin(ph) * 0.84 * d - 0.05, Math.sin(th) * c * d).applyMatrix4(mc);
+          m4.compose(v, q.identity(), sc.setScalar(F.r * (hi ? 1 : 1.6))); m.setMatrixAt(ri * n + j, m4); } });
+      m.castShadow = hi; m.computeBoundingSphere(); g.add(m);
     }
+    const small = A.filter(a => this.#arbStage(a) < 0.35);
     if (small.length) { const t = new THREE.InstancedMesh(G.tubo, G.tubeM, small.length);
       small.forEach((a, k) => { m4.compose(v.set(a[0], T.height(a[0], a[1]), a[1]), q.identity(), sc.set(0.07, 0.6, 0.07)); t.setMatrixAt(k, m4); }); t.computeBoundingSphere(); g.add(t); }
-    this.scene.add(g); this.bosques.set(f.id, { g, cols, growing, next });
+    this.scene.add(g); this.bosques.set(f.id, { g, cols, growing, next, lod });
   }
   #axis(f) { let best = 0, a = 0; for (let i = 0, j = f.p.length - 1; i < f.p.length; j = i++) { const L = Math.hypot(f.p[i][0] - f.p[j][0], f.p[i][1] - f.p[j][1]); if (L > best) { best = L; a = Math.atan2(f.p[i][1] - f.p[j][1], f.p[i][0] - f.p[j][0]); } }
     const dx = Math.cos(a), dz = Math.sin(a); return { dx, dz, nx: -dz, nz: dx }; }
@@ -656,6 +671,7 @@ export class Granja {
     // los campos que crecen: rehacer de vez en cuando lo que se ve
     if ((this.tg = (this.tg || 0) - dt) <= 0) { this.tg = 20; for (const id in this.state.own) { const o = this.state.own[id]; if (o.crop && o.t && this.stage(o) < 1.0001) { const f = this.campos.list.find(q => q.id === id); if (f && Math.hypot(f.c[0] - pos.x, f.c[1] - pos.z) < 400) this.campos.refresh(f); } } }
     if ((this.tb = (this.tb || 0) - dt) <= 0) { this.tb = 20; for (const [id, b] of [...this.bosques]) if (b.growing || b.next <= Date.now()) { const f = this.campos.list.find(q => q.id === id); if (f && Math.hypot(f.c[0] - pos.x, f.c[1] - pos.z) < 700) this.#forest(f); } }
+    if ((this.tl = (this.tl || 0) - dt) <= 0) { this.tl = 1.5; for (const [id, b] of [...this.bosques]) { const f = this.campos.list.find(q => q.id === id); if (f && this.#arbLod(f) !== b.lod) this.#forest(f); } } // (3.3.90) de cerca, el modelo detallado
     if (this.forestT > 0 && (this.forestT -= dt) <= 0) { this.forestT = 0; if (this.work?.pts) this.#forest(this.work.f); }
     if (this.dirtyT > 0 && (this.dirtyT -= dt) <= 0) { this.dirtyT = 0; if (this.work) this.campos.refresh(this.work.f); }
     for (const b of [this.shop?.beam, ...this.coops.map(c => c.beam)]) if (b) b.userData.col.material.opacity = 0.2 + 0.08 * Math.sin(performance.now() / 330);
