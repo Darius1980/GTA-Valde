@@ -52,17 +52,19 @@ function brickFrame(g, x, y, w, h, r, t = 30) {
     g.fillRect(Math.max(x - t, xx) + 1, yy + 1, Math.min(26, x + w + t - xx - 1), 7);
   }
 }
+// (3.3.77) mapa de rugosidad de las fachadas: mientras se dibujan, cada cristal se marca liso (a 1/4 de tamaño)
+let RGH = null; const glassRgh = (x, y, w, h) => { if (RGH && h > 0) { RGH.fillStyle = '#161616'; RGH.fillRect(x / 4, y / 4, w / 4, h / 4); } };
 function drawWindow(g, x, y, w, h, r, grille = false) {
   brickFrame(g, x, y, w, h, r);
   g.fillStyle = '#b8b2a6'; g.fillRect(x - 6, y + h, w + 12, 8); // alféizar
   if (r() < 0.45) { // persiana enrollable blanca medio bajada
     g.fillStyle = '#1d1f22'; g.fillRect(x, y, w, h);
-    const d = h * (0.45 + r() * 0.5); g.fillStyle = '#e9e7e1'; g.fillRect(x, y, w, d);
+    const d = h * (0.45 + r() * 0.5); g.fillStyle = '#e9e7e1'; g.fillRect(x, y, w, d); glassRgh(x, y + d + 3, w, h - d - 3);
     g.fillStyle = 'rgba(0,0,0,0.12)'; for (let i = 4; i < d; i += 5) g.fillRect(x, y + i, w, 1);
     g.fillStyle = '#6b4223'; g.fillRect(x, y + d, w, 3);
   } else { // ventana de madera de dos hojas
     g.fillStyle = '#6b4223'; g.fillRect(x, y, w, h);
-    for (const gx of [x + 6, x + w / 2 + 3]) { const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#6f8798'); gr.addColorStop(0.5, '#34414c'); gr.addColorStop(1, '#262d33'); g.fillStyle = gr; g.fillRect(gx, y + 6, w / 2 - 9, h - 12); }
+    for (const gx of [x + 6, x + w / 2 + 3]) { const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#6f8798'); gr.addColorStop(0.5, '#34414c'); gr.addColorStop(1, '#262d33'); g.fillStyle = gr; g.fillRect(gx, y + 6, w / 2 - 9, h - 12); glassRgh(gx, y + 6, w / 2 - 9, h - 12); }
     
     g.fillStyle = '#6b4223'; g.fillRect(x + 6, y + h / 2 - 2, w - 12, 4);
   }
@@ -73,6 +75,7 @@ function drawDoor(g, x, y, w, h, r) {
   brickFrame(g, x, y, w, h, r);
   const c = ['#8a5a30', '#6e4526', '#7a4a2a', '#5e3d22'][Math.floor(r() * 4)];
   g.fillStyle = '#20262c'; g.fillRect(x, y, w, 26); // montante acristalado
+  if (RGH) { RGH.fillStyle = '#b0b0b0'; RGH.fillRect(x / 4, (y + 26) / 4, w / 4, (h - 26) / 4); } glassRgh(x, y, w, 26); // madera barnizada y cristal
   g.fillStyle = c; g.fillRect(x, y + 26, w, h - 26);
   g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x + w / 2 - 1, y + 26, 2, h - 26);
   for (const ox of [8, w / 2 + 8]) for (let k = 0; k < 3; k++) { g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 2; g.strokeRect(x + ox, y + 40 + k * ((h - 50) / 3), w / 2 - 16, (h - 50) / 3 - 10); }
@@ -198,15 +201,16 @@ export function makeTextures(renderer, P = {}) {
     baseFn(g, r, W);
     const isStone = ph === 'piedra', before = isStone ? g.getImageData(0, 0, W, 384).data : null;
     if (name.startsWith('facadePlasterGround')) { g.fillStyle = 'rgba(80,60,40,0.25)'; g.fillRect(0, 330, W, 54); } // zócalo manchado
-    openFn(g, r);
-    out[name] = tex(c);
+    const [cr, gr0] = canvas(W / 4, 96); gr0.fillStyle = '#fff'; gr0.fillRect(0, 0, W / 4, 96); RGH = gr0; // (3.3.77) rugosidad: pared mate, cristal liso
+    openFn(g, r); RGH = null;
+    out[name] = tex(c); out[name + 'Rough'] = tex(cr, true, false);
     if (isStone) NORMALS.set(out[name], normalFrom(c, { strength: 4, flat: changedMask(before, c) })); // (3.3.73) relieve de la piedra; ventanas y puertas lisas
     // mapa de luz nocturna: solo el cristal de las ventanas (el shader enciende unas sí y otras no)
     const [ce, ge] = canvas(W / 4, 96); ge.fillStyle = '#000'; ge.fillRect(0, 0, W / 4, 96);
     const glow = (x, y, w, h) => { const gr = ge.createRadialGradient((x + w / 2) / 4, (y + h / 2) / 4, 2, (x + w / 2) / 4, (y + h / 2) / 4, h / 5);
       gr.addColorStop(0, '#ffd890'); gr.addColorStop(1, '#c87a30'); ge.fillStyle = gr; ge.fillRect(x / 4, y / 4, w / 4, h / 4); };
     if (openFn === upper) glow(200, 110, 110, 160); else { if (openFn === groundW) glow(142, 120, 105, 150); glow(470, 120, 105, 150); glow(830, 120, 105, 150); }
-    out[name + 'Night'] = tex(ce);
+    out[name + 'Night'] = tex(ce); out[name + 'Night'].userData.rough = out[name + 'Rough'];
   }
   // ladrillo macizo (cornisa bajo el alero y recercados)
   {

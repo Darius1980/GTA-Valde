@@ -4,6 +4,7 @@ import { translucir } from './translucido.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BoxGrid, SegGrid, bbox, PackedMap } from './spatial.js';
 import { stoneNormal } from './textures.js';
+import { reflejo } from './reflejos.js';
 
 export const OUT_C = 32, OUT_FAR = 11000; // trozos de la malla lejana (outer.js)
 export class Terrain {
@@ -546,6 +547,8 @@ function litWindows(mat, emap) {
         totalEmissiveRadiance *= step(0.62, fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453)); }`);
   };
   mat.customProgramCacheKey = () => 'litwindows';
+  // (3.3.77) los cristales de las ventanas reflejan el cielo; la pared sigue mate
+  if (emap?.userData.rough) { mat.roughnessMap = emap.userData.rough; reflejo(mat); }
   night.windows.push(mat); return mat;
 }
 
@@ -805,9 +808,9 @@ export function buildBuildings(data, terrain, tex, colliders) {
   urbanB.forEach((gb, k) => add(gb, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.urban[k], roughness: 0.9 })));
   groundB.forEach((gb, k) => add(gb, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.urbanGround[k], roughness: 0.85 })));
   add(flat, new THREE.MeshStandardMaterial({ map: tex.flatRoof, roughness: 1, vertexColors: true }));
-  add(canTop, new THREE.MeshStandardMaterial({ color: 0x8e979e, metalness: 0.5, roughness: 0.45, side: THREE.DoubleSide }));
+  add(canTop, reflejo(new THREE.MeshStandardMaterial({ color: 0x8e979e, metalness: 0.5, roughness: 0.45, side: THREE.DoubleSide }), 'metal'));
   add(canBot, new THREE.MeshStandardMaterial({ color: 0xd9d2c4, roughness: 0.7, side: THREE.DoubleSide }));
-  add(canPost, new THREE.MeshStandardMaterial({ color: 0xf1efe8, metalness: 0.3, roughness: 0.5, side: THREE.DoubleSide }));
+  add(canPost, reflejo(new THREE.MeshStandardMaterial({ color: 0xf1efe8, metalness: 0.3, roughness: 0.5, side: THREE.DoubleSide }), 'metal'));
   add(roof, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.roof, roughness: 0.8, side: THREE.DoubleSide }));
   add(eaves, new THREE.MeshStandardMaterial({ color: 0x5a2c1c, roughness: 0.9, side: THREE.DoubleSide }));
   add(brick, new THREE.MeshStandardMaterial({ map: tex.brick, roughness: 0.9 }));
@@ -821,12 +824,12 @@ function roofExtras(list) {
   const cap = new THREE.BoxGeometry(0.75, 0.08, 0.75); cap.translate(0, 1.55, 0);
   const pipe = new THREE.CylinderGeometry(0.08, 0.08, 0.5, 6); pipe.translate(0, 1.6, 0);
   const white = new THREE.InstancedMesh(stack, new THREE.MeshStandardMaterial({ color: 0xeeeae2, roughness: 0.9 }), list.length);
-  const caps = new THREE.InstancedMesh(mergeGeometries([cap, pipe]), new THREE.MeshStandardMaterial({ color: 0x9a9da0, metalness: 0.6, roughness: 0.4 }), list.length);
+  const caps = new THREE.InstancedMesh(mergeGeometries([cap, pipe]), reflejo(new THREE.MeshStandardMaterial({ color: 0x9a9da0, metalness: 0.6, roughness: 0.4 }), 'metal'), list.length);
   const ants = list.filter(c => c[3]);
   const mast = new THREE.CylinderGeometry(0.025, 0.025, 2.6, 4); mast.translate(0.9, 1.3, 0);
   const boom = new THREE.BoxGeometry(0.03, 0.03, 1.2); boom.translate(0.9, 2.4, 0);
   const els = [0, 1, 2, 3].map(k => { const e = new THREE.BoxGeometry(0.5 - k * 0.07, 0.02, 0.02); e.translate(0.9, 2.42, -0.5 + k * 0.33); return e; });
-  const ant = new THREE.InstancedMesh(mergeGeometries([mast, boom, ...els]), new THREE.MeshStandardMaterial({ color: 0x777b80, metalness: 0.7, roughness: 0.4 }), ants.length);
+  const ant = new THREE.InstancedMesh(mergeGeometries([mast, boom, ...els]), reflejo(new THREE.MeshStandardMaterial({ color: 0x777b80, metalness: 0.7, roughness: 0.4 }), 'metal'), ants.length);
   list.forEach(([x, y, z], i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (x * 7 + z * 3) % 6.28); M.compose(new THREE.Vector3(x, y - 0.2, z), q, one); white.setMatrixAt(i, M); caps.setMatrixAt(i, M); });
   ants.forEach(([x, y, z], i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (x * 5 + z) % 6.28); M.compose(new THREE.Vector3(x, y - 0.2, z), q, one); ant.setMatrixAt(i, M); });
   white.castShadow = true; g.add(white, caps, ant); return g;
@@ -863,7 +866,7 @@ function buildChurchDetails(c, terrain, tex, colliders) {
   group.userData.bellTower = { x: cx, z: cz, bells: null };
   // campanas de bronce
   const bellG = new THREE.LatheGeometry([[0, 0.62], [0.12, 0.6], [0.2, 0.5], [0.24, 0.25], [0.34, 0.02], [0.36, 0], [0, 0.04]].map(([x, y]) => new THREE.Vector2(x, y)), 16);
-  const bronze = new THREE.MeshStandardMaterial({ color: 0x6b5330, metalness: 0.8, roughness: 0.35 });
+  const bronze = reflejo(new THREE.MeshStandardMaterial({ color: 0x6b5330, metalness: 0.8, roughness: 0.35 }), 'metal');
   const swing = [];
   for (const [bx, by, bw, bh] of bells) {
     const pivot = new THREE.Group(); pivot.position.set(bx, by + bh - bw / 2, 0); esp.add(pivot); swing.push(pivot);
@@ -889,7 +892,7 @@ function buildChurchDetails(c, terrain, tex, colliders) {
   if (best) {
     const { a, b, L, ox, oz } = best, rot = Math.atan2(b[0] - a[0], b[1] - a[1]) - Math.PI / 2;
     const bt = tex.brick.clone(); bt.needsUpdate = true; bt.repeat.set(0.25, 6);
-    const brickMat = new THREE.MeshStandardMaterial({ map: bt, roughness: 0.9 }), dark = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 1 }), bars = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, metalness: 0.5, roughness: 0.5 });
+    const brickMat = new THREE.MeshStandardMaterial({ map: bt, roughness: 0.9 }), dark = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 1 }), bars = reflejo(new THREE.MeshStandardMaterial({ color: 0x1c1c1c, metalness: 0.5, roughness: 0.5 }), 'metal');
     const k = 4, yb0 = Math.min(terrain.height(a[0], a[1]), terrain.height(b[0], b[1]));
     const beam = new THREE.Mesh(new THREE.BoxGeometry(L, 0.25, 0.3), new THREE.MeshStandardMaterial({ color: 0x6a4428, roughness: 0.9 }));
     beam.position.set((a[0] + b[0]) / 2 + ox * 0.2, yb0 + 3.1, (a[1] + b[1]) / 2 + oz * 0.2); beam.rotation.y = rot; group.add(beam);
@@ -905,7 +908,7 @@ function buildChurchDetails(c, terrain, tex, colliders) {
     }
   }
   // cruz de forja en lo alto
-  const iron = new THREE.MeshStandardMaterial({ color: 0x1e1e1e, metalness: 0.7, roughness: 0.5 });
+  const iron = reflejo(new THREE.MeshStandardMaterial({ color: 0x1e1e1e, metalness: 0.7, roughness: 0.5 }), 'metal');
   const cv = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.08), iron); cv.position.set(0, H + 0.55, 0); esp.add(cv);
   const ch = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.08), iron); ch.position.set(0, H + 0.75, 0); esp.add(ch);
   // (la iglesia de Valde no tiene puerta en el hastial de la espadaña: se entra por el pórtico del sur)
@@ -915,7 +918,7 @@ function buildChurchDetails(c, terrain, tex, colliders) {
 // Bancos de la plaza (madera sobre patas de hierro). data.plaza.benches = [[x, z, rumbo°], ...]: rumbo = hacia dónde mira quien se sienta
 export function buildPlaza(data, terrain, colliders) {
   const group = new THREE.Group(), P = data.plaza; if (!P) return group;
-  const wood = new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: 0.85 }), iron = new THREE.MeshStandardMaterial({ color: 0x232323, metalness: 0.6, roughness: 0.5 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: 0.85 }), iron = reflejo(new THREE.MeshStandardMaterial({ color: 0x232323, metalness: 0.6, roughness: 0.5 }), 'metal');
   for (const [x, z, deg] of P.benches || []) {
     const a = THREE.MathUtils.degToRad(deg), bench = new THREE.Group();
     bench.position.set(x, terrain.height(x, z), z); bench.rotation.y = Math.atan2(Math.sin(a), -Math.cos(a)); // 0° = norte
@@ -1276,7 +1279,7 @@ export function buildRoads(data, terrain, tex, colliders) {
       g = mergeGeometries([plate, arm, brace, cap].map(x => x.index ? x.toNonIndexed() : x));
       head = new THREE.CylinderGeometry(0.15, 0.1, 0.32, 4); head.rotateY(Math.PI / 4); head.translate(0, H - 0.37, reach);
     }
-    const im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: urban ? 0x4a5056 : 0x26282a, roughness: 0.5, metalness: 0.6 }), lamps.length);
+    const im = new THREE.InstancedMesh(g, reflejo(new THREE.MeshStandardMaterial({ color: urban ? 0x4a5056 : 0x26282a, roughness: 0.5, metalness: 0.6 }), 'metal'), lamps.length);
     const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xffc870, emissiveIntensity: 0, roughness: 0.3 });
     night.lamps.push(lampMat);
     const ih = new THREE.InstancedMesh(head, lampMat, lamps.length);
@@ -1330,7 +1333,7 @@ export function buildRoads(data, terrain, tex, colliders) {
         }
       }
     }
-    if (rail.pos.length) group.add(new THREE.Mesh(rail.build(), new THREE.MeshStandardMaterial({ color: 0xb4b8bc, metalness: 0.55, roughness: 0.45, side: THREE.DoubleSide })));
+    if (rail.pos.length) group.add(new THREE.Mesh(rail.build(), reflejo(new THREE.MeshStandardMaterial({ color: 0xb4b8bc, metalness: 0.55, roughness: 0.45, side: THREE.DoubleSide }), 'metal')));
   }
   if (lampsExtra.length) group.userData.lamps = [...(group.userData.lamps || []), ...lampsExtra];
   return group;
@@ -1360,7 +1363,7 @@ function utilityPoles(data, terrain, colliders) {
   const cross = new THREE.BoxGeometry(0.9, 0.08, 0.08); cross.translate(0, H - 0.3, 0);
   const arm = new THREE.CylinderGeometry(0.035, 0.035, 1.5, 5); arm.rotateX(Math.PI / 2 - 0.25); arm.translate(0, H - 1.6, 0.7);
   const head = new THREE.BoxGeometry(0.22, 0.1, 0.5); head.translate(0, H - 1.42, 1.45);
-  const wood = new THREE.MeshStandardMaterial({ color: 0x4d3b2a, roughness: 1 }), metal = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.5, metalness: 0.5 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x4d3b2a, roughness: 1 }), metal = reflejo(new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.5, metalness: 0.5 }), 'metal');
   const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xffd8a0, emissiveIntensity: 0, roughness: 0.3 }); night.lamps.push(lampMat);
   // unos de madera y otros de hormigón (los más nuevos), por calles
   const concrete = new THREE.MeshStandardMaterial({ color: 0xb4b2ac, roughness: 0.95 });

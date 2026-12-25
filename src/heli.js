@@ -1,6 +1,7 @@
 // Helicóptero ligero (tipo Bell 206 / Robinson) aparcado en la explanada de cada aeródromo, junto a la avioneta.
 // Se pilota como un dron grande: ▲/▼ (Shift/Espacio, gatillos) suben y bajan, el joystick adelante/atrás
 // lo inclina para avanzar o retroceder y a los lados lo gira. Hay que esperar a que el rotor coja vueltas.
+import { reflejar } from './reflejos.js';
 import * as THREE from 'three';
 import { textTex } from './models.js';
 import { marcar, reparar, vuelo } from './aerodanos.js';
@@ -91,7 +92,7 @@ export function buildHelipad(f, terrain) {
 export class Heli {
   constructor({ world, f, scale = 0.85 }) {
     this.world = world; this.f = f; this.s = scale; this.heli = true;
-    this.mesh = makeHeli(); this.mesh.scale.setScalar(scale);
+    this.mesh = reflejar(makeHeli()); this.mesh.scale.setScalar(scale);
     this.pos = new THREE.Vector3(); this.rpm = 0; this.t = 0;
     this.reset();
   }

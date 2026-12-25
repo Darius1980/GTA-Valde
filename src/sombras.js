@@ -1,4 +1,4 @@
-// (3.3.77, Darío: «corrige las sombras de los objetos, sombras direccionales suaves») sombras del sol suaves y estables.
+// (3.3.78, Darío: «corrige las sombras de los objetos, sombras direccionales suaves») sombras del sol suaves y estables.
 //
 // 1) Filtro suave con «endurecimiento de contacto»: cada píxel busca qué tapa el sol en su alrededor y, según la distancia
 //    entre lo que tapa y el suelo, abre más o menos la penumbra. Pegado al objeto la sombra es nítida (los pies, una rueda,

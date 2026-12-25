@@ -1,5 +1,6 @@
 // Guardia Civil: si atropellas a alguien o corres demasiado por el pueblo, te busca un coche patrulla
 // con sirena. Te detiene si te para; si le das esquinazo un rato, se olvida de ti.
+import { reflejar } from './reflejos.js';
 import * as THREE from 'three';
 import { Car, SPEC, TUNE_K } from './car.js';
 import { makeHeli } from './heli.js';
@@ -376,7 +377,7 @@ export class Police {
   #heliStep(dt, target) {
     let H = this.heli;
     if (this.wanted >= MAXW && (!H || H.leaving)) {
-      if (!H) { const m = makeHeli(), u = m.userData;
+      if (!H) { const m = reflejar(makeHeli()), u = m.userData;
         m.traverse(o => { if (o.isMesh && o.material?.color && !o.material.transparent) { const c = o.material.color.getHex(); if (c === 0x1d4f91) { o.material = o.material.clone(); o.material.color.setHex(0xf2f2ee); } else if (c === 0xf5c542) { o.material = o.material.clone(); o.material.color.setHex(0x163e8c); } } });
         u.rotor.visible = false; u.tail.visible = false; u.disc.material = u.disc.material.clone(); u.disc.material.opacity = 0.18; u.tdisc.material = u.tdisc.material.clone(); u.tdisc.material.opacity = 0.25;
         const lab = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.3), new THREE.MeshBasicMaterial({ map: textTex('POLICÍA', '#163e8c', '#ffffff'), transparent: true, side: THREE.DoubleSide }));

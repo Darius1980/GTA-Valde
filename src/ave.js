@@ -3,6 +3,7 @@
 // en las dos; en el andén, E / 🚪 compra el billete y sube: el tren sale a los pocos segundos, a 270 km/h, y para en la
 // otra estación. «Llegar ⏭» adelanta el viaje. Las vías del AVE en el mapa empiezan a 2 km de la estación de Zamora
 // (la playa de vías no viene en los datos): addAveLink añade ese enlace antes de nivelar el terreno.
+import { reflejoAuto, reflejo } from './reflejos.js';
 import * as THREE from 'three';
 import { cine } from './cine.js';
 import { GeoBuilder } from './world.js';
@@ -99,7 +100,7 @@ export class Ave {
     const g = new THREE.Group(); for (const [b, m] of [[plat, pm]]) { // (3.3.8) sin la línea amarilla: la pone stationKit
       const mesh = new THREE.Mesh(b.build(), m); mesh.receiveShadow = true; g.add(mesh); }
     // letreros con el nombre y marquesinas
-    const metal = new THREE.MeshStandardMaterial({ color: 0x5d6670, metalness: 0.5, roughness: 0.5 }), roof = new THREE.MeshStandardMaterial({ color: 0x8a949c, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide });
+    const metal = reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x5d6670, metalness: 0.5, roughness: 0.5 })), roof = reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x8a949c, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide }));
     const tex = textTex(st.name + ' · AVE', '#5b2a7a', '#ffffff', 1024, 120), sm = new THREE.MeshBasicMaterial({ map: tex }), sdm = new THREE.MeshBasicMaterial({ color: 0x5b2a7a });
     for (const ds of [-75, 0, 75]) { if (!ds) continue; // (3.3.8) el del centro, bajo la marquesina
       const [x, y, z] = at(st.s + ds, 5.1, 0.55), sg = new THREE.Group(); sg.position.set(x, y, z); pose(st.s + ds, o); sg.rotation.y = o.h;
