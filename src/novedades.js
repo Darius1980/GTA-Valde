@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.74', fecha: '25/12/2026', cambios: [
+    '🌱 Suelo más real (Darío): el campo ya no es una alfombra verde igual. Salen calvas de tierra, matas más oscuras y más claras, hierba seca y pajiza en unos sitios y verde en otros, piedrecitas en los caminos de tierra y un relieve fino que da sombra con el sol bajo. Los bordes entre prado, tierra y monte son irregulares, como en la realidad, y de lejos hay manchas de luz y humedad. Todo se calcula al vuelo, sin descargar nada más.',
+  ] },
   { v: '3.3.73', fecha: '25/12/2026', cambios: [
     '🪨 Piedras y rocas con relieve (normal mapping): en las casas de piedra, las tapias, los puentes y la iglesia las juntas de mortero se hunden y cada piedra sobresale, así que el sol marca sus bordes y sombras. Los berrocales de granito tienen grano y bultos, y su textura ya no sale estirada ni con costuras.',
   ] },
