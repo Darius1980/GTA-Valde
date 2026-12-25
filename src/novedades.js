@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.72', fecha: '25/12/2026', cambios: [
+    '🌉 Puente de la Estrella (reporte de Darío): la N-631 ya no sube y baja antes del puente (subía 4 m en la curva, bajaba a la orilla y volvía a subir de golpe justo al entrar). Ahora llega en una rampa lisa. Lo mismo en los demás puentes donde pasaba algo parecido.',
+  ] },
   { v: '3.3.71', fecha: '24/12/2026', cambios: [
     '🔒 Arreglado (Darío): las parcelas que otros jugadores compraron antes de la 3.3.70 se podían volver a comprar y no se veían sus árboles, porque el servidor no las conocía hasta que su dueño abriera la versión nueva. Ahora el servidor las coge ya de las partidas guardadas, con sus árboles plantados.',
   ] },

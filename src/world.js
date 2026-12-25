@@ -247,8 +247,21 @@ export function levelRoads(terrain, roadSets) {
       for (let i = 1; i < P.length - 1; i++) { const e = Math.abs(S[i] - sc) - half; Ys[i] = Math.min(Ys[i], cap + Math.max(0, e) * 0.05); }
     }
   }
+  // (3.3.72, Darío en el Puente de la Estrella: «puente mal, reparar») la carretera que llega a un puente iba como una
+  // montaña rusa: subía 4 m en la curva (un cerro junto a la orilla), bajaba a la orilla (rebajada por el embalse) y
+  // volvía a subir 4,5 m en los últimos 8 m hasta el extremo del puente. Ahora, en los últimos 150 m, va en una rampa
+  // lisa hasta el puente (hasta 4,5 m de desmonte o terraplén) cuando el perfil se aparta de ella más de 1,5 m
+  { const bE = new Set(); for (const roads of roadSets) for (const r of roads) if (r.bridge && r.p.length > 1) for (const p of [r.p[0], r.p[r.p.length - 1]]) bE.add(`${Math.round(p[0])},${Math.round(p[1])}`);
+    for (const L of list) { if (!BIG_LEVEL.has(L.r.k) || L.inV) continue; const { P, S, Y, Ys } = L, n = P.length;
+      for (const e of [0, 1]) { const E = e ? P[n - 1] : P[0]; if (!bE.has(`${Math.round(E[0])},${Math.round(E[1])}`)) continue;
+        const Ltot = S[n - 1], W = Math.min(150, Ltot * (bE.has(`${Math.round((e ? P[0] : P[n - 1])[0])},${Math.round((e ? P[0] : P[n - 1])[1])}`) ? 0.5 : 1)); if (W < 30) continue;
+        const d = (i) => e ? Ltot - S[i] : S[i]; let i0 = 0, bd = Infinity; for (let i = 0; i < n; i++) { const g = Math.abs(d(i) - W); if (g < bd) { bd = g; i0 = i; } }
+        const y0 = Ys[i0], yE = e ? Ys[n - 1] : Ys[0], T = (i) => { const t = 1 - d(i) / W, k = t * t * (3 - 2 * t); return y0 + (yE - y0) * k; };
+        let dev = 0; for (let i = 0; i < n; i++) if (d(i) < W) dev = Math.max(dev, Math.abs(Ys[i] - T(i))); if (dev < 1.5) continue;
+        for (let i = 1; i < n - 1; i++) if (d(i) < W) Ys[i] = Math.max(Y[i] - 4.5, Math.min(Y[i] + 4.5, T(i)));
+        L.deep = true; } } }
   for (const { r, P, Ys } of list) { const F = new Float32Array(P.length * 2); P.forEach((p, i) => { F[i * 2] = p[0]; F[i * 2 + 1] = p[1]; }); r.lv = { F, n: P.length, Ys: Float32Array.from(Ys) }; } // perfil propio: la calzada se dibuja con él, plana de lado a lado (3.3.10: en arrays con tipo, ~30 MB menos)
-  for (const { r, P, Ys, inV } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2, up: inV ? 0 : BIG_LEVEL.has(r.k) ? 1.3 : 0.8, cap: BIG_LEVEL.has(r.k) ? 5 : r.k === 'unclassified' || r.k === 'track' ? 1 : 0.5 , deep: !!r.railUnder }); // (3.3.57, Darío en Mombuey: «socavones, desniveles imposibles») las calles de los pueblos de fuera (inV solo es Valde y las rejillas finas) vuelven a 0,5 m: con 1 m cada celda de 40 m bajaba hasta la calle más baja que la cruza y las demás quedaban en terraplén
+  for (const { r, P, Ys, inV, deep } of list) for (let i = 0; i < P.length - 1; i++) segs.push({ ax: P[i][0], az: P[i][1], bx: P[i + 1][0], bz: P[i + 1][1], ya: Ys[i], yb: Ys[i + 1], hw: r.w / 2, up: inV ? 0 : BIG_LEVEL.has(r.k) ? 1.3 : 0.8, cap: BIG_LEVEL.has(r.k) ? 5 : r.k === 'unclassified' || r.k === 'track' ? 1 : 0.5 , deep: !!r.railUnder || !!deep }); // (3.3.57, Darío en Mombuey: «socavones, desniveles imposibles») las calles de los pueblos de fuera (inV solo es Valde y las rejillas finas) vuelven a 0,5 m: con 1 m cada celda de 40 m bajaba hasta la calle más baja que la cruza y las demás quedaban en terraplén
   // rejillas que se rebajan (las cuatro esquinas de la celda, así baja todo lo de dentro)
   const grids = [{ h: terrain.h, n: terrain.n, cell: terrain.cell, ox: terrain.ox, oz: terrain.oz }];
   for (const f of terrain.fs || []) grids.push({ h: f.h, n: f.nx, nz: f.nz, cell: f.cell, ox: f.x0, oz: f.z0, fine: f });
