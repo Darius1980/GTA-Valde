@@ -94,6 +94,9 @@ export function reflejo(mat, tipo = null, k = 1) {
   if (!mat || done.has(mat) || !(mat.isMeshStandardMaterial)) return mat;
   done.add(mat);
   const wet = tipo === 'mojado';
+  // (3.3.80, Darío: «no me aparece suelo en la 79») el sombreador del terreno ya usa ~14 texturas: con el mapa de entorno
+  // pasaba del límite de la tarjeta (16) y el suelo no se dibujaba. Además la hierba mojada no es un espejo: el terreno no se toca
+  if (wet && mat.userData?.tV) return mat;
   if (tipo && !wet && !mat.roughnessMap) { const M = mapOf(tipo); mat.roughnessMap = M.t; mat.roughness = Math.min(1, mat.roughness / M.mean); }
   mat.envMapIntensity = k;
   patch(mat, wet);

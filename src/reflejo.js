@@ -23,7 +23,7 @@ vec4 reflSample(vec3 wp, vec2 dist, float tol) {
 
 // charcos en la calzada mojada (materiales a los que ya se aplicó weatherize: usan uWet y uSnowCover)
 export function wetMirror(mat) {
-  if (mat.userData.wetMirror) return; mat.userData.wetMirror = true;
+  if (mat.userData.wetMirror || mat.userData.tV) return; mat.userData.wetMirror = true; // tV: sombreador del terreno, sin sitio para más texturas
   const prev = mat.onBeforeCompile, key0 = mat.customProgramCacheKey;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
