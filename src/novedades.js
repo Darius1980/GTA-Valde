@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.77', fecha: '25/12/2026', cambios: [
+    '🌤️ (Darío) Sombras del sol más reales: nítidas donde el objeto toca el suelo (pies, ruedas, el pie de una pared) y cada vez más suaves cuanto más lejos cae la sombra, como la copa de un árbol o el alero de un tejado.',
+    '👣 La sombra de la gente, los coches y los bancos ya sale pegada a ellos (antes quedaba un hueco entre los pies y la sombra).',
+    '✨ Los bordes de las sombras ya no tiemblan al andar o conducir, y se ve sombra más lejos por delante de ti.',
+  ] },
   { v: '3.3.76', fecha: '25/12/2026', cambios: [
     '🌗 (Darío) Oclusión ambiental: los rincones, el pie de las paredes, los aleros, las tapias y los bajos de los coches llevan ahora una sombra suave de contacto, así casas, coches y objetos tienen más volumen y ya no parecen pegados encima del suelo. Solo en ordenador con calidad Alta (en Auto se quita sola lo primero si el juego va lento); en móvil se ve igual que antes.',
   ] },

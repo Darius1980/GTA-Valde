@@ -2,6 +2,7 @@ import { AeroDanos, peor as peorZona, dzTexto, dzAplica } from './aerodanos.js';
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { AmbientOcclusion } from './ao.js';
+import { installSoftShadows, placeSun } from './sombras.js';
 import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
 import { makeTextures, loadPhotos } from './textures.js';
 import { Heli, buildHelipad } from './heli.js';
@@ -136,7 +137,11 @@ const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.deg
 su.sunPosition.value.copy(sunDir);
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
 sun.castShadow = true; sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
-const sc = sun.shadow.camera; sc.left = sc.bottom = -70; sc.right = sc.top = 70; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+const sc = sun.shadow.camera; sc.left = sc.bottom = -70; sc.right = sc.top = 70; sc.near = 1; sc.far = 400;
+// (3.3.77) sombras suaves que se endurecen al tocar el objeto (sombras.js); menos desplazamiento: con 16 cm la sombra de
+// personas y coches salía despegada de los pies
+sun.shadow.bias = -0.00005; sun.shadow.normalBias = 0.05;
+installSoftShadows({ mobile: isMobile, mapSize: sun.shadow.mapSize.x, frustum: sc.right - sc.left, depthRange: sc.far - sc.near });
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xbfd4ee, 0x6b5a40, 0.9); scene.add(hemi);
 // (2.9.8) luz de relleno de los interiores: de noche las personas salían casi negras (apagada en la calle; se crea ya
@@ -1531,7 +1536,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
       }
     }
     // la sombra sigue al jugador
-    sun.position.copy(target).addScaledVector(dayNight.light, 200); sun.target.position.copy(target);
+    placeSun(sun, target, dayNight.light, camera); // (3.3.77) adelantada hacia donde miras y sin temblar al moverte
 
     planeSound.update(!!flying && !flying.heli, flying ? flying.throttle : 0, flying ? Math.abs(flying.speed) : 0);
     { const h = flying?.heli ? flying : helis.find(x => x.rpm > 0.02 && x.pos.distanceToSquared(player.pos) < 4e4); heliSound.update(!!h?.engine, h ? h.rpm * (h === flying ? 1 : 0.6) : 0, h ? h.throttle : 0, h ? Math.abs(h.speed) : 0); }
