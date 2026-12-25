@@ -2,6 +2,7 @@
 // parecer una vivienda») frente de negocio pegado a la fachada: planta baja pintada, escaparates, puerta de cristal y
 // toldo del color del negocio; el taller lleva un portón metálico y la granja un portalón de madera.
 import * as THREE from 'three';
+import { translucir } from './translucido.js';
 import { localPhoto } from './interiors.js';
 
 const TONE = { ropa: ['#5b3d6e', '#f1e9f2'], bar: ['#7a3b1e', '#efe2c8'], restaurante: ['#6b2a5a', '#efe0d8'], tienda: ['#1f5f8b', '#e4ecf2'], panaderia: ['#a8682a', '#f3e6cc'], carniceria: ['#8b1f2a', '#f1e4e0'], farmacia: ['#1f7a4a', '#e6f1ea'], foto: ['#2a2a40', '#e4e4ea'], armeria: ['#3d4a2a', '#e6e8dc'], pescaderia: ['#1f5a7a', '#e2eef2'], ferreteria: ['#6a4a1a', '#ece4d4'], otro: ['#4a4a4a', '#e8e6e0'], taller: ['#3a4a55', '#c9ccce'], granja: ['#4a6b2a', '#e6dcc4'] };
@@ -68,7 +69,7 @@ export function storefront(tipo, door, wall, terrain, off) {
     }
     // toldo inclinado
     if (!empty) { const ag = new THREE.PlaneGeometry(W + 0.1, 0.8), uv = ag.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * Math.max(1, Math.round(W * 0.8)));
-    const aw = add(ag, mat('aw' + tipo, () => new THREE.MeshStandardMaterial({ map: awningTex(dark), roughness: 0.9, side: THREE.DoubleSide })), mid, 2.3, 0.37);
+    const aw = add(ag, mat('aw' + tipo, () => translucir(new THREE.MeshStandardMaterial({ map: awningTex(dark), roughness: 0.9, side: THREE.DoubleSide }), 'tela')), mid, 2.3, 0.37);
     aw.rotation.x = -1.05; }
     if (tipo === 'farmacia') { const crossM = mat('cr', () => new THREE.MeshBasicMaterial({ color: 0x2ecc71 })); for (const [w, hh] of [[0.5, 0.16], [0.16, 0.5]]) add(new THREE.BoxGeometry(w, hh, 0.1), crossM, Math.min(R - 0.35, 1.6), 2.85, 0.1); }
   }

@@ -1,5 +1,6 @@
 // Construye el mundo 3D a partir de public/world/world.json (generado por tools/build_world.py).
 import * as THREE from 'three';
+import { translucir } from './translucido.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BoxGrid, SegGrid, bbox, PackedMap } from './spatial.js';
 import { stoneNormal } from './textures.js';
@@ -1554,7 +1555,10 @@ export function crownFamilies() {
   const far1 = crownGeometry(0, 2, 0.6, 0.8); far1.scale(1.1, 1.15, 1.1);
   const near0 = crownGeometry(1, 4); near0.scale(0.72, 0.72, 0.72);
   const near1 = crownGeometry(1, 6, 0.72, 0.6); near1.scale(0.72, 0.72, 0.72);
-  return [[near0, crownGeometry(0, 3), far0], [near1, crownGeometry(0, 5, 0.72, 0.6), far1], [pineCrown(9, 4), pineCrown(7, 3), pineCrown(6, 2)]];
+  // (3.3.75) el núcleo del pino de cerca, algo más estrecho y bajo: el piso de abajo asomaba por debajo de las hojas
+  // como una falda negra (a contraluz se veía un trapecio oscuro bajo cada pino)
+  const nearPine = pineCrown(9, 4); nearPine.scale(0.78, 0.76, 0.78); nearPine.translate(0, 0.1, 0);
+  return [[near0, crownGeometry(0, 3), far0], [near1, crownGeometry(0, 5, 0.72, 0.6), far1], [nearPine, pineCrown(7, 3), pineCrown(6, 2)]];
 }
 // (2.0, Darío: árboles más realistas) los cercanos llevan tronco que se abre en ramas y la copa cubierta de
 // «tarjetas» de hojas (hojitas sueltas con transparencia), como la hierba de los prados, alrededor de un núcleo oscuro
@@ -1607,7 +1611,7 @@ function branchyTrunk() {
 export function farLeafMaterial(tex) {
   const m = new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x8cf070, roughness: 0.95 });
   m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = normalize(mix(objectNormal, vec3(0.0, 1.0, 0.0), 0.55));'); };
-  m.customProgramCacheKey = () => 'copaLejos'; return m;
+  m.customProgramCacheKey = () => 'copaLejos'; return translucir(m, 'copa'); // (3.3.75) borde que se enciende a contraluz
 }
 export class Trees {
   // (1.91, rendimiento) los árboles lejanos van por zonas de 400 m, cada una con su esfera de recorte: solo se dibujan
@@ -1615,7 +1619,7 @@ export class Trees {
   // (2.0.1) cada zona lleva una malla de copas por forma (redonda, a lóbulos, pino)
   constructor(data, terrain, tex, colliders, wet = null) {
     this.list = data.trees; this.terrain = terrain;
-    const leafMat = new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x9aa884, roughness: 0.95, flatShading: true });
+    const leafMat = translucir(new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x9aa884, roughness: 0.95, flatShading: true }), 'copa');
     const barkMat = new THREE.MeshStandardMaterial({ map: tex.bark, roughness: 1 });
     // (3.1.8, Darío: de lejos se veían verde oscuro y al acercarse se aclaraban de golpe) las copas sencillas de lejos
     // se iluminan como las hojas de cerca (normales hacia arriba y hacia fuera, sin caras negras) y con su mismo tono
@@ -1625,7 +1629,7 @@ export class Trees {
     this.lite = false; // (3.1.7) calidad baja: menos árboles detallados y copas sencillas antes
     this.fams = crownFamilies(); const NF = this.fams.length;
     this.hiTrunk = new THREE.InstancedMesh(branchyTrunk(), barkMat, NEAR); this.hiTrunk.castShadow = true;
-    const lt = leafTexture(), leafCard = new THREE.MeshStandardMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0xc4d0a8 });
+    const lt = leafTexture(), leafCard = translucir(new THREE.MeshStandardMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0xc4d0a8 }), 'hoja'); // (3.3.75) la luz atraviesa las hojas
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: 0.45 });
     this.hiCrown = []; this.hiLeaves = [];
     for (let f = 0; f < NF; f++) {

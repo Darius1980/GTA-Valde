@@ -2,6 +2,7 @@
 // siembra y cosecha con el tractor, y la cooperativa de Rionegro del Puente que compra el grano.
 // El cultivo crece con el tiempo de verdad (se guarda la hora de siembra), aunque cierres el juego.
 import * as THREE from 'three';
+import { translucir } from './translucido.js';
 import { textTex } from './models.js';
 import { beam } from './missions.js';
 import { CULTIVOS } from './campos.js';
@@ -226,7 +227,7 @@ export class Granja {
     const kg = Math.round(LENA_KG * Math.max(0.5, Math.min(2, t.sc)) ** 2); this.state.madera = (this.state.madera || 0) + kg; w.kg = (w.kg || 0) + kg;
     // cae hacia el lado contrario al tractor y luego se lo lleva (se hunde)
     const g = new THREE.Group(), y = this.world.terrain.height(t.x, t.z), s = t.sc;
-    const bark = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x4f6b2e, roughness: 1, flatShading: true });
+    const bark = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), leaf = translucir(new THREE.MeshStandardMaterial({ color: 0x4f6b2e, roughness: 1, flatShading: true }), 'copa');
     const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * s, 0.26 * s, 3.2 * s, 7), bark); tr.position.y = 1.6 * s; tr.castShadow = true; g.add(tr);
     const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9 * s, 1), leaf); cr.position.y = 3.9 * s; cr.scale.y = 0.75; cr.castShadow = true; g.add(cr);
     g.position.set(t.x, y, t.z); g.rotation.order = 'YXZ'; g.rotation.y = Math.atan2(t.x - from.x, t.z - from.z); this.scene.add(g);
@@ -267,8 +268,8 @@ export class Granja {
     const tubo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true); tubo.translate(0, 0.5, 0);
     return this.arbGeo = { tr, cono, bola, alto, tubo, fruit: new THREE.IcosahedronGeometry(1, 1), fruitM: {},
       bark: new THREE.MeshStandardMaterial({ color: 0x75604a, roughness: 1 }),
-      tubeM: new THREE.MeshStandardMaterial({ color: 0xcfd8b0, roughness: 0.7, side: THREE.DoubleSide }),
-      leaf: SP.map(k => new THREE.MeshStandardMaterial({ color: ARBOLES[k].hoja, roughness: 1, flatShading: true })) };
+      tubeM: translucir(new THREE.MeshStandardMaterial({ color: 0xcfd8b0, roughness: 0.7, side: THREE.DoubleSide }), 'tela'),
+      leaf: SP.map(k => translucir(new THREE.MeshStandardMaterial({ color: ARBOLES[k].hoja, roughness: 1, flatShading: true }), 'copa')) };
   }
   // los árboles plantados de una finca: tronco y copa por especie (instanciados), del tamaño que tengan, y su tubo protector de pequeños
   #forest(f) {

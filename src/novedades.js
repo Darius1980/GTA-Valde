@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.75', fecha: '25/12/2026', cambios: [
+    '🍃 La luz atraviesa las hojas (Darío): mirando hacia el sol, los árboles ya no son siluetas negras. Las hojas se encienden en verde claro, más en los bordes de la copa, y las que quedan a la sombra de otras siguen oscuras. Igual los setos, los arbustos, los frutales y las espigas de los campos.',
+    '⛱️ Telas a contraluz: los toldos de los negocios dejan ver sus rayas desde debajo con el sol encima, y la ropa de las personas se aclara cuando les da el sol por detrás. La piel coge un tono rojizo en las orejas y la nariz a contraluz.',
+    '🌲 Arreglado: bajo cada pino de cerca asomaba una «falda» oscura (el piso de abajo de la copa salía por debajo de las hojas).',
+  ] },
   { v: '3.3.74', fecha: '25/12/2026', cambios: [
     '🌱 Suelo más real (Darío): el campo ya no es una alfombra verde igual. Salen calvas de tierra, matas más oscuras y más claras, hierba seca y pajiza en unos sitios y verde en otros, piedrecitas en los caminos de tierra y un relieve fino que da sombra con el sol bajo. Los bordes entre prado, tierra y monte son irregulares, como en la realidad, y de lejos hay manchas de luz y humedad. Todo se calcula al vuelo, sin descargar nada más.',
   ] },
