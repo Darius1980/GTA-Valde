@@ -1101,6 +1101,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     if (perf.t > 2 && quality === 'auto') {
       const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
       if (fps < 40 && ao.on) { ao.on = false; window.__crashEv?.('auto: sin oclusión ambiental'); } // (3.3.76) lo primero que se quita
+      else if (fps < 30 && ao.bloomOn) { ao.bloomOn = false; ao.dispose(); window.__crashEv?.('auto: sin brillo de luces'); } // (3.3.86)
       else if (fps < 40 && prScale > 0.6) { prScale = Math.max(0.6, prScale - 0.15); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); }
       else if (fps < 30 && renderer.shadowMap.enabled && prScale <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
       else if (fps < 24 && !renderer.shadowMap.enabled && !lite) { setLite(true); window.__crashEv?.('auto: modo ligero'); } // (3.1.7) y si aún va lento, modo ligero
@@ -1655,6 +1656,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     for (const o of farStatic) { const m = o.mesh; if (m.visible && o.c.distanceToSquared(cp) > o.D * o.D * zk * zk) { m.visible = false; hid.push(m); } } // pistas, mangas y helipuertos lejanos
     espejoPass(); /* (3.3.79) reflejo plano del agua y de la calzada mojada */
     ao.intensity = 1 - 0.55 * dayNight.n; // de noche la luz es de farolas y faros: rincones menos marcados
+    { const nk = 1 - Math.min(1, Math.max(0, (dayNight.sunDir.y + 0.04) / 0.22)); ao.bloom.threshold = 0.85 + 2 * (1 - nk); ao.bloomK = 0.3 + 0.75 * nk; } // (3.3.86) de día solo los destellos fuertes; de noche, farolas, faros y ventanas
     if (!ao.render()) renderer.render(scene, camera);
     tickSoltar();
     for (const m of hid) m.visible = true;
@@ -1839,7 +1841,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     prScale = QSCALE[eq] || 1; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
     setLite(eq === 'baja' || isIOS || !!salida?.reducido);
     espejo.on = eq !== 'baja' && (!isMobile || eq === 'alta'); // (3.3.79) reflejo plano: en el móvil solo con calidad alta
-    ao.on = eq === 'alta' && !isMobile && !lite; if (!ao.on) ao.dispose(); // (3.3.76)
+    ao.on = eq === 'alta' && !isMobile && !lite; ao.bloomOn = !isMobile && !lite && eq !== 'baja'; if (!ao.on && !ao.bloomOn) ao.dispose(); // (3.3.76) (3.3.86 brillo de las luces: en ordenador, media y alta)
     const sh = eq !== 'baja'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
     for (const b of pauseEl.querySelectorAll('[data-q]')) b.classList.toggle('on', b.dataset.q === q);
     renderer.render(scene, camera);
