@@ -25,6 +25,7 @@ import { Police } from './police.js';
 import { SpeedTraps } from './radar.js';
 import { CarAlarms } from './alarma.js';
 import { Weather, weatherize } from './weather.js';
+import { initReflejos, updateReflejos, reflejo } from './reflejos.js';
 import { Ambient, PlaneSound, HeliSound } from './sound.js';
 import { Radio } from './radio.js';
 import { makeCabin, makeCharacter } from './models.js';
@@ -142,6 +143,7 @@ const hemi = new THREE.HemisphereLight(0xbfd4ee, 0x6b5a40, 0.9); scene.add(hemi)
 // (2.9.8) luz de relleno de los interiores: de noche las personas salían casi negras (apagada en la calle; se crea ya
 // para que encenderla no recompile los materiales)
 const indoorLight = new THREE.AmbientLight(0xfff0dc, 0); scene.add(indoorLight);
+initReflejos(renderer, sky, hemi, { sun }); // (3.3.77) mapa de entorno del cielo: reflejos en chapa, cristales, metal y suelo mojado
 
 const loading = document.getElementById('loading'), bar = document.getElementById('bar');
 // (3.3.10) el registro de cierres empieza ya durante la carga (un cierre cargando también queda apuntado, con la fase)
@@ -574,7 +576,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   window.__crashEv?.('init: tiempo y tiendas');
   const weather = new Weather({ scene, isMobile });
   let colabora = null; const rodadas = new Rodadas({ scene, terrain, cover: () => weather.U.snow.value, wet: () => weather.U.wet.value, road: (x, z) => { const r = terrain.rl && terrain.roadAt(x, z); return !!r && r.d < r.hw + 0.6 || !!region?.villageAt(x, z, 90); } }); /* (2.2) (la plaza y el centro de los pueblos, empedrados: sin barro) barro marrón, marca suave en seco, nieve pisada */ // (2.0) rodadas en la nieve
-  for (const m of surfaces) weatherize(m, weather.U); outer?.setWeather(weather.U); // (2.9) desde la 2.0 esto quedó dentro del comentario: sin nieve ni charcos en el suelo
+  for (const m of surfaces) { weatherize(m, weather.U); reflejo(m, 'mojado'); } // (3.3.77) mojado refleja el cielo outer?.setWeather(weather.U); // (2.9) desde la 2.0 esto quedó dentro del comentario: sin nieve ni charcos en el suelo
   weather.outer = outer; weather.ground = (x, z) => terrain.height(x, z); weather.thunder = (d, inside) => ambient.thunder?.(d, inside);
   if (saved?.weather) weather.set(saved.weather);
   weather.toast = toast; // avisos de tormenta, nieve, hielo y charcos
@@ -1437,6 +1439,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     weather.inside = !!interiors.inside;
     indoorLight.intensity = interiors.inside ? 1.4 : 0;
     weather.update(dt, interiors.inside ? new THREE.Vector3(0, -999, 0) : camera.position, dayNight, sun, hemi, sky);
+    updateReflejos(dt, { night: dayNight.n, cloud: weather.cur.cloud, wet: weather.U.wet.value, inside: !!interiors.inside });
     world.grip = weather.grip; world.snow = Math.max(weather.U.snow.value, weather.ice * 0.85); world.aqua = weather.aqua; // la nieve cuajada y el hielo hacen patinar
     weather.splash(dt, cars, camera.position); if (molinos) molinos.wind = weather.wind.speed;
     for (const c of cars) if (c === driving || (c.ai && c.pos.distanceToSquared(target) < 3600)) c.wipers(dt, weather.raining);

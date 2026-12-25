@@ -1,5 +1,6 @@
 // Molinos eólicos puestos por Darío en el plano: torre de 150 m hasta el buje y palas de 86 m.
 // Se ven desde lejos (niebla más suave que el resto), giran despacio y de noche llevan la baliza roja.
+import { reflejoAuto, reflejo } from './reflejos.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -32,7 +33,7 @@ export class Molinos {
   constructor(list, terrain, colliders) {
     this.group = new THREE.Group(); this.list = []; this.t = 0;
     if (!list?.length) return;
-    const white = farFog(new THREE.MeshStandardMaterial({ color: 0xeef0f0, roughness: 0.55, metalness: 0.05 }));
+    const white = reflejo(farFog(new THREE.MeshStandardMaterial({ color: 0xeef0f0, roughness: 0.55, metalness: 0.05 })), 'pintura', 0.6); // (3.3.77) fibra pintada, algo brillante
     const grey = farFog(new THREE.MeshStandardMaterial({ color: 0xb8bcbe, roughness: 0.8 }));
     // torre troncocónica, góndola y zapata de hormigón
     const tower = new THREE.CylinderGeometry(1.6, 3.0, HUB + 2, 20, 1, true); tower.translate(0, (HUB + 2) / 2 - 2, 0);
@@ -89,9 +90,9 @@ export class Molinos {
     root.position.set(x, y, z); root.rotation.y = Math.atan2(ux, uz);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
     face.position.set(0, LEG + 1 + H / 2, 0.16); root.add(face);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, H + 0.4, 0.3), new THREE.MeshStandardMaterial({ color: 0x6e7378, roughness: 0.7, metalness: 0.3 }));
+    const back = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, H + 0.4, 0.3), reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x6e7378, roughness: 0.7, metalness: 0.3 })));
     back.position.set(0, LEG + 1 + H / 2, 0); back.castShadow = true; root.add(back);
-    const postM = new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: 0.6, metalness: 0.4 });
+    const postM = reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: 0.6, metalness: 0.4 }));
     for (const px of [-W / 3, W / 3]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.5, LEG + 1 + H + 1, 0.5), postM); post.position.set(px, (LEG + H) / 2, -0.4); post.castShadow = true; root.add(post);
       if (colliders) { const c = Math.cos(root.rotation.y), sn = Math.sin(root.rotation.y), wx = x + px * c, wz = z - px * sn, r = 0.4;
         colliders.addSegment(wx - r, wz - r, wx + r, wz - r, 'building'); colliders.addSegment(wx + r, wz - r, wx + r, wz + r, 'building');

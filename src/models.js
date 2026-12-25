@@ -1,6 +1,7 @@
 // Modelos procedurales: personaje y coche.
 import * as THREE from 'three';
 import { translucir } from './translucido.js';
+import { reflejar } from './reflejos.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const std = (color, rough = 0.8, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
@@ -506,7 +507,8 @@ export function makeMoto(color = 0xc0392b) {
   return root;
 }
 
-export function makeVehicle(kind, color) {
+export function makeVehicle(kind, color) { return reflejar(makeVehicle0(kind, color)); } // (3.3.77) reflejos
+function makeVehicle0(kind, color) {
   if (kind === 'camion') return makeBig(color, false);
   if (kind === 'bus') return makeBig(color, true);
   if (kind === 'tractor') return makeTractor(color);

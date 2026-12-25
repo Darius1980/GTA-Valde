@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { buildBuildings, buildRoads, terrainMaterial, crownFamilies, farLeafMaterial, treeWet, treeSpecies, treeParts, smoothRoads, buildBridges, OUT_C, findIslands, findBlocks } from './world.js';
 import { weatherize } from './weather.js';
+import { reflejo } from './reflejos.js';
 import { waterMaterial, stillFlow } from './water.js';
 
 const TILE = 2000; // teselas de carreteras, edificios y árboles
@@ -255,7 +256,7 @@ export class Outer {
       M.bounds.value.set(x0, z0 + 2 * T, x0 + 2 * T, z0); M.tex.value.needsUpdate = true; M.key = key; // fila de arriba = norte (z menor), como las demás
     });
   }
-  setWeather(U) { this.U = U; for (const m of this.surfaces) weatherize(m, U); }
+  setWeather(U) { this.U = U; for (const m of this.surfaces) { weatherize(m, U); reflejo(m, 'mojado'); } }
   // un material por textura para todas las teselas (menos programas y cambios de estado)
   share(obj) {
     obj.traverse(o => {
@@ -264,7 +265,7 @@ export class Outer {
       if (this.shared.has(key)) { if (m !== this.shared.get(key)) m.dispose(); o.material = this.shared.get(key); return; }
       this.shared.set(key, m);
       const t = this.tex, surf = m.map && (m.map === t.roof || m.map === t.flatRoof || m.map === t.asphalt || m.map === t.concrete || m.map === t.dirt);
-      if (surf) { this.surfaces.push(m); if (this.U) weatherize(m, this.U); }
+      if (surf) { this.surfaces.push(m); if (this.U) { weatherize(m, this.U); reflejo(m, 'mojado'); } }
     });
   }
   // (1.91, rendimiento) una tesela se construye por partes, una en cada fotograma (calles; casas; ríos y encinas), en vez
