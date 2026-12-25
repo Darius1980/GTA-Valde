@@ -4,6 +4,7 @@
 export const NOVEDADES = [
   { v: '3.3.80', fecha: '25/12/2026', cambios: [
     '🛠️ Arreglado (reporte de Darío): en la 3.3.79 en algunos ordenadores no se veía el suelo. El reflejo del cielo en el suelo mojado pedía una textura más de las que admite la tarjeta gráfica. El suelo ya no lleva ese reflejo (las calles y los charcos sí), y de paso la hierba ya no se pone azulada y blanca cuando llueve.',
+    '🪨 (Darío) Quitado el relieve de las piedras y rocas de la 3.3.73: fachadas de piedra, tapias, puentes, iglesia y berrocales vuelven a verse como antes.',
   ] },
   { v: '3.3.79', fecha: '25/12/2026', cambios: [
     '🪞 Reflejos de verdad en el agua: los embalses y lagunas reflejan lo que tienen alrededor (orillas, encinas, casas, puentes, coches y el cielo), ondulado por las olas. Antes solo era un color de cielo aproximado.',
