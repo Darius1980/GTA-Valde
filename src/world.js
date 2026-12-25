@@ -238,6 +238,14 @@ export function levelRoads(terrain, roadSets) {
     const bEnd = new Map(); for (const roads of roadSets) for (const r of roads) if (r.endY) r.endY.forEach((y, e) => { if (y !== null) { const p = e ? r.p[r.p.length - 1] : r.p[0]; bEnd.set(`${Math.round(p[0])},${Math.round(p[1])}`, y); } });
     const ends = list.map((L, li) => [L.P[0], L.P[L.P.length - 1]].map(p => at(li, p[0], p[1], L.r.w / 2) ?? bEnd.get(`${Math.round(p[0])},${Math.round(p[1])}`) ?? null));
     list.forEach((L, li) => { const [a, b] = ends[li]; if (a !== null || b !== null) L.Ys = SM(L.Y, L.S, a ?? L.Y[0], b ?? L.Y[L.Y.length - 1], L.R, L.cut, L.fill); });
+    // (3.3.89, Darío en Mombuey: «en los cruces con desnivel aparecen parches de una carretera encima de la otra») la calle
+    // que llega a otra más ancha empieza en el eje de esa otra y ya subía (o bajaba) por encima de su calzada: una cuña gris
+    // sobre la carretera principal. Ahora va a la altura de la otra mientras pisa su calzada (más 1 m) y desde ahí sube
+    const hwAt = (li, x, z) => { let best = 0, bd = Infinity; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [lj, j] of hash.get(key(x + a * C, z + b * C)) || []) { if (lj === li) continue; const q = list[lj].P[j], d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = list[lj].r.w / 2; } } return best; };
+    list.forEach((L, li) => { const n = L.P.length, Ltot = L.S[n - 1];
+      ends[li].forEach((y, e) => { if (y === null) return; const E = e ? L.P[n - 1] : L.P[0], hw = hwAt(li, E[0], E[1]); if (hw <= L.r.w / 2) return;
+        const flat = Math.min(hw + 1, Ltot * 0.4), blend = Math.min(8, Ltot * 0.3);
+        for (let i = 0; i < n; i++) { const d = e ? Ltot - L.S[i] : L.S[i]; if (d >= flat + blend) continue; const t = d <= flat ? 1 : 1 - (d - flat) / blend; L.Ys[i] = y + (L.Ys[i] - y) * (1 - t * t * (3 - 2 * t)); } }); });
   }
   // (3.3.62, Darío en la N-630 cerca de Montamarta: «puente mal hecho, la carretera debe ir más baja») donde la carretera
   // pasa bajo un puente del tren (railUnderpasses deja el cruce en r.railUnder: x, z, altura de la vía, seno del ángulo)
