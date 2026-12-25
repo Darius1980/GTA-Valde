@@ -1651,7 +1651,35 @@ function branchyTrunk() {
 export function farLeafMaterial(tex) {
   const m = new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x8cf070, roughness: 0.95 });
   m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = normalize(mix(objectNormal, vec3(0.0, 1.0, 0.0), 0.55));'); };
-  m.customProgramCacheKey = () => 'copaLejos'; return translucir(m, 'copa'); // (3.3.75) borde que se enciende a contraluz
+  m.customProgramCacheKey = () => 'copaLejos'; return fundirArbol(translucir(m, 'copa'), false); // (3.3.75) borde que se enciende a contraluz
+}
+// (3.3.89, Darío: «transición suave entre el árbol de textura baja y el normal») fundido por tramado: en una franja de
+// distancia (alrededor del radio de los detallados) cada píxel de la copa es del modelo detallado o del sencillo según
+// un ruido de pantalla, con la misma cuenta en los dos, así que se complementan sin huecos ni dobles. TREE_FADE: (x, z
+// del jugador, distancia a la que el detallado ya no se ve, ancho de la franja). Sin texturas ni pasadas nuevas
+export const TREE_FADE = { value: new THREE.Vector4(0, 0, -1, 1) };
+export function fundirArbol(mat, detallado) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r); sh.uniforms.uTreeFade = TREE_FADE;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vTreeXZ;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vTreeXZ = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+      #else
+        vTreeXZ = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+      #endif`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vTreeXZ; uniform vec4 uTreeFade;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (uTreeFade.z > 0.0) {
+        float kHi = 1.0 - smoothstep(uTreeFade.z - uTreeFade.w, uTreeFade.z, distance(vTreeXZ, uTreeFade.xy));
+        float nz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); // ruido de pantalla (IGN)
+        ${detallado ? 'if (nz >= kHi) discard;' : 'if (nz < kHi) discard;'}
+      }`);
+  };
+  const key = mat.customProgramCacheKey?.bind(mat);
+  mat.customProgramCacheKey = () => (key ? key() : '') + (detallado ? 'fundeHi' : 'fundeLo');
+  mat.needsUpdate = true; return mat;
 }
 export class Trees {
   // (1.91, rendimiento) los árboles lejanos van por zonas de 400 m, cada una con su esfera de recorte: solo se dibujan
@@ -1659,7 +1687,7 @@ export class Trees {
   // (2.0.1) cada zona lleva una malla de copas por forma (redonda, a lóbulos, pino)
   constructor(data, terrain, tex, colliders, wet = null) {
     this.list = data.trees; this.terrain = terrain;
-    const leafMat = translucir(new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x9aa884, roughness: 0.95, flatShading: true }), 'copa');
+    const leafMat = fundirArbol(translucir(new THREE.MeshStandardMaterial({ map: tex.leaves, color: 0x9aa884, roughness: 0.95, flatShading: true }), 'copa'), true);
     const barkMat = new THREE.MeshStandardMaterial({ map: tex.bark, roughness: 1 });
     // (3.1.8, Darío: de lejos se veían verde oscuro y al acercarse se aclaraban de golpe) las copas sencillas de lejos
     // se iluminan como las hojas de cerca (normales hacia arriba y hacia fuera, sin caras negras) y con su mismo tono
@@ -1671,7 +1699,7 @@ export class Trees {
     this.hiTrunk = new THREE.InstancedMesh(branchyTrunk(), barkMat, NEAR); this.hiTrunk.castShadow = true;
     // (3.3.88) los pinos, tronco recto hasta arriba: las ramas abiertas del otro asomaban por la punta estrecha de la copa
     const pineTrunk = new THREE.CylinderGeometry(0.08, 0.2, 2.6, 7); pineTrunk.translate(0, 1.3, 0); this.hiTrunkP = new THREE.InstancedMesh(pineTrunk, barkMat, NEAR); this.hiTrunkP.castShadow = true;
-    const lt = leafTexture(), leafCard = translucir(new THREE.MeshStandardMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0xc4d0a8 }), 'hoja'); // (3.3.75) la luz atraviesa las hojas
+    const lt = leafTexture(), leafCard = fundirArbol(translucir(new THREE.MeshStandardMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0xc4d0a8 }), 'hoja'), true); // (3.3.75) la luz atraviesa las hojas
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: 0.45 });
     this.hiCrown = []; this.hiLeaves = [];
     for (let f = 0; f < NF; f++) {
@@ -1715,6 +1743,7 @@ export class Trees {
   }
   // zonas visibles según la distancia (cada 15 m) y los cercanos con el modelo detallado y sombra
   update(pos, far = 2800) {
+    TREE_FADE.value.x = pos.x; TREE_FADE.value.y = pos.z; // (3.3.89) el fundido sigue al jugador en cada fotograma
     if (!this.lastVis || Math.hypot(pos.x - this.lastVis.x, pos.z - this.lastVis.z) > 15 || Math.abs(far - this.lastVis.far) > 60) {
       this.lastVis = { x: pos.x, z: pos.z, far };
       const L = this.lite, R = Math.max(L ? 350 : 500, far * 0.7) + 200, T = (L ? 150 : 450) + 200, F = (L ? 300 : 900) + 200; // +200: medio lado de la zona
@@ -1741,16 +1770,23 @@ export class Trees {
     ext?.nearTrees(pos, R2, cand);
     if (cand.length > MAX) { cand.sort((a, b) => a[0] - b[0]); cand.length = MAX; }
     for (const c of cand) this.near.push(c[1]);
+    // (3.3.89) franja de fundido: el detallado se desvanece entre Rf - W y Rf (Rf = radio de los elegidos menos los 15 m
+    // que se puede andar sin volver a elegir, así ninguno sale de la lista aún visible). Los de la franja (y 15 m más)
+    // conservan también la copa sencilla, que es la que aparece donde se va el detallado
+    const Rsel = cand.length >= MAX && cand.length ? Math.sqrt(cand[cand.length - 1][0]) : Math.sqrt(R2), W = this.lite ? 15 : 30, Rf = Rsel - 15;
+    const fade = Rf - W > 5; TREE_FADE.value.z = fade ? Rf : -1; TREE_FADE.value.w = W;
+    const keepLo2 = fade ? Math.max(0, Rf - W - 15) ** 2 : Infinity;
     const cnt = this.hiCrown.map(() => 0); let nT = 0, nP = 0;
-    this.near.forEach((i) => {
+    this.near.forEach((i, k) => {
+      const lo = cand[k][0] >= keepLo2; // se queda también con la copa sencilla
       let f, mt, mc, col;
       if (typeof i === 'number') { f = this.fam[i]; mt = this.mat(i, 0); col = this.col(i); }
       else { [mt, mc, col, f] = ext.treePartsOf(i); }
       const j = cnt[f]++;
       if (f === 2) this.hiTrunkP.setMatrixAt(nP++, mt); else this.hiTrunk.setMatrixAt(nT++, mt); if (!mc) mc = this.mat(i, 1); this.hiCrown[f].setMatrixAt(j, mc); this.hiCrown[f].setColorAt(j, _dark.copy(col).multiplyScalar(0.85));
       this.hiLeaves[f].setMatrixAt(j, mc); this.hiLeaves[f].setColorAt(j, col);
-      if (typeof i === 'number') { const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.zero); cr.setMatrixAt(n, this.zero); touched.add(cr); touched.add(tr); }
-      else { i.trunks.setMatrixAt(i.i, this.zero); i.trunks.instanceMatrix.needsUpdate = true; if (i.cm) { i.cm.setMatrixAt(i.j, this.zero); i.cm.instanceMatrix.needsUpdate = true; } }
+      if (typeof i === 'number') { const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.zero); if (!lo) cr.setMatrixAt(n, this.zero); touched.add(cr); touched.add(tr); }
+      else { i.trunks.setMatrixAt(i.i, this.zero); i.trunks.instanceMatrix.needsUpdate = true; if (i.cm && !lo) { i.cm.setMatrixAt(i.j, this.zero); i.cm.instanceMatrix.needsUpdate = true; } }
     });
     this.hiTrunk.count = nT; this.hiTrunkP.count = nP; this.hiCrown.forEach((m, f) => { m.count = this.hiLeaves[f].count = cnt[f]; });
     for (const im of touched) im.instanceMatrix.needsUpdate = true;
