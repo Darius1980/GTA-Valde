@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.73', fecha: '25/12/2026', cambios: [
+    '🪞 Reflejos de verdad en el agua: los embalses y lagunas reflejan lo que tienen alrededor (orillas, encinas, casas, puentes, coches y el cielo), ondulado por las olas. Antes solo era un color de cielo aproximado.',
+    '🌧️ Con lluvia, la calzada mojada y los charcos reflejan los árboles, las casas, los faros y el cielo, más alargado en el asfalto y casi como un espejo en los charcos.',
+    '⚙️ Se nota más en ordenador. En el móvil solo con calidad Alta; en Baja se queda el reflejo sencillo de antes para no perder fluidez.',
+  ] },
   { v: '3.3.72', fecha: '25/12/2026', cambios: [
     '🌉 Puente de la Estrella (reporte de Darío): la N-631 ya no sube y baja antes del puente (subía 4 m en la curva, bajaba a la orilla y volvía a subir de golpe justo al entrar). Ahora llega en una rampa lisa. Lo mismo en los demás puentes donde pasaba algo parecido.',
   ] },
