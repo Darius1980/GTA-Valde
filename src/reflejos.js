@@ -11,6 +11,7 @@
 //  · el suelo, las calles y los tejados reflejan el cielo solo cuando están mojados (la lluvia ya los alisaba en
 //    weather.js, pero sin nada que reflejar solo brillaba el sol).
 import * as THREE from 'three';
+import { contorno } from './contorno.js';
 
 const U = { k: { value: 1 }, wet: { value: 0 } };
 const mats = new Set();           // materiales con reflejo (se les pone el mapa de entorno)
@@ -109,7 +110,7 @@ export function reflejo(mat, tipo = null, k = 1) {
 export function reflejoAuto(m) {
   if (!m?.isMeshStandardMaterial || done.has(m) || m.map?.isVideoTexture) return m;
   const lum = m.color ? m.color.r * 0.3 + m.color.g * 0.59 + m.color.b * 0.11 : 1;
-  if (m.clearcoat > 0) return reflejo(m, 'pintura');                                              // chapa con barniz
+  if (m.clearcoat > 0) return contorno(reflejo(m, 'pintura'), 0.8); // (3.3.83) la chapa, con luz de contorno                                              // chapa con barniz
   if (m.roughness <= 0.12 && (m.transparent || lum < 0.05 || m.metalness > 0.15)) return reflejo(m, 'cristal'); // lunas, faros
   if (m.metalness >= 0.8 && m.roughness <= 0.3) return reflejo(m, 'cromo');
   if (m.metalness >= 0.3) return reflejo(m, 'metal');

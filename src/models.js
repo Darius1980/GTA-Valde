@@ -1,4 +1,5 @@
 // Modelos procedurales: personaje y coche.
+import { contorno } from './contorno.js';
 import * as THREE from 'three';
 import { translucir } from './translucido.js';
 import { reflejar } from './reflejos.js';
@@ -65,10 +66,10 @@ function clothTex(kind, color) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); _cloth.set(key, t); return t;
 }
 const _tmat = new Map();
-const tmat = (kind, color, r = 0.9) => { const k = kind + color + r; let m = _tmat.get(k); if (!m) _tmat.set(k, m = translucir(new THREE.MeshStandardMaterial({ map: clothTex(kind, color), roughness: r }), 'tela')); return m; };
+const tmat = (kind, color, r = 0.9) => { const k = kind + color + r; let m = _tmat.get(k); if (!m) _tmat.set(k, m = contorno(translucir(new THREE.MeshStandardMaterial({ map: clothTex(kind, color), roughness: r }), 'tela'))); return m; }; // (3.3.83) luz de contorno
 // (3.3.75) tela lisa y piel, con luz que las atraviesa (materiales aparte de cmat, que comparten también coches y casas)
 const _smat = new Map();
-const smat = (c, r, tipo) => { const k = c + '/' + r + tipo; let m = _smat.get(k); if (!m) _smat.set(k, m = translucir(std(c, r), tipo)); return m; };
+const smat = (c, r, tipo) => { const k = c + '/' + r + tipo; let m = _smat.get(k); if (!m) _smat.set(k, m = contorno(translucir(std(c, r), tipo))); return m; };
 // prendas: tela, manga larga y cómo se pintan (ropa.js tiene el catálogo con nombres y precios)
 const TOPS = { camiseta: {}, valde: { print: true }, polo: { collar: 1 }, camisa: { tex: 'cuadros', long: 1, collar: 1 }, sudadera: { long: 1, hood: 1 }, jersey: { tex: 'punto', long: 1 },
   cazadora: { tex: 'vaquero', long: 1, open: 0xe8e4da, collar: 1 }, chaqueta: { long: 1, open: 0x2a2a2a, rough: 0.45, collar: 1 }, chaleco: { vest: 1 }, traje: { long: 1, open: 0xf2f2f0, tie: 1, collar: 1 } };

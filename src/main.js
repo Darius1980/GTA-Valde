@@ -88,6 +88,7 @@ import { Ropa } from './ropa.js';
 import { MapaSalida } from './mapasalida.js';
 import { Reflejo, wetMirror } from './reflejo.js';
 import { CU } from './causticas.js';
+import { contornoFrame, RIM } from './contorno.js';
 import { probeGL, showAptitud, attempt } from './aptitud.js';
 import { quiereReducido, guardaMundo, insideFromMapa, recortaComarca, recortaCampos, RADIO, sueltaAlSubir, tickSoltar } from './reducido.js';
 
@@ -1679,6 +1680,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     return null;
   };
   const espejoPass = () => {
+    if (!window.__noRim) contornoFrame(camera, sun, hemi); else RIM.uRimC.value.setRGB(0, 0, 0); // (3.3.83) luz de contorno
     aguaCerca(); // (3.3.81) cáusticas: con sol, no en calidad baja
     CU.uCauY.value = aguaY ?? -1e5; CU.uCauT.value = performance.now() / 1000 % 1000; CU.uCauK.value = aguaY == null || lite ? 0 : Math.min(1, sun.intensity / 2) * (1 - 0.7 * (weather.U.wet.value || 0));
     try {
@@ -2051,7 +2053,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     requestAnimationFrame(frame);
   }
   if (outer) setTimeout(() => outer.releaseOld(player.pos, outer.data.raw).catch(e => console.error(e)), 4000); // (3.3.60) soltar las casas y encinas lejanas
-  window.__game = { ao, espejo, cau: CU, parcelas, aeroDanos, crafts, comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { ao, espejo, cau: CU, rim: RIM, parcelas, aeroDanos, crafts, comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 
