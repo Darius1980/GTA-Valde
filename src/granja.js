@@ -647,7 +647,8 @@ export class Granja {
     const P = driving ? driving.pos : player.pos; this.pfShow = null; this.pfOther = null; this.pfColor = 0xffd23a; this.parcelas?.tick(P); this.#shareTick(dt);
     // (3.3.64) parado un segundo: solo entonces se ofrece la parcela en la que estás (andando por el campo no salta a cada paso)
     this.still = this.lastP && Math.hypot(P.x - this.lastP.x, P.z - this.lastP.z) < Math.max(0.01, dt * 0.6) ? (this.still || 0) + dt : 0; this.lastP = { x: P.x, z: P.z };
-    const r = this.#update(dt, driving, player); this.parcelas?.outline(this.pfShow, this.pfColor); return r;
+    this.buyable = null;
+    const r = this.#update(dt, driving, player); this.parcelas?.outline(this.pfShow, this.pfColor); this.#buyBtn(); return r;
   }
   #update(dt, driving, player) {
     this.offer = null; this.offers = []; this.hint = ''; this.t += dt;
@@ -682,7 +683,7 @@ export class Granja {
     for (const f of this.sale) {
       if (Math.abs(f.gate[0] - pos.x) > 9 || Math.abs(f.gate[1] - pos.z) > 9 || Math.hypot(f.gate[0] - pos.x, f.gate[1] - pos.z) > 7) continue;
       if (f.remote) return `🔒 Finca de ${f.remote.n}`;
-      if (!this.mine(f)) { this.offer = { id: 'finca' + f.id, text: `🏷️ Comprar la finca (${ha(f.a)}) por ${eur(f.price)}`, go: () => this.#buy(f) }; return ''; }
+      if (!this.mine(f)) { this.buyable = { f, text: `Comprar la finca (${ha(f.a)}) por ${eur(f.price)}` }; return `🏷️ Finca en venta: ${ha(f.a)} por ${eur(f.price)}`; } // (3.3.82) con su propio botón, no con la acción
     }
     // (3.3.47, Darío) en tu finca o en su linde, parado con el tractor: «¿qué quieres hacer?»
     const f = this.#ownNear(pos);
@@ -717,10 +718,21 @@ export class Granja {
     this.pfShow = pf;
     if (!pf && this.pfOther) { const o = this.pfOther; this.pfShow = o; this.pfColor = 0xe0503a; return `🔒 Parcela de ${o.remote.n} · ${ha(o.a)}: lo que hay dentro es suyo`; }
     if (pf) { const price = this.#priceOf(pf);
-      this.offers.push({ id: 'parcela' + pf.id, text: `🏷️ Comprar esta parcela (${ha(pf.a)}, ${this.#kindOf(pf)}) por ${eur(price)}`, go: () => this.#buy(pf) });
+      this.buyable = { f: pf, text: `Comprar esta parcela por ${eur(price)}` }; // (3.3.82, Darío: con E se compraban sin querer) botón propio: K, 🏷️ en pantalla o mantener A
       return `🏷️ Parcela de ${ha(pf.a)} · ${this.#kindOf(pf)} · ${eur(price)}`; }
     return '';
   }
+  // (3.3.82) el botón de comprar terreno: aparte del de acción, para no comprar sin querer
+  #buyBtn() {
+    const B = this.buyable;
+    if (!this.buyEl) { const el = this.buyEl = document.createElement('div'); el.id = 'parcelab'; el.innerHTML = '<b></b><small></small>'; document.body.appendChild(el);
+      const go = (e) => { e.preventDefault(); e.stopPropagation(); this.wantBuy = true; }; el.addEventListener('click', go); el.addEventListener('touchstart', go, { passive: false }); }
+    if (this.wantBuy) { this.wantBuy = false; if (B) this.#buy(B.f); }
+    const el = this.buyEl, k = B ? B.f.id + B.text : '';
+    if (k === this.buyK) return; this.buyK = k; el.classList.toggle('on', !!B); if (!B) return;
+    el.querySelector('b').textContent = '🏷️ ' + B.text; el.querySelector('small').textContent = document.body.classList.contains('pad') ? 'mantén A' : document.body.classList.contains('touch') ? 'toca aquí' : 'tecla K';
+  }
+  buyNow() { this.wantBuy = true; }
   #forSale(pos, driving) {
     if (this.still < 1 || driving && (Math.abs(driving.speed) > 1 || driving.kind === 'plane' || driving.kind === 'heli')) return null;
     const f = this.campos.at(pos.x, pos.z) || this.parcelas?.at(pos.x, pos.z);
