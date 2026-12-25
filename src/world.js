@@ -1766,20 +1766,12 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
         if (h > -0.75 && h < 2.6 + (rv + 0.25) * sqrt(1.0 - q * q)) discard; }`)
       .replace('#include <common>', `#include <common>
       varying vec3 vWPos; varying float vHoleC; uniform vec4 tunR[8]; uniform vec4 tunP[8]; uniform vec4 tunD[8]; uniform sampler2D tCenter; uniform sampler2D tDetail; uniform vec4 fullB; uniform vec4 centerB; uniform sampler2D tVil; uniform vec4 vilB;
-      uniform sampler2D tMask; uniform sampler2D tAsph; uniform sampler2D tConc; uniform sampler2D tDirt; uniform vec4 maskB; uniform sampler2D tGrass; uniform sampler2D tGravel; uniform sampler2D tPaint; uniform vec4 paintB;
-      // (3.3.74) ruido procedural (sin texturas: en el móvil no caben más): ruido de valor periódico cada 256 celdas, así la
-      // precisión no se pierde lejos del origen (el mapa llega a 48 km) y no hay costuras
-      float gnH(vec2 i) { i = mod(i, 256.0); vec3 q = fract(vec3(i.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-      float gn(vec2 xz, float cell) { vec2 p = mod(xz / cell, 256.0), i = floor(p), f = p - i; vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(mix(gnH(i), gnH(i + vec2(1.0, 0.0)), u.x), mix(gnH(i + vec2(0.0, 1.0)), gnH(i + 1.0), u.x), u.y); }
-      vec3 gRot(sampler2D t, vec2 uv) { return texture2D(t, mat2(0.8, -0.6, 0.6, 0.8) * uv + vec2(0.31, 0.57)).rgb; } // otra muestra girada: rompe la repetición
-      ${lc ? ' uniform sampler2D tLcF; uniform sampler2D tLcC; uniform vec4 lcFB; uniform vec4 lcCB; uniform sampler2D tMonte; uniform sampler2D tBosque;' : ''}${mid ? ' uniform sampler2D tMid; uniform vec4 midB;' : ''}`)
+      uniform sampler2D tMask; uniform sampler2D tAsph; uniform sampler2D tConc; uniform sampler2D tDirt; uniform vec4 maskB; uniform sampler2D tGrass; uniform sampler2D tGravel; uniform sampler2D tPaint; uniform vec4 paintB;${lc ? ' uniform sampler2D tLcF; uniform sampler2D tLcC; uniform vec4 lcFB; uniform vec4 lcCB; uniform sampler2D tMonte; uniform sampler2D tBosque;' : ''}${mid ? ' uniform sampler2D tMid; uniform vec4 midB;' : ''}`)
       .replace('#include <map_fragment>', `
       vec2 uvF = vec2((vWPos.x - fullB.x) / (fullB.z - fullB.x), (vWPos.z - fullB.y) / (fullB.w - fullB.y));
       // la malla del pueblo llega unos metros más allá de su foto: ahí la foto se refleja en espejo en vez de estirarse en rayas
       // (sin texturas nuevas: en el móvil el sombreador ya va al límite de texturas y con una más el suelo no se dibujaba)
       vec4 col = texture2D(map, 1.0 - abs(1.0 - abs(uvF)));
-      float tH = 0.0, tHk = 0.0; float camD = distance(vWPos.xz, cameraPosition.xz); // relieve fino para la luz (se usa al calcular la normal)
       ${mid ? `vec2 uvMd = vec2((vWPos.x - midB.x) / (midB.z - midB.x), (vWPos.z - midB.y) / (midB.w - midB.y));
       if (uvMd.x > 0.0 && uvMd.x < 1.0 && uvMd.y > 0.0 && uvMd.y < 1.0) { // ortofoto media (2 m/px) alrededor del jugador
         vec4 mc = texture2D(tMid, uvMd); vec2 em = min(uvMd, 1.0 - uvMd);
@@ -1797,25 +1789,14 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
       float d = texture2D(tDetail, vWPos.xz / 3.0).r * 0.6 + texture2D(tDetail, vWPos.xz / 17.0).r * 0.4;
       col.rgb *= mix(1.0, d * 1.9, 0.55);
       col.rgb = pow(col.rgb, vec3(1.08)) * 1.08; // la ortofoto es plana; algo de contraste
-      { // (3.3.74) manchas grandes de luz y humedad (60–400 m) que la foto no tiene en los campos lisos, y algo de grano a media distancia
-        float mN = gn(vWPos.xz, 170.0) * 0.6 + gn(vWPos.xz + 517.0, 61.0) * 0.4;
-        col.rgb *= 0.93 + 0.14 * mN;
-        col.rgb = mix(col.rgb, col.rgb * vec3(1.06, 1.02, 0.86), smoothstep(0.55, 0.85, gn(vWPos.xz + 211.0, 95.0)) * 0.6); // rodales más secos
-        float gK = smoothstep(40.0, 120.0, camD) * (1.0 - smoothstep(600.0, 1500.0, camD));
-        col.rgb *= 1.0 + gK * 0.16 * (gn(vWPos.xz + 33.0, 13.0) - 0.5);
-      }
       ${lc ? `// suelo según lo que es cada sitio (sacado de la ortofoto y retocado en el plano): de cerca, texturas de verdad
-      float nearC = 1.0 - smoothstep(110.0, 300.0, camD);
+      float nearC = 1.0 - smoothstep(110.0, 300.0, distance(vWPos.xz, cameraPosition.xz));
       if (nearC > 0.0) {
-        // (3.3.74) ruido a varias escalas: manchas (17 y 6,5 m), matas (3 y 1,1 m)
-        float n1 = gn(vWPos.xz, 17.0) * 0.55 + gn(vWPos.xz + 71.3, 6.5) * 0.45, n2 = gn(vWPos.xz + 13.7, 3.1) * 0.62 + gn(vWPos.xz + 5.1, 1.1) * 0.38;
-        // los bordes entre tierra, hierba y monte del mapa de suelo (celdas de varios metros) dejan de ser rectos: se tuercen con ruido
-        vec2 wq = vWPos.xz + (vec2(gn(vWPos.xz + 401.0, 7.0), gn(vWPos.xz + 907.0, 7.0)) - 0.5) * 7.0 + (vec2(n2, gn(vWPos.xz + 61.0, 2.3)) - 0.5) * 1.6;
-        vec2 uvLF = vec2((wq.x - lcFB.x) / (lcFB.z - lcFB.x), (wq.y - lcFB.y) / (lcFB.w - lcFB.y));
+        vec2 uvLF = vec2((vWPos.x - lcFB.x) / (lcFB.z - lcFB.x), (vWPos.z - lcFB.y) / (lcFB.w - lcFB.y));
         vec4 lf = texture2D(tLcF, clamp(uvLF, 0.0, 1.0)); vec3 lw = lf.rgb; // alfa 0: aún sin cargar (mosaico de la comarca)
         // un pelín fuera (la foto se corrió unos metros al cuadrarla con el Catastro) vale el borde: si no, quedaba una franja de foto pelada
         if (uvLF.x < -0.004 || uvLF.x > 1.004 || uvLF.y < -0.004 || uvLF.y > 1.004) lf.a = 0.0;
-        vec2 uvL = vec2((wq.x - lcCB.x) / (lcCB.z - lcCB.x), (wq.y - lcCB.y) / (lcCB.w - lcCB.y));
+        vec2 uvL = vec2((vWPos.x - lcCB.x) / (lcCB.z - lcCB.x), (vWPos.z - lcCB.y) / (lcCB.w - lcCB.y));
         if (uvL.x > 0.0 && uvL.x < 1.0 && uvL.y > 0.0 && uvL.y < 1.0) { vec2 e2 = min(uvL, 1.0 - uvL); float kc = smoothstep(0.0, 0.04, min(e2.x, e2.y)); lw = mix(lw, texture2D(tLcC, uvL).rgb, kc); lf.a = max(lf.a, kc); }
         nearC *= step(0.5, lf.a) * (1.0 - 0.8 * kV); // en la foto fina de otro pueblo manda la foto: el mapa de suelo de aquí es basto y la emborronaba
         vec4 w = vec4(lw, max(0.0, 1.0 - lw.r - lw.g - lw.b)); float gv = 0.0; // tierra, hierba, monte, bosque; grava solo pintada
@@ -1826,28 +1807,12 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
           vec4 pw = vec4(max(0.0, q.r - mo), max(0.0, q.g - mo - bo), mo, bo); float pg = max(0.0, q.b - bo);
           float pa = smoothstep(0.15, 0.6, pk.a); w = mix(w, pw, pa); gv = pg * pa;
         }` : ''}
-        // (3.3.74) en la hierba y el monte salen calvas de tierra, y en la tierra matas de hierba, según el ruido (antes cada
-        // zona era una alfombra igual); entre muestras de la misma textura a dos escalas y giradas se pasa con ruido: no se ve el mosaico
-        float sw0 = w.x + w.y + w.z + w.w; vec4 w0 = w;
-        float bare = smoothstep(0.55, 0.75, n1 * 0.6 + n2 * 0.4) * 0.9, tuft = smoothstep(0.52, 0.7, n2 * 0.7 + n1 * 0.3) * 0.7;
-        w.x += (w0.y * 0.8 + w0.z * 0.5) * bare - w0.x * tuft; w.y += w0.x * tuft - w0.y * 0.8 * bare; w.z -= w0.z * 0.5 * bare; w = max(w, 0.0);
-        float mA = smoothstep(0.25, 0.75, n1), mB = smoothstep(0.3, 0.7, n2);
-        vec3 gDirt = mix(texture2D(tDirt, vWPos.xz / 3.0).rgb, gRot(tDirt, vWPos.xz / 5.3), mA);
-        vec3 gGrass = mix(texture2D(tGrass, vWPos.xz / 2.5).rgb, gRot(tGrass, vWPos.xz / 3.7), mB) * 0.65 + texture2D(tGrass, vWPos.xz / 9.1 + 0.37).rgb * 0.35;
-        gGrass *= mix(vec3(0.78, 0.98, 0.72), vec3(1.25, 1.1, 0.66), smoothstep(0.25, 0.75, gn(vWPos.xz + 77.0, 11.0) * 0.7 + n2 * 0.3)); // verde fresco en las vaguadas, pajizo en las lomas
-        gDirt *= mix(vec3(0.8, 0.78, 0.76), vec3(1.08, 1.04, 0.98), smoothstep(0.2, 0.8, gn(vWPos.xz + 333.0, 5.0))); // tierra húmeda y seca
-        vec3 gMonte = mix(texture2D(tMonte, vWPos.xz / 4.0).rgb, gRot(tMonte, vWPos.xz / 6.1), mA);
-        vec3 tc = (gDirt * w.x + gGrass * w.y + gMonte * w.z + texture2D(tBosque, vWPos.xz / 3.0).rgb * w.w + texture2D(tGravel, vWPos.xz / 2.0).rgb * gv) / max(0.001, w.x + w.y + w.z + w.w + gv);
-        tc *= 0.68 + 0.64 * n2; // matas más oscuras y más claras
-        // piedrecitas sueltas en la tierra (solo de cerca, de lejos parpadearían)
-        float pk = smoothstep(0.86, 0.93, gn(vWPos.xz + 19.0, 0.23)) * (1.0 - smoothstep(12.0, 35.0, camD)) * w.x / max(0.001, w.x + w.y + w.z + w.w + gv);
-        tc = mix(tc, vec3(0.62, 0.57, 0.5) * (0.7 + 0.6 * gn(vWPos.xz, 0.11)), pk * 0.8);
-        tH = n2 * 0.16 + gn(vWPos.xz + 7.7, 0.37) * 0.07 * (w.y + w.z) / max(0.001, sw0) + dot(tc, vec3(0.3, 0.59, 0.11)) * 0.12 + pk * 0.05;
-        tHk = nearC * (1.0 - smoothstep(20.0, 70.0, camD));
+        vec3 tc = (texture2D(tDirt, vWPos.xz / 3.0).rgb * w.x + (texture2D(tGrass, vWPos.xz / 2.5).rgb * 0.6 + texture2D(tGrass, vWPos.xz / 7.3 + 0.37).rgb * 0.4) * w.y + texture2D(tMonte, vWPos.xz / 4.0).rgb * w.z
+                 + texture2D(tBosque, vWPos.xz / 3.0).rgb * w.w + texture2D(tGravel, vWPos.xz / 2.0).rgb * gv) / max(0.001, w.x + w.y + w.z + w.w + gv);
         // conserva el tono de la foto (la hierba seca sigue amarillenta, el prado de regadío verde)
         float lo = dot(col.rgb, vec3(0.3, 0.59, 0.11)), lt = dot(tc, vec3(0.3, 0.59, 0.11));
         vec3 tint = col.rgb / max(lo, 0.02) * lt;
-        vec3 fin = mix(tc, tint, 0.3) * mix(1.0, lo / max(lt, 0.02), 0.25);
+        vec3 fin = mix(tc, tint, 0.35) * mix(1.0, lo / max(lt, 0.02), 0.35);
         col.rgb = mix(col.rgb, fin * (0.86 + 0.28 * d), 0.85 * nearC);
       }` : ''}
       ${mask ? `vec2 uvM = (vWPos.xz - maskB.xy) / maskB.zw;
@@ -1856,14 +1821,7 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
         vec3 asph = mix(texture2D(tConc, vWPos.xz / 4.0).rgb, texture2D(tAsph, vWPos.xz / 4.0).rgb, smoothstep(0.3, 0.7, mk.g / max(mk.r, 0.01))) * (0.92 + 0.16 * d);
         col.rgb = mix(col.rgb, asph, a);
       }` : ''}
-      diffuseColor *= col;`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { // (3.3.74) relieve fino: matas y terrones dan sombra (bump por derivadas, sin textura de normales; las derivadas fuera de
-        // cualquier if: dentro de un if que no cumplen todos los píxeles, algunas GPU devuelven basura)
-        vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition), R1 = cross(sY, normal), R2 = cross(normal, sX);
-        float det = dot(sX, R1); vec2 dH = vec2(dFdx(tH), dFdy(tH)) * tHk;
-        if (tHk > 0.0) normal = normalize(mix(normal, normalize(abs(det) * normal - sign(det) * (dH.x * R1 + dH.y * R2)), 0.9));
-      }`);
+      diffuseColor *= col;`);
   };
   mat.customProgramCacheKey = () => 'terrain' + (mask ? 'm' : '') + (paint ? 'p' : '') + (mid ? 'd' : '') + (lc ? 'l' : '');
   return mat;
