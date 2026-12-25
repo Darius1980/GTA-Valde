@@ -2,8 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
-  { v: '3.3.81', fecha: '25/12/2026', cambios: [
+  { v: '3.3.82', fecha: '25/12/2026', cambios: [
     '🌊 Cáusticas: con sol, en el fondo de los embalses y lagunas poco hondos se ve la red de luz que forman las olas, moviéndose. Se apaga al ir más hondo, con nubes y de noche.',
+  ] },
+  { v: '3.3.81', fecha: '25/12/2026', cambios: [
+    '🌱 (Darío) El suelo del campo vuelve a ser como antes de la 3.3.74: las calvas, matas y manchas nuevas quedaban demasiado intensas.',
   ] },
   { v: '3.3.80', fecha: '25/12/2026', cambios: [
     '🛠️ Arreglado (reporte de Darío): en la 3.3.79 en algunos ordenadores no se veía el suelo. El reflejo del cielo en el suelo mojado pedía una textura más de las que admite la tarjeta gráfica. El suelo ya no lleva ese reflejo (las calles y los charcos sí), y de paso la hierba ya no se pone azulada y blanca cuando llueve.',
