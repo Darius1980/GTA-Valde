@@ -67,35 +67,53 @@ export function makeBoat(personScale = 1) {
   return g;
 }
 
-// estela: dos franjas de espuma en V y la espuma de popa, más visibles cuanto más corre
-let _foam;
+// estela: dos franjas de espuma en V y la espuma de popa, más visibles cuanto más corre.
+// (3.3.89) Las burbujas (map) se desplazan alejándose de la popa a la velocidad de la lancha (quedan quietas en el agua)
+// y el difuminado (alphaMap) va aparte y fijo: antes el degradado iba dentro de la misma textura que se movía y la
+// espuma corría hacia la lancha, al revés.
+let _foam, _fade;
 function foamTex() {
   if (_foam) return _foam;
   const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
-  for (let i = 0; i < 900; i++) { const y = Math.random() * 256, a = (1 - y / 256) * 0.9; g.fillStyle = `rgba(255,255,255,${a * Math.random()})`; g.beginPath(); g.arc(Math.random() * 64, y, 1 + Math.random() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(255,255,255,${0.9 * Math.random()})`; g.beginPath(); g.arc(Math.random() * 64, Math.random() * 256, 1 + Math.random() * 3, 0, 7); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return (_foam = t);
 }
+// arriba de la textura (v = 1) es el lado de la popa: opaco; se apaga hacia la cola de la estela
+function fadeTex() {
+  if (_fade) return _fade;
+  const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#fff'); gr.addColorStop(0.15, '#eee'); gr.addColorStop(1, '#000');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 128); return (_fade = new THREE.CanvasTexture(c));
+}
 function makeWake() {
-  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ map: foamTex(), transparent: true, opacity: 0, depthWrite: false });
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ map: foamTex(), alphaMap: fadeTex(), transparent: true, opacity: 0, depthWrite: false });
+  const arms = [];
   for (const sx of [-1, 1]) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 18), m); p.rotation.x = -Math.PI / 2; p.rotation.z = Math.PI - sx * 0.32; // (1.64) los brazos salen juntos de la popa y se abren hacia atrás
-    p.position.set(sx * 3.4, 0.05, -10.5); p.renderOrder = 3; g.add(p);
+    p.position.set(sx * 3.4, 0.05, -10.5); p.renderOrder = 3; g.add(p); arms.push(p);
   }
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 14), m); back.rotation.x = -Math.PI / 2; back.rotation.z = Math.PI; back.position.set(0, 0.06, -9.2); back.renderOrder = 3; g.add(back);
-  g.userData.mat = m; return g;
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 14), m); back.rotation.x = -Math.PI / 2; back.rotation.z = Math.PI; back.position.set(0, 0.06, -9.2); back.renderOrder = 3; g.add(back); arms.push(back);
+  // remolino de la hélice justo detrás del espejo de popa: se ve también al arrancar y en marcha atrás
+  const ct = foamTex().clone(); ct.needsUpdate = true; ct.repeat.set(1, 0.6);
+  const cm = new THREE.MeshBasicMaterial({ map: ct, alphaMap: fadeTex(), transparent: true, opacity: 0, depthWrite: false });
+  const churn = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 4), cm); churn.rotation.x = -Math.PI / 2; churn.rotation.z = Math.PI; churn.position.set(0, 0.07, -4.4); churn.renderOrder = 3; g.add(churn);
+  g.userData = { mat: m, arms, churn, cmat: cm }; return g;
 }
+
+// (3.3.89) tres marchas como los coches (Q / botón de marcha / X del mando): punta de cada una en m/s y lo rápido que llega
+const TOP = [0, 9.7, 18, 26.4], RATE = [0, 0.9, 0.42, 0.26]; // 35, 65 y 95 km/h
 
 export class Boat {
   constructor({ world, outer, spot, personScale = 1 }) {
     this.world = world; this.outer = outer; this.name = spot.name; this.boat = true;
     this.kind = 'lancha'; this.color = 0xffffff; this.s = 0.85; this.fuel = 1; this.health = 100; this.driver = false;
-    this.pos = new THREE.Vector3(); this.heading = 0; this.speed = 0; this.steer = 0; this.throttle = 0; this.t = Math.random() * 10;
+    this.pos = new THREE.Vector3(); this.heading = 0; this.speed = 0; this.steer = 0; this.throttle = 0; this.t = Math.random() * 10; this.marcha = 1;
     this.mesh = reflejar(makeBoat(personScale)); this.wake = makeWake(); // va aparte (en la escena), plana sobre el agua aunque la lancha cabecee
     this.ok = this.#moor(spot);
   }
   get wrecked() { return false; }
-  get gear() { const v = Math.abs(this.speed); return v < 6 ? 1 : v < 11 ? 2 : 3; } // para el sonido del motor y el marcador
-  set gear(_) {}
+  get gear() { return this.marcha; } // (3.3.89) marcha elegida: 1ª, 2ª o 3ª
+  set gear(g) { this.marcha = Math.max(1, Math.min(3, g | 0)) || 1; }
   // agua navegable: dentro de un embalse y con el fondo por debajo de la lámina (la orilla del mapa suele quedar
   // más afuera que el agua que se ve: allí asoma el terreno y la lancha encallaría en seco)
   water(x, z) { const wy = this.outer.waterAt(x, z); const T = this.world.terrain; return wy != null && (T.meshGround ? T.meshGround(x, z) : T.height(x, z)) < wy - 0.25 ? wy : null; } // (1.64) el suelo sin los puentes: por debajo se pasa
@@ -125,7 +143,7 @@ export class Boat {
     this.home = [x0 + ux * (L - 3.5) + rx * 2.1, z0 + uz * (L - 3.5) + rz * 2.1, ba];
     this.dock(); return true;
   }
-  dock() { const [x, z, h] = this.home; this.pos.set(x, this.wy, z); this.heading = h; this.speed = 0; this.steer = 0; this.place(0); }
+  dock() { const [x, z, h] = this.home; this.pos.set(x, this.wy, z); this.heading = h; this.speed = 0; this.marcha = 1; this.steer = 0; this.place(0); }
   // ¿puede bajarse aquí? el punto de tierra firme más cercano (o null si está lejos de la orilla)
   exitPoint() {
     if (this.docked) return this.shore; // en el embarcadero
@@ -145,11 +163,15 @@ export class Boat {
     if (input && this.driver) {
       const a = input.axes(); this.throttle = a.y;
       this.steer += (a.x * 0.55 - this.steer) * Math.min(1, dt * 4);
+      if ((input.brake || (a.y < 0 && this.speed > 0)) && this.marcha > 1 && this.speed < TOP[this.marcha - 1] * 0.85) this.marcha--; // al frenar baja sola, como los coches
       if (input.brake) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 6 * dt);
-      else if (a.y > 0) this.speed += a.y * 4.2 * (1 - (Math.max(0, this.speed) / 17) ** 2) * dt; // unos 60 km/h de punta
+      else if (a.y > 0) { // (3.3.89) se acerca a la punta de la marcha; en 3ª arranca perezosa, por encima de la punta (al reducir) frena el agua
+        const top = TOP[this.marcha] * a.y, v = this.speed;
+        if (v < top) this.speed += Math.min(6.5, (top - v) * RATE[this.marcha] * (this.marcha === 3 && v < 9 ? 0.45 + 0.55 * Math.max(0, v) / 9 : 1)) * dt;
+      }
       else if (a.y < 0) this.speed += a.y * (this.speed > 0 ? 5 : 1.8 * (1 + this.speed / 4)) * dt; // marcha atrás despacio
     } else { this.throttle = 0; this.steer *= 0.9; }
-    this.speed -= (0.012 * this.speed * Math.abs(this.speed) + 0.06 * this.speed) * dt; // el agua frena
+    if (!(this.driver && this.throttle > 0 && this.speed > 0 && this.speed <= TOP[this.marcha] * this.throttle)) this.speed -= (0.006 * this.speed * Math.abs(this.speed) + 0.06 * this.speed) * dt; // el agua frena (sin gas, en marcha atrás o pasado de la punta)
     if (Math.abs(this.speed) < 0.03 && !this.throttle) this.speed = 0;
     // gira más cuanto más corre (el timón necesita agua), y al revés en marcha atrás
     const turn = -this.steer * Math.min(1, Math.abs(this.speed) / 4) * Math.sign(this.speed || 1) * 1.15;
@@ -175,7 +197,13 @@ export class Boat {
     const u = this.mesh.userData; if (u.wheelMesh) u.wheelMesh.rotation.z = -this.steer * 3;
     if (u.prop) u.prop.rotation.z += dt * (this.driver ? 8 + v * 4 : 0);
     this.wake.position.set(this.pos.x, this.wy, this.pos.z); this.wake.rotation.y = this.heading;
-    const wm = this.wake.userData.mat; wm.opacity = Math.min(0.8, v / 10); this.wake.visible = v > 0.5;
-    if (wm.map) wm.map.offset.y = (wm.map.offset.y - dt * v * 0.02) % 1;
+    const W = this.wake.userData, wm = W.mat, fwd = this.speed > 0.5, thr = this.driver ? Math.abs(this.throttle) : 0;
+    wm.opacity = fwd ? Math.min(0.8, v / 10) : 0; for (const p of W.arms) p.visible = fwd;
+    // la espuma queda quieta en el agua: se aleja de la popa a la velocidad de la lancha (brazos de 18 m, textura de 1 vuelta)
+    if (fwd) wm.map.offset.y = (wm.map.offset.y + dt * this.speed / 17) % 1;
+    // remolino de popa: con gas (también parado o marcha atrás); en marcha atrás el agua de la hélice va hacia la lancha
+    W.cmat.opacity = Math.min(0.75, thr * 0.5 + v / 14); W.churn.visible = W.cmat.opacity > 0.03;
+    W.cmat.map.offset.y = (W.cmat.map.offset.y + dt * (this.speed < -0.2 || this.throttle < 0 ? -1.6 : 0.8 + Math.max(0, this.speed) / 6)) % 1;
+    this.wake.visible = fwd || W.churn.visible;
   }
 }
