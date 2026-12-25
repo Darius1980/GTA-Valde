@@ -1575,7 +1575,7 @@ export function crownFamilies() {
   // (3.3.75) el núcleo del pino de cerca, algo más estrecho y bajo: el piso de abajo asomaba por debajo de las hojas
   // como una falda negra (a contraluz se veía un trapecio oscuro bajo cada pino)
   // (3.3.88) con los mismos tres pisos que las hojas (PINE_TIERS), un poco por dentro de ellas
-  const nearPine = pineCrown(9, 3); nearPine.scale(1.12 * 0.8, 0.95, 1.12 * 0.8); nearPine.translate(0, -0.03, 0);
+  const nearPine = pineCrown(9, 3); nearPine.scale(1.12 * 0.62, 0.9, 1.12 * 0.62); nearPine.translate(0, 0.02, 0);
   return [[near0, mid0, far0], [near1, mid1, far1], [nearPine, midPine, farPine]];
 }
 // (2.0, Darío: árboles más realistas) los cercanos llevan tronco que se abre en ramas y la copa cubierta de
@@ -1603,8 +1603,9 @@ function leafCards(n = 64, cone = false) {
     const W = PINE_TIERS.map(T => T.r * Math.hypot(T.r, T.h)), WS = W.reduce((x, y) => x + y, 0);
     for (let i = 0; i < n; i++) {
       let q = r() * WS, k = 0; while (k < 2 && q > W[k]) q -= W[k++];
-      const T = PINE_TIERS[k], u = Math.pow(r(), 1.3) * 0.92, th = r() * 6.283, rad = T.r * (1 - u) * (0.88 + r() * 0.16), y = T.y0 + u * T.h;
-      const nrm = new THREE.Vector3(Math.cos(th) * T.h, T.r * 0.9, Math.sin(th) * T.h).normalize();
+      const T = PINE_TIERS[k], th = r() * 6.283, under = i % 4 === 3; // una de cada cuatro tapa los bajos del piso (desde abajo se veía el núcleo oscuro)
+      const u = under ? 0.04 * r() : Math.pow(r(), 1.3) * 0.92, rad = under ? T.r * (0.3 + r() * 0.6) : T.r * (1 - u) * (0.88 + r() * 0.16), y = T.y0 + u * T.h;
+      const nrm = under ? new THREE.Vector3(Math.cos(th) * 0.5, -1, Math.sin(th) * 0.5).normalize() : new THREE.Vector3(Math.cos(th) * T.h, T.r * 0.9, Math.sin(th) * T.h).normalize();
       a.copy(up).cross(nrm); if (a.lengthSq() < 1e-4) a.set(1, 0, 0); a.normalize(); b.copy(nrm).cross(a).normalize();
       const rot = r() * 6.283, ca = Math.cos(rot), sa = Math.sin(rot), sz = (0.2 + r() * 0.12) * (1 - u * 0.4);
       const A = a.clone().multiplyScalar(ca).addScaledVector(b, sa).multiplyScalar(sz), B = b.clone().multiplyScalar(ca).addScaledVector(a, -sa).multiplyScalar(sz);
@@ -1668,12 +1669,14 @@ export class Trees {
     this.lite = false; // (3.1.7) calidad baja: menos árboles detallados y copas sencillas antes
     this.fams = crownFamilies(); const NF = this.fams.length;
     this.hiTrunk = new THREE.InstancedMesh(branchyTrunk(), barkMat, NEAR); this.hiTrunk.castShadow = true;
+    // (3.3.88) los pinos, tronco recto hasta arriba: las ramas abiertas del otro asomaban por la punta estrecha de la copa
+    const pineTrunk = new THREE.CylinderGeometry(0.08, 0.2, 2.6, 7); pineTrunk.translate(0, 1.3, 0); this.hiTrunkP = new THREE.InstancedMesh(pineTrunk, barkMat, NEAR); this.hiTrunkP.castShadow = true;
     const lt = leafTexture(), leafCard = translucir(new THREE.MeshStandardMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, color: 0xc4d0a8 }), 'hoja'); // (3.3.75) la luz atraviesa las hojas
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: 0.45 });
     this.hiCrown = []; this.hiLeaves = [];
     for (let f = 0; f < NF; f++) {
       const c = new THREE.InstancedMesh(this.fams[f][0], leafMat, NEAR); c.castShadow = true; this.hiCrown.push(c); /* (2.0.1) el núcleo no recibe sombra: dentro de las hojas salía negro */
-      const l = new THREE.InstancedMesh(leafCards(f === 2 ? 120 : 64, f === 2), leafCard, NEAR); l.castShadow = l.receiveShadow = true; l.customDepthMaterial = depth; this.hiLeaves.push(l);
+      const l = new THREE.InstancedMesh(leafCards(f === 2 ? 150 : 64, f === 2), leafCard, NEAR); l.castShadow = l.receiveShadow = true; l.customDepthMaterial = depth; this.hiLeaves.push(l);
     }
     // (3.3.60) matrices (tronco y copa) y colores de todos en arrays con tipo: un Matrix4 y un Color por árbol eran ~15 MB
     const NT = this.list.length; this.M = new Float32Array(NT * 32); this.C = new Float32Array(NT * 3); this.gone = new Uint8Array(NT);
@@ -1699,8 +1702,8 @@ export class Trees {
       this.group.add(trunk); this.cells.push({ x: (ci + 0.5) * CELL, z: (cj + 0.5) * CELL, crowns, trunk });
     }
     this.zero = new THREE.Matrix4().makeScale(0, 0, 0); this.near = []; this.last = null; this.lastVis = null;
-    this.group.add(this.hiTrunk, ...this.hiCrown, ...this.hiLeaves);
-    this.hiTrunk.count = 0; for (const m of [...this.hiCrown, ...this.hiLeaves]) m.count = 0;
+    this.group.add(this.hiTrunk, this.hiTrunkP, ...this.hiCrown, ...this.hiLeaves);
+    this.hiTrunk.count = this.hiTrunkP.count = 0; for (const m of [...this.hiCrown, ...this.hiLeaves]) m.count = 0;
   }
   // (3.3.47) árbol talado (limpiar tu finca): sus matrices pasan a escala 0, de lejos y de cerca, y deja de chocar
   mat(i, w) { return _tm.fromArray(this.M, i * 32 + w * 16); } // (3.3.60) w: 0 tronco, 1 copa (copia de paso: setMatrixAt la copia)
@@ -1738,20 +1741,20 @@ export class Trees {
     ext?.nearTrees(pos, R2, cand);
     if (cand.length > MAX) { cand.sort((a, b) => a[0] - b[0]); cand.length = MAX; }
     for (const c of cand) this.near.push(c[1]);
-    const cnt = this.hiCrown.map(() => 0);
-    this.near.forEach((i, k) => {
+    const cnt = this.hiCrown.map(() => 0); let nT = 0, nP = 0;
+    this.near.forEach((i) => {
       let f, mt, mc, col;
       if (typeof i === 'number') { f = this.fam[i]; mt = this.mat(i, 0); col = this.col(i); }
       else { [mt, mc, col, f] = ext.treePartsOf(i); }
       const j = cnt[f]++;
-      this.hiTrunk.setMatrixAt(k, mt); if (!mc) mc = this.mat(i, 1); this.hiCrown[f].setMatrixAt(j, mc); this.hiCrown[f].setColorAt(j, _dark.copy(col).multiplyScalar(0.85));
+      if (f === 2) this.hiTrunkP.setMatrixAt(nP++, mt); else this.hiTrunk.setMatrixAt(nT++, mt); if (!mc) mc = this.mat(i, 1); this.hiCrown[f].setMatrixAt(j, mc); this.hiCrown[f].setColorAt(j, _dark.copy(col).multiplyScalar(0.85));
       this.hiLeaves[f].setMatrixAt(j, mc); this.hiLeaves[f].setColorAt(j, col);
       if (typeof i === 'number') { const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.zero); cr.setMatrixAt(n, this.zero); touched.add(cr); touched.add(tr); }
       else { i.trunks.setMatrixAt(i.i, this.zero); i.trunks.instanceMatrix.needsUpdate = true; if (i.cm) { i.cm.setMatrixAt(i.j, this.zero); i.cm.instanceMatrix.needsUpdate = true; } }
     });
-    this.hiTrunk.count = this.near.length; this.hiCrown.forEach((m, f) => { m.count = this.hiLeaves[f].count = cnt[f]; });
+    this.hiTrunk.count = nT; this.hiTrunkP.count = nP; this.hiCrown.forEach((m, f) => { m.count = this.hiLeaves[f].count = cnt[f]; });
     for (const im of touched) im.instanceMatrix.needsUpdate = true;
-    for (const im of [this.hiTrunk, ...this.hiCrown, ...this.hiLeaves]) {
+    for (const im of [this.hiTrunk, this.hiTrunkP, ...this.hiCrown, ...this.hiLeaves]) {
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere(); if (im.boundingSphere) im.boundingSphere.radius += 6;
     }
