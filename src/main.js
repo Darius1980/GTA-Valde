@@ -1,6 +1,7 @@
 import { AeroDanos, peor as peorZona, dzTexto, dzAplica } from './aerodanos.js';
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { AmbientOcclusion } from './ao.js';
 import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
 import { makeTextures, loadPhotos } from './textures.js';
 import { Heli, buildHelipad } from './heli.js';
@@ -126,6 +127,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 4000);
 camera.layers.enable(MARK_LAYER); // columnas de misiones/carreras/tiendas (ocultas en modo foto)
 scene.fog = new THREE.Fog(0xc9d6e2, 250, 1600);
+const ao = new AmbientOcclusion(renderer, scene, camera); // (3.3.76) oclusión ambiental, solo en ordenador con calidad alta
 
 // Cielo y sol (tarde de verano en la meseta)
 const sky = new Sky(); sky.scale.setScalar(10000); scene.add(sky);
@@ -1086,7 +1088,8 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     perf.t += rawDt; perf.n++;
     if (perf.t > 2 && quality === 'auto') {
       const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
-      if (fps < 40 && prScale > 0.6) { prScale = Math.max(0.6, prScale - 0.15); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); }
+      if (fps < 40 && ao.on) { ao.on = false; window.__crashEv?.('auto: sin oclusión ambiental'); } // (3.3.76) lo primero que se quita
+      else if (fps < 40 && prScale > 0.6) { prScale = Math.max(0.6, prScale - 0.15); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); }
       else if (fps < 30 && renderer.shadowMap.enabled && prScale <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
       else if (fps < 24 && !renderer.shadowMap.enabled && !lite) { setLite(true); window.__crashEv?.('auto: modo ligero'); } // (3.1.7) y si aún va lento, modo ligero
     }
@@ -1635,7 +1638,9 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     for (const pl of planes) cull(pl, (isMobile ? 700 : 1000) * lk);
     for (const h of helis) cull(h, (isMobile ? 700 : 1000) * lk);
     for (const o of farStatic) { const m = o.mesh; if (m.visible && o.c.distanceToSquared(cp) > o.D * o.D * zk * zk) { m.visible = false; hid.push(m); } } // pistas, mangas y helipuertos lejanos
-    renderer.render(scene, camera); tickSoltar();
+    ao.intensity = 1 - 0.55 * dayNight.n; // de noche la luz es de farolas y faros: rincones menos marcados
+    if (!ao.render()) renderer.render(scene, camera);
+    tickSoltar();
     for (const m of hid) m.visible = true;
     if (photo.pending) photo.capture();
   }
@@ -1786,6 +1791,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     const eq = q === 'auto' ? autoLv : q; attempt.level(eq); // con «Auto» empieza en la que recomendó la prueba del aparato y de ahí baja sola si hace falta
     prScale = QSCALE[eq] || 1; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
     setLite(eq === 'baja' || isIOS || !!salida?.reducido);
+    ao.on = eq === 'alta' && !isMobile && !lite; if (!ao.on) ao.dispose(); // (3.3.76)
     const sh = eq !== 'baja'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
     for (const b of pauseEl.querySelectorAll('[data-q]')) b.classList.toggle('on', b.dataset.q === q);
     renderer.render(scene, camera);
@@ -2004,7 +2010,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     requestAnimationFrame(frame);
   }
   if (outer) setTimeout(() => outer.releaseOld(player.pos, outer.data.raw).catch(e => console.error(e)), 4000); // (3.3.60) soltar las casas y encinas lejanas
-  window.__game = { parcelas, aeroDanos, crafts, comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { ao, parcelas, aeroDanos, crafts, comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 
