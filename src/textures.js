@@ -90,6 +90,69 @@ export function loadPhotos(base, q = '') {
 }
 // rellena el lienzo con la foto en baldosas de tw × th px
 function tile(g, img, w, h, tw, th) { for (let y = 0; y < h; y += th) for (let x = 0; x < w; x += tw) g.drawImage(img, x, y, tw, th); }
+// (3.3.73) Normal mapping de piedras y rocas: cada textura de piedra lleva su mapa de normales, sacado de la
+// propia imagen al cargar (sin descargar nada más). Las juntas de mortero se hunden y cada piedra se abomba
+// hacia el centro, y el grano de la superficie da relieve fino; así la luz del sol marca las juntas y los bultos.
+function blurW(a, w, h, r) { // desenfoque de caja en dos pasadas, con la textura repetida en los bordes
+  const k = 2 * r + 1, n = w * h; let cur = a;
+  for (let pass = 0; pass < 2; pass++) {
+    const t = new Float32Array(n), v = new Float32Array(n);
+    for (let y = 0; y < h; y++) { const o = y * w; let s = 0; for (let i = -r; i <= r; i++) s += cur[o + ((i % w) + w) % w];
+      for (let x = 0; x < w; x++) { t[o + x] = s / k; s += cur[o + (x + r + 1) % w] - cur[o + ((x - r) % w + w) % w]; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let i = -r; i <= r; i++) s += t[(((i % h) + h) % h) * w + x];
+      for (let y = 0; y < h; y++) { v[y * w + x] = s / k; s += t[((y + r + 1) % h) * w + x] - t[(((y - r) % h + h) % h) * w + x]; } }
+    cur = v;
+  }
+  return cur;
+}
+// c: lienzo con la piedra. joints: 'light' (mortero de cal más claro), 'dark' (juntas finas oscuras de sillería) o
+// null (roca sin juntas). flat: Uint8Array con 1 donde no hay piedra (ventanas y puertas de una fachada).
+function normalFrom(c, { strength = 5, joints = 'light', grain = 0.6, flat = null, bulge = 3 } = {}) {
+  const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data, n = w * h, L = new Float32Array(n);
+  for (let i = 0; i < n; i++) L[i] = (d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114) / 255;
+  const Lb = blurW(L, w, h, 1), Lw = blurW(L, w, h, 7), H = new Float32Array(n);
+  if (joints) {
+    const mu = blurW(L, w, h, 2), sq = blurW(L.map(v => v * v), w, h, 2), M = new Float32Array(n);
+    let q0 = 0.5, q1 = 0.85;
+    if (joints === 'light') { const s = Float32Array.from(Lb).sort(); q0 = s[n * 0.45 | 0]; q1 = Math.max(q0 + 0.02, s[n * 0.85 | 0]); }
+    const cl = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
+    for (let i = 0; i < n; i++) {
+      const sd = Math.sqrt(Math.max(0, sq[i] - mu[i] * mu[i]));
+      M[i] = joints === 'light' ? cl((Lb[i] - q0) / (q1 - q0)) * cl((Lb[i] - Lw[i] + 0.01) / 0.06) * cl(1 - (sd - 0.03) / 0.06)
+        : cl((Lw[i] - Lb[i] - 0.015) / 0.05);
+    }
+    const Mb = blurW(M, w, h, 1); for (let i = 0; i < n; i++) M[i] = 1 - Math.min(1, Mb[i] * 2.2); // 1 = piedra, 0 = junta
+    const A = blurW(M, w, h, bulge), B = blurW(M, w, h, 1);
+    for (let i = 0; i < n; i++) H[i] = A[i] * 0.7 + B[i] * 0.3;
+  } else { // roca: bultos grandes del moteado y grano fino
+    const big = blurW(L, w, h, 6), mid = blurW(L, w, h, 3); for (let i = 0; i < n; i++) H[i] = big[i] * 2 + mid[i] * 1.2;
+  }
+  const Lg = blurW(L, w, h, 2);
+  for (let i = 0; i < n; i++) H[i] += (L[i] - Lg[i]) * grain;
+  if (flat) { for (let i = 0; i < n; i++) if (flat[i]) H[i] = 0.8; const F = blurW(H, w, h, 1); for (let i = 0; i < n; i++) if (flat[i]) H[i] = F[i]; }
+  const [cn, g] = canvas(w, h), img = g.createImageData(w, h), o = img.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, dx = (H[y * w + (x + 1) % w] - H[y * w + (x + w - 1) % w]) * strength, dy = (H[((y + 1) % h) * w + x] - H[((y + h - 1) % h) * w + x]) * strength;
+    const k = 127.5 / Math.hypot(dx, dy, 1);
+    o[i * 4] = 127.5 - dx * k; o[i * 4 + 1] = 127.5 + dy * k; o[i * 4 + 2] = 127.5 + k; o[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return tex(cn, true, false);
+}
+// mapa de normales de cada textura de piedra (no va en userData: Texture.clone() lo copiaría por JSON)
+export const NORMALS = new WeakMap();
+// normalMap para una textura (o un clon suyo con otra repetición): devuelve {} si no tiene
+export function stoneNormal(map, scale = 1, from = map) {
+  const n0 = NORMALS.get(from); if (!n0) return {};
+  let n = n0; if (map !== from) { n = n0.clone(); n.needsUpdate = true; n.repeat.copy(map.repeat); n.offset.copy(map.offset); }
+  return { normalMap: n, normalScale: new THREE.Vector2(scale, scale) };
+}
+// píxeles que cambió el dibujo de huecos (ventanas, puertas, recercados) sobre la piedra de base
+function changedMask(before, c) {
+  const a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, m = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < m.length; i++) m[i] = Math.abs(a[i * 4] - before[i * 4]) + Math.abs(a[i * 4 + 1] - before[i * 4 + 1]) + Math.abs(a[i * 4 + 2] - before[i * 4 + 2]) > 6 ? 1 : 0;
+  return m;
+}
 export function makeTextures(renderer, P = {}) {
   const max = renderer.capabilities.getMaxAnisotropy();
   const out = {};
@@ -133,9 +196,11 @@ export function makeTextures(renderer, P = {}) {
     const [c, g] = canvas(W, 384); const r = rng(seed);
     if (P[ph]) baseFn = photoBase(P[ph]);
     baseFn(g, r, W);
+    const isStone = ph === 'piedra', before = isStone ? g.getImageData(0, 0, W, 384).data : null;
     if (name.startsWith('facadePlasterGround')) { g.fillStyle = 'rgba(80,60,40,0.25)'; g.fillRect(0, 330, W, 54); } // zócalo manchado
     openFn(g, r);
     out[name] = tex(c);
+    if (isStone) NORMALS.set(out[name], normalFrom(c, { strength: 4, flat: changedMask(before, c) })); // (3.3.73) relieve de la piedra; ventanas y puertas lisas
     // mapa de luz nocturna: solo el cristal de las ventanas (el shader enciende unas sí y otras no)
     const [ce, ge] = canvas(W / 4, 96); ge.fillStyle = '#000'; ge.fillRect(0, 0, W / 4, 96);
     const glow = (x, y, w, h) => { const gr = ge.createRadialGradient((x + w / 2) / 4, (y + h / 2) / 4, 2, (x + w / 2) / 4, (y + h / 2) / 4, h / 5);
@@ -156,7 +221,7 @@ export function makeTextures(renderer, P = {}) {
     drawStone(g, 512, 384, r, [[196, 170, 136], [182, 150, 112], [204, 178, 142], [168, 140, 108], [150, 136, 118], [190, 140, 100], [210, 188, 156], [140, 126, 110]], 1.45, '#d4cab6');
     for (let i = 0; i < 60; i++) { g.fillStyle = r() < 0.5 ? 'rgba(220,214,200,0.25)' : 'rgba(70,74,60,0.12)'; g.beginPath(); g.arc(r() * 512, r() * 384, 3 + r() * 16, 0, 7); g.fill(); }
     if (P.piedra) { tile(g, P.piedra, 512, 384, 256, 192); g.fillStyle = 'rgba(225,215,195,0.18)'; g.fillRect(0, 0, 512, 384); } // la iglesia, algo más clara
-    out.churchStone = tex(c);
+    out.churchStone = tex(c); NORMALS.set(out.churchStone, normalFrom(c, { strength: 4 }));
   }
   // Sillería de granito (iglesia)
   {
@@ -170,14 +235,14 @@ export function makeTextures(renderer, P = {}) {
       if (r() < 0.2) { g.fillStyle = 'rgba(70,80,50,0.18)'; g.fillRect(x + 2, y + 2, w, 44); } // líquenes
     }
     if (P.sillar) tile(g, P.sillar, 512, 384, 256, 192);
-    out.ashlar = tex(c);
+    out.ashlar = tex(c); NORMALS.set(out.ashlar, normalFrom(c, { strength: 5, joints: 'dark', bulge: 2 }));
   }
   // Piedra lisa (pajares, corrales, muros)
   {
     const [c, g] = canvas(512, 512); const r = rng(3);
     drawStone(g, 512, 512, r, STONE);
     if (P.piedra) tile(g, P.piedra, 512, 512, 256, 256);
-    out.stone = tex(c);
+    out.stone = tex(c); NORMALS.set(out.stone, normalFrom(c, { strength: 5 }));
   }
   // Bloques de hormigón gris (tapias nuevas): 40 × 20 cm, la textura cubre 3 m
   {
@@ -196,7 +261,7 @@ export function makeTextures(renderer, P = {}) {
     for (let i = 0; i < 9; i++) { g.fillStyle = r() < 0.5 ? 'rgba(60,60,58,0.15)' : 'rgba(200,198,190,0.12)'; g.beginPath(); g.arc(r() * 256, r() * 256, 20 + r() * 60, 0, 7); g.fill(); }
     for (let i = 0; i < 9000; i++) { const k = r(), v = k < 0.15 ? 40 + r() * 30 : k < 0.45 ? 190 + r() * 50 : 110 + r() * 50; g.fillStyle = `rgba(${v | 0},${v | 0},${(v - 3) | 0},0.7)`; g.fillRect(r() * 256, r() * 256, 1 + r() * 2.5, 1 + r() * 2.5); }
     for (let i = 0; i < 14; i++) { g.fillStyle = r() < 0.6 ? 'rgba(190,185,120,0.25)' : 'rgba(230,230,220,0.25)'; g.beginPath(); g.arc(r() * 256, r() * 256, 3 + r() * 10, 0, 7); g.fill(); }
-    out.granite = tex(c);
+    out.granite = tex(c); NORMALS.set(out.granite, normalFrom(c, { strength: 5, joints: null, grain: 0.45 }));
   }
   // Teja árabe
   {

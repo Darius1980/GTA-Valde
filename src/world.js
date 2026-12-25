@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BoxGrid, SegGrid, bbox, PackedMap } from './spatial.js';
+import { stoneNormal } from './textures.js';
 
 export const OUT_C = 32, OUT_FAR = 11000; // trozos de la malla lejana (outer.js)
 export class Terrain {
@@ -791,13 +792,13 @@ export function buildBuildings(data, terrain, tex, colliders) {
   }
   const group = new THREE.Group();
   const add = (gb, mat) => { if (!gb.pos.length) return; const m = new THREE.Mesh(gb.build(), mat); m.castShadow = m.receiveShadow = true; group.add(m); };
-  add(facade, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.facade, roughness: 0.92 }), tex.facadeNight));
+  add(facade, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.facade, roughness: 0.92, ...stoneNormal(tex.facade, 0.9) }), tex.facadeNight));
   add(plaster, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.facadePlaster, roughness: 0.95 }), tex.facadePlasterNight));
-  add(stone, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.stone, roughness: 0.95 }));
-  add(ashlar, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.churchStone, roughness: 0.95 }));
-  add(facadeGround, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.facadeGround, roughness: 0.92 }), tex.facadeGroundNight));
+  add(stone, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.stone, roughness: 0.95, ...stoneNormal(tex.stone) }));
+  add(ashlar, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.churchStone, roughness: 0.95, ...stoneNormal(tex.churchStone) }));
+  add(facadeGround, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.facadeGround, roughness: 0.92, ...stoneNormal(tex.facadeGround, 0.9) }), tex.facadeGroundNight));
   add(plasterGround, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.facadePlasterGround, roughness: 0.95 }), tex.facadePlasterGroundNight));
-  for (const [g0, w] of WIN) if (tex[w.n]) add(w.b, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex[w.n], roughness: 0.93 }), tex[w.n + 'Night']));
+  for (const [g0, w] of WIN) if (tex[w.n]) add(w.b, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex[w.n], roughness: 0.93, ...stoneNormal(tex[w.n], 0.9) }), tex[w.n + 'Night']));
   for (const [k, [u, gr]] of Object.entries(STY)) { if (tex['facade' + k]) { add(u, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex['facade' + k], roughness: 0.93 }), tex['facade' + k + 'Night'])); add(gr, litWindows(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex['facade' + k + 'Ground'], roughness: 0.93 }), tex['facade' + k + 'GroundNight'])); } }
   if (church) group.add(buildChurchDetails(church, terrain, tex, colliders));
   urbanB.forEach((gb, k) => add(gb, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex.urban[k], roughness: 0.9 })));
@@ -834,9 +835,9 @@ function roofExtras(list) {
 function buildChurchDetails(c, terrain, tex, colliders) {
   const group = new THREE.Group();
   const stoneTex = tex.churchStone.clone(); stoneTex.needsUpdate = true; stoneTex.repeat.set(0.25, 1 / 3);
-  const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.95, color: 0xeeeae2 });
+  const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.95, color: 0xeeeae2, ...stoneNormal(stoneTex, 1, tex.churchStone) });
   const graniteTex = tex.ashlar.clone(); graniteTex.needsUpdate = true; graniteTex.repeat.set(0.5, 1);
-  const granite = new THREE.MeshStandardMaterial({ map: graniteTex, roughness: 0.9, color: 0xc8c4bc });
+  const granite = new THREE.MeshStandardMaterial({ map: graniteTex, roughness: 0.9, color: 0xc8c4bc, ...stoneNormal(graniteTex, 1, tex.ashlar) });
   // extremos del eje largo: la espadaña va en el hastial de poniente (x menor)
   let mn = Infinity, mx = -Infinity;
   for (const p of c.pts) { const u = p[0] * c.rx + p[1] * c.rz; mn = Math.min(mn, u); mx = Math.max(mx, u); }
@@ -880,7 +881,7 @@ function buildChurchDetails(c, terrain, tex, colliders) {
     if (((a[0] + b[0]) / 2 - cx0) * ox + ((a[1] + b[1]) / 2 - cz0) * oz < 0) { ox = -ox; oz = -oz; }
     const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, ya = terrain.height(mx, mz);
     const pt = tex.ashlar.clone(); pt.needsUpdate = true; pt.repeat.set(L / 2, 0.3);
-    const poyo = new THREE.Mesh(new THREE.BoxGeometry(L, 0.6, 0.5), new THREE.MeshStandardMaterial({ map: pt, roughness: 0.9, color: 0xb8b4ac }));
+    const poyo = new THREE.Mesh(new THREE.BoxGeometry(L, 0.6, 0.5), new THREE.MeshStandardMaterial({ map: pt, roughness: 0.9, color: 0xb8b4ac, ...stoneNormal(pt, 1, tex.ashlar) }));
     poyo.position.set(mx + ox * 0.25, ya + 0.1, mz + oz * 0.25); poyo.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]) - Math.PI / 2; poyo.castShadow = true; group.add(poyo);
     if (oz > 0.85 && L > 4 && (!best || mz > best.mz)) best = { a, b, L, ox, oz, mz };
   }
@@ -1485,7 +1486,7 @@ export function buildWalls(data, terrain, tex, colliders) {
   const out = new THREE.Group();
   for (const [gb, map] of [[gStone, tex.stone], [gBlock, tex.block || tex.stone]]) {
     if (!gb.pos.length) continue;
-    const m = new THREE.Mesh(gb.build(), new THREE.MeshStandardMaterial({ map, roughness: 1, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(gb.build(), new THREE.MeshStandardMaterial({ map, roughness: 1, side: THREE.DoubleSide, ...stoneNormal(map) }));
     m.castShadow = m.receiveShadow = true; out.add(m);
   }
   return out;
@@ -2190,7 +2191,7 @@ export function buildBridges(roads, terrain, tex, colliders) {
     }
   }
   const g = new THREE.Group();
-  if (wall.pos.length) { const m = new THREE.Mesh(wall.build(), new THREE.MeshStandardMaterial({ map: tex.stone, roughness: 0.95, vertexColors: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; g.add(m); }
+  if (wall.pos.length) { const m = new THREE.Mesh(wall.build(), new THREE.MeshStandardMaterial({ map: tex.stone, roughness: 0.95, vertexColors: true, side: THREE.DoubleSide, ...stoneNormal(tex.stone) })); m.castShadow = m.receiveShadow = true; g.add(m); }
   if (cwall.pos.length) { const m = new THREE.Mesh(cwall.build(), new THREE.MeshStandardMaterial({ map: tex.concrete, color: 0xe4e0d8, roughness: 0.9, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; g.add(m); }
   if (bank.pos.length) { const m = new THREE.Mesh(bank.build(), new THREE.MeshStandardMaterial({ map: tex.dirt, color: 0xd9cfb4, roughness: 1, side: THREE.DoubleSide })); m.receiveShadow = true; g.add(m); }
   if (deck.pos.length) g.add(new THREE.Mesh(deck.build(), new THREE.MeshStandardMaterial({ color: 0x7d7568, roughness: 1, side: THREE.DoubleSide })));
@@ -2352,10 +2353,22 @@ export function buildRocks(plano, terrain, tex, colliders) {
   const rockGeo = (det) => {
     const geo = new THREE.IcosahedronGeometry(1, det), pa = geo.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const n = 0.82 + 0.18 * Math.sin(v.x * 3.1 + v.z * 2.3) * Math.cos(v.y * 2.7 - v.x); v.multiplyScalar(n); pa.setXYZ(i, v.x, v.y * 0.72, v.z); }
-    geo.computeVertexNormals(); return geo;
+    geo.computeVertexNormals();
+    // (3.3.73) la textura de cada cara proyectada en su propio plano (antes, la del icosaedro: estirada y con costura
+    // en los polos); 1 vuelta de textura = 1,6 m de bolo de radio 1, y el mapa de normales le da grano y bultos
+    const uv = geo.attributes.uv, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), U = new THREE.Vector3(), V = new THREE.Vector3();
+    for (let i = 0; i < pa.count; i += 3) {
+      A.fromBufferAttribute(pa, i); B.fromBufferAttribute(pa, i + 1); C.fromBufferAttribute(pa, i + 2);
+      N.subVectors(C, B).cross(V.subVectors(A, B)).normalize();
+      U.set(0, 1, 0); if (Math.abs(N.y) > 0.8) U.set(1, 0, 0); U.cross(N).normalize(); V.crossVectors(N, U);
+      const o = (i * 0.37) % 1; // cada cara empieza en otro punto de la textura: que no se repita el dibujo
+      for (const [k, P] of [[i, A], [i + 1, B], [i + 2, C]]) uv.setXY(k, P.dot(U) / 1.6 + o, P.dot(V) / 1.6 + o * 0.61);
+    }
+    uv.needsUpdate = true; return geo;
   };
   const geos = [rockGeo(2), rockGeo(1), rockGeo(0)];
-  const mat = new THREE.MeshStandardMaterial({ map: tex.granite || tex.stone, color: 0xffffff, roughness: 1, flatShading: true });
+  const gmap = tex.granite || tex.stone;
+  const mat = new THREE.MeshStandardMaterial({ map: gmap, color: 0xffffff, roughness: 0.95, flatShading: true, ...stoneNormal(gmap, 1.2) });
   const CELL = 200, byCell = new Map();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
   list.forEach(([x, z, r]) => {

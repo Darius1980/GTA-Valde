@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.73', fecha: '25/12/2026', cambios: [
+    '🪨 Piedras y rocas con relieve (normal mapping): en las casas de piedra, las tapias, los puentes y la iglesia las juntas de mortero se hunden y cada piedra sobresale, así que el sol marca sus bordes y sombras. Los berrocales de granito tienen grano y bultos, y su textura ya no sale estirada ni con costuras.',
+  ] },
   { v: '3.3.72', fecha: '25/12/2026', cambios: [
     '🌉 Puente de la Estrella (reporte de Darío): la N-631 ya no sube y baja antes del puente (subía 4 m en la curva, bajaba a la orilla y volvía a subir de golpe justo al entrar). Ahora llega en una rampa lisa. Lo mismo en los demás puentes donde pasaba algo parecido.',
   ] },
