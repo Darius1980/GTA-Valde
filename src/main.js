@@ -899,6 +899,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   const parcelas = new Parcelas({ url: import.meta.env.BASE_URL + 'world/' + (data.id || 'valde') + '/parcelas/', q: '?v=' + VERSION, scene, terrain }); // (3.3.64) todas las parcelas de alrededor de los pueblos, en venta
   const granja = new Granja({ scene, world, campos, roads: [...data.roads, ...(outer?.data.roads || [])], houses, villages, villageName, saved: saved?.granja, toast, sound, wallet: missions, center, spawnVehicle, fumiga, plano, trees, outer, parcelas });
   const showDroneB = () => { if (granja.state.aperos.dron) document.getElementById('droneb')?.style.removeProperty('display'); }; showDroneB();
+  let buyHold = 0; // (3.3.82) segundos con A pulsado sobre un terreno en venta
   granja.mundo = mundo; // (3.3.70) compras de parcelas apuntadas en el servidor
   granja.onChange = () => save(); granja.onBuy = () => { save(); showDroneB(); };
   missions.line = () => bombero.line() || fumiga.line() || granja.line() || fly.line(); // (3.3.8) los encargos (fotos, restaurantes) van al botón 📋
@@ -1209,6 +1210,8 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     if (radioVeh) radioVeh.radio = radio.current;
     if (driving || flying) radioCar = driving || flying; else if (radioCar) { const q = radioCar.pos; radio.outside(Math.hypot(player.pos.x - q.x, player.pos.y - q.y, player.pos.z - q.z)); }
     if ((driving || flying) && input.wasPressed('pad:left', 'pad:right')) radio.step(input.wasPressed('pad:right') ? 1 : -1); // cruceta del mando: emisora anterior / siguiente
+    // (3.3.82, Darío) comprar terreno: K, el botón 🏷️ o mantener A del mando un segundo (no la acción normal)
+    if (granja.buyable) { if (input.wasPressed('KeyK')) granja.buyNow(); const aH = input.pad && input.padPrev?.[input.binds?.action]; buyHold = aH ? buyHold + dt : 0; if (buyHold > 1) { buyHold = -99; granja.buyNow(); } } else buyHold = 0;
     if (input.wasPressed('KeyR', 'btn:radio')) { if (driving || flying) radio.toggle(); else if (caza.hasRec) caza.wantCall = true; /* (3.3.42) a pie: reclamo */ else toast('📻 Radio', 'Súbete a un coche o a la avioneta para poner la radio'); }
     // (1.93) llamar al eléctrico: L, ▼ de la cruceta, el botón 📲 o el menú de pausa
     if (input.wasPressed('btn:ev') || llamada.want || (!driving && !flying && !photo.active && input.wasPressed('KeyL', 'pad:down'))) { llamada.want = false; llamada.call({ player, driving, flying, inside: interiors.inside || trip?.hidden }); }

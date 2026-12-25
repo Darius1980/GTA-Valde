@@ -735,3 +735,10 @@ body:not(.touch) #guia .row { padding: 2px 0; }
 #fincamap canvas { width: 260px; display: block; }
 #fincamap small { font-size: 11px; opacity: .8; max-width: 260px; }
 @media (pointer: coarse), (max-height: 520px) { #fincamap { top: 64px; transform: none; padding: 6px; } #fincamap canvas { width: 180px; } #fincamap small { max-width: 180px; } }
+
+/* (3.3.82) comprar terreno: botón propio (K, tocar o mantener A), separado del de acción */
+#parcelab { position: fixed; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 128px); transform: translateX(-50%); z-index: 5; display: none; flex-direction: column; align-items: center; gap: 2px;
+  background: #c8261e; color: #fff; padding: 8px 16px; border-radius: 14px; font: 700 15px/1.2 Valde, system-ui, sans-serif; box-shadow: 0 4px 18px rgba(0,0,0,.35); pointer-events: auto; cursor: pointer; max-width: calc(100vw - 32px); text-align: center; }
+#parcelab.on { display: flex; }
+#parcelab small { font-weight: 500; opacity: .85; font-size: 12px; }
+body.touch #parcelab { bottom: auto; top: 30%; font-size: 14px; }

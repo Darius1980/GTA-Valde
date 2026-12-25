@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.82', fecha: '25/12/2026', cambios: [
+    '🏷️ (Darío) Los terrenos ya no se compran sin querer con el botón de acción: ahora tienen su propio botón rojo «Comprar». En el ordenador, tecla K; en el móvil, toca el botón; con mando, mantén A un segundo.',
+  ] },
   { v: '3.3.81', fecha: '25/12/2026', cambios: [
     '🌱 (Darío) El suelo del campo vuelve a ser como antes de la 3.3.74: las calvas, matas y manchas nuevas quedaban demasiado intensas.',
   ] },
