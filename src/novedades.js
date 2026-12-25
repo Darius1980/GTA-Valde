@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.85', fecha: '25/12/2026', cambios: [
+    '🌫️ Niebla más real: una bruma pegada al suelo que llena los valles, las vegas y los embalses y se aclara al subir a un alto o al volar. Es más espesa al amanecer y con lluvia, y mirando hacia el sol bajo se ilumina con su color.',
+  ] },
   { v: '3.3.84', fecha: '25/12/2026', cambios: [
     '🏷️ (Darío) Los terrenos ya no se compran sin querer con el botón de acción: ahora tienen su propio botón rojo «Comprar». En el ordenador, tecla K; en el móvil, toca el botón; con mando, mantén A un segundo.',
   ] },

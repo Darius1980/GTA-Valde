@@ -1,3 +1,4 @@
+import { nieblaFrame } from './niebla.js'; // (3.3.85) antes que nada: cambia las piezas de niebla de three.js
 import { AeroDanos, peor as peorZona, dzTexto, dzAplica } from './aerodanos.js';
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
@@ -1684,6 +1685,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   };
   const espejoPass = () => {
     if (!window.__noRim) contornoFrame(camera, sun, hemi); else RIM.uRimC.value.setRGB(0, 0, 0); // (3.3.83) luz de contorno
+    { nieblaFrame({ on: !interiors.inside && !window.__noNiebla, groundY: terrain.ground(camera.position.x, camera.position.z), sun, low: 1 - Math.min(1, Math.max(0, dayNight.sunDir.y) / 0.35), wet: weather.U.wet.value || 0 }); } // (3.3.85) niebla volumétrica
     aguaCerca(); // (3.3.81) cáusticas: con sol, no en calidad baja
     CU.uCauY.value = aguaY ?? -1e5; CU.uCauT.value = performance.now() / 1000 % 1000; CU.uCauK.value = aguaY == null || lite ? 0 : Math.min(1, sun.intensity / 2) * (1 - 0.7 * (weather.U.wet.value || 0));
     try {
