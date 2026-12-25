@@ -4,6 +4,7 @@ import { translucir } from './translucido.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BoxGrid, SegGrid, bbox, PackedMap } from './spatial.js';
 import { reflejo } from './reflejos.js';
+import { causticas } from './causticas.js';
 
 export const OUT_C = 32, OUT_FAR = 11000; // trozos de la malla lejana (outer.js)
 export class Terrain {
@@ -1866,7 +1867,7 @@ export function terrainMaterial(orthoFull, orthoCenter, fb, cb, tex, mask = null
       }`);
   };
   mat.customProgramCacheKey = () => 'terrain' + (mask ? 'm' : '') + (paint ? 'p' : '') + (mid ? 'd' : '') + (lc ? 'l' : '');
-  return mat;
+  return causticas(mat); // (3.3.81) luz ondulante en el fondo del agua
 }
 
 // ---------- curvas redondeadas: recorte de esquinas (Chaikin) sin mover cruces ni extremos ----------

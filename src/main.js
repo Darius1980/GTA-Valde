@@ -87,6 +87,7 @@ import { PadNav } from './padnav.js';
 import { Ropa } from './ropa.js';
 import { MapaSalida } from './mapasalida.js';
 import { Reflejo, wetMirror } from './reflejo.js';
+import { CU } from './causticas.js';
 import { probeGL, showAptitud, attempt } from './aptitud.js';
 import { quiereReducido, guardaMundo, insideFromMapa, recortaComarca, recortaCampos, RADIO, sueltaAlSubir, tickSoltar } from './reducido.js';
 
@@ -1663,17 +1664,23 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   const espejo = new Reflejo(renderer, { isMobile }); if (outer) espejo.hide.push(outer.waterMat);
   const reflD = new THREE.Vector3(), skyAt = new THREE.Vector3();
   let reflWet = false;
+  // el embalse o laguna que tienes debajo o delante (para el reflejo plano y las cáusticas del fondo)
+  let aguaY = null;
+  const aguaCerca = () => {
+    aguaY = null; if (!outer || interiors.inside) return;
+    const cp = camera.position; camera.getWorldDirection(reflD); reflD.y = 0; const L = reflD.length() || 1; reflD.divideScalar(L);
+    for (const d of [0, 25, 60, 120, 220, 380, 600]) { const wy = outer.waterAt(cp.x + reflD.x * d, cp.z + reflD.z * d); if (wy != null) { aguaY = wy; return; } }
+  };
   const reflY = () => {
     reflWet = false; if (lite || interiors.inside || caza.nv) return null;
     const cp = camera.position;
-    if (outer) {
-      camera.getWorldDirection(reflD); reflD.y = 0; const L = reflD.length() || 1; reflD.divideScalar(L);
-      for (const d of [0, 25, 60, 120, 220, 380, 600]) { const wy = outer.waterAt(cp.x + reflD.x * d, cp.z + reflD.z * d); if (wy != null && cp.y > wy + 0.05 && cp.y - wy < 1500) return wy; }
-    }
+    if (aguaY != null && cp.y > aguaY + 0.05 && cp.y - aguaY < 1500) return aguaY;
     if (weather.U.wet.value > 0.08 && weather.U.snow.value < 0.6) { const f = focusNow(); reflWet = true; return terrain.ground(f.x, f.z); }
     return null;
   };
   const espejoPass = () => {
+    aguaCerca(); // (3.3.81) cáusticas: con sol, no en calidad baja
+    CU.uCauY.value = aguaY ?? -1e5; CU.uCauT.value = performance.now() / 1000 % 1000; CU.uCauK.value = aguaY == null || lite ? 0 : Math.min(1, sun.intensity / 2) * (1 - 0.7 * (weather.U.wet.value || 0));
     try {
       const y = reflY(); // en la calzada mojada solo cuenta lo cercano: menos lejos y a menos resolución
       espejo.render(scene, camera, y, { maxFar: reflWet ? 600 : isMobile ? 1500 : 2500, scale: reflWet ? 0.7 : 1,
@@ -2044,7 +2051,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     requestAnimationFrame(frame);
   }
   if (outer) setTimeout(() => outer.releaseOld(player.pos, outer.data.raw).catch(e => console.error(e)), 4000); // (3.3.60) soltar las casas y encinas lejanas
-  window.__game = { ao, espejo, parcelas, aeroDanos, crafts, comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { ao, espejo, cau: CU, parcelas, aeroDanos, crafts, comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 
