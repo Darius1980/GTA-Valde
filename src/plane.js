@@ -1,5 +1,6 @@
 // Aeródromo con una avioneta para sobrevolar el pueblo. La pista la busca tools/find_airfield.py
 // (el sitio más llano cerca del pueblo, sin casas, calles ni agua) y va en plano.json como 'aerodromo'.
+import { reflejar } from './reflejos.js';
 import * as THREE from 'three';
 import { textTex } from './models.js';
 import { beam } from './missions.js';
@@ -238,7 +239,7 @@ const c3 = (v) => Math.max(-1, Math.min(1, v)); // el modelo ya tiene las ruedas
 export class Plane {
   constructor({ world, f, scale = 0.85, hidro = false }) {
     this.world = world; this.f = f; this.s = scale; this.hidro = hidro;
-    this.mesh = makePlane({ hidro }); this.mesh.scale.setScalar(scale);
+    this.mesh = reflejar(makePlane({ hidro })); this.mesh.scale.setScalar(scale);
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.reset();
   }

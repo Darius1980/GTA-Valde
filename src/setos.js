@@ -1,6 +1,7 @@
 // (3.2.21, Darío) setos recortados en forma de muro, vallas de malla de alambre trenzado y zonas de arbustos dibujadas en
 // el plano. Por zonas de 200 m con su esfera de recorte, y más allá de ~700 m (o de la niebla) no se dibujan.
 import * as THREE from 'three';
+import { translucir } from './translucido.js';
 
 const pairs = xy => { const P = []; for (let i = 0; i + 1 < xy.length; i += 2) P.push([xy[i], xy[i + 1]]); return P; };
 const ptInPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
@@ -77,9 +78,9 @@ export function buildSetos(plano, terrain, colliders, data) {
   // --- piezas
   const leaf = leafTex(), hedgeGeo = new THREE.BoxGeometry(1, 1, 1);
   { const uv = hedgeGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.2, uv.getY(i) * 1.2); }
-  const hedgeMat = new THREE.MeshStandardMaterial({ map: leaf, roughness: 0.95 });
+  const hedgeMat = translucir(new THREE.MeshStandardMaterial({ map: leaf, roughness: 0.95 }), 'copa');
   const bushGeo = (() => { const g = new THREE.IcosahedronGeometry(1, 1), pa = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); v.multiplyScalar(0.85 + 0.15 * Math.sin(v.x * 5.1 + v.z * 3.7) * Math.cos(v.y * 4.3)); pa.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; })();
-  const bushMat = new THREE.MeshStandardMaterial({ map: leaf, color: 0xb8d89a, roughness: 0.95, flatShading: true });
+  const bushMat = translucir(new THREE.MeshStandardMaterial({ map: leaf, color: 0xb8d89a, roughness: 0.95, flatShading: true }), 'copa');
   const postGeo = new THREE.CylinderGeometry(0.03, 0.03, 1, 6), postMat = new THREE.MeshStandardMaterial({ color: 0x3d6b45, roughness: 0.5, metalness: 0.4 });
   const fenceMat = new THREE.MeshStandardMaterial({ map: meshTex(), transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.4, metalness: 0.6 });
   const wireMat = new THREE.LineBasicMaterial({ color: 0x8a9499 });

@@ -1,5 +1,7 @@
 // Modelos procedurales: personaje y coche.
 import * as THREE from 'three';
+import { translucir } from './translucido.js';
+import { reflejar } from './reflejos.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const std = (color, rough = 0.8, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
@@ -63,7 +65,10 @@ function clothTex(kind, color) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); _cloth.set(key, t); return t;
 }
 const _tmat = new Map();
-const tmat = (kind, color, r = 0.9) => { const k = kind + color + r; let m = _tmat.get(k); if (!m) _tmat.set(k, m = new THREE.MeshStandardMaterial({ map: clothTex(kind, color), roughness: r })); return m; };
+const tmat = (kind, color, r = 0.9) => { const k = kind + color + r; let m = _tmat.get(k); if (!m) _tmat.set(k, m = translucir(new THREE.MeshStandardMaterial({ map: clothTex(kind, color), roughness: r }), 'tela')); return m; };
+// (3.3.75) tela lisa y piel, con luz que las atraviesa (materiales aparte de cmat, que comparten también coches y casas)
+const _smat = new Map();
+const smat = (c, r, tipo) => { const k = c + '/' + r + tipo; let m = _smat.get(k); if (!m) _smat.set(k, m = translucir(std(c, r), tipo)); return m; };
 // prendas: tela, manga larga y cómo se pintan (ropa.js tiene el catálogo con nombres y precios)
 const TOPS = { camiseta: {}, valde: { print: true }, polo: { collar: 1 }, camisa: { tex: 'cuadros', long: 1, collar: 1 }, sudadera: { long: 1, hood: 1 }, jersey: { tex: 'punto', long: 1 },
   cazadora: { tex: 'vaquero', long: 1, open: 0xe8e4da, collar: 1 }, chaqueta: { long: 1, open: 0x2a2a2a, rough: 0.45, collar: 1 }, chaleco: { vest: 1 }, traje: { long: 1, open: 0xf2f2f0, tie: 1, collar: 1 } };
@@ -88,7 +93,7 @@ export function makeCharacter(opts = {}) {
   const skinC = L ? L.sk : opts.skin ?? 0xc89a7a, hairC = L ? L.hc : opts.hair ?? 0x2a1e16;
   const top = L ? TOPS[L.top?.[0]] || {} : {}, bot = L ? BOTS[L.bot?.[0]] || {} : {};
   const topC = L ? L.top?.[1] ?? 0x2f4f6f : opts.shirt ?? 0x2f4f6f, botC = L ? L.bot?.[1] ?? 0x2b3140 : opts.pants ?? 0x2b3140;
-  const skin = cmat(skinC, 0.65), shirt = top.tex ? tmat(top.tex, topC) : cmat(topC, top.rough ?? 0.85), pants = bot.tex ? tmat(bot.tex, botC) : cmat(botC, 0.9);
+  const skin = smat(skinC, 0.65, 'piel'), shirt = top.tex ? tmat(top.tex, topC) : (top.rough ?? 0.85) < 0.6 ? cmat(topC, top.rough) : smat(topC, top.rough ?? 0.85, 'tela'), pants = bot.tex ? tmat(bot.tex, botC) : smat(botC, 0.9, 'tela');
   const shoeId = L?.sh?.[0], shoeC = L?.sh?.[1] ?? 0x1c1a18;
   const shoe = cmat(shoeId === 'deportivas' ? 0xf2f2f0 : shoeC, shoeId === 'zapatos' ? 0.3 : 0.55), hair = cmat(hairC, 0.95), dark = cmat(0x161210, 0.4), white = cmat(0xf2efe8, 0.3), lip = cmat(fem ? 0xa8505a : 0x8a4a42, 0.6);
   const sleeve = shirt, hs = L ? L.hs : null, longHair = L ? (hs === 'largo' || hs === 'media') : opts.long ?? Math.random() < 0.35;
@@ -172,7 +177,7 @@ export function makeCharacter(opts = {}) {
     parts[s < 0 ? 'lShoulder' : 'rShoulder'] = sh; parts[s < 0 ? 'lElbow' : 'rElbow'] = el;
     parts[s < 0 ? 'lHip' : 'rHip'] = hip; parts[s < 0 ? 'lKnee' : 'rKnee'] = kn;
   }
-  if (bot.skirt) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.27, 0.44, 18, 1, true), new THREE.MeshStandardMaterial({ color: botC, roughness: 0.9, side: THREE.DoubleSide })); sk.position.y = -0.2; sk.castShadow = true; hips.add(sk); }
+  if (bot.skirt) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.27, 0.44, 18, 1, true), translucir(new THREE.MeshStandardMaterial({ color: botC, roughness: 0.9, side: THREE.DoubleSide }), 'tela')); sk.position.y = -0.2; sk.castShadow = true; hips.add(sk); }
   root.userData.parts = parts;
   root.userData.phase = 0;
   root.userData.eye = 0.95 + 0.68 + 0.15; // altura de los ojos (sin escalar)
@@ -502,7 +507,8 @@ export function makeMoto(color = 0xc0392b) {
   return root;
 }
 
-export function makeVehicle(kind, color) {
+export function makeVehicle(kind, color) { return reflejar(makeVehicle0(kind, color)); } // (3.3.77) reflejos
+function makeVehicle0(kind, color) {
   if (kind === 'camion') return makeBig(color, false);
   if (kind === 'bus') return makeBig(color, true);
   if (kind === 'tractor') return makeTractor(color);

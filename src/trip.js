@@ -2,6 +2,7 @@
 // (3,50 € de bajada de bandera + 2,20 €/km por carretera). Animación: llega el taxi, el jugador se sube, el taxi
 // arranca, un mapa con la ruta y el taxímetro mientras se viaja, y al llegar se baja y el taxi se va.
 // «Saltar viaje» lleva directamente al final.
+import { reflejar } from './reflejos.js';
 import * as THREE from 'three';
 import { act } from './actividad.js';
 import { makeCar, textTex } from './models.js';
@@ -55,7 +56,7 @@ export class Trip {
   }
   #heli() {
     if (this.heliM) return this.heliM;
-    const g = makeHeli(); g.traverse(o => { if (o.isMesh && o.material?.color?.getHex() === 0x1d4f91) o.material.color.setHex(0xd42a2a); }); // rojo de salvamento
+    const g = reflejar(makeHeli()); g.traverse(o => { if (o.isMesh && o.material?.color?.getHex() === 0x1d4f91) o.material.color.setHex(0xd42a2a); }); // rojo de salvamento
     g.scale.setScalar(0.95); return (this.heliM = g);
   }
   #putH(x, y, z, h, pitch = 0) { const g = this.heliM; g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.rotation.set(pitch, h, 0); }
@@ -103,7 +104,7 @@ export class Trip {
   }
   #taxi() {
     if (this.taxi) return this.taxi;
-    const g = makeCar(0xf4f4f0, 'sedan'), sign = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.2, 0.32), [0, 0, 0, 0, 0, 0].map((_, i) => i === 0 || i === 1 || i === 4 || i === 5 ? new THREE.MeshBasicMaterial({ map: textTex('TAXI', '#f5c542', '#111', 256, 90) }) : new THREE.MeshBasicMaterial({ color: 0xf5c542 })));
+    const g = reflejar(makeCar(0xf4f4f0, 'sedan')), sign = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.2, 0.32), [0, 0, 0, 0, 0, 0].map((_, i) => i === 0 || i === 1 || i === 4 || i === 5 ? new THREE.MeshBasicMaterial({ map: textTex('TAXI', '#f5c542', '#111', 256, 90) }) : new THREE.MeshBasicMaterial({ color: 0xf5c542 })));
     sign.position.set(0, 1.6, -0.6); g.add(sign);
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0x30ff50 })); lamp.position.set(0, 1.74, -0.6); g.add(lamp);
     g.scale.setScalar(this.scale || 1); return (this.taxi = g);

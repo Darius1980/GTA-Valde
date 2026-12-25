@@ -1,6 +1,7 @@
 // (1.47) Lanchas en los embalses: amarradas en un embarcadero de madera en la orilla, junto a un camino o carretera.
 // Se sube con E / 🚪 como a un coche; solo navega por el agua (embalses y lagunas de outer.js) y para bajarse hay que
 // arrimarla a la orilla. Si se deja lejos, al rato vuelve sola a su embarcadero.
+import { reflejar } from './reflejos.js';
 import * as THREE from 'three';
 import { makeCharacter } from './models.js';
 
@@ -89,7 +90,7 @@ export class Boat {
     this.world = world; this.outer = outer; this.name = spot.name; this.boat = true;
     this.kind = 'lancha'; this.color = 0xffffff; this.s = 0.85; this.fuel = 1; this.health = 100; this.driver = false;
     this.pos = new THREE.Vector3(); this.heading = 0; this.speed = 0; this.steer = 0; this.throttle = 0; this.t = Math.random() * 10;
-    this.mesh = makeBoat(personScale); this.wake = makeWake(); // va aparte (en la escena), plana sobre el agua aunque la lancha cabecee
+    this.mesh = reflejar(makeBoat(personScale)); this.wake = makeWake(); // va aparte (en la escena), plana sobre el agua aunque la lancha cabecee
     this.ok = this.#moor(spot);
   }
   get wrecked() { return false; }

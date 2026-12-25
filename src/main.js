@@ -1,6 +1,8 @@
 import { AeroDanos, peor as peorZona, dzTexto, dzAplica } from './aerodanos.js';
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { AmbientOcclusion } from './ao.js';
+import { installSoftShadows, placeSun } from './sombras.js';
 import { Input, PAD_ACTS, PAD_NAMES } from './input.js';
 import { makeTextures, loadPhotos } from './textures.js';
 import { Heli, buildHelipad } from './heli.js';
@@ -24,6 +26,7 @@ import { Police } from './police.js';
 import { SpeedTraps } from './radar.js';
 import { CarAlarms } from './alarma.js';
 import { Weather, weatherize } from './weather.js';
+import { initReflejos, updateReflejos, reflejo } from './reflejos.js';
 import { Ambient, PlaneSound, HeliSound } from './sound.js';
 import { Radio } from './radio.js';
 import { makeCabin, makeCharacter } from './models.js';
@@ -127,6 +130,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 4000);
 camera.layers.enable(MARK_LAYER); // columnas de misiones/carreras/tiendas (ocultas en modo foto)
 scene.fog = new THREE.Fog(0xc9d6e2, 250, 1600);
+const ao = new AmbientOcclusion(renderer, scene, camera); // (3.3.76) oclusión ambiental, solo en ordenador con calidad alta
 
 // Cielo y sol (tarde de verano en la meseta)
 const sky = new Sky(); sky.scale.setScalar(10000); scene.add(sky);
@@ -135,12 +139,17 @@ const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.deg
 su.sunPosition.value.copy(sunDir);
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
 sun.castShadow = true; sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
-const sc = sun.shadow.camera; sc.left = sc.bottom = -70; sc.right = sc.top = 70; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+const sc = sun.shadow.camera; sc.left = sc.bottom = -70; sc.right = sc.top = 70; sc.near = 1; sc.far = 400;
+// (3.3.78) sombras suaves que se endurecen al tocar el objeto (sombras.js); menos desplazamiento: con 16 cm la sombra de
+// personas y coches salía despegada de los pies
+sun.shadow.bias = -0.00005; sun.shadow.normalBias = 0.05;
+installSoftShadows({ mobile: isMobile, mapSize: sun.shadow.mapSize.x, frustum: sc.right - sc.left, depthRange: sc.far - sc.near });
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xbfd4ee, 0x6b5a40, 0.9); scene.add(hemi);
 // (2.9.8) luz de relleno de los interiores: de noche las personas salían casi negras (apagada en la calle; se crea ya
 // para que encenderla no recompile los materiales)
 const indoorLight = new THREE.AmbientLight(0xfff0dc, 0); scene.add(indoorLight);
+initReflejos(renderer, sky, hemi, { sun }); // (3.3.78) mapa de entorno del cielo: reflejos en chapa, cristales, metal y suelo mojado
 
 const loading = document.getElementById('loading'), bar = document.getElementById('bar');
 // (3.3.10) el registro de cierres empieza ya durante la carga (un cierre cargando también queda apuntado, con la fase)
@@ -573,7 +582,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   window.__crashEv?.('init: tiempo y tiendas');
   const weather = new Weather({ scene, isMobile });
   let colabora = null; const rodadas = new Rodadas({ scene, terrain, cover: () => weather.U.snow.value, wet: () => weather.U.wet.value, road: (x, z) => { const r = terrain.rl && terrain.roadAt(x, z); return !!r && r.d < r.hw + 0.6 || !!region?.villageAt(x, z, 90); } }); /* (2.2) (la plaza y el centro de los pueblos, empedrados: sin barro) barro marrón, marca suave en seco, nieve pisada */ // (2.0) rodadas en la nieve
-  for (const m of surfaces) { weatherize(m, weather.U); if (m !== surfaces[0] && m.map !== tex.roof && m.map !== tex.flatRoof) wetMirror(m); } /* (3.3.73) calles con charcos que reflejan */ outer?.setWeather(weather.U); // (2.9) desde la 2.0 esto quedó dentro del comentario: sin nieve ni charcos en el suelo
+  for (const m of surfaces) { weatherize(m, weather.U); reflejo(m, 'mojado'); if (m !== surfaces[0] && m.map !== tex.roof && m.map !== tex.flatRoof) wetMirror(m); } /* (3.3.78) mojado refleja el cielo; (3.3.79) calles con charcos de reflejo plano */ outer?.setWeather(weather.U); // (2.9) desde la 2.0 esto quedó dentro del comentario: sin nieve ni charcos en el suelo
   weather.outer = outer; weather.ground = (x, z) => terrain.height(x, z); weather.thunder = (d, inside) => ambient.thunder?.(d, inside);
   if (saved?.weather) weather.set(saved.weather);
   weather.toast = toast; // avisos de tormenta, nieve, hielo y charcos
@@ -1087,7 +1096,8 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     perf.t += rawDt; perf.n++;
     if (perf.t > 2 && quality === 'auto') {
       const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
-      if (fps < 40 && prScale > 0.6) { prScale = Math.max(0.6, prScale - 0.15); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); }
+      if (fps < 40 && ao.on) { ao.on = false; window.__crashEv?.('auto: sin oclusión ambiental'); } // (3.3.76) lo primero que se quita
+      else if (fps < 40 && prScale > 0.6) { prScale = Math.max(0.6, prScale - 0.15); renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); }
       else if (fps < 30 && renderer.shadowMap.enabled && prScale <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
       else if (fps < 24 && !renderer.shadowMap.enabled && !lite) { setLite(true); window.__crashEv?.('auto: modo ligero'); } // (3.1.7) y si aún va lento, modo ligero
     }
@@ -1435,6 +1445,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     weather.inside = !!interiors.inside;
     indoorLight.intensity = interiors.inside ? 1.4 : 0;
     weather.update(dt, interiors.inside ? new THREE.Vector3(0, -999, 0) : camera.position, dayNight, sun, hemi, sky);
+    updateReflejos(dt, { night: dayNight.n, cloud: weather.cur.cloud, wet: weather.U.wet.value, inside: !!interiors.inside });
     world.grip = weather.grip; world.snow = Math.max(weather.U.snow.value, weather.ice * 0.85); world.aqua = weather.aqua; // la nieve cuajada y el hielo hacen patinar
     weather.splash(dt, cars, camera.position); if (molinos) molinos.wind = weather.wind.speed;
     for (const c of cars) if (c === driving || (c.ai && c.pos.distanceToSquared(target) < 3600)) c.wipers(dt, weather.raining);
@@ -1529,7 +1540,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
       }
     }
     // la sombra sigue al jugador
-    sun.position.copy(target).addScaledVector(dayNight.light, 200); sun.target.position.copy(target);
+    placeSun(sun, target, dayNight.light, camera); // (3.3.78) adelantada hacia donde miras y sin temblar al moverte
 
     planeSound.update(!!flying && !flying.heli, flying ? flying.throttle : 0, flying ? Math.abs(flying.speed) : 0);
     { const h = flying?.heli ? flying : helis.find(x => x.rpm > 0.02 && x.pos.distanceToSquared(player.pos) < 4e4); heliSound.update(!!h?.engine, h ? h.rpm * (h === flying ? 1 : 0.6) : 0, h ? h.throttle : 0, h ? Math.abs(h.speed) : 0); }
@@ -1636,8 +1647,10 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     for (const pl of planes) cull(pl, (isMobile ? 700 : 1000) * lk);
     for (const h of helis) cull(h, (isMobile ? 700 : 1000) * lk);
     for (const o of farStatic) { const m = o.mesh; if (m.visible && o.c.distanceToSquared(cp) > o.D * o.D * zk * zk) { m.visible = false; hid.push(m); } } // pistas, mangas y helipuertos lejanos
-    reflejoPass(); /* (3.3.73) reflejo plano del agua y de la calzada mojada */
-    renderer.render(scene, camera); tickSoltar();
+    espejoPass(); /* (3.3.79) reflejo plano del agua y de la calzada mojada */
+    ao.intensity = 1 - 0.55 * dayNight.n; // de noche la luz es de farolas y faros: rincones menos marcados
+    if (!ao.render()) renderer.render(scene, camera);
+    tickSoltar();
     for (const m of hid) m.visible = true;
     if (photo.pending) photo.capture();
   }
@@ -1645,9 +1658,9 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   // primera / tercera persona (se recuerda)
   let fp = false; try { fp = localStorage.getItem('valde.fp') === '1'; } catch (_) {}
   const fpLook = { yaw: 0, pitch: 0 };
-  // (3.3.73) reflejo plano: el embalse que tienes debajo o delante (hasta 600 m en la dirección en que miras); si no hay
+  // (3.3.79) reflejo plano: el embalse que tienes debajo o delante (hasta 600 m en la dirección en que miras); si no hay
   // agua y la calzada está mojada, el suelo que pisas. En calidad baja (y en iPhone) no: se queda el reflejo aproximado
-  const reflejo = new Reflejo(renderer, { isMobile }); if (outer) reflejo.hide.push(outer.waterMat);
+  const espejo = new Reflejo(renderer, { isMobile }); if (outer) espejo.hide.push(outer.waterMat);
   const reflD = new THREE.Vector3(), skyAt = new THREE.Vector3();
   let reflWet = false;
   const reflY = () => {
@@ -1660,13 +1673,13 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     if (weather.U.wet.value > 0.08 && weather.U.snow.value < 0.6) { const f = focusNow(); reflWet = true; return terrain.ground(f.x, f.z); }
     return null;
   };
-  const reflejoPass = () => {
+  const espejoPass = () => {
     try {
       const y = reflY(); // en la calzada mojada solo cuenta lo cercano: menos lejos y a menos resolución
-      reflejo.render(scene, camera, y, { maxFar: reflWet ? 600 : isMobile ? 1500 : 2500, scale: reflWet ? 0.7 : 1,
+      espejo.render(scene, camera, y, { maxFar: reflWet ? 600 : isMobile ? 1500 : 2500, scale: reflWet ? 0.7 : 1,
         before: (C) => { skyAt.copy(sky.position); sky.position.copy(C.position); },
         after: () => { sky.position.copy(skyAt); } });
-    } catch (e) { reflejo.on = false; window.__crashEv?.('reflejo: ' + e.message); }
+    } catch (e) { espejo.on = false; window.__crashEv?.('reflejo plano: ' + e.message); }
   };
   // (3.2.49) retrovisor interior: una cámara pequeña mirando hacia atrás pinta en una textura de 256×80 (en ordenador, cada 2 fotogramas)
   let mirrorRT = null, mirrorCam = null;
@@ -1811,7 +1824,8 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     const eq = q === 'auto' ? autoLv : q; attempt.level(eq); // con «Auto» empieza en la que recomendó la prueba del aparato y de ahí baja sola si hace falta
     prScale = QSCALE[eq] || 1; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight);
     setLite(eq === 'baja' || isIOS || !!salida?.reducido);
-    reflejo.on = eq !== 'baja' && (!isMobile || eq === 'alta'); // (3.3.73) reflejo plano: en el móvil solo con calidad alta
+    espejo.on = eq !== 'baja' && (!isMobile || eq === 'alta'); // (3.3.79) reflejo plano: en el móvil solo con calidad alta
+    ao.on = eq === 'alta' && !isMobile && !lite; if (!ao.on) ao.dispose(); // (3.3.76)
     const sh = eq !== 'baja'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
     for (const b of pauseEl.querySelectorAll('[data-q]')) b.classList.toggle('on', b.dataset.q === q);
     renderer.render(scene, camera);
@@ -2030,7 +2044,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     requestAnimationFrame(frame);
   }
   if (outer) setTimeout(() => outer.releaseOld(player.pos, outer.data.raw).catch(e => console.error(e)), 4000); // (3.3.60) soltar las casas y encinas lejanas
-  window.__game = { reflejo, parcelas, aeroDanos, crafts, comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
+  window.__game = { ao, espejo, parcelas, aeroDanos, crafts, comercios, senales, guia, actividad, actLog, ropa, vias, negocios, tren, camState, colabora, needs, hogar, rodadas, chat, llamada, trees, locales, campos, fumiga, bombero, granja, radio, caza, alarms, speedTraps, videoRec, casas, taller, retos, get trip() { return trip; }, drone, fotoShop, wildlife, album, fly, minimap, get bigmap() { return bigmap; }, online, ranking, photo, rail, region, regionTraffic, plane, planes, helis, boats, ambient, engine, get flying() { return flying; }, data, outer, weather, police, shops, jobs, plaza, interiors, save, animals, player, cars, walkers, race, camera, scene, renderer, terrain, dayNight, missions, get driving() { return driving; }, get riding() { return riding; }, npc, mundo, sharedCars: shared, input, explode, deposito };
   frame();
 }).catch(e => { console.error(e); document.getElementById('lmsg').textContent = 'Error cargando: ' + e.message; });
 

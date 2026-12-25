@@ -2,6 +2,7 @@
 // balasto, traviesas, carriles y catenaria; el viaducto sobre el embalse de Agavanzal; bocas de túnel) y la vía
 // convencional Zamora–A Coruña. Los trenes de alta velocidad pasan cada dos horas (de juego) en cada sentido.
 // Datos: public/world/<mapa>/rail.json (tools/build_rail.py).
+import { reflejoAuto, reflejo } from './reflejos.js';
 import * as THREE from 'three';
 import { GeoBuilder, OUT_C, TUN_RECTS, TUN_P, TUN_D } from './world.js';
 import { textTex } from './models.js';
@@ -451,7 +452,7 @@ export class Rail {
     for (const t of this.tracks) if (!t.hs && t.f?.includes('b')) viaduct(t, null);
     const tb = ballastTex();
     const mk = (b, mat, shadow = false) => { if (!b.pos.length) return; const m = new THREE.Mesh(b.build(), mat); m.receiveShadow = true; m.castShadow = shadow; this.group.add(m); };
-    const balMat = new THREE.MeshStandardMaterial({ map: tb, roughness: 1, side: THREE.DoubleSide, vertexColors: true }), steelMat = new THREE.MeshStandardMaterial({ color: 0x9a9894, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide, vertexColors: true });
+    const balMat = new THREE.MeshStandardMaterial({ map: tb, roughness: 1, side: THREE.DoubleSide, vertexColors: true }), steelMat = reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x9a9894, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide, vertexColors: true }));
     this.balMat = balMat; this.steelMat = steelMat; this.chunks = [];
     for (const c of chunks.values()) {
       if (!c.bal.pos.length) continue;
@@ -630,7 +631,7 @@ export class Rail {
       const arm = new THREE.BoxGeometry(0.1, 0.1, 3.6); arm.translate(0, 6.6, -1.7);
       const brace = new THREE.BoxGeometry(0.06, 0.06, 3.4); brace.rotateX(-0.36); brace.translate(0, 6.0, -1.6);
       const geo = mergeGeos([pole, arm, brace]);
-      const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x8c8f92, metalness: 0.6, roughness: 0.5 }), masts.length);
+      const im = new THREE.InstancedMesh(geo, reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x8c8f92, metalness: 0.6, roughness: 0.5 })), masts.length);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
       masts.forEach(([x, y, z, r], i) => { q.setFromAxisAngle(up, r); m.compose(new THREE.Vector3(x, y, z), q, one); im.setMatrixAt(i, m); });
       im.castShadow = true; this.group.add(im);
@@ -638,7 +639,7 @@ export class Rail {
     if (mid.length) { // mástil central: brazos de 2,35 m (media entrevía típica) a cada lado, escalados a la entrevía real
       const pole = new THREE.BoxGeometry(0.3, 7.8, 0.3); pole.translate(0, 3.9, 0);
       const arm = new THREE.BoxGeometry(0.1, 0.1, 2); arm.translate(0, 6.6, 0);
-      const im = new THREE.InstancedMesh(pole, new THREE.MeshStandardMaterial({ color: 0x8c8f92, metalness: 0.6, roughness: 0.5 }), mid.length), ia = new THREE.InstancedMesh(arm, im.material, mid.length);
+      const im = new THREE.InstancedMesh(pole, reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x8c8f92, metalness: 0.6, roughness: 0.5 })), mid.length), ia = new THREE.InstancedMesh(arm, im.material, mid.length);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
       mid.forEach(([x, y, z, r, h], i) => { q.setFromAxisAngle(up, r); m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m); m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, h + 0.1)); ia.setMatrixAt(i, m); });
       im.castShadow = ia.castShadow = true; this.group.add(im, ia);
@@ -653,7 +654,7 @@ export class Rail {
       for (let x = 6; x < 256; x += 32) { g.fillStyle = '#4d5866'; g.fillRect(x, 20, 24, 10); }
       g.fillStyle = '#5b2a7a'; g.fillRect(0, 44, 256, 5); g.fillStyle = '#c9c9c6'; g.fillRect(0, 56, 256, 8);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
-      this.carMats = { body: new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, metalness: 0.2 }), plain: new THREE.MeshStandardMaterial({ color: 0xf3f3f1, roughness: 0.35, metalness: 0.2 }), glass: new THREE.MeshStandardMaterial({ color: 0x1d2329, roughness: 0.1, metalness: 0.5 }), under: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8 }), light: new THREE.MeshBasicMaterial({ color: 0xfff6d8 }) };
+      this.carMats = { body: reflejoAuto(new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, metalness: 0.2 })), plain: reflejoAuto(new THREE.MeshStandardMaterial({ color: 0xf3f3f1, roughness: 0.35, metalness: 0.2 })), glass: reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x1d2329, roughness: 0.1, metalness: 0.5 })), under: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8 }), light: new THREE.MeshBasicMaterial({ color: 0xfff6d8 }) }; for (const m of Object.values(this.carMats)) reflejoAuto(m); // (3.3.77)
       // vagón: perfil redondeado extruido a lo largo (25 m)
       const s = new THREE.Shape(), W = 1.45, H = 3.7, r = 0.6;
       s.moveTo(-W, 0.5); s.lineTo(W, 0.5); s.lineTo(W, H - r); s.quadraticCurveTo(W, H, W - r, H); s.lineTo(-W + r, H); s.quadraticCurveTo(-W, H, -W, H - r); s.lineTo(-W, 0.5);
@@ -684,8 +685,8 @@ export class Rail {
     const T = this.tracks[ri]; if (!T?.stations?.length) return;
     this.regT = T; this.stations = T.stations.map(st => ({ ...st }));
     const plat = new GeoBuilder(), line = new GeoBuilder(), loopB = new GeoBuilder(), loopS = new GeoBuilder(), o = {}, nrm = (h) => [-Math.cos(h), Math.sin(h)];
-    const metal = new THREE.MeshStandardMaterial({ color: 0x5d6670, metalness: 0.5, roughness: 0.5 }), roofM = new THREE.MeshStandardMaterial({ color: 0x8a949c, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide });
-    const glass = new THREE.MeshStandardMaterial({ color: 0x9fb8c8, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.35 }), wood = new THREE.MeshStandardMaterial({ color: 0x7a5434, roughness: 0.8 });
+    const metal = reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x5d6670, metalness: 0.5, roughness: 0.5 })), roofM = reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x8a949c, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide }));
+    const glass = reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x9fb8c8, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.35 })), wood = new THREE.MeshStandardMaterial({ color: 0x7a5434, roughness: 0.8 });
     for (const st of this.stations) {
       const sd = st.side, at = (s, off, dy) => { this.pose(T, s, o); const n = nrm(o.h); return [o.x + n[0] * off * sd, o.y + dy, o.z + n[1] * off * sd]; };
       this.pose(T, st.s, o); st.y = o.y + 0.55; st.h = o.h; const n0 = nrm(o.h); st.px = o.x + n0[0] * 3.25 * sd; st.pz = o.z + n0[1] * 3.25 * sd;
@@ -802,7 +803,7 @@ export class Rail {
       g.fillStyle = '#7a1f5c'; g.fillRect(0, 82, 1024, 10); g.fillStyle = '#b3b3ad'; g.fillRect(0, 112, 1024, 16);
       for (const x of [70, 900]) { g.fillStyle = '#c9ccce'; g.fillRect(x - 4, 22, 64, 100); g.fillStyle = '#39424c'; g.fillRect(x, 28, 26, 90); g.fillRect(x + 30, 28, 26, 90); g.fillStyle = '#8fd16a'; g.fillRect(x + 22, 72, 12, 5); }
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-      this.regMats = { body: new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, metalness: 0.15 }), front: new THREE.MeshStandardMaterial({ color: 0xf2f3f1, roughness: 0.4, metalness: 0.15 }), glass: new THREE.MeshStandardMaterial({ color: 0x1a2027, roughness: 0.1, metalness: 0.5 }), under: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8 }), light: new THREE.MeshBasicMaterial({ color: 0xfff6d8 }), red: new THREE.MeshBasicMaterial({ color: 0xff2a1a }) };
+      this.regMats = { body: reflejoAuto(new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, metalness: 0.15 })), front: reflejoAuto(new THREE.MeshStandardMaterial({ color: 0xf2f3f1, roughness: 0.4, metalness: 0.15 })), glass: reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x1a2027, roughness: 0.1, metalness: 0.5 })), under: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8 }), light: new THREE.MeshBasicMaterial({ color: 0xfff6d8 }), red: new THREE.MeshBasicMaterial({ color: 0xff2a1a }) }; for (const m of Object.values(this.regMats)) reflejoAuto(m); // (3.3.77)
       const s = new THREE.Shape(), W = 1.45, H = 3.9, r = 0.5;
       s.moveTo(-W, 0.55); s.lineTo(W, 0.55); s.lineTo(W, H - r); s.quadraticCurveTo(W, H, W - r, H); s.lineTo(-W + r, H); s.quadraticCurveTo(-W, H, -W, H - r); s.lineTo(-W, 0.55);
       const body = new THREE.ExtrudeGeometry(s, { depth: 23.2, bevelEnabled: false, curveSegments: 3 }); body.translate(0, 0, -12.1);
@@ -924,10 +925,10 @@ const _pa = [0, 0, 0], _pb = [0, 0, 0];
 const KIT = {};
 export function stationKit({ len, w, cLen, colliders, place }) {
   const M = KIT.m ||= {
-    roof: new THREE.MeshStandardMaterial({ color: 0x9aa3aa, metalness: 0.55, roughness: 0.4, side: THREE.DoubleSide }),
+    roof: reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x9aa3aa, metalness: 0.55, roughness: 0.4, side: THREE.DoubleSide })),
     soffit: new THREE.MeshStandardMaterial({ color: 0xe6cfa8, emissive: 0x3a2c1a, roughness: 0.7, side: THREE.DoubleSide }), // tablilla de madera por debajo
-    white: new THREE.MeshStandardMaterial({ color: 0xf2f0ea, metalness: 0.25, roughness: 0.45 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x2f3438, metalness: 0.5, roughness: 0.5 }),
+    white: reflejoAuto(new THREE.MeshStandardMaterial({ color: 0xf2f0ea, metalness: 0.25, roughness: 0.45 })),
+    dark: reflejoAuto(new THREE.MeshStandardMaterial({ color: 0x2f3438, metalness: 0.5, roughness: 0.5 })),
     wood: new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.75 }),
     lamp: new THREE.MeshStandardMaterial({ color: 0xfff4d6, emissive: 0xffe2a8, emissiveIntensity: 0.5, roughness: 0.3 }),
     yellow: new THREE.MeshBasicMaterial({ color: 0xe9c93a, side: THREE.DoubleSide }),

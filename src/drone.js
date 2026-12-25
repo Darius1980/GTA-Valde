@@ -2,6 +2,7 @@
 // queda quieto con el mando; se maneja con WASD / joystick, ▲ / Espacio sube y ▼ / Mayús baja. Lleva la cámara:
 // con el modo foto se hacen las fotos desde el aire. Alcance 300 m y batería de 4 minutos; el de largo alcance (1.30)
 // llega a 5 km, vuela 2 horas, va más rápido y sube más.
+import { reflejar } from './reflejos.js';
 import * as THREE from 'three';
 
 const IDLE = 120; // segundos en espera antes de volver solo (1.98: 2 min, antes 10)
@@ -52,7 +53,7 @@ export class Drone {
         const ant = add(new THREE.CylinderGeometry(0.004, 0.004, 0.09, 5), dark, sd * 0.06, 0.07, -0.18); ant.rotation.x = -0.4;
       }
     }
-    g.scale.setScalar(1.4);
+    g.scale.setScalar(1.4); reflejar(g);
   }
   // xl: el dron de largo alcance
   setXL(xl) { const s = xl ? SPECS.xl : SPECS.base; if (s !== this.spec) { this.bat = this.bat / this.spec.bat * s.bat; this.spec = s; } if (!!xl !== this.xl) this.#build(!!xl); }

@@ -3,6 +3,7 @@
 // (espigas de centeno, trigo o cebada, patatas...) que se mueven con el viento. Lo que hay en cada campo lo dice el
 // archivo; en los campos que compra el jugador (granja.js) manda lo que él siembra y cuándo.
 import * as THREE from 'three';
+import { translucir } from './translucido.js';
 
 // cultivos: altura (m), color verde, color maduro, tipo de mata
 export const CULTIVOS = {
@@ -97,7 +98,7 @@ export class Campos {
             float w = sin(uTime * 1.7 + wp0.x * 0.21 + wp0.z * 0.13) * 0.6 + sin(uTime * 3.1 + wp0.x * 0.5) * 0.25;
             transformed.x += k * w * 0.16 * uWind / max(0.3, length(instanceMatrix[0].xyz)); transformed.z += k * w * 0.08 * uWind / max(0.3, length(instanceMatrix[2].xyz)); }`);
       };
-      m.customProgramCacheKey = () => 'campo' + kind;
+      m.customProgramCacheKey = () => 'campo' + kind; translucir(m, 'hoja'); // (3.3.75) espigas y hojas a contraluz
       this.mats[kind] = m;
     }
     this.chunks = new Map(); this.group = new THREE.Group(); scene.add(this.group);
