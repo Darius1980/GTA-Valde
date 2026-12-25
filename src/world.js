@@ -1,7 +1,7 @@
 // Construye el mundo 3D a partir de public/world/world.json (generado por tools/build_world.py).
 import * as THREE from 'three';
 import { translucir } from './translucido.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BoxGrid, SegGrid, bbox, PackedMap } from './spatial.js';
 import { reflejo } from './reflejos.js';
 import { causticas } from './causticas.js';
@@ -1536,15 +1536,22 @@ export function treeParts(x, y, z, sc, sp, outerK = 1) {
   const col = new THREE.Color().setHSL(S.h[0] + (S.h[1] - S.h[0]) * f1, S.s[0] + (S.s[1] - S.s[0]) * f3, S.l[0] + (S.l[1] - S.l[0]) * f2);
   return [mt, mc, col, S.fam];
 }
-export function crownGeometry(detail, lobes, spread = 0.5, size = 0.78) {
+export function crownGeometry(detail, lobes, spread = 0.5, size = 0.78, jit = 0.3, smooth = false) {
   const g = mergeGeometries(Array.from({ length: lobes }, (_, k) => {
-    const g = new THREE.IcosahedronGeometry(1, detail); const p = g.attributes.position;
+    let g = new THREE.IcosahedronGeometry(1, detail);
+    if (smooth) { g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g); } // vértices compartidos: el bulto se deforma entero, sin grietas
+    const p = g.attributes.position;
     let s = k * 97 + 3; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < p.count; i++) { const f = 0.82 + r() * 0.3; p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.8, p.getZ(i) * f); }
+    for (let i = 0; i < p.count; i++) { const f = 1.12 - jit + r() * jit; p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.8, p.getZ(i) * f); }
     const a = k * 2.1; g.scale(size, size, size);
     if (k) g.translate(Math.cos(a) * spread, 0.12 * k * (spread / 0.5) * (lobes > 4 ? 0.5 : 1) - 0.15, Math.sin(a) * spread);
-    return g.index ? g.toNonIndexed() : g;
+    return g.index && !smooth ? g.toNonIndexed() : g;
   }));
+  if (smooth) { // (3.3.88) normales suaves y UV esféricas: de lejos, una bola de hojas, no un poliedro de caras planas
+    const p = g.attributes.position, uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) { uv[i * 2] = Math.atan2(p.getZ(i), p.getX(i)) / 6.283 * 3; uv[i * 2 + 1] = p.getY(i) * 1.5; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
   g.computeVertexNormals(); return g;
 }
 // copa de pino: pisos de conos, cada vez más estrechos
@@ -1553,15 +1560,23 @@ function pineCrown(seg, tiers) {
   const g = mergeGeometries(parts); g.computeVertexNormals(); return g;
 }
 // geometrías de cada forma de copa: [cerca, media, lejos]
+// (3.3.88, Darío: «de lejos son pirámides grises y de cerca bolas verdes; algunos hasta cambian de especie») las copas
+// media y lejana tienen el mismo bulto que las hojas de cerca (bola de ~1,1 de radio y ~1,9 de alto en el espacio de la
+// copa), centradas y con normales suaves; antes eran más bajas, ladeadas y con caras planas que parecían otra especie
 export function crownFamilies() {
-  const far0 = crownGeometry(0, 1); far0.scale(1.25, 1.2, 1.25);
-  const far1 = crownGeometry(0, 2, 0.6, 0.8); far1.scale(1.1, 1.15, 1.1);
+  const fit = (g, rx, ry) => { g.computeBoundingBox(); const b = g.boundingBox; g.translate(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -(b.min.z + b.max.z) / 2);
+    g.scale(2 * rx / (b.max.x - b.min.x), 2 * ry / (b.max.y - b.min.y), 2 * rx / (b.max.z - b.min.z)); return g; };
+  const RX = 1.08, RY = 0.9; // lo que abulta la nube de hojas de cerca (sin contar los huecos de sus bordes)
+  const far0 = fit(crownGeometry(0, 1, 0, 0.78, 0.12, true), RX, RY), far1 = fit(crownGeometry(0, 2, 0.35, 0.72, 0.14, true), RX, RY);
+  const mid0 = fit(crownGeometry(1, 1, 0, 0.78, 0.12, true), RX, RY), mid1 = fit(crownGeometry(0, 3, 0.38, 0.7, 0.14, true), RX, RY);
+  const midPine = pineCrown(7, 3), farPine = pineCrown(6, 2); midPine.scale(1.12, 1, 1.12); farPine.scale(1.12, 1, 1.12);
   const near0 = crownGeometry(1, 4); near0.scale(0.72, 0.72, 0.72);
   const near1 = crownGeometry(1, 6, 0.72, 0.6); near1.scale(0.72, 0.72, 0.72);
   // (3.3.75) el núcleo del pino de cerca, algo más estrecho y bajo: el piso de abajo asomaba por debajo de las hojas
   // como una falda negra (a contraluz se veía un trapecio oscuro bajo cada pino)
-  const nearPine = pineCrown(9, 4); nearPine.scale(0.78, 0.76, 0.78); nearPine.translate(0, 0.1, 0);
-  return [[near0, crownGeometry(0, 3), far0], [near1, crownGeometry(0, 5, 0.72, 0.6), far1], [nearPine, pineCrown(7, 3), pineCrown(6, 2)]];
+  // (3.3.88) con los mismos tres pisos que las hojas (PINE_TIERS), un poco por dentro de ellas
+  const nearPine = pineCrown(9, 3); nearPine.scale(1.12 * 0.8, 0.95, 1.12 * 0.8); nearPine.translate(0, -0.03, 0);
+  return [[near0, mid0, far0], [near1, mid1, far1], [nearPine, midPine, farPine]];
 }
 // (2.0, Darío: árboles más realistas) los cercanos llevan tronco que se abre en ramas y la copa cubierta de
 // «tarjetas» de hojas (hojitas sueltas con transparencia), como la hierba de los prados, alrededor de un núcleo oscuro
@@ -1578,9 +1593,30 @@ function leafTexture() {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+// (3.3.88) pisos del pino, en el espacio de la copa: los mismos que la copa sencilla de media distancia (pineCrown(7, 3)
+// ensanchada 1,12), para que de cerca siga siendo un pino de pisos y no una bola (Darío: «cambian de especie»)
+const PINE_TIERS = [0, 0.5, 1].map(t => ({ r: (1 - t * 0.6) * 1.12, y0: -0.75 + t * 1.35 - (0.9 - t * 0.2) / 2, h: 0.9 - t * 0.2 }));
 function leafCards(n = 64, cone = false) {
   const pos = [], nor = [], uv = [], idx = []; let sd = 11; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
   const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  if (cone) { // hojas por la cara de cada piso (más en los de abajo, que son más anchos), algo más pequeñas
+    const W = PINE_TIERS.map(T => T.r * Math.hypot(T.r, T.h)), WS = W.reduce((x, y) => x + y, 0);
+    for (let i = 0; i < n; i++) {
+      let q = r() * WS, k = 0; while (k < 2 && q > W[k]) q -= W[k++];
+      const T = PINE_TIERS[k], u = Math.pow(r(), 1.3) * 0.92, th = r() * 6.283, rad = T.r * (1 - u) * (0.88 + r() * 0.16), y = T.y0 + u * T.h;
+      const nrm = new THREE.Vector3(Math.cos(th) * T.h, T.r * 0.9, Math.sin(th) * T.h).normalize();
+      a.copy(up).cross(nrm); if (a.lengthSq() < 1e-4) a.set(1, 0, 0); a.normalize(); b.copy(nrm).cross(a).normalize();
+      const rot = r() * 6.283, ca = Math.cos(rot), sa = Math.sin(rot), sz = (0.2 + r() * 0.12) * (1 - u * 0.4);
+      const A = a.clone().multiplyScalar(ca).addScaledVector(b, sa).multiplyScalar(sz), B = b.clone().multiplyScalar(ca).addScaledVector(a, -sa).multiplyScalar(sz);
+      const base = pos.length / 3;
+      for (const [s1, s2, uu, w] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) {
+        v.set(Math.cos(th) * rad, y, Math.sin(th) * rad).addScaledVector(A, s1).addScaledVector(B, s2);
+        pos.push(v.x, v.y, v.z); nor.push(nrm.x, nrm.y, nrm.z); uv.push(uu, w);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    n = 0;
+  }
   for (let i = 0; i < n; i++) {
     // repartidas por la superficie de la copa (esfera algo achatada), un poco hacia dentro y hacia fuera
     const th = r() * 6.283, ph = Math.acos(1 - 2 * Math.pow(r(), 0.8)), rad = 0.7 + r() * 0.35;
@@ -1637,7 +1673,7 @@ export class Trees {
     this.hiCrown = []; this.hiLeaves = [];
     for (let f = 0; f < NF; f++) {
       const c = new THREE.InstancedMesh(this.fams[f][0], leafMat, NEAR); c.castShadow = true; this.hiCrown.push(c); /* (2.0.1) el núcleo no recibe sombra: dentro de las hojas salía negro */
-      const l = new THREE.InstancedMesh(leafCards(f === 2 ? 90 : 64, f === 2), leafCard, NEAR); l.castShadow = l.receiveShadow = true; l.customDepthMaterial = depth; this.hiLeaves.push(l);
+      const l = new THREE.InstancedMesh(leafCards(f === 2 ? 120 : 64, f === 2), leafCard, NEAR); l.castShadow = l.receiveShadow = true; l.customDepthMaterial = depth; this.hiLeaves.push(l);
     }
     // (3.3.60) matrices (tronco y copa) y colores de todos en arrays con tipo: un Matrix4 y un Color por árbol eran ~15 MB
     const NT = this.list.length; this.M = new Float32Array(NT * 32); this.C = new Float32Array(NT * 3); this.gone = new Uint8Array(NT);
@@ -1686,8 +1722,11 @@ export class Trees {
     }
     if (this.last && Math.hypot(pos.x - this.last.x, pos.z - this.last.z) < 15 && this.last.lite === this.lite) return;
     this.last = { x: pos.x, z: pos.z, lite: this.lite };
-    const touched = new Set();
-    for (const i of this.near) { const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.mat(i, 0)); cr.setMatrixAt(n, this.mat(i, 1)); touched.add(cr); touched.add(tr); }
+    const touched = new Set(), ext = this.ext; // (3.3.88) ext: las encinas de fuera (Outer), que también pasan al modelo detallado
+    for (const i of this.near) {
+      if (typeof i !== 'number') { if (!i.gone && ext) { const P = ext.treePartsOf(i); i.trunks.setMatrixAt(i.i, P[0]); i.trunks.instanceMatrix.needsUpdate = true; if (i.cm) { i.cm.setMatrixAt(i.j, P[1]); i.cm.instanceMatrix.needsUpdate = true; } } continue; }
+      const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.mat(i, 0)); cr.setMatrixAt(n, this.mat(i, 1)); touched.add(cr); touched.add(tr);
+    }
     this.near = [];
     // (2.0.2) los más cercanos primero: antes se cogían los 600 primeros de la lista y en los sotos espesos
     // algunos árboles de al lado se quedaban con la copa sencilla hasta que te alejabas
@@ -1696,14 +1735,19 @@ export class Trees {
       const [x, z] = this.list[i]; const dx = x - pos.x, dz = z - pos.z, d2 = dx * dx + dz * dz;
       if (d2 < R2) cand.push([d2, i]);
     }
+    ext?.nearTrees(pos, R2, cand);
     if (cand.length > MAX) { cand.sort((a, b) => a[0] - b[0]); cand.length = MAX; }
     for (const c of cand) this.near.push(c[1]);
     const cnt = this.hiCrown.map(() => 0);
     this.near.forEach((i, k) => {
-      const f = this.fam[i], j = cnt[f]++;
-      this.hiTrunk.setMatrixAt(k, this.mat(i, 0)); this.hiCrown[f].setMatrixAt(j, this.mat(i, 1)); this.hiCrown[f].setColorAt(j, _dark.copy(this.col(i)).multiplyScalar(0.85));
-      this.hiLeaves[f].setMatrixAt(j, this.mat(i, 1)); this.hiLeaves[f].setColorAt(j, this.col(i));
-      const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.zero); cr.setMatrixAt(n, this.zero); touched.add(cr); touched.add(tr);
+      let f, mt, mc, col;
+      if (typeof i === 'number') { f = this.fam[i]; mt = this.mat(i, 0); col = this.col(i); }
+      else { [mt, mc, col, f] = ext.treePartsOf(i); }
+      const j = cnt[f]++;
+      this.hiTrunk.setMatrixAt(k, mt); if (!mc) mc = this.mat(i, 1); this.hiCrown[f].setMatrixAt(j, mc); this.hiCrown[f].setColorAt(j, _dark.copy(col).multiplyScalar(0.85));
+      this.hiLeaves[f].setMatrixAt(j, mc); this.hiLeaves[f].setColorAt(j, col);
+      if (typeof i === 'number') { const [cr, tr, n, tn] = this.slot[i]; tr.setMatrixAt(tn, this.zero); cr.setMatrixAt(n, this.zero); touched.add(cr); touched.add(tr); }
+      else { i.trunks.setMatrixAt(i.i, this.zero); i.trunks.instanceMatrix.needsUpdate = true; if (i.cm) { i.cm.setMatrixAt(i.j, this.zero); i.cm.instanceMatrix.needsUpdate = true; } }
     });
     this.hiTrunk.count = this.near.length; this.hiCrown.forEach((m, f) => { m.count = this.hiLeaves[f].count = cnt[f]; });
     for (const im of touched) im.instanceMatrix.needsUpdate = true;

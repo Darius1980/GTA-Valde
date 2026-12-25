@@ -325,6 +325,7 @@ async function load(map, sal) { // sal (3.3.37): dónde se empieza, elegido ante
   if (odata) odata.trees = fixOT(odata.trees);
   window.__crashEv?.('paso: comarca');
   const outer = oOuter ? new Outer({ data: odata, v: VERSION, terrain, tex, colliders, ortho: oOuter, scene, base, mainMat: ground.material, paint: data.style === 'urban' ? null : outerPaint(plano?.suelo), treeBlock: ((tb, H) => (x, z) => (x > H + 520 && x < H + 960 && Math.abs(z) < 45) || padBlock(x, z) || tb?.(x, z))(planoTreeBlock(plano), data.half || 1000) }) : null; // (3.2.57) sin árboles donde están los cuartos de dentro (se metían en la iglesia)
+  if (outer) { trees.ext = outer; outer.onTrees = () => { trees.last = null; }; } // (3.3.88) las encinas de fuera también pasan al modelo detallado de cerca
   if (outer) outer.fixOld = (d) => { // (3.3.60) tesela del cuadrado viejo pedida otra vez: como quedó al cargar
     let b = d.b || [], t = d.trees || []; const L = odata.reducido;
     if (L) { const RC = L.R + 1600; b = b.filter(q => (q.p[0][0] - L.x) ** 2 + (q.p[0][1] - L.z) ** 2 < RC * RC); t = t.filter(q => (q[0] - L.x) ** 2 + (q[1] - L.z) ** 2 < L.R * L.R); } // como recortaComarca

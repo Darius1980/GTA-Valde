@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.88', fecha: '25/12/2026', cambios: [
+    '🌳 Los árboles se ven igual de lejos que de cerca: el mismo verde y el mismo tamaño de copa, redonda y sin caras planas. Los pinos siguen siendo pinos al acercarte (antes de cerca parecían una bola) y los árboles de fuera del pueblo ya tienen hojas y ramas cuando llegas a su lado, como los del pueblo.',
+  ] },
   { v: '3.3.87', fecha: '25/12/2026', cambios: [
     '🚗 (Darío) Al pasar de la vista desde dentro a la de fuera, los asientos y el volante ya no se quedan asomando por la carrocería del coche: el interior solo se ve cuando vas dentro.',
   ] },
