@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.87', fecha: '25/12/2026', cambios: [
+    '🚗 (Darío) Al pasar de la vista desde dentro a la de fuera, los asientos y el volante ya no se quedan asomando por la carrocería del coche: el interior solo se ve cuando vas dentro.',
+  ] },
   { v: '3.3.86', fecha: '25/12/2026', cambios: [
     '💡 Brillo de las luces: de noche las farolas, los faros, los pilotos y las ventanas encendidas dejan un halo suave alrededor, como en una cámara de verdad. De día solo los destellos fuertes (el sol en el agua o en un cromado). En ordenador, con calidad Media o Alta.',
   ] },

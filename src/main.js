@@ -1093,7 +1093,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
   window.__crashEv?.('init: bucle');
   const clock = new THREE.Clock(); const farHidden = [];
   const farStatic = airfields.flatMap(f => (f.objs || []).map(m => ({ mesh: m, c: new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()), D: isMobile ? 1400 : 2000 })));
-  const tmp = new THREE.Vector3(); let frameNo = 0; const edgeOk = { m: null, x: 0, z: 0 }; // (3.3) último sitio dentro del mapa
+  let cabOn = null; const tmp = new THREE.Vector3(); let frameNo = 0; const edgeOk = { m: null, x: 0, z: 0 }; // (3.3) último sitio dentro del mapa
   function step() {
     const rawDt = rafDt, dt = Math.min(0.05, rawDt); // tiempo entre fotogramas según la pantalla (más regular que el reloj)
     // calidad automática: si en 2 s la media baja de ~40 fps, menos resolución (y al final sin sombras)
@@ -1383,6 +1383,11 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
         camera.position.set(player.pos.x + tmp.x * 0.12, player.pos.y + eye, player.pos.z + tmp.z * 0.12);
         camera.lookAt(camera.position.x + tmp.x, camera.position.y + tmp.y, camera.position.z + tmp.z);
       }
+    }
+    { // (3.3.87, Darío) el interior del coche solo se ve desde dentro: al pasar a la vista de fuera los asientos y el volante
+      // (que se pinta siempre por encima) asomaban por la carrocería. Se esconde en cuanto no estás en primera persona en ese coche
+      const vm = fp ? (flying || driving)?.mesh || rideM : null, cn = vm?.userData?.cabin?.isObject3D ? vm.userData.cabin : null;
+      if (cabOn && cabOn !== cn) cabOn.visible = false; if (cn) cn.visible = true; cabOn = cn;
     }
     const droneCam = drone.active && (photo.active || photo.view || fp);
     drone.mesh.visible = !!((drone.active && !droneCam) || drone.parked);
