@@ -115,11 +115,31 @@ export class Weather {
     }
     this.snow = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.22, map: this.dot, transparent: true, opacity: 0, depthWrite: false }));
     this.snow.frustumCulled = false; scene.add(this.snow);
-    // agua que levantan las ruedas con el suelo mojado
-    const S = 260; this.sprayN = S; this.sprayP = new Float32Array(S * 3); this.sprayV = new Float32Array(S * 3); this.sprayL = new Float32Array(S); this.sprayI = 0;
-    const spg = new THREE.BufferGeometry(); spg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(S * 3).fill(-9999), 3));
-    this.spray = new THREE.Points(spg, new THREE.PointsMaterial({ size: 0.5, map: this.dot, color: 0xd8dde2, transparent: true, opacity: 0.45, depthWrite: false }));
-    this.spray.frustumCulled = false; this.spray.visible = false; scene.add(this.spray);
+    // agua que levantan las ruedas con el suelo mojado (3.3.94, Darío: «poco realista»): una neblina fina detrás de cada rueda trasera que se
+    // ensancha y se queda flotando (como la estela de un coche en la autovía) y unas gotitas que salta el dibujo de la rueda.
+    // Partículas de tamaño propio y transparencia propia en un solo Points (una llamada de dibujo), sin texturas
+    const S = isMobile ? 200 : 420; this.sprayN = S; this.sprayI = 0;
+    this.sprayP = new Float32Array(S * 3); this.sprayV = new Float32Array(S * 3); this.sprayL = new Float32Array(S); this.sprayM = new Float32Array(S).fill(1);
+    this.sprayS0 = new Float32Array(S); this.sprayS1 = new Float32Array(S); this.sprayA = new Float32Array(S); this.sprayK = new Uint8Array(S);
+    const spg = new THREE.BufferGeometry();
+    spg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(S * 3).fill(-9999), 3));
+    spg.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(S), 1));
+    spg.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(S), 1));
+    const seed = new Float32Array(S); for (let i = 0; i < S; i++) seed[i] = Math.random() * 6.283; spg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    this.sprayU = { uCol: { value: new THREE.Color(0xc9d0d6) }, uH: { value: 800 } };
+    this.spray = new THREE.Points(spg, new THREE.ShaderMaterial({
+      uniforms: this.sprayU, transparent: true, depthWrite: false, fog: false,
+      vertexShader: `attribute float aSize; attribute float aAlpha; attribute float aSeed; uniform float uH; varying float vA; varying float vS;
+        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+          float d = max(0.5, -mv.z); vA = aAlpha * (1.0 - smoothstep(45.0, 80.0, d)); vS = aSeed;
+          gl_PointSize = min(aSize * projectionMatrix[1][1] * uH * 0.5 / d, uH * 0.4); if (aAlpha <= 0.0) gl_Position.w = -1.0; }`,
+      fragmentShader: `uniform vec3 uCol; varying float vA; varying float vS;
+        void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; if (r2 > 1.0) discard;
+          float b = 0.78 + 0.22 * sin(q.x * 9.0 + vS * 3.0) * sin(q.y * 8.0 - vS * 2.0); // borde algo deshilachado, no un círculo perfecto
+          float a = (1.0 - r2) * (1.0 - r2) * b * vA; gl_FragColor = vec4(uCol, a); }`,
+    }));
+    this.spray.onBeforeRender = (r) => { const h = r.getDrawingBufferSize(this._sz || (this._sz = new THREE.Vector2())).y; this.sprayU.uH.value = h; };
+    this.spray.frustumCulled = false; this.spray.visible = false; this.spray.renderOrder = 2; scene.add(this.spray);
     // rayo: un trazo quebrado muy brillante y un halo alrededor
     this.boltMat = new THREE.MeshBasicMaterial({ color: 0xf2f4ff, fog: false, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
     this.haloMat = new THREE.MeshBasicMaterial({ color: 0x9fb0ff, fog: false, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -180,6 +200,7 @@ export class Weather {
     for (const key of ['cloud', 'fog', 'rain', 'snow', 'storm']) this.cur[key] += (T[key] - this.cur[key]) * k;
   }
   update(dt, focus, dayNight, sun, hemi, sky) {
+    this.dn = dayNight.n;
     if (!this.shared) { this.timer -= dt; if (this.timer <= 0) this.pick(dayNight.hour); } // en línea lo decide el servidor
     const T = KINDS[this.kind], k = Math.min(1, dt / 12);
     for (const key of ['cloud', 'fog', 'rain', 'snow', 'storm']) this.cur[key] += (T[key] - this.cur[key]) * k;
@@ -343,30 +364,77 @@ export class Weather {
       s.material.opacity = this.mist * u.a * u.t * 0.75 * smooth(8, 45, dc) * (1 - 0.6 * dayNight.n);
     }
   }
-  // ---- agua que levantan las ruedas: se llama con los coches que van deprisa cerca de la cámara
+  // ---- agua que levantan las ruedas: neblina tras las ruedas traseras (más larga y espesa cuanto más deprisa) y gotitas.
+  // Solo con la calzada mojada (no con nieve) y solo en carretera: el coche que conduces por un camino o el campo no la levanta
   splash(dt, cars, focus) {
-    const wet = this.U.wet.value * (1 - this.U.snow.value), P = this.sprayP, V = this.sprayV, Lf = this.sprayL, S = this.sprayN;
-    if (wet > 0.25 && !this.inside) for (const c of cars) {
-      if (c.boat || c.plane) continue;
-      const v = Math.abs(c.speed || 0); if (v < 7 || c.pos.distanceToSquared(focus) > 6400) continue;
-      const n = v * wet * dt * 3.2; let m = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
-      const fx = Math.sin(c.heading), fz = Math.cos(c.heading), sc = c.s || 1, back = Math.sign(c.speed);
-      while (m-- > 0) {
-        const i = this.sprayI = (this.sprayI + 1) % S, side = (Math.random() < 0.5 ? -1 : 1) * 0.75 * sc, rear = -1.5 * sc * back;
-        P[i * 3] = c.pos.x + fx * rear + fz * side; P[i * 3 + 1] = c.pos.y + 0.15; P[i * 3 + 2] = c.pos.z + fz * rear - fx * side;
-        const sp = v * 0.25;
-        V[i * 3] = -fx * sp * back + fz * side * (0.6 + Math.random()) + (Math.random() - 0.5); V[i * 3 + 1] = 1 + Math.random() * 2; V[i * 3 + 2] = -fz * sp * back - fx * side * (0.6 + Math.random()) + (Math.random() - 0.5);
-        Lf[i] = 0.5 + Math.random() * 0.4;
+    const wet = this.U.wet.value * (1 - this.U.snow.value), P = this.sprayP, V = this.sprayV, Lf = this.sprayL, M = this.sprayM, S = this.sprayN;
+    const S0 = this.sprayS0, S1 = this.sprayS1, A0 = this.sprayA, K = this.sprayK, R2 = this.isMobile ? 3600 : 6400;
+    const w = Math.max(0, Math.min(1, (wet - 0.15) / 0.55));
+    const put = (x, y, z, vx, vy, vz, life, s0, s1, a, k) => {
+      const i = this.sprayI = (this.sprayI + 1) % S;
+      P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; V[i * 3] = vx; V[i * 3 + 1] = vy; V[i * 3 + 2] = vz;
+      Lf[i] = M[i] = life; S0[i] = s0; S1[i] = s1; A0[i] = a; K[i] = k;
+    };
+    if (w > 0 && !this.inside) for (const c of cars) {
+      if (c.boat || c.plane || c.off || c.burnt) continue;
+      const v = Math.abs(c.speed || 0); if (v < 6 || c.pos.distanceToSquared(focus) > R2) continue;
+      // ruedas traseras del modelo (una vez por coche): posición local x, z y radio
+      let W = c._sprayW;
+      if (!W) {
+        const ws = c.mesh?.userData?.wheels || [];
+        W = c._sprayW = ws.filter(q => !q.front && q.pivot?.position).map(q => [q.pivot.position.x, q.pivot.position.z, q.R || 0.35]);
+        if (!W.length) W.push([-0.75, -1.3, 0.35], [0.75, -1.3, 0.35]);
+      }
+      const sc = c.s || 1, fx = Math.sin(c.heading), fz = Math.cos(c.heading), dir = Math.sign(c.speed), vx = fx * c.speed, vz = fz * c.speed;
+      const kv = Math.min(1, (v - 6) / 22);  // 22 km/h → nada; 100 km/h → plena
+      // neblina: unas pocas nubecillas por rueda y segundo, que crecen y se quedan atrás
+      const nm = (4 + 34 * kv) * w * dt * (this.isMobile ? 0.6 : 1);
+      // gotitas: más con más agua, también algo despacio
+      const nd = (4 + 14 * kv) * w * dt * (this.isMobile ? 0.5 : 1);
+      for (const [lx, lz, R] of W) {
+        const out = Math.sign(lx) || 1, wx = c.pos.x + (fz * lx + fx * lz) * sc, wz = c.pos.z + (-fx * lx + fz * lz) * sc, y = c.pos.y + 0.12 * sc;
+        const back = -dir * R * sc; // detrás del contacto con el suelo
+        let m = Math.floor(nm) + (Math.random() < nm % 1 ? 1 : 0);
+        while (m-- > 0) {
+          const j = Math.random();
+          // sale con parte de la velocidad del coche (el aire la frena enseguida), algo hacia fuera y hacia arriba
+          put(wx + fx * back + (Math.random() - 0.5) * 0.3, y + R * sc * 0.4, wz + fz * back + (Math.random() - 0.5) * 0.3,
+            vx * (0.45 + 0.2 * j) + fz * out * (0.4 + Math.random() * 0.6), 0.3 + Math.random() * 0.6 + kv * 0.5, vz * (0.45 + 0.2 * j) - fx * out * (0.4 + Math.random() * 0.6),
+            0.8 + kv * 1.0 + Math.random() * 0.4, (0.5 + R) * sc, (1.4 + kv * 2.4) * sc + Math.random() * 0.4, (0.08 + 0.12 * kv) * (0.6 + 0.4 * w), 0);
+        }
+        m = Math.floor(nd) + (Math.random() < nd % 1 ? 1 : 0);
+        while (m-- > 0) {
+          const u = 0.6 + Math.random() * 0.4;
+          put(wx + fx * back * 0.6, y + R * sc * (0.3 + Math.random() * 0.8), wz + fz * back * 0.6,
+            vx * 0.7 * u + fz * out * Math.random() * 1.2, 1.2 + Math.random() * (1.5 + v * 0.06), vz * 0.7 * u - fx * out * Math.random() * 1.2,
+            0.35 + Math.random() * 0.3, 0.05, 0.11, 0.55, 1);
+        }
       }
     }
-    let any = false; const a = this.spray.geometry.attributes.position;
+    let any = false;
+    const g = this.spray.geometry, a = g.attributes.position, sz = g.attributes.aSize.array, al = g.attributes.aAlpha.array;
+    const wx = this.wind.x * 0.5, wz = this.wind.z * 0.5;
     for (let i = 0; i < S; i++) {
-      if (Lf[i] <= 0) { if (a.getY(i) !== -9999) a.setXYZ(i, 0, -9999, 0); continue; }
-      any = true; Lf[i] -= dt; V[i * 3 + 1] -= 9 * dt;
-      P[i * 3] += V[i * 3] * dt; P[i * 3 + 1] += V[i * 3 + 1] * dt; P[i * 3 + 2] += V[i * 3 + 2] * dt;
-      a.setXYZ(i, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+      if (Lf[i] <= 0) { if (al[i] !== 0) { al[i] = 0; a.setXYZ(i, 0, -9999, 0); any = true; } continue; }
+      any = true; Lf[i] -= dt; const t = 1 - Math.max(0, Lf[i]) / M[i], j = i * 3;
+      if (K[i] === 0) {
+        // neblina: el aire la frena hasta el viento, sube un poco y se va hinchando y aclarando
+        const dr = Math.exp(-3.2 * dt);
+        V[j] = wx + (V[j] - wx) * dr; V[j + 2] = wz + (V[j + 2] - wz) * dr; V[j + 1] = 0.05 + (V[j + 1] - 0.05) * Math.exp(-2.5 * dt);
+        sz[i] = S0[i] + (S1[i] - S0[i]) * Math.sqrt(t);
+        al[i] = A0[i] * Math.min(1, t * 14) * (1 - t) * (1 - t * 0.5);
+      } else {
+        // gotas: caen y el aire las frena un poco
+        const dr = Math.exp(-1.2 * dt); V[j] *= dr; V[j + 2] *= dr; V[j + 1] -= 9.8 * dt;
+        sz[i] = S0[i] + (S1[i] - S0[i]) * t; al[i] = A0[i] * (1 - t);
+      }
+      P[j] += V[j] * dt; P[j + 1] = Math.max(P[j + 1] + V[j + 1] * dt, -9000); P[j + 2] += V[j + 2] * dt;
+      a.setXYZ(i, P[j], P[j + 1], P[j + 2]);
     }
-    this.spray.visible = any; if (any) a.needsUpdate = true;
+    // color: gris claro de día, oscuro de noche (no brilla sola)
+    const n = this.dn || 0; this.sprayU.uCol.value.setRGB(0.80 - 0.6 * n, 0.83 - 0.6 * n, 0.86 - 0.58 * n);
+    this.spray.visible = any;
+    if (any) { a.needsUpdate = true; g.attributes.aSize.needsUpdate = true; g.attributes.aAlpha.needsUpdate = true; }
   }
   // ---- bólido (o estrella fugaz grande): de repente, en noches despejadas. Cruza una parte del cielo dejando estela,
   // brilla cada vez más, se rompe en trozos al final y alumbra el paisaje un instante

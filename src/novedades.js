@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.94', fecha: '26/12/2026', cambios: [
+    '🌧️ (Darío) El agua que levantan los coches con lluvia es más real: detrás de cada rueda trasera sale una neblina fina que se ensancha y se queda flotando en el aire tras el coche, más larga y espesa cuanto más deprisa va (despacio casi nada), con unas gotitas que salta la rueda. Solo con la carretera mojada: por caminos y campo no sale, y de noche no brilla sola.',
+  ] },
   { v: '3.3.93', fecha: '26/12/2026', cambios: [
     '💡 (Darío) El brillo de las luces ya no ciega: el halo de faros, farolas y ventanas es mucho más suave y pequeño, solo en lo que de verdad brilla, y un faro de cara ya no tapa media pantalla. Dentro de casas, bares, tiendas y la iglesia no hay halo.',
   ] },
