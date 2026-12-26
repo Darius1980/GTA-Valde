@@ -2,6 +2,9 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.93', fecha: '26/12/2026', cambios: [
+    '💡 (Darío) El brillo de las luces ya no ciega: el halo de faros, farolas y ventanas es mucho más suave y pequeño, solo en lo que de verdad brilla, y un faro de cara ya no tapa media pantalla. Dentro de casas, bares, tiendas y la iglesia no hay halo.',
+  ] },
   { v: '3.3.92', fecha: '26/12/2026', cambios: [
     '🏞️ Río Tera (reporte de Darío en Vega de Tera): ya no es un hilo de 9 m. Ahora mide unos 30 m, como en la foto. Los demás ríos grandes también llevan su ancho de verdad: Esla, Órbigo, Duero, Aliste, Eria, Manzanas, Sabor…',
     '🌉 Puente de la N-631 sobre la A-52 en Rionegro (reporte de Darío): al pie de las rampas, donde la carretera aún va a ras del suelo, ya no sale un pretil en medio del asfalto. Empieza cuando el puente ya ha subido. Vale para todos los pasos elevados.',

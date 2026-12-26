@@ -9,13 +9,13 @@ const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(positio
 export class Bloom {
   constructor(renderer, levels = 5) {
     this.renderer = renderer; this.levels = levels; this.rts = []; this.ups = []; this.w = 0; this.h = 0;
-    this.threshold = 1.2; this.knee = 0.6;
+    this.threshold = 1.6; this.knee = 0.4;
     const mk = (fs, u) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false }));
     // umbral suave (rodilla) y tope, para que un píxel suelto muy brillante no parpadee como un flash
     this.bright = mk(`uniform sampler2D tIn; uniform vec2 px; uniform float th, knee; varying vec2 vUv;
       void main() {
         vec3 c = (texture2D(tIn, vUv + px * vec2(-0.5, -0.5)).rgb + texture2D(tIn, vUv + px * vec2(0.5, -0.5)).rgb + texture2D(tIn, vUv + px * vec2(-0.5, 0.5)).rgb + texture2D(tIn, vUv + px * vec2(0.5, 0.5)).rgb) * 0.25;
-        c = min(c, vec3(24.0));
+        c = min(c, vec3(6.0)); // (3.3.93) tope más bajo: un faro de cara ya no tapa media pantalla
         float l = max(c.r, max(c.g, c.b)), s = clamp(l - th + knee, 0.0, 2.0 * knee); s = s * s / (4.0 * knee + 1e-4);
         gl_FragColor = vec4(c * max(s, l - th) / max(l, 1e-4), 1.0);
       }`, { tIn: { value: null }, px: { value: new THREE.Vector2() }, th: { value: 1 }, knee: { value: 0.5 } });

@@ -1662,7 +1662,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     for (const o of farStatic) { const m = o.mesh; if (m.visible && o.c.distanceToSquared(cp) > o.D * o.D * zk * zk) { m.visible = false; hid.push(m); } } // pistas, mangas y helipuertos lejanos
     espejoPass(); /* (3.3.79) reflejo plano del agua y de la calzada mojada */
     ao.intensity = 1 - 0.55 * dayNight.n; // de noche la luz es de farolas y faros: rincones menos marcados
-    { const nk = 1 - Math.min(1, Math.max(0, (dayNight.sunDir.y + 0.04) / 0.22)); ao.bloom.threshold = 0.85 + 2 * (1 - nk); ao.bloomK = 0.3 + 0.75 * nk; } // (3.3.86) de día solo los destellos fuertes; de noche, farolas, faros y ventanas
+    { const nk = 1 - Math.min(1, Math.max(0, (dayNight.sunDir.y + 0.04) / 0.22)), dentro = !!interiors.inside || interiors.inRoom?.(camera.position.x, camera.position.z); ao.bloom.threshold = 1.6 + 1.6 * (1 - nk); ao.bloomK = dentro ? 0 : 0.12 + 0.2 * nk; } // (3.3.86) de día solo los destellos fuertes; de noche, farolas, faros y ventanas (3.3.93, Darío: cegaba; mucho más suave y nada en interiores)
     if (!ao.render()) renderer.render(scene, camera);
     tickSoltar();
     for (const m of hid) m.visible = true;
