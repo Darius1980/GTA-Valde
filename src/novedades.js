@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.92', fecha: '26/12/2026', cambios: [
+    '🏞️ Río Tera (reporte de Darío en Vega de Tera): ya no es un hilo de 9 m. Ahora mide unos 30 m, como en la foto. Los demás ríos grandes también llevan su ancho de verdad: Esla, Órbigo, Duero, Aliste, Eria, Manzanas, Sabor…',
+    '🌉 Puente de la N-631 sobre la A-52 en Rionegro (reporte de Darío): al pie de las rampas, donde la carretera aún va a ras del suelo, ya no sale un pretil en medio del asfalto. Empieza cuando el puente ya ha subido. Vale para todos los pasos elevados.',
+  ] },
   { v: '3.3.91', fecha: '25/12/2026', cambios: [
     '🍎 (Darío) Los árboles que plantas en tus fincas (frutales y los demás) ya no son bolas planas: son como los árboles del mapa, con tronco que se abre en ramas, copa llena de hojas y, de lejos, la misma copa sencilla y el mismo paso suave entre una y otra.',
     '🍒 Cada frutal tiene su forma y su verde (el almendro más gris, el nogal grande como un castaño, el peral más alto) y la fruta madura se ve asomando entre las hojas. Se sigue recogiendo igual: a su lado, a pie.',

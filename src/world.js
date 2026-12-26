@@ -2168,7 +2168,7 @@ export function buildBridges(roads, terrain, tex, colliders) {
     // sobre la vía: gálibo de la catenaria (cae al 15 %); sobre otra carretera, rampas más suaves
     let a2 = 0; for (let i = 0; i < D.length; i++) { if (i) a2 += Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1]); let y = Math.max(ha + (hb - ha) * a2 / L, terrain.ground(D[i][0], D[i][1])) + 0.1; for (const [cx, cz, H, w = 6, sl = 0.15] of r.clr || []) y = Math.max(y, H - Math.max(0, Math.hypot(D[i][0] - cx, D[i][1] - cz) - w) * sl); Y.push(y); }
     { const Y0 = Y.slice(); for (let n = 0; n < 40; n++) for (let i = 1; i < Y.length - 1; i++) Y[i] = Math.max(Y0[i], (Y[i - 1] + 2 * Y[i] + Y[i + 1]) / 4); } // tablero liso: sin altibajos del suelo de debajo
-    const bi = BR.length; BR.push({ r, D, Y, hw: r.w / 2 + 0.5 });
+    const bi = BR.length; BR.push({ r, D, Y, hw: r.w / 2 + 0.5, g0: D.map(p => terrain.ground(p[0], p[1])) }); // g0: el suelo (o la calzada) antes de poner los tableros
     D.forEach((p, i) => { const k = hk(p[0], p[1]); if (!hash.has(k)) hash.set(k, []); hash.get(k).push([bi, i]); });
   }
   // la otra calzada al lado (por ese lado, a menos de 9 m de borde a borde y casi paralela): ni pretil ni talud entre ellas
@@ -2246,6 +2246,10 @@ export function buildBridges(roads, terrain, tex, colliders) {
           continue;
         }
         const ya = Y[i], yb = Y[i + 1], bot = 0.9;
+        // (3.3.92, Darío en el puente de la N-631 sobre la A-52 en Rionegro: «este puente está roto») al pie de la rampa,
+        // donde el tablero aún va a ras del suelo, el pretil salía de golpe en medio del asfalto (allí la N-631 y el ramal
+        // van juntos por el suelo antes de subir cada uno a su puente). A menos de 0,7 m del suelo no hay pretil ni talud
+        if (!opn[i] && !opn[i + 1] && Math.max(ya - BR[bi].g0[i], yb - BR[bi].g0[i + 1]) < 0.7) continue;
         // pretil (0,8 m) y canto del tablero
         const q = (y0a, y1a, y0b, y1b) => side > 0
           ? WB.quad([A[0], y0a, A[1]], [B[0], y0b, B[1]], [B[0], y1b, B[1]], [A[0], y1a, A[1]], [dist / 2, y0a / 2], [(dist + l) / 2, y0b / 2], [(dist + l) / 2, y1b / 2], [dist / 2, y1a / 2])
