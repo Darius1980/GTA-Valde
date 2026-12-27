@@ -4,6 +4,7 @@
 // Las normales salen de la rejilla entera, así que la luz no marca las juntas.
 // Coordenadas de todo el juego nuevo: x = este, z = sur, y = altura, en metros, con el 0 en el centro del pueblo.
 import * as THREE from 'three';
+import { GLSL_PBR } from './pbr.js';
 
 const TROZO = 60;                       // celdas por lado de cada trozo
 const NIVELES = [[420, 1], [900, 2], [1800, 4], [1e9, 8]]; // [distancia máx, paso en celdas]
@@ -95,25 +96,26 @@ export class Relieve {
   }
 }
 
-// la foto de 3,6 km por todas partes y la del casco (0,25 m/píxel) donde la hay, fundidas en el borde.
-// Encima, las zonas sacadas de la foto (tools/nuevo_zonas.py): de cerca cada zona pone su grano (tierra, hierba,
-// monte, bosque) sin cambiar el color de la foto; junto al embalse, la orilla y el fondo.
+// Suelo: la foto de 3,6 km por todas partes y la del casco (0,25 m/píxel) donde la hay, fundidas en el borde.
+// Encima, material PBR hecho en el shader (pbr.js) según las zonas sacadas de la foto (tools/nuevo_zonas.py):
+// hierba, tierra con piedrecitas, monte, hojarasca, roca en las laderas fuertes y en algún berrocal, barro mojado en
+// la orilla del embalse. Cada uno pone su relieve (normales), su rugosidad y su brillo; el color sigue siendo el de
+// la foto (solo un poco de grano de cerca, que el suelo muy marcado no gustó).
 function materialSuelo(foto, fotoCentro, mapa, z) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   // límites de cada foto: [x oeste, z del borde de abajo, x este, z del borde de arriba] (v = 1 arriba = norte)
   const bF = new THREE.Vector4(...mapa.ortofoto), bC = new THREE.Vector4(...mapa.ortofoto_centro);
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tFoto: { value: foto }, tCentro: { value: fotoCentro }, bF: { value: bF }, bC: { value: bC },
-      tZ: { value: z.zonas }, tZC: { value: z.zonasCentro }, tAgua: { value: z.agua },
-      dT: { value: z.det.tierra }, dH: { value: z.det.hierba }, dM: { value: z.det.monte }, dB: { value: z.det.bosque }, nivel: { value: z.nivel ?? -1000 } });
+      tZ: { value: z.zonas }, tZC: { value: z.zonasCentro }, tAgua: { value: z.agua }, nivel: { value: z.nivel ?? -1000 } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vMundo; uniform sampler2D tFoto; uniform sampler2D tCentro; uniform vec4 bF; uniform vec4 bC;
-      uniform sampler2D tZ; uniform sampler2D tZC; uniform sampler2D tAgua; uniform sampler2D dT; uniform sampler2D dH; uniform sampler2D dM; uniform sampler2D dB; uniform float nivel;
-      float aguaW;
-      vec2 uvDe(vec4 b) { return vec2((vMundo.x - b.x) / (b.z - b.x), (vMundo.z - b.y) / (b.w - b.y)); }
-      vec3 det(sampler2D t, vec2 p) { return texture2D(t, p / 2.5).rgb * texture2D(t, p / 9.3 + 0.37).rgb * 4.0; }`)
+      uniform sampler2D tZ; uniform sampler2D tZC; uniform sampler2D tAgua; uniform float nivel;
+      ${GLSL_PBR}
+      float aguaW, altS, rugS, cercaS;
+      vec2 uvDe(vec4 b) { return vec2((vMundo.x - b.x) / (b.z - b.x), (vMundo.z - b.y) / (b.w - b.y)); }`)
       .replace('#include <map_fragment>', `
       vec2 uf = uvDe(bF), uc = uvDe(bC);
       vec3 col = texture2D(tFoto, uf).rgb;
@@ -121,24 +123,43 @@ function materialSuelo(foto, fotoCentro, mapa, z) {
       float e = min(min(uc.x, 1.0 - uc.x), min(uc.y, 1.0 - uc.y));
       if (e > 0.0) { float k = smoothstep(0.0, 0.04, e); col = mix(col, texture2D(tCentro, uc).rgb, k); zw = mix(zw, texture2D(tZC, uc).rgb, k); }
       float wb = max(0.0, 1.0 - zw.r - zw.g - zw.b);
-      float dist = length(vMundo - cameraPosition), cerca = 1.0 - smoothstep(35.0, 170.0, dist);
-      if (cerca > 0.0) {
-        vec2 p = vMundo.xz;
-        vec3 d = (zw.r * det(dT, p) + zw.g * det(dH, p) + zw.b * det(dM, p) + wb * det(dB, p) * vec3(1.08, 1.0, 0.86)) / max(0.001, zw.r + zw.g + zw.b + wb);
-        col *= mix(vec3(1.0), d, cerca * 0.75);
-      }
-      // embalse: bajo el agua, fondo de lodo oscuro; por encima, la franja de orilla que deja el agua al bajar
-      // (tierra ocre y piedras), más ancha donde la orilla es tendida
-      float cercaAgua = texture2D(tAgua, uf, 4.0).r;
+      float dist = length(vMundo - cameraPosition); cercaS = 1.0 - smoothstep(40.0, 200.0, dist);
+      FINO = 1.0 - smoothstep(25.0, 120.0, dist);
+      vec3 nW = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);
+      vec2 p = vMundo.xz;
+      // roca: laderas de más de ~35° y algún berrocal de granito en el monte
+      float wR = smoothstep(0.84, 0.72, nW.y) + smoothstep(0.74, 0.8, fbm(p * 0.045 + 5.0)) * zw.b * 0.8;
+      wR = clamp(wR, 0.0, 1.0);
+      // embalse: franja de orilla (barro mojado) y fondo
+      float cercaAgua = texture2D(tAgua, uf, 4.0).r, sobre = vMundo.y - nivel, wBarro = 0.0;
+      aguaW = 0.0;
       if (nivel > -999.0 && cercaAgua > 0.01) {
-        float sobre = vMundo.y - nivel;
-        vec3 orilla = vec3(0.62, 0.53, 0.41) * (0.75 + 0.5 * dot(col, vec3(0.33)));
-        col = mix(col, orilla, (1.0 - smoothstep(0.3, 2.6, sobre)) * smoothstep(0.01, 0.15, cercaAgua) * step(-0.4, sobre));
-        col = mix(col, vec3(0.16, 0.15, 0.11), smoothstep(0.0, -1.5, sobre));
-        aguaW = smoothstep(0.6, -0.2, sobre) * smoothstep(0.01, 0.15, cercaAgua); // mojado
-      } else aguaW = 0.0;
-      diffuseColor.rgb *= col * (1.0 - 0.3 * aguaW);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, aguaW);');
+        float zona = smoothstep(0.01, 0.15, cercaAgua);
+        wBarro = (1.0 - smoothstep(0.4, 2.8, sobre)) * zona;
+        aguaW = smoothstep(0.7, -0.2, sobre) * zona;
+      }
+      altS = 0.0; rugS = 0.95;
+      if (cercaS > 0.0) {
+        float suma = zw.r + zw.g + zw.b + wb + 0.0001;
+        vec3 f = vec3(0.0); float h = 0.0, r = 0.0;
+        if (zw.r > 0.03) { Sup s = tierra(p); f += s.col * zw.r; h += s.alt * zw.r; r += s.rug * zw.r; }
+        if (zw.g > 0.03) { Sup s = hierba(p); f += s.col * zw.g; h += s.alt * zw.g; r += s.rug * zw.g; }
+        if (zw.b > 0.03) { Sup s = monte(p); f += s.col * zw.b; h += s.alt * zw.b; r += s.rug * zw.b; }
+        if (wb > 0.03) { Sup s = hojarasca(p); f += s.col * wb; h += s.alt * wb; r += s.rug * wb; }
+        f /= suma; h /= suma; r /= suma;
+        col *= mix(vec3(1.0), f, cercaS * 0.6);
+        altS = h; rugS = r;
+      }
+      if (wR > 0.01) { // la roca sí pone su color (gris del granito), con el brillo de la foto
+        Sup s = roca(p); float lum = dot(col, vec3(0.33)) / 0.33;
+        col = mix(col, s.col * clamp(lum * 1.4, 0.6, 1.3), wR * 0.85); altS = mix(altS, s.alt * 1.6, wR); rugS = mix(rugS, s.rug, wR);
+      }
+      if (wBarro > 0.01) { Sup s = barro(p); col = mix(col, s.col, wBarro * 0.8); altS = mix(altS, s.alt, wBarro); rugS = mix(rugS, s.rug, wBarro); }
+      if (sobre < 0.0 && aguaW > 0.0) col = mix(col, vec3(0.13, 0.12, 0.09), smoothstep(0.0, -1.5, sobre)); // fondo
+      diffuseColor.rgb *= col;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = rugS;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      normal = normalDeAltura(-vViewPosition, normal, altS, 0.06 * cercaS, faceDirection);`);
   };
   return mat;
 }

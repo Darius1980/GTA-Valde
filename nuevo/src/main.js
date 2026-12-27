@@ -10,7 +10,6 @@ import { Personaje } from './personaje.js';
 import { Controles } from './controles.js';
 import { Camara } from './camara.js';
 import { Vegetacion } from './vegetacion.js';
-import { texturasSuelo, texturasCasas } from './texturas.js';
 import { crearAgua } from './agua.js';
 
 const D = './datos/';
@@ -58,12 +57,12 @@ async function iniciar() {
   progreso(0.75, 'Levantando el pueblo…');
   await new Promise(r => setTimeout(r, 0));
   const relieve = new Relieve(meta, buf);
-  escena.add(relieve.malla(foto, fotoC, mapa, { zonas, zonasCentro: zonasC, agua, det: texturasSuelo(), nivel: aguaInfo?.nivel }));
-  const { malla: mCasas, choques } = crearCasas(casas.casas, relieve, casas.iglesia, texturasCasas());
-  // reflejo del cielo para el agua
+  escena.add(relieve.malla(foto, fotoC, mapa, { zonas, zonasCentro: zonasC, agua, nivel: aguaInfo?.nivel }));
+  // reflejo del cielo para el agua y los cristales
   const pm = new THREE.PMREMGenerator(renderer), esCielo = new THREE.Scene(), c2 = new Sky(); c2.scale.setScalar(1000);
   c2.material.uniforms = THREE.UniformsUtils.clone(cielo.material.uniforms); esCielo.add(c2);
   const envMap = pm.fromScene(esCielo, 0, 0.1, 2000).texture;
+  const { malla: mCasas, choques } = crearCasas(casas.casas, relieve, casas.iglesia, envMap);
   const lamina = crearAgua(aguaInfo, agua, mapa, envMap); if (lamina) escena.add(lamina);
   escena.add(mCasas, crearCalles(calles, relieve));
   const vegetacion = new Vegetacion(veg, relieve, choques, zonas.image); escena.add(vegetacion.grupo);

@@ -12,7 +12,7 @@ const hash = (x, z) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 
 // une piezas en una sola geometría con color por vértice
 function unir(piezas) {
   const geos = piezas.map(([g, color, m]) => {
-    g = g.toNonIndexed(); if (m) g.applyMatrix4(m);
+    if (g.index) g = g.toNonIndexed(); if (m) g.applyMatrix4(m);
     const c = new THREE.Color(color), n = g.attributes.position.count, col = new Float32Array(n * 3);
     // un poco de variación por vértice para que las copas no queden planas
     for (let i = 0; i < n; i++) { const k = 0.85 + 0.3 * hash(i * 7, n); col[i * 3] = c.r * k; col[i * 3 + 1] = c.g * k; col[i * 3 + 2] = c.b * k; }

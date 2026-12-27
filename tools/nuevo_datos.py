@@ -31,7 +31,7 @@ json.dump(rel, open(os.path.join(OUT, "relieve.json"), "w"))
 casas = [{"p": b["p"], "f": b.get("f") or 1, "u": b.get("use"), "id": b.get("id")} for b in w["buildings"]]
 json.dump({"casas": casas, "iglesia": w.get("church"), "salida": w["plaza"]["start"]}, open(os.path.join(OUT, "casas.json"), "w"), separators=(",", ":"))
 # calles y carreteras de OpenStreetMap (ya filtradas y ajustadas por build_world): tipo OSM, ancho, firme, eje
-calles = [{k: r[k] for k in ("k", "w", "s", "p", "name", "ref", "bridge") if r.get(k) is not None} for r in w["roads"]]
+calles = [{k: r[k] for k in ("k", "w", "s", "p", "name", "ref", "bridge", "lines") if r.get(k) is not None} for r in w["roads"]]
 json.dump(calles, open(os.path.join(OUT, "calles.json"), "w"), separators=(",", ":"))
 # ortofotos: la de 3,6 km y la del casco (600 m a 0,25 m/píxel)
 for o, name in ((w["ortho"]["full"], "ortofoto.jpg"), (w["ortho"]["center"], "ortofoto_centro.jpg")):
