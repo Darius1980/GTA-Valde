@@ -42,7 +42,7 @@ export class Personaje {
   colocar(x, z, relieve) { this.pos.set(x, relieve.altura(x, z), z); this.obj.position.copy(this.pos); }
 
   // c: controles leídos; yawCam: hacia dónde mira la cámara (el "adelante" del stick)
-  actualizar(dt, c, yawCam, relieve, choques) {
+  actualizar(dt, c, yawCam, relieve, choques, nivelAgua = null) {
     const { x, y } = c.mover, fuerza = Math.min(1, Math.hypot(x, y));
     // con el stick a medias se anda más despacio; con teclado siempre a tope
     const vObj = fuerza > 0.05 ? (c.correr ? CORRER : ANDAR) * fuerza : 0;
@@ -62,6 +62,8 @@ export class Personaje {
     // cuestas muy fuertes no se suben andando (más de ~50°)
     const g = relieve.altura(this.pos.x, this.pos.z), paso = Math.hypot(this.pos.x - ant.x, this.pos.z - ant.z);
     if (this.suelo && paso > 1e-4 && (g - relieve.altura(ant.x, ant.z)) / paso > 1.2) { this.pos.x = ant.x; this.pos.z = ant.z; this.vel *= 0.5; }
+    // en el embalse se puede entrar hasta las rodillas, no más (nadar vendrá después)
+    else if (nivelAgua != null && g < nivelAgua - 0.6 && g < relieve.altura(ant.x, ant.z)) { this.pos.x = ant.x; this.pos.z = ant.z; this.vel *= 0.5; }
     // saltar y caer
     const gy = relieve.altura(this.pos.x, this.pos.z);
     if (this.suelo && c.saltar) { this.vy = SALTO; this.suelo = false; }

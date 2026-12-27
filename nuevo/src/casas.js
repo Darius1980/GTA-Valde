@@ -1,21 +1,28 @@
-// Casas del Catastro: la huella real de cada edificio levantada con sus plantas, tejado a cuatro aguas cuando la
-// planta es casi rectangular y plano cuando no; paredes que no se atraviesan.
+// Casas del Catastro hechas con geometría procedural: la huella real de cada edificio levantada con sus plantas,
+// paredes de mampostería de piedra (casa de pueblo) o de revoco / hormigón pintado con zócalo de piedra, ventanas con
+// marco, cruceta, alféizar y a veces contraventanas, puerta en la fachada más larga, tejado a cuatro aguas o a dos
+// aguas con alero (teja árabe o pizarra) y chimenea; azotea con pretil donde la planta no es casi rectangular.
+// Las paredes no se atraviesan (Choques).
 import * as THREE from 'three';
 
 const PLANTA = 2.9; // m por planta
 const CELDA = 16;   // rejilla de choques
+const V3 = THREE.Vector3;
 
 // número pseudoaleatorio fijo por casa (la misma casa sale siempre igual)
 function semilla(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; }
+const elige = (r, l) => l[Math.floor(r() * l.length)];
 
-const PIEDRA = [0x8c8172, 0x7d7466, 0x9a8f7f, 0x857a6b];
-const REVOCO = [0xd8cfbe, 0xcfc2a8, 0xe2dccf, 0xc9b99c];
-const TEJA = [0x9c4f34, 0xa85c3d, 0x8e4a33];
-const PIZARRA = [0x4d5257, 0x5a5f63];
-const NAVE = [0x8d8f8c, 0x9a8a72];
+// tintes (multiplican la textura)
+const T_PIEDRA = [0xffffff, 0xf2ece2, 0xe6e2da, 0xfff4e6];
+const T_REVOCO = [0xffffff, 0xf6efdc, 0xf3e3c0, 0xead2a8, 0xf0d8c8, 0xfaf6ee];   // blanco, crema, ocre claro, salmón
+const T_HORMIGON = [0xf4f2ec, 0xeeeadc, 0xdfe3e0, 0xe2e6d6, 0xf2e6cf, 0xc9c6c0]; // blanco, hueso, gris claro, verde pálido, amarillo, gris
+const C_MARCO = [0xf0eee8, 0xf0eee8, 0x8a6240, 0x7a5636, 0xa8a8a2];
+const C_CONTRA = [0x2f4f3a, 0x5a3a24, 0x3d4f66, 0x6b2f22, 0x7a6a4a];
+const C_PUERTA = [0x5c3d24, 0x4a2f1c, 0x6b4a2a, 0x3a3f44, 0x6e2a1e];
+const VIDRIO = new THREE.Color(0x34404a);
 
 function area(p) { let a = 0; for (let i = 0; i < p.length; i++) { const [x1, z1] = p[i], [x2, z2] = p[(i + 1) % p.length]; a += x1 * z2 - x2 * z1; } return a / 2; }
-
 // rectángulo de menor área que contiene la huella (probando la dirección de cada lado)
 function caja(p) {
   let best = null;
@@ -29,93 +36,194 @@ function caja(p) {
   return best;
 }
 
-export function crearCasas(datos, relieve, iglesia) {
-  const pos = [], nor = [], col = [], c = new THREE.Color();
-  const tri = (a, b, d, color) => { // triángulo con normal plana
-    const e1 = new THREE.Vector3().subVectors(b, a), e2 = new THREE.Vector3().subVectors(d, a), n = e1.cross(e2).normalize();
-    for (const v of [a, b, d]) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); col.push(color.r, color.g, color.b); }
-  };
-  const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const segs = new Map(); // rejilla -> lados de paredes
+// acumulador de una malla por material
+class Lote {
+  constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; }
+  // triángulo con la cara delantera hacia n (si no se da, la de su orden); uv por vértice
+  tri(a, b, c, color, uvs, n) {
+    const g = new V3().subVectors(b, a).cross(new V3().subVectors(c, a)); if (g.lengthSq() < 1e-10) return;
+    if (n && g.dot(n) < 0) { [b, c] = [c, b]; if (uvs) uvs = [uvs[0], uvs[2], uvs[1]]; g.negate(); }
+    const nn = n ? n.clone().normalize() : g.normalize();
+    [a, b, c].forEach((v, k) => { this.pos.push(v.x, v.y, v.z); this.nor.push(nn.x, nn.y, nn.z); this.col.push(color.r, color.g, color.b); const t = uvs ? uvs[k] : [0, 0]; this.uv.push(t[0], t[1]); });
+  }
+  quad(a, b, c, d, color, uvs, n) { this.tri(a, b, c, color, uvs && [uvs[0], uvs[1], uvs[2]], n); this.tri(a, c, d, color, uvs && [uvs[0], uvs[2], uvs[3]], n); }
+  malla(mat) {
+    if (!this.pos.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; return m;
+  }
+}
+
+export function crearCasas(datos, relieve, iglesia, tex) {
+  const L = { piedra: new Lote(), revoco: new Lote(), hormigon: new Lote(), teja: new Lote(), pizarra: new Lote(), azotea: new Lote(), liso: new Lote() };
+  const ESC = { piedra: 2.5, revoco: 3, hormigon: 3 }; // m por repetición de cada textura de pared
+  const segs = new Map(), C = (h) => new THREE.Color(h);
   const addSeg = (s) => {
     for (let i = Math.floor((Math.min(s[0], s[2]) - 1) / CELDA); i <= Math.floor((Math.max(s[0], s[2]) + 1) / CELDA); i++)
       for (let j = Math.floor((Math.min(s[1], s[3]) - 1) / CELDA); j <= Math.floor((Math.max(s[1], s[3]) + 1) / CELDA); j++) {
         const k = i * 4096 + j; if (!segs.has(k)) segs.set(k, []); segs.get(k).push(s);
       }
   };
+  // rectángulo vertical sobre una pared: centro a lo largo (t) desde el punto A en dirección u, de y0 a y1, ancho w, separado o
+  const panel = (lote, A, u, n, t, w, y0, y1, o, color) => {
+    const cx = A.x + u.x * t + n.x * o, cz = A.z + u.z * t + n.z * o, hx = u.x * w / 2, hz = u.z * w / 2;
+    lote.quad(new V3(cx - hx, y0, cz - hz), new V3(cx + hx, y0, cz + hz), new V3(cx + hx, y1, cz + hz), new V3(cx - hx, y1, cz - hz), color, null, n);
+  };
+  const losa = (lote, A, u, n, t, w, y, fondo, o, color) => { // pieza horizontal (alféizar, escalón, balcón)
+    const cx = A.x + u.x * t + n.x * o, cz = A.z + u.z * t + n.z * o, hx = u.x * w / 2, hz = u.z * w / 2, fx = n.x * fondo, fz = n.z * fondo;
+    lote.quad(new V3(cx - hx, y, cz - hz), new V3(cx + hx, y, cz + hz), new V3(cx + hx + fx, y, cz + hz + fz), new V3(cx - hx + fx, y, cz - hz + fz), color, null, new V3(0, 1, 0));
+    lote.quad(new V3(cx - hx + fx, y - 0.07, cz - hz + fz), new V3(cx + hx + fx, y - 0.07, cz + hz + fz), new V3(cx + hx + fx, y, cz + hz + fz), new V3(cx - hx + fx, y, cz - hz + fz), color, null, n);
+  };
 
   for (const b of datos) {
     let p = b.p; if (p.length < 3) continue;
-    if (area(p) < 0) p = p.slice().reverse(); // sentido fijo para que las normales miren afuera
+    if (area(p) < 0) p = p.slice().reverse(); // antihorario (área > 0): la normal hacia fuera del lado (dx, dz) es (dz, -dx)
     const rnd = semilla(b.id || String(p[0]));
-    const esIglesia = b.id === iglesia, agr = b.u === 'agr';
+    const esIglesia = b.id === iglesia, agr = b.u === 'agr', pub = b.u === 'pub';
     let gMin = 1e9, gMax = -1e9;
     for (const [x, z] of p) { const g = relieve.altura(x, z); gMin = Math.min(gMin, g); gMax = Math.max(gMax, g); }
-    const alto = esIglesia ? 9 : agr ? 3.2 + rnd() * 0.8 : b.f * PLANTA + 0.4;
+    const plantas = esIglesia ? 3 : agr ? 1 : b.f;
+    const alto = esIglesia ? 9 : agr ? 3.2 + rnd() * 0.8 : b.f * PLANTA + 0.35;
     const y0 = gMin - 1, y1 = gMax + alto;
-    const piedra = agr || rnd() < 0.55;
-    c.setHex(agr ? (rnd() < 0.5 ? PIEDRA : NAVE)[Math.floor(rnd() * 2)] : piedra ? PIEDRA[Math.floor(rnd() * 4)] : REVOCO[Math.floor(rnd() * 4)]);
-    const pared = c.clone();
-    // paredes (área positiva en x-z con z al sur = sentido horario visto desde arriba)
+    // tipo de pared: casas de pueblo de piedra, revocadas u hormigón pintado
+    const q = rnd();
+    const mat = esIglesia ? 'piedra' : agr ? (q < 0.65 ? 'piedra' : 'hormigon') : pub ? (q < 0.5 ? 'revoco' : 'hormigon') : q < 0.5 ? 'piedra' : q < 0.78 ? 'revoco' : 'hormigon';
+    const tinte = C(mat === 'piedra' ? elige(rnd, T_PIEDRA) : mat === 'revoco' ? elige(rnd, T_REVOCO) : agr ? 0xc9c6c0 : elige(rnd, T_HORMIGON));
+    const blanco = C(0xffffff), marco = C(elige(rnd, C_MARCO)), contra = rnd() < 0.5 ? C(elige(rnd, C_CONTRA)) : null, puertaC = C(elige(rnd, C_PUERTA));
+    // la fachada más larga lleva la puerta
+    let largo = 0, iPuerta = 0;
+    p.forEach(([x1, z1], i) => { const [x2, z2] = p[(i + 1) % p.length], l = Math.hypot(x2 - x1, z2 - z1); if (l > largo) { largo = l; iPuerta = i; } });
+
+    let per = 0; // distancia acumulada a lo largo del perímetro (para que la textura siga de una pared a otra)
     for (let i = 0; i < p.length; i++) {
-      const [x1, z1] = p[i], [x2, z2] = p[(i + 1) % p.length];
-      // huella en sentido antihorario (área > 0): la normal hacia fuera del lado (dx, dz) es (dz, -dx)
-      const L = Math.hypot(x2 - x1, z2 - z1) || 1, nx = (z2 - z1) / L, nz = -(x2 - x1) / L;
-      // el orden de los vértices tiene que dar esa misma normal (cara delantera hacia fuera)
-      const A = V(x1, y0, z1), B = V(x2, y0, z2), C = V(x2, y1, z2), Dd = V(x1, y1, z1);
-      const gn = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3().subVectors(C, A)), ok = gn.x * nx + gn.z * nz > 0;
-      for (const q of ok ? [A, B, C, A, C, Dd] : [A, C, B, A, Dd, C]) { pos.push(q.x, q.y, q.z); nor.push(nx, 0, nz); col.push(pared.r, pared.g, pared.b); }
+      const [x1, z1] = p[i], [x2, z2] = p[(i + 1) % p.length], Lw = Math.hypot(x2 - x1, z2 - z1) || 1;
+      const u = new V3((x2 - x1) / Lw, 0, (z2 - z1) / Lw), n = new V3(u.z, 0, -u.x), A = new V3(x1, 0, z1);
+      const ge = Math.min(relieve.altura(x1, z1), relieve.altura(x2, z2));
+      const pared = (lote, ya, yb, s) => lote.quad(new V3(x1, ya, z1), new V3(x2, ya, z2), new V3(x2, yb, z2), new V3(x1, yb, z1), lote === L.piedra && mat !== 'piedra' ? blanco : tinte,
+        [[per / s, ya / s], [(per + Lw) / s, ya / s], [(per + Lw) / s, yb / s], [per / s, yb / s]], n);
+      if (mat === 'piedra') pared(L.piedra, y0, y1, ESC.piedra);
+      else { const yz = Math.min(y1 - 0.5, ge + 0.85); pared(L.piedra, y0, yz, ESC.piedra); pared(L[mat], yz, y1, ESC[mat]); } // zócalo de piedra
       addSeg([x1, z1, x2, z2]);
+      // huecos
+      if (!esIglesia && Lw >= 2.2) {
+        if (agr) {
+          if (i === iPuerta && Lw > 3.5) { // portón de la nave
+            const t = Lw / 2, w = Math.min(3.2, Lw - 1), yb = relieve.altura(A.x + u.x * t, A.z + u.z * t);
+            panel(L.liso, A, u, n, t, w + 0.2, yb, yb + 2.9, 0.025, marco); panel(L.liso, A, u, n, t, w, yb, yb + 2.8, 0.04, puertaC);
+            panel(L.liso, A, u, n, t, 0.05, yb, yb + 2.8, 0.05, C(0x222222));
+          } else if (rnd() < 0.4) { const t = Lw * (0.3 + 0.4 * rnd()); panel(L.liso, A, u, n, t, 0.7, gMax + 1.9, gMax + 2.5, 0.03, marco); panel(L.liso, A, u, n, t, 0.55, gMax + 1.97, gMax + 2.43, 0.04, VIDRIO); }
+        } else {
+          const nv = Math.max(1, Math.floor((Lw - 0.6) / 2.7));
+          const tPuerta = i === iPuerta ? (nv % 2 ? (Math.floor(nv / 2) + 0.5) / nv * Lw : Lw / 2) : -1;
+          for (let k = 0; k < plantas; k++) for (let v = 0; v < nv; v++) {
+            const t = (v + 0.5) / nv * Lw, gl = relieve.altura(A.x + u.x * t, A.z + u.z * t);
+            if (k === 0 && tPuerta >= 0 && Math.abs(t - tPuerta) < 0.8) continue;
+            const ws = 0.85 + (k ? 0 : 0.1), hs = 1.15, ys = gMax + k * PLANTA + 0.95;
+            if (ys < gl + 0.55 || ys + hs > y1 - 0.25) continue; // enterrada o bajo el alero
+            panel(L.liso, A, u, n, t, ws + 0.16, ys - 0.08, ys + hs + 0.08, 0.03, marco);    // marco
+            panel(L.liso, A, u, n, t, ws, ys, ys + hs, 0.045, VIDRIO);                     // cristal
+            panel(L.liso, A, u, n, t, 0.05, ys, ys + hs, 0.05, marco);                     // cruceta
+            panel(L.liso, A, u, n, t, ws, ys + hs * 0.62, ys + hs * 0.62 + 0.05, 0.05, marco);
+            losa(L.liso, A, u, n, t, ws + 0.3, ys - 0.08, 0.1, 0.03, C(mat === 'piedra' ? 0x9a948a : 0xd8d4cc)); // alféizar
+            if (contra) { panel(L.liso, A, u, n, t - ws * 0.75, ws / 2, ys - 0.05, ys + hs + 0.05, 0.035, contra); panel(L.liso, A, u, n, t + ws * 0.75, ws / 2, ys - 0.05, ys + hs + 0.05, 0.035, contra); }
+            if (k > 0 && rnd() < 0.18) { losa(L.liso, A, u, n, t, ws + 0.7, ys - 0.12, 0.6, 0.0, C(0x8f8a82)); panel(L.liso, A, u, n, t, ws + 0.7, ys - 0.12, ys + 0.8, 0.6, C(0x2a2a2a)); } // balcón
+          }
+          if (tPuerta >= 0) {
+            const yb = relieve.altura(A.x + u.x * tPuerta, A.z + u.z * tPuerta) + 0.02;
+            panel(L.liso, A, u, n, tPuerta, 1.22, yb, yb + 2.26, 0.025, mat === 'piedra' ? C(0xb5ab98) : marco); // jambas
+            panel(L.liso, A, u, n, tPuerta, 1.0, yb, yb + 2.12, 0.04, puertaC);
+            panel(L.liso, A, u, n, tPuerta + 0.36, 0.06, yb + 1.0, yb + 1.06, 0.06, C(0xb8a060)); // pomo
+            losa(L.liso, A, u, n, tPuerta, 1.4, yb + 0.12, 0.35, 0.0, C(0x8e887e)); // escalón
+          }
+        }
+      }
+      per += Lw;
     }
+
     // tejado
     const bx = caja(p), relleno = bx ? Math.abs(area(p)) / bx.s : 0;
-    c.setHex(agr ? (rnd() < 0.6 ? 0x7b6f63 : TEJA[0]) : rnd() < 0.7 ? TEJA[Math.floor(rnd() * 3)] : PIZARRA[Math.floor(rnd() * 2)]);
-    const tej = c.clone();
-    if (bx && relleno > 0.82) {
-      const o = 0.35; // alero
-      let { ux, uz, a0, a1, b0, b1 } = bx; a0 -= o; a1 += o; b0 -= o; b1 += o;
-      // eje largo = u
-      if (b1 - b0 > a1 - a0) { [ux, uz] = [-uz, ux]; [a0, a1, b0, b1] = [b0, b1, -a1, -a0]; }
-      const L = a1 - a0, W = b1 - b0, sube = Math.min(3.2, W * 0.5 * (agr ? 0.3 : 0.45)), m = W / 2;
-      const P = (a, bb, y) => V(a * ux - bb * uz, y, a * uz + bb * ux);
-      const yE = y1 - 0.05, bm = (b0 + b1) / 2, r0 = a0 + Math.min(m, L / 2), r1 = a1 - Math.min(m, L / 2);
-      const c00 = P(a0, b0, yE), c10 = P(a1, b0, yE), c11 = P(a1, b1, yE), c01 = P(a0, b1, yE), R0 = P(r0, bm, yE + sube), R1 = P(r1, bm, yE + sube);
-      // el orden de los vértices da la normal hacia arriba
-      const up = (a, b2, d) => { const n = new THREE.Vector3().subVectors(b2, a).cross(new THREE.Vector3().subVectors(d, a)); return n.y > 0 ? tri(a, b2, d, tej) : tri(a, d, b2, tej); };
-      up(c00, c10, R1); up(c00, R1, R0);
-      up(c11, c01, R0); up(c11, R0, R1);
-      up(c10, c11, R1); up(c01, c00, R0);
-      // parte de abajo del alero
-      const ab = tej.clone().multiplyScalar(0.55); const dn = (a, b2, d) => { const n = new THREE.Vector3().subVectors(b2, a).cross(new THREE.Vector3().subVectors(d, a)); return n.y < 0 ? tri(a, b2, d, ab) : tri(a, d, b2, ab); };
-      dn(c00, c10, c11); dn(c00, c11, c01);
+    const pizarra = esIglesia ? false : rnd() < (agr ? 0.2 : 0.38), lt = pizarra ? L.pizarra : agr && rnd() < 0.4 ? L.azotea : L.teja;
+    const ct = C(lt === L.azotea ? 0xb8b4ac : elige(rnd, [0xffffff, 0xf0e8e0, 0xe8e0d8]));
+    if (bx && relleno > 0.8) {
+      const o = 0.45; // alero
+      let { ux, uz, a0, a1, b0, b1 } = bx;
+      if (b1 - b0 > a1 - a0) { [ux, uz] = [-uz, ux]; [a0, a1, b0, b1] = [b0, b1, -a1, -a0]; } // eje largo = a
+      const W = b1 - b0, pend = agr ? 0.32 : 0.48 + rnd() * 0.08;
+      const P = (a, bb, y) => new V3(a * ux - bb * uz, y, a * uz + bb * ux);
+      const dosAguas = agr || rnd() < 0.45, bm = (b0 + b1) / 2, yE = y1 - o * pend, yR = y1 + (W / 2) * pend;
+      const A0 = a0 - o, A1 = a1 + o, B0 = b0 - o, B1 = b1 + o;
+      const r0 = dosAguas ? A0 : a0 + W / 2, r1 = dosAguas ? A1 : a1 - W / 2;
+      const R0 = P(Math.min(r0, (a0 + a1) / 2), bm, yR), R1 = P(Math.max(r1, (a0 + a1) / 2), bm, yR);
+      const c00 = P(A0, B0, yE), c10 = P(A1, B0, yE), c11 = P(A1, B1, yE), c01 = P(A0, B1, yE);
+      // uv de una cara inclinada: u a lo ancho de la cara, v cuesta abajo medido sobre la pendiente (1 m por repetición)
+      const cara = (vs) => {
+        const nrm = new V3().subVectors(vs[1], vs[0]).cross(new V3().subVectors(vs[2], vs[0])); if (nrm.y < 0) nrm.negate();
+        const d = new V3(nrm.x, 0, nrm.z); if (d.lengthSq() < 1e-8) d.set(1, 0, 0); d.normalize(); const ac = new V3(-d.z, 0, d.x), k = Math.hypot(1, pend);
+        const uv = vs.map(v => [v.x * ac.x + v.z * ac.z, -(v.x * d.x + v.z * d.z) * k]);
+        if (vs.length === 3) lt.tri(vs[0], vs[1], vs[2], ct, uv, nrm); else lt.quad(vs[0], vs[1], vs[2], vs[3], ct, uv, nrm);
+      };
+      cara([c00, c10, R1, R0]); cara([c11, c01, R0, R1]);
+      if (!dosAguas) { cara([c10, c11, R1]); cara([c01, c00, R0]); }
+      else { // hastiales: triángulos de pared bajo el tejado en los dos extremos
+        for (const [aa, sg] of [[a0, -1], [a1, 1]]) {
+          const e0 = P(aa, b0, y1), e1 = P(aa, b1, y1), top = P(aa, bm, yR - 0.05), nn = new V3(ux * sg, 0, uz * sg), s = ESC[mat] || 2.5;
+          const lo = mat === 'piedra' ? L.piedra : L[mat];
+          lo.tri(e0, e1, top, tinte, [[b0 / s, y1 / s], [b1 / s, y1 / s], [bm / s, (yR - 0.05) / s]], nn);
+        }
+      }
+      // cara de abajo del alero y tabica
+      const ab = C(0x6b5a48), dn = new V3(0, -1, 0);
+      L.liso.quad(c00, c10, c11, c01, ab, null, dn);
+      for (const [a, bq] of [[c00, c10], [c10, c11], [c11, c01], [c01, c00]]) L.liso.quad(a, bq, bq.clone().setY(bq.y - 0.12), a.clone().setY(a.y - 0.12), ab, null, null);
+      // chimenea
+      if (!agr && !esIglesia && rnd() < 0.65) {
+        const ta = a0 + (a1 - a0) * (0.2 + 0.6 * rnd()), tb = bm + (rnd() - 0.5) * W * 0.3, ch = 0.25;
+        const yt = yR + 0.9, sc = mat === 'piedra' ? L.piedra : L[mat];
+        const e = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i2, j2]) => P(ta + i2 * ch, tb + j2 * ch, 0));
+        const cen = P(ta, tb, 0);
+        for (let k = 0; k < 4; k++) {
+          const a = e[k], bq = e[(k + 1) % 4], mid = new V3((a.x + bq.x) / 2 - cen.x, 0, (a.z + bq.z) / 2 - cen.z).normalize();
+          sc.quad(a.clone().setY(y1 - 0.5), bq.clone().setY(y1 - 0.5), bq.clone().setY(yt), a.clone().setY(yt), tinte, [[0, 0], [0.2, 0], [0.2, 0.5], [0, 0.5]], mid);
+        }
+        const tapa = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i2, j2]) => P(ta + i2 * (ch + 0.08), tb + j2 * (ch + 0.08), yt + 0.06));
+        L.liso.quad(tapa[0], tapa[1], tapa[2], tapa[3], C(0x8a857c), null, new V3(0, 1, 0));
+      }
     } else {
-      const forma = new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, z)));
-      const tris = THREE.ShapeUtils.triangulateShape(forma.getPoints(), []);
-      const techo = tej.clone().lerp(new THREE.Color(0x777068), 0.5);
-      for (const [a, bb, d] of tris) {
-        const A = V(p[a][0], y1, p[a][1]), B = V(p[bb][0], y1, p[bb][1]), D = V(p[d][0], y1, p[d][1]);
-        const n = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3().subVectors(D, A));
-        n.y > 0 ? tri(A, B, D, techo) : tri(A, D, B, techo);
+      // azotea con pretil
+      const forma = p.map(([x, z]) => new THREE.Vector2(x, z)), s4 = 4;
+      for (const [a, bb, d] of THREE.ShapeUtils.triangulateShape(forma, [])) {
+        L.azotea.tri(new V3(p[a][0], y1, p[a][1]), new V3(p[bb][0], y1, p[bb][1]), new V3(p[d][0], y1, p[d][1]), C(0xd0ccc4), [[p[a][0] / s4, p[a][1] / s4], [p[bb][0] / s4, p[bb][1] / s4], [p[d][0] / s4, p[d][1] / s4]], new V3(0, 1, 0));
+      }
+      const lo = mat === 'piedra' ? L.piedra : L[mat], s = ESC[mat] || 2.5; let per2 = 0;
+      for (let i = 0; i < p.length; i++) {
+        const [x1, z1] = p[i], [x2, z2] = p[(i + 1) % p.length], Lw = Math.hypot(x2 - x1, z2 - z1) || 1, n = new V3((z2 - z1) / Lw, 0, -(x2 - x1) / Lw);
+        lo.quad(new V3(x1, y1, z1), new V3(x2, y1, z2), new V3(x2, y1 + 0.45, z2), new V3(x1, y1 + 0.45, z1), tinte, [[per2 / s, y1 / s], [(per2 + Lw) / s, y1 / s], [(per2 + Lw) / s, (y1 + 0.45) / s], [per2 / s, (y1 + 0.45) / s]], n);
+        L.liso.quad(new V3(x1, y1 + 0.45, z1), new V3(x2, y1 + 0.45, z2), new V3(x2 - n.x * 0.2, y1 + 0.45, z2 - n.z * 0.2), new V3(x1 - n.x * 0.2, y1 + 0.45, z1 - n.z * 0.2), C(0xa8a49c), null, new V3(0, 1, 0));
+        per2 += Lw;
       }
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeBoundingSphere();
-  const malla = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }));
-  malla.castShadow = true; malla.receiveShadow = true;
-  return { malla, choques: new Choques(segs) };
+
+  const M = (map, extra = {}) => new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.92, metalness: 0, ...extra });
+  const mats = {
+    piedra: M(tex.piedra, { bumpMap: tex.piedraBump, bumpScale: 2.2 }), revoco: M(tex.revoco, { bumpMap: tex.revoco, bumpScale: 0.6 }), hormigon: M(tex.hormigon, { bumpMap: tex.hormigon, bumpScale: 0.4 }),
+    teja: M(tex.teja, { bumpMap: tex.teja, bumpScale: 2.5, roughness: 0.8 }), pizarra: M(tex.pizarra, { bumpMap: tex.pizarra, bumpScale: 1.5, roughness: 0.65 }),
+    azotea: M(tex.azotea), liso: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 }),
+  };
+  const grupo = new THREE.Group();
+  for (const k in L) { const m = L[k].malla(mats[k]); if (m) grupo.add(m); }
+  return { malla: grupo, choques: new Choques(segs) };
 }
 
-// empuja un círculo (x, z, radio) fuera de las paredes
+// empuja un círculo (x, z, radio) fuera de las paredes y de los troncos
 class Choques {
   constructor(segs) { this.segs = segs; this.circ = new Map(); }
   // troncos de árbol y demás postes: círculos fijos
   circulo(x, z, r) { const k = Math.floor(x / CELDA) * 4096 + Math.floor(z / CELDA); let l = this.circ.get(k); if (!l) this.circ.set(k, l = []); l.push(x, z, r); }
   resolver(p, r) {
-    // círculos de las celdas vecinas
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
       const l = this.circ.get((Math.floor(p.x / CELDA) + di) * 4096 + Math.floor(p.z / CELDA) + dj); if (!l) continue;
       for (let k = 0; k < l.length; k += 3) {

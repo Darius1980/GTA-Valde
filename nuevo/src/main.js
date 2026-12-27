@@ -10,7 +10,8 @@ import { Personaje } from './personaje.js';
 import { Controles } from './controles.js';
 import { Camara } from './camara.js';
 import { Vegetacion } from './vegetacion.js';
-import { texturasSuelo } from './texturas.js';
+import { texturasSuelo, texturasCasas } from './texturas.js';
+import { crearAgua } from './agua.js';
 
 const D = './datos/';
 const barra = document.getElementById('barra'), msg = document.getElementById('msg');
@@ -46,9 +47,10 @@ const cargaTex = (f) => new Promise((ok, mal) => new THREE.TextureLoader().load(
 
 async function iniciar() {
   progreso(0.05, 'Cargando relieve, casas y calles…');
-  const [meta, buf, casas, calles, mapa] = await Promise.all([
+  const [meta, buf, casas, calles, mapa, aguaInfo] = await Promise.all([
     fetch(D + 'relieve.json').then(r => r.json()), fetch(D + 'relieve.bin').then(r => r.arrayBuffer()),
-    fetch(D + 'casas.json').then(r => r.json()), fetch(D + 'calles.json').then(r => r.json()), fetch(D + 'mapa.json').then(r => r.json())]);
+    fetch(D + 'casas.json').then(r => r.json()), fetch(D + 'calles.json').then(r => r.json()), fetch(D + 'mapa.json').then(r => r.json()),
+    fetch(D + 'agua.json').then(r => r.ok ? r.json() : null).catch(() => null)]);
   progreso(0.35, 'Cargando ortofoto…');
   const datoTex = (f) => cargaTex(f).then(t => { t.colorSpace = THREE.NoColorSpace; return t; }); // mapas de datos, no color
   const [foto, fotoC, zonas, zonasC, agua, veg] = await Promise.all([cargaTex('ortofoto.jpg'), cargaTex('ortofoto_centro.jpg'),
@@ -56,15 +58,20 @@ async function iniciar() {
   progreso(0.75, 'Levantando el pueblo…');
   await new Promise(r => setTimeout(r, 0));
   const relieve = new Relieve(meta, buf);
-  escena.add(relieve.malla(foto, fotoC, mapa, { zonas, zonasCentro: zonasC, agua, det: texturasSuelo() }));
-  const { malla: mCasas, choques } = crearCasas(casas.casas, relieve, casas.iglesia);
+  escena.add(relieve.malla(foto, fotoC, mapa, { zonas, zonasCentro: zonasC, agua, det: texturasSuelo(), nivel: aguaInfo?.nivel }));
+  const { malla: mCasas, choques } = crearCasas(casas.casas, relieve, casas.iglesia, texturasCasas());
+  // reflejo del cielo para el agua
+  const pm = new THREE.PMREMGenerator(renderer), esCielo = new THREE.Scene(), c2 = new Sky(); c2.scale.setScalar(1000);
+  c2.material.uniforms = THREE.UniformsUtils.clone(cielo.material.uniforms); esCielo.add(c2);
+  const envMap = pm.fromScene(esCielo, 0, 0.1, 2000).texture;
+  const lamina = crearAgua(aguaInfo, agua, mapa, envMap); if (lamina) escena.add(lamina);
   escena.add(mCasas, crearCalles(calles, relieve));
   const vegetacion = new Vegetacion(veg, relieve, choques, zonas.image); escena.add(vegetacion.grupo);
 
   const pj = new Personaje(); escena.add(pj.obj);
   const [sx, sz] = casas.salida; pj.colocar(sx, sz, relieve);
   const ctl = new Controles(lienzo), camara = new Camara(cam);
-  camara.yaw = Math.PI * 0.75; camara.actualizar(0, ctl.leer(0), pj, relieve, [mCasas]);
+  camara.yaw = Math.PI * 0.75; camara.actualizar(0, ctl.leer(0), pj, relieve, mCasas.children);
   progreso(1, ''); document.getElementById('carga').classList.add('fuera');
 
   const reloj = new THREE.Clock(), info = document.getElementById('info');
@@ -73,9 +80,9 @@ async function iniciar() {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(0.05, reloj.getDelta()); t += dt; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
     ctl.leer(dt);
-    pj.actualizar(dt, ctl, camara.rumbo, relieve, choques);
-    camara.actualizar(dt, ctl, pj, relieve, [mCasas]);
-    relieve.actualizar(pj.pos.x, pj.pos.z); vegetacion.actualizar(pj.pos.x, pj.pos.z, t);
+    pj.actualizar(dt, ctl, camara.rumbo, relieve, choques, aguaInfo?.nivel);
+    camara.actualizar(dt, ctl, pj, relieve, mCasas.children);
+    relieve.actualizar(pj.pos.x, pj.pos.z); vegetacion.actualizar(pj.pos.x, pj.pos.z, t); lamina?.userData.actualizar(t);
     // la sombra sigue al personaje, a saltos de un texel para que no tiemble
     const k = 90 / 2048, sx2 = Math.round(pj.pos.x / k) * k, sz2 = Math.round(pj.pos.z / k) * k;
     luz.target.position.set(sx2, pj.pos.y, sz2); luz.position.copy(luz.target.position).addScaledVector(sol, 200);

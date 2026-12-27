@@ -97,7 +97,7 @@ export class Relieve {
 
 // la foto de 3,6 km por todas partes y la del casco (0,25 m/píxel) donde la hay, fundidas en el borde.
 // Encima, las zonas sacadas de la foto (tools/nuevo_zonas.py): de cerca cada zona pone su grano (tierra, hierba,
-// monte, bosque) sin cambiar el color de la foto, y el agua se vuelve agua (oscura, lisa y con brillo).
+// monte, bosque) sin cambiar el color de la foto; junto al embalse, la orilla y el fondo.
 function materialSuelo(foto, fotoCentro, mapa, z) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   // límites de cada foto: [x oeste, z del borde de abajo, x este, z del borde de arriba] (v = 1 arriba = norte)
@@ -105,12 +105,12 @@ function materialSuelo(foto, fotoCentro, mapa, z) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tFoto: { value: foto }, tCentro: { value: fotoCentro }, bF: { value: bF }, bC: { value: bC },
       tZ: { value: z.zonas }, tZC: { value: z.zonasCentro }, tAgua: { value: z.agua },
-      dT: { value: z.det.tierra }, dH: { value: z.det.hierba }, dM: { value: z.det.monte }, dB: { value: z.det.bosque } });
+      dT: { value: z.det.tierra }, dH: { value: z.det.hierba }, dM: { value: z.det.monte }, dB: { value: z.det.bosque }, nivel: { value: z.nivel ?? -1000 } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vMundo; uniform sampler2D tFoto; uniform sampler2D tCentro; uniform vec4 bF; uniform vec4 bC;
-      uniform sampler2D tZ; uniform sampler2D tZC; uniform sampler2D tAgua; uniform sampler2D dT; uniform sampler2D dH; uniform sampler2D dM; uniform sampler2D dB;
+      uniform sampler2D tZ; uniform sampler2D tZC; uniform sampler2D tAgua; uniform sampler2D dT; uniform sampler2D dH; uniform sampler2D dM; uniform sampler2D dB; uniform float nivel;
       float aguaW;
       vec2 uvDe(vec4 b) { return vec2((vMundo.x - b.x) / (b.z - b.x), (vMundo.z - b.y) / (b.w - b.y)); }
       vec3 det(sampler2D t, vec2 p) { return texture2D(t, p / 2.5).rgb * texture2D(t, p / 9.3 + 0.37).rgb * 4.0; }`)
@@ -127,11 +127,18 @@ function materialSuelo(foto, fotoCentro, mapa, z) {
         vec3 d = (zw.r * det(dT, p) + zw.g * det(dH, p) + zw.b * det(dM, p) + wb * det(dB, p) * vec3(1.08, 1.0, 0.86)) / max(0.001, zw.r + zw.g + zw.b + wb);
         col *= mix(vec3(1.0), d, cerca * 0.75);
       }
-      aguaW = smoothstep(0.35, 0.65, texture2D(tAgua, uf).r);
-      // agua: azul verdoso oscuro del embalse; la foto aporta un poco de su variación
-      col = mix(col, vec3(0.05, 0.085, 0.1) + col * 0.25, aguaW);
-      diffuseColor.rgb *= col;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.06, aguaW);');
+      // embalse: bajo el agua, fondo de lodo oscuro; por encima, la franja de orilla que deja el agua al bajar
+      // (tierra ocre y piedras), más ancha donde la orilla es tendida
+      float cercaAgua = texture2D(tAgua, uf, 4.0).r;
+      if (nivel > -999.0 && cercaAgua > 0.01) {
+        float sobre = vMundo.y - nivel;
+        vec3 orilla = vec3(0.62, 0.53, 0.41) * (0.75 + 0.5 * dot(col, vec3(0.33)));
+        col = mix(col, orilla, (1.0 - smoothstep(0.3, 2.6, sobre)) * smoothstep(0.01, 0.15, cercaAgua) * step(-0.4, sobre));
+        col = mix(col, vec3(0.16, 0.15, 0.11), smoothstep(0.0, -1.5, sobre));
+        aguaW = smoothstep(0.6, -0.2, sobre) * smoothstep(0.01, 0.15, cercaAgua); // mojado
+      } else aguaW = 0.0;
+      diffuseColor.rgb *= col * (1.0 - 0.3 * aguaW);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, aguaW);');
   };
   return mat;
 }
