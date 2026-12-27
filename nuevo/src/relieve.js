@@ -1,0 +1,118 @@
+// Relieve del IGN (MDT remuestreado a una rejilla de 4 m) con la ortofoto del PNOA encima.
+// La malla va por trozos de 240 m con cuatro niveles de detalle (4, 8, 16 y 32 m) según la distancia al jugador;
+// cada trozo lleva una falda hacia abajo para que no se vean rendijas entre trozos de distinto detalle.
+// Las normales salen de la rejilla entera, así que la luz no marca las juntas.
+// Coordenadas de todo el juego nuevo: x = este, z = sur, y = altura, en metros, con el 0 en el centro del pueblo.
+import * as THREE from 'three';
+
+const TROZO = 60;                       // celdas por lado de cada trozo
+const NIVELES = [[420, 1], [900, 2], [1800, 4], [1e9, 8]]; // [distancia máx, paso en celdas]
+const FALDA = 4;                        // m que baja la falda
+
+export class Relieve {
+  constructor(meta, buf) {
+    const n = this.n = meta.n; this.celda = meta.celda; this.x0 = this.z0 = meta.origen;
+    const q = new Uint16Array(buf), h = this.h = new Float32Array(n * n);
+    for (let k = 0; k < n * n; k++) h[k] = meta.min + q[k] / 100;
+    this.min = this.x0; this.max = this.x0 + (n - 1) * this.celda;
+    // normales por nodo (diferencias centradas)
+    const nr = this.nr = new Float32Array(n * n * 3), c2 = 2 * this.celda, v = new THREE.Vector3();
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const hx = h[j * n + Math.min(n - 1, i + 1)] - h[j * n + Math.max(0, i - 1)], hz = h[Math.min(n - 1, j + 1) * n + i] - h[Math.max(0, j - 1) * n + i];
+      v.set(-hx / c2, 1, -hz / c2).normalize(); const k = (j * n + i) * 3;
+      nr[k] = v.x; nr[k + 1] = v.y; nr[k + 2] = v.z;
+    }
+  }
+  // altura del suelo en (x, z): los mismos dos triángulos por celda que la malla de más detalle
+  altura(x, z) {
+    const n = this.n, c = this.celda;
+    const fx = Math.max(0, Math.min(n - 1.0001, (x - this.x0) / c)), fz = Math.max(0, Math.min(n - 1.0001, (z - this.z0) / c));
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = this.h;
+    const a = h[j * n + i], b = h[j * n + i + 1], cc = h[(j + 1) * n + i], d = h[(j + 1) * n + i + 1];
+    return u + v <= 1 ? a + (b - a) * u + (cc - a) * v : d + (cc - d) * (1 - u) + (b - d) * (1 - v);
+  }
+
+  // grupo con todos los trozos; llamar a actualizar(x, z) cada fotograma para elegir el detalle
+  malla(foto, fotoCentro, mapa) {
+    this.mat = materialSuelo(foto, fotoCentro, mapa);
+    this.grupo = new THREE.Group(); this.trozos = [];
+    const nt = Math.ceil((this.n - 1) / TROZO);
+    for (let tj = 0; tj < nt; tj++) for (let ti = 0; ti < nt; ti++) {
+      const i0 = ti * TROZO, j0 = tj * TROZO, i1 = Math.min(this.n - 1, i0 + TROZO), j1 = Math.min(this.n - 1, j0 + TROZO);
+      const m = new THREE.Mesh(undefined, this.mat); m.receiveShadow = true; m.matrixAutoUpdate = false;
+      const t = { i0, j0, i1, j1, m, geos: {}, paso: 0, cx: this.x0 + (i0 + i1) / 2 * this.celda, cz: this.z0 + (j0 + j1) / 2 * this.celda };
+      this.trozos.push(t); this.grupo.add(m);
+    }
+    this.actualizar(0, 0);
+    return this.grupo;
+  }
+
+  actualizar(x, z) {
+    const r = TROZO * this.celda * 0.5;
+    for (const t of this.trozos) {
+      // distancia al borde del trozo, no a su centro
+      const d = Math.hypot(Math.max(0, Math.abs(x - t.cx) - r), Math.max(0, Math.abs(z - t.cz) - r));
+      const paso = NIVELES.find(l => d < l[0])[1];
+      if (paso === t.paso) continue;
+      t.paso = paso; t.m.geometry = t.geos[paso] || (t.geos[paso] = this.geoTrozo(t, paso));
+    }
+  }
+
+  geoTrozo(t, s) {
+    const n = this.n, c = this.celda, h = this.h, nr = this.nr;
+    const is = [], js = [];
+    for (let i = t.i0; i < t.i1; i += s) is.push(i); is.push(t.i1);
+    for (let j = t.j0; j < t.j1; j += s) js.push(j); js.push(t.j1);
+    const W = is.length, Hh = js.length, nv = W * Hh + 2 * (W + Hh) * 2;
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), idx = [];
+    let v = 0;
+    const put = (i, j, bajar) => {
+      const k = j * n + i; pos[v * 3] = this.x0 + i * c; pos[v * 3 + 1] = h[k] - bajar; pos[v * 3 + 2] = this.z0 + j * c;
+      nor[v * 3] = nr[k * 3]; nor[v * 3 + 1] = nr[k * 3 + 1]; nor[v * 3 + 2] = nr[k * 3 + 2]; return v++;
+    };
+    for (const j of js) for (const i of is) put(i, j, 0);
+    for (let b = 0; b < Hh - 1; b++) for (let a = 0; a < W - 1; a++) {
+      const p = b * W + a, q = p + 1, r = p + W, u = r + 1;
+      idx.push(p, r, q, q, r, u); // diagonal q-r, como altura()
+    }
+    // faldas en los cuatro bordes (las dos caras: así da igual el sentido)
+    const borde = (lista) => {
+      for (let k = 0; k < lista.length - 1; k++) {
+        const [a, ia, ja] = lista[k], [b, ib, jb] = lista[k + 1];
+        const a2 = put(ia, ja, FALDA), b2 = put(ib, jb, FALDA);
+        idx.push(a, b, a2, b, b2, a2, a, a2, b, b, a2, b2);
+      }
+    };
+    borde(is.map((i, a) => [a, i, js[0]]));
+    borde(is.map((i, a) => [(Hh - 1) * W + a, i, js[Hh - 1]]));
+    borde(js.map((j, b) => [b * W, is[0], j]));
+    borde(js.map((j, b) => [b * W + W - 1, is[W - 1], j]));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, v * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(0, v * 3), 3));
+    g.setIndex(idx); g.computeBoundingSphere();
+    return g;
+  }
+}
+
+// la foto de 3,6 km por todas partes y la del casco (0,25 m/píxel) donde la hay, fundidas en el borde
+function materialSuelo(foto, fotoCentro, mapa) {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
+  // límites de cada foto: [x oeste, z del borde de abajo, x este, z del borde de arriba] (v = 1 arriba = norte)
+  const bF = new THREE.Vector4(...mapa.ortofoto), bC = new THREE.Vector4(...mapa.ortofoto_centro);
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { tFoto: { value: foto }, tCentro: { value: fotoCentro }, bF: { value: bF }, bC: { value: bC } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vMundo; uniform sampler2D tFoto; uniform sampler2D tCentro; uniform vec4 bF; uniform vec4 bC;
+      vec2 uvDe(vec4 b) { return vec2((vMundo.x - b.x) / (b.z - b.x), (vMundo.z - b.y) / (b.w - b.y)); }`)
+      .replace('#include <map_fragment>', `
+      vec2 uf = uvDe(bF), uc = uvDe(bC);
+      vec3 col = texture2D(tFoto, uf).rgb;
+      float e = min(min(uc.x, 1.0 - uc.x), min(uc.y, 1.0 - uc.y));
+      if (e > 0.0) col = mix(col, texture2D(tCentro, uc).rgb, smoothstep(0.0, 0.04, e));
+      diffuseColor.rgb *= col;`);
+  };
+  return mat;
+}

@@ -1,0 +1,23 @@
+name: Nuevo - relieve fino IGN
+on:
+  push:
+    paths: [tools/nuevo_fetch.py, .github/workflows/nuevo-fetch.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref }}" }
+      - run: pip install numpy tifffile pillow
+      - run: python tools/nuevo_fetch.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/nuevo || exit 0
+          git commit -m "data: relieve fino para nuevo/" || exit 0
+          git pull --rebase
+          git push
