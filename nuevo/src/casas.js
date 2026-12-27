@@ -129,7 +129,9 @@ export function crearCasas(datos, relieve, iglesia, tex) {
             panel(L.liso, A, u, n, t, ws, ys + hs * 0.62, ys + hs * 0.62 + 0.05, 0.05, marco);
             losa(L.liso, A, u, n, t, ws + 0.3, ys - 0.08, 0.1, 0.03, C(mat === 'piedra' ? 0x9a948a : 0xd8d4cc)); // alféizar
             if (contra) { panel(L.liso, A, u, n, t - ws * 0.75, ws / 2, ys - 0.05, ys + hs + 0.05, 0.035, contra); panel(L.liso, A, u, n, t + ws * 0.75, ws / 2, ys - 0.05, ys + hs + 0.05, 0.035, contra); }
-            if (k > 0 && rnd() < 0.18) { losa(L.liso, A, u, n, t, ws + 0.7, ys - 0.12, 0.6, 0.0, C(0x8f8a82)); panel(L.liso, A, u, n, t, ws + 0.7, ys - 0.12, ys + 0.8, 0.6, C(0x2a2a2a)); } // balcón
+            if (k > 0 && rnd() < 0.18) { losa(L.liso, A, u, n, t, ws + 0.7, ys - 0.12, 0.6, 0.0, C(0x8f8a82)); const hierro = C(0x2a2a2a), bw = ws + 0.7; // balcón: losa y barandilla de barrotes
+              panel(L.liso, A, u, n, t, bw, ys + 0.78, ys + 0.83, 0.6, hierro); panel(L.liso, A, u, n, t, bw, ys - 0.1, ys - 0.06, 0.6, hierro);
+              for (let bb = 0; bb <= 8; bb++) panel(L.liso, A, u, n, t - bw / 2 + bb * bw / 8, 0.025, ys - 0.1, ys + 0.8, 0.6, hierro); }
           }
           if (tPuerta >= 0) {
             const yb = relieve.altura(A.x + u.x * tPuerta, A.z + u.z * tPuerta) + 0.02;
