@@ -33,8 +33,8 @@ export class Relieve {
   }
 
   // grupo con todos los trozos; llamar a actualizar(x, z) cada fotograma para elegir el detalle
-  malla(foto, fotoCentro, mapa) {
-    this.mat = materialSuelo(foto, fotoCentro, mapa);
+  malla(foto, fotoCentro, mapa, zonas) {
+    this.mat = materialSuelo(foto, fotoCentro, mapa, zonas);
     this.grupo = new THREE.Group(); this.trozos = [];
     const nt = Math.ceil((this.n - 1) / TROZO);
     for (let tj = 0; tj < nt; tj++) for (let ti = 0; ti < nt; ti++) {
@@ -95,24 +95,43 @@ export class Relieve {
   }
 }
 
-// la foto de 3,6 km por todas partes y la del casco (0,25 m/píxel) donde la hay, fundidas en el borde
-function materialSuelo(foto, fotoCentro, mapa) {
+// la foto de 3,6 km por todas partes y la del casco (0,25 m/píxel) donde la hay, fundidas en el borde.
+// Encima, las zonas sacadas de la foto (tools/nuevo_zonas.py): de cerca cada zona pone su grano (tierra, hierba,
+// monte, bosque) sin cambiar el color de la foto, y el agua se vuelve agua (oscura, lisa y con brillo).
+function materialSuelo(foto, fotoCentro, mapa, z) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   // límites de cada foto: [x oeste, z del borde de abajo, x este, z del borde de arriba] (v = 1 arriba = norte)
   const bF = new THREE.Vector4(...mapa.ortofoto), bC = new THREE.Vector4(...mapa.ortofoto_centro);
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tFoto: { value: foto }, tCentro: { value: fotoCentro }, bF: { value: bF }, bC: { value: bC } });
+    Object.assign(sh.uniforms, { tFoto: { value: foto }, tCentro: { value: fotoCentro }, bF: { value: bF }, bC: { value: bC },
+      tZ: { value: z.zonas }, tZC: { value: z.zonasCentro }, tAgua: { value: z.agua },
+      dT: { value: z.det.tierra }, dH: { value: z.det.hierba }, dM: { value: z.det.monte }, dB: { value: z.det.bosque } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vMundo; uniform sampler2D tFoto; uniform sampler2D tCentro; uniform vec4 bF; uniform vec4 bC;
-      vec2 uvDe(vec4 b) { return vec2((vMundo.x - b.x) / (b.z - b.x), (vMundo.z - b.y) / (b.w - b.y)); }`)
+      uniform sampler2D tZ; uniform sampler2D tZC; uniform sampler2D tAgua; uniform sampler2D dT; uniform sampler2D dH; uniform sampler2D dM; uniform sampler2D dB;
+      float aguaW;
+      vec2 uvDe(vec4 b) { return vec2((vMundo.x - b.x) / (b.z - b.x), (vMundo.z - b.y) / (b.w - b.y)); }
+      vec3 det(sampler2D t, vec2 p) { return texture2D(t, p / 2.5).rgb * texture2D(t, p / 9.3 + 0.37).rgb * 4.0; }`)
       .replace('#include <map_fragment>', `
       vec2 uf = uvDe(bF), uc = uvDe(bC);
       vec3 col = texture2D(tFoto, uf).rgb;
+      vec3 zw = texture2D(tZ, uf).rgb;
       float e = min(min(uc.x, 1.0 - uc.x), min(uc.y, 1.0 - uc.y));
-      if (e > 0.0) col = mix(col, texture2D(tCentro, uc).rgb, smoothstep(0.0, 0.04, e));
-      diffuseColor.rgb *= col;`);
+      if (e > 0.0) { float k = smoothstep(0.0, 0.04, e); col = mix(col, texture2D(tCentro, uc).rgb, k); zw = mix(zw, texture2D(tZC, uc).rgb, k); }
+      float wb = max(0.0, 1.0 - zw.r - zw.g - zw.b);
+      float dist = length(vMundo - cameraPosition), cerca = 1.0 - smoothstep(35.0, 170.0, dist);
+      if (cerca > 0.0) {
+        vec2 p = vMundo.xz;
+        vec3 d = (zw.r * det(dT, p) + zw.g * det(dH, p) + zw.b * det(dM, p) + wb * det(dB, p) * vec3(1.08, 1.0, 0.86)) / max(0.001, zw.r + zw.g + zw.b + wb);
+        col *= mix(vec3(1.0), d, cerca * 0.75);
+      }
+      aguaW = smoothstep(0.35, 0.65, texture2D(tAgua, uf).r);
+      // agua: azul verdoso oscuro del embalse; la foto aporta un poco de su variación
+      col = mix(col, vec3(0.05, 0.085, 0.1) + col * 0.25, aguaW);
+      diffuseColor.rgb *= col;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.06, aguaW);');
   };
   return mat;
 }

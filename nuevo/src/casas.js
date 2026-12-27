@@ -111,8 +111,18 @@ export function crearCasas(datos, relieve, iglesia) {
 
 // empuja un círculo (x, z, radio) fuera de las paredes
 class Choques {
-  constructor(segs) { this.segs = segs; }
+  constructor(segs) { this.segs = segs; this.circ = new Map(); }
+  // troncos de árbol y demás postes: círculos fijos
+  circulo(x, z, r) { const k = Math.floor(x / CELDA) * 4096 + Math.floor(z / CELDA); let l = this.circ.get(k); if (!l) this.circ.set(k, l = []); l.push(x, z, r); }
   resolver(p, r) {
+    // círculos de las celdas vecinas
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      const l = this.circ.get((Math.floor(p.x / CELDA) + di) * 4096 + Math.floor(p.z / CELDA) + dj); if (!l) continue;
+      for (let k = 0; k < l.length; k += 3) {
+        const ex = p.x - l[k], ez = p.z - l[k + 1], d = Math.hypot(ex, ez), m = r + l[k + 2];
+        if (d < m && d > 1e-6) { p.x += ex / d * (m - d); p.z += ez / d * (m - d); }
+      }
+    }
     for (let it = 0; it < 3; it++) {
       const l = this.segs.get(Math.floor(p.x / CELDA) * 4096 + Math.floor(p.z / CELDA)); if (!l) return;
       let mov = false;

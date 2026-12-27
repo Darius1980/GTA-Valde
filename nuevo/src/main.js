@@ -1,5 +1,6 @@
 // GTA Valde · base nueva. Paso 1: un personaje que anda por Val de Santa María (relieve del IGN, ortofoto del PNOA,
-// casas del Catastro y calles de OpenStreetMap) en tercera persona, con teclado, ratón, mando o pantalla táctil.
+// casas del Catastro y calles de OpenStreetMap). Paso 2: zonas del suelo sacadas de la foto, con árboles, matas y hierba.
+// Se juega en tercera persona, con teclado, ratón, mando o pantalla táctil.
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Relieve } from './relieve.js';
@@ -8,6 +9,8 @@ import { crearCalles } from './calles.js';
 import { Personaje } from './personaje.js';
 import { Controles } from './controles.js';
 import { Camara } from './camara.js';
+import { Vegetacion } from './vegetacion.js';
+import { texturasSuelo } from './texturas.js';
 
 const D = './datos/';
 const barra = document.getElementById('barra'), msg = document.getElementById('msg');
@@ -47,13 +50,16 @@ async function iniciar() {
     fetch(D + 'relieve.json').then(r => r.json()), fetch(D + 'relieve.bin').then(r => r.arrayBuffer()),
     fetch(D + 'casas.json').then(r => r.json()), fetch(D + 'calles.json').then(r => r.json()), fetch(D + 'mapa.json').then(r => r.json())]);
   progreso(0.35, 'Cargando ortofoto…');
-  const [foto, fotoC] = await Promise.all([cargaTex('ortofoto.jpg'), cargaTex('ortofoto_centro.jpg')]);
+  const datoTex = (f) => cargaTex(f).then(t => { t.colorSpace = THREE.NoColorSpace; return t; }); // mapas de datos, no color
+  const [foto, fotoC, zonas, zonasC, agua, veg] = await Promise.all([cargaTex('ortofoto.jpg'), cargaTex('ortofoto_centro.jpg'),
+    datoTex('zonas.jpg'), datoTex('zonas_centro.jpg'), datoTex('agua.png'), fetch(D + 'vegetacion.bin').then(r => r.arrayBuffer())]);
   progreso(0.75, 'Levantando el pueblo…');
   await new Promise(r => setTimeout(r, 0));
   const relieve = new Relieve(meta, buf);
-  escena.add(relieve.malla(foto, fotoC, mapa));
+  escena.add(relieve.malla(foto, fotoC, mapa, { zonas, zonasCentro: zonasC, agua, det: texturasSuelo() }));
   const { malla: mCasas, choques } = crearCasas(casas.casas, relieve, casas.iglesia);
   escena.add(mCasas, crearCalles(calles, relieve));
+  const vegetacion = new Vegetacion(veg, relieve, choques, zonas.image); escena.add(vegetacion.grupo);
 
   const pj = new Personaje(); escena.add(pj.obj);
   const [sx, sz] = casas.salida; pj.colocar(sx, sz, relieve);
@@ -63,13 +69,13 @@ async function iniciar() {
 
   const reloj = new THREE.Clock(), info = document.getElementById('info');
   let fps = 60, t = 0;
-  window.__nuevo = { pj, camara, relieve, escena, renderer, cam };
+  window.__nuevo = { pj, camara, relieve, escena, renderer, cam, vegetacion };
   renderer.setAnimationLoop(() => {
     const dt = Math.min(0.05, reloj.getDelta()); t += dt; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
     ctl.leer(dt);
     pj.actualizar(dt, ctl, camara.rumbo, relieve, choques);
     camara.actualizar(dt, ctl, pj, relieve, [mCasas]);
-    relieve.actualizar(pj.pos.x, pj.pos.z);
+    relieve.actualizar(pj.pos.x, pj.pos.z); vegetacion.actualizar(pj.pos.x, pj.pos.z, t);
     // la sombra sigue al personaje, a saltos de un texel para que no tiemble
     const k = 90 / 2048, sx2 = Math.round(pj.pos.x / k) * k, sz2 = Math.round(pj.pos.z / k) * k;
     luz.target.position.set(sx2, pj.pos.y, sz2); luz.position.copy(luz.target.position).addScaledVector(sol, 200);
