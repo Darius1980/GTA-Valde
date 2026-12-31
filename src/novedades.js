@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.97', fecha: '31/12/2026', cambios: [
+    '✈️ (Darío) Después de estrellarte, la avioneta, el hidroavión o el helicóptero ya no se queda como un «fantasma» en el hangar: si el servidor tardaba en enterarse del choque, el juego podía mover el aparato al último sitio por donde ibas volando y dejar su dibujo en el hangar, así que lo veías allí pero no te podías subir. Ahora se queda de verdad en su sitio y el dibujo siempre está donde está el aparato.',
+    '✈️ Al lado de la avioneta o del helicóptero, el aviso de abajo dice «Pulsa 🚪 para subir» en vez del precio de la parcela del aeródromo.',
+  ] },
   { v: '3.3.96', fecha: '31/12/2026', cambios: [
     '🚆 (Darío) Más trenes y menos espera: el regional sale cada 15 minutos en cada sentido (antes cada hora). Para que quepan en la vía única hay apartaderos nuevos entre las estaciones lejanas, una segunda vía corta donde el que va hacia Zamora espera un minuto o dos a que pase el de frente. Nunca coinciden dos en el mismo tramo.',
     '🚄 AVE: uno cada 10 minutos en cada sentido (antes cada 15). En Zamora da la vuelta en 2 minutos.',

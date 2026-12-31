@@ -699,7 +699,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     });
   };
   const takeCraft = (o) => {
-    if (!mundo.on) return;
+    o.goneAt = 0; if (!mundo.on) return;
     mundo.now({ op: 'take', vid: o.vid, car: craftData(o) }).then(r => {
       if (!r.busy || flying !== o) return;
       o.engine = false; player.exitCar(o); flying = null; camState.yaw = player.heading + Math.PI; o.busyBy = r.busy; o.mesh.visible = false;
@@ -752,11 +752,14 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
         const o = crafts.find(k => k.vid === vid);
         if (o) {
           if (o === flying) continue;
+          // (3.3.97, Darío) recién estrellada: el servidor aún puede contestar con lo de antes del choque (que la llevo yo, en
+          // el aire). Eso no la saca del hangar ni la vuelve a aparcar allí: se insiste en que ha vuelto a su sitio
+          if (e.u === me && o.goneAt && now - o.goneAt < 30e3) { if (now - o.goneAt > 6e3 && (o.goneTries || 0) < 3) { o.goneTries = (o.goneTries || 0) + 1; o.goneAt = now - 1; mundo.push({ op: 'gone', vid: o.vid }); } continue; }
           if (e.u && e.u !== me) { o.busyBy = e.un || 'otro jugador'; o.mesh.visible = false; continue; }
           o.busyBy = null; o.mesh.visible = true; o.radio = e.r ?? undefined;
           if (e.u === me) mundo.push({ op: 'park', car: craftData(o) }); // lo llevabas al cerrar el juego: queda libre
           if (Math.hypot(o.pos.x - e.x, o.pos.z - e.z) > 1 || Math.abs(o.heading - e.h) > 0.05) {
-            o.pos.set(e.x, e.y, e.z); o.heading = e.h; o.speed = 0; o.vy = 0; o.pitch = 0; o.roll = 0; o.onGround = true; o.engine = false; if (e.hp != null) o.health = e.hp; dzAplica(o, e.dz); o.sharedMoved = true; o.leftAt = now; /* (2.9.5) también la que dejó otro: vuelve sola */
+            o.pos.set(e.x, e.y, e.z); o.heading = e.h; o.speed = 0; o.vy = 0; o.pitch = 0; o.roll = 0; o.onGround = true; o.engine = false; if (e.hp != null) o.health = e.hp; dzAplica(o, e.dz); o.sharedMoved = true; o.leftAt = now; /* (2.9.5) también la que dejó otro: vuelve sola */ o.update(0, null); /* (3.3.97) el dibujo va con ella: si no, se veía en el hangar estando en otro sitio */
           }
           continue;
         }
@@ -1228,7 +1231,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     else if (riding) { const r = rideR(); if (r) player.pos.copy(r.mesh.position); player.speed = 0; player.mesh.visible = false; } // (3.2) de copiloto
     else if (flying) {
       gusts(flying, dt);
-      if (flying.update(dt, input, toast) === 'crash') { if (mundo.on) { flying.sharedMoved = false; mundo.push({ op: 'gone', vid: flying.vid }); } flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; sound('fail'); }
+      if (flying.update(dt, input, toast) === 'crash') { if (mundo.on) { flying.sharedMoved = false; flying.goneAt = performance.now(); flying.goneTries = 0; mundo.push({ op: 'gone', vid: flying.vid }); } flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; sound('fail'); }
       else player.pos.copy(flying.pos);
     }
     else if (driving && granja.auto?.car === driving) granja.drive(dt, input); // (3.3.47) el tractor con GPS en tu finca
@@ -1255,8 +1258,8 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
       const home = o.heli ? o.f.heliPark : o.hidro && o.f.parkH || o.f.park; o.leftAt = 0; // (1.98) abandonada más de 1 hora: vuelve sola a su hangar
       if (home && Math.hypot(o.pos.x - home.x, o.pos.z - home.z) > 20) { o.reset(); o.update(0, null); if (mundo.on && o.sharedMoved) { o.sharedMoved = false; mundo.push({ op: 'gone', vid: o.vid }); } }
     }
-    for (const pl of planes) if (pl !== flying && (pl.engine || pl.pos.distanceToSquared(player.pos) < 2.25e6)) pl.update(0, null); // la hélice y la postura cuando está aparcada
-    for (const h of helis) if (h !== flying && (h.rpm > 0 || h.pos.distanceToSquared(player.pos) < 2.25e6)) h.update(dt, null); // el rotor se para poco a poco
+    for (const pl of planes) if (pl !== flying && (pl.engine || pl.pos.distanceToSquared(player.pos) < 2.25e6 || pl.mesh.position.distanceToSquared(pl.pos) > 0.25)) pl.update(0, null); // la hélice y la postura cuando está aparcada
+    for (const h of helis) if (h !== flying && (h.rpm > 0 || h.pos.distanceToSquared(player.pos) < 2.25e6 || h.mesh.position.distanceToSquared(h.pos) > 0.25)) h.update(dt, null); // el rotor se para poco a poco
     llamada.update(dt, { player, driving, obstacles: world.obstacles });
     { const r = aeroDanos.update(dt, { crafts, cars, boats, driving, flying, player, toast, golpe: v => engine.golpe(v) }); if (r && r.o === flying) r.o.pendingCrash = r.why; } // (3.3.64) choques de coches y aparatos entre sí
     for (const c of cars) if (c !== driving && !c.police && !c.puppet) { // (3.2) puppet: lo mueve el juego de otro jugador
@@ -1478,7 +1481,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     jobs.update(dt, target, driving, flying); jobs.tick(dt);
     police.update(dt, target, driving, center, !!interiors.inside);
     speedTraps.update(dt, target, driving);
-    const depHint = deposito.update(dt, player, driving); const shopHint0 = shops.update(dt, driving, player) || depHint || casas.update(dt, driving, player) || taller.update(dt, driving) || retos.update(dt, driving, player); const aire = drone.active || !!flying; /* (3.3.95, Darío) volando dron, avioneta o helicóptero no sale nada de lo del suelo */ granja.droneOn = aire; const farmHint = granja.update(dt, driving, player), shopHint = aire ? '' : shopHint0 || farmHint; /* (3.3.47) siempre: el tractor con GPS y los árboles que caen */
+    const depHint = deposito.update(dt, player, driving); const shopHint0 = shops.update(dt, driving, player) || depHint || casas.update(dt, driving, player) || taller.update(dt, driving) || retos.update(dt, driving, player); const aire = drone.active || !!flying; /* (3.3.95, Darío) volando dron, avioneta o helicóptero no sale nada de lo del suelo */ granja.droneOn = aire; const farmHint = granja.update(dt, driving, player), shopHint = aire ? '' : shopHint0 || (!driving && nearPlane() ? '' : farmHint); /* (3.3.97) junto a la avioneta manda «subir», no el precio de la parcela */ /* (3.3.47) siempre: el tractor con GPS y los árboles que caen */
     plaza.update(dt, dayNight, target, toast);
     locales.update(dt, driving || flying, player, dayNight, input); hogar.update(dt, player, dayNight);
     { const f = needs.update(dt, { running: !driving && !flying && !!input.run }); player.tired = needs.tired;
@@ -2030,7 +2033,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     for (const c of cars) if (c.ai && c !== driving && !c.police && !c.racer && c.pos.distanceToSquared(at) < 1.6e5) c.update(dt, c.auto || null); // a menos de 400 m
     if (tripLock || tren?.riding) { /* te lleva el taxi o el tren */ } else
     if (flying) {
-      if (flying.update(dt, null, null) === 'crash') { if (mundo.on) { flying.sharedMoved = false; mundo.push({ op: 'gone', vid: flying.vid }); } flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; }
+      if (flying.update(dt, null, null) === 'crash') { if (mundo.on) { flying.sharedMoved = false; flying.goneAt = performance.now(); flying.goneTries = 0; mundo.push({ op: 'gone', vid: flying.vid }); } flying.engine = false; player.exitCar(flying); const ex = flying.f.exit; player.pos.set(ex.x, terrain.height(ex.x, ex.z), ex.z); flying = null; }
       else player.pos.copy(flying.pos);
     } else if (driving && driving.speed) driving.update(dt, null);
     online.update(dt, meState()); chat.update(dt); actividad.update(dt); npc.update(dt, { me: at, driving, player, focus: at });
