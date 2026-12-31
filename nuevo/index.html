@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111">
+<title>GTA Valde · nuevo</title>
+<link rel="icon" href="../favicon.svg">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: #fff; font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #juego { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #carga { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(circle at 50% 40%, #2a2f38, #0d0f12); transition: opacity .6s; z-index: 5; }
+  #carga.fuera { opacity: 0; pointer-events: none; }
+  .logo { font-size: 54px; font-weight: 900; letter-spacing: 1px; }
+  .logo span { color: #f2b632; }
+  .pista { width: min(360px, 70vw); height: 6px; border-radius: 3px; background: #ffffff22; overflow: hidden; }
+  #barra { height: 100%; width: 0; background: #f2b632; transition: width .3s; }
+  #msg { opacity: .8; font-size: 14px; }
+  .cred { position: absolute; bottom: 14px; font-size: 12px; opacity: .55; text-align: center; padding: 0 12px; }
+  .hud { position: fixed; z-index: 2; pointer-events: none; text-shadow: 0 1px 3px #000a; }
+  #marca { top: 12px; left: 14px; font-weight: 800; font-size: 17px; }
+  #marca span { color: #f2b632; }
+  #info { top: 14px; right: 14px; font-size: 12px; opacity: .75; }
+  #ayuda { bottom: 14px; left: 14px; font-size: 13px; background: #0008; padding: 8px 12px; border-radius: 10px; opacity: .9; }
+  #ayuda b { color: #f2b632; font-weight: 700; }
+  body.tactil #ayuda { display: none; }
+  #joy { position: fixed; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; background: #ffffff1a; border: 2px solid #ffffff44; display: none; z-index: 3; pointer-events: none; }
+  #joy.on { display: block; }
+  #joy i { position: absolute; left: 35px; top: 35px; width: 40px; height: 40px; border-radius: 50%; background: #ffffffaa; }
+  #bsalto { position: fixed; right: 26px; bottom: 34px; width: 74px; height: 74px; border-radius: 50%; border: 2px solid #ffffff66; background: #0006; color: #fff; font-size: 13px; font-weight: 700; display: none; z-index: 3; }
+  body.tactil #bsalto { display: block; }
+</style>
+  <script type="module" crossorigin src="../assets/nuevo-C2MAeQvR.js"></script>
+  <link rel="modulepreload" crossorigin href="../assets/Sky-BAEHKm0p.js">
+</head>
+<body>
+<canvas id="juego"></canvas>
+<div id="carga">
+  <div class="logo"><span>GTA</span> Valde</div>
+  <div class="pista"><div id="barra"></div></div>
+  <div id="msg">Cargando…</div>
+  <div class="cred">Relieve y ortofoto © IGN · PNOA (CC BY 4.0, scne.es) · Edificios © Dirección General del Catastro · Calles © colaboradores de OpenStreetMap</div>
+</div>
+<div class="hud" id="marca"><span>GTA</span> Valde · nuevo</div>
+<div class="hud" id="info"></div>
+<div class="hud" id="ayuda"><b>WASD / flechas</b> andar · <b>Mayús</b> correr · <b>Espacio</b> saltar · <b>ratón</b> mirar (clic para capturarlo, Esc para soltarlo) · <b>mando</b>: stick izquierdo, derecho, A saltar, B o RT correr</div>
+<div id="joy"><i></i></div>
+<button id="bsalto">SALTAR</button>
+</body>
+</html>
