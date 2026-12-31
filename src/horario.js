@@ -78,39 +78,111 @@ export function hueco(t0, len, busy, H, M) {
   let t = t0;
   for (let it = 0; it < 64; it++) {
     const c = busy.find(([a, b]) => pisan(t, t + len, a, b, H, M)); if (!c) return t;
-    const [, b] = c; let j = Math.ceil((t - b - 2 * M) / H), next = b + j * H + 2 * M; // espera a que acabe la vez que estorba
+    const [, b] = c; let j = Math.ceil((t - b - 2 * M) / H), next = b + j * H + 2 * M + 0.01; // espera a que acabe la vez que estorba (+0,01 s: justo en el borde, por redondeo, seguía «pisando» y saltaba un periodo entero)
     if (next <= t) next += H; t = next;
   }
   return t;
 }
 
-// Regional (vía única con apeadero de cruce en cada estación). nodes: puntos de parada a lo largo de la vía (el primero
-// y el último, fuera del mapa). Los que van hacia Puebla (dir +1) no esperan nunca; los que van hacia Zamora (dir -1)
-// salen con la fase φ que menos esperas da y, si en el tramo siguiente se encontrarían con uno de frente, esperan en la
-// estación. H = 1 hora: salen cada hora a la misma hora (con 35–45 min habría esperas de cruce de 9–17 min).
-export const REGP = { V: 33, A: 0.65, DWELL: 40, M: 30, H: 3600 };
-export function horarioRegional(nodes, P = REGP) {
-  const m = nodes.length - 1, R = [];
-  for (let i = 0; i < m; i++) R.push(marcha(nodes[i + 1] - nodes[i], 0, 0, P.V, P.A, P.A).T);
-  const H = P.H || Math.max(1800, Math.ceil((2 * Math.max(...R) + 4 * P.M + 60) / 300) * 300);
-  const dw = (i) => i > 0 && i < m ? P.DWELL : 0;
-  // las esperas de los que bajan a Zamora salen solas, buscando hueco tramo a tramo
-  const mkPlus = (wp) => servicio({ u0: 0, stops: nodes.map((n, i) => ({ u: n - nodes[0], dwell: dw(i), wait: wp[i] })), u1: nodes[m] - nodes[0], V: P.V, a: P.A, b: P.A });
-  const evalP = (wp) => {
-    const plus = mkPlus(wp), busy = []; for (const p of plus.ph) if (p.k === 'run') busy[p.from] = [[p.t0, p.t1]]; // tramo i (de la parada i a la i+1)
-    const plan = (phi) => { // sentido contrario: de la parada m a la 0
-      let t = 0, tot = 0; const waits = new Array(m + 1).fill(0);
+// Regional (vía única con vía de cruce en cada estación y, desde 3.3.96, también en apartaderos sin andén entre estaciones
+// lejanas: así los tramos de vía única son cortos y caben más trenes). nodes: puntos de cruce a lo largo de la vía (el
+// primero y el último, fuera del mapa); tipos[i]: 'st' estación, 'ap' apartadero (solo se para si tiene que esperar el
+// cruce), 'fin' extremo. Los que van hacia Puebla (dir +1) no esperan nunca; los que van hacia Zamora (dir -1) salen con
+// la fase φ que menos esperas da y, si en el tramo siguiente se encontrarían con uno de frente, esperan en el cruce.
+// (3.3.96, Darío: «que los trenes aparezcan con más frecuencia») H = 15 min (antes 1 hora).
+export const REGP = { V: 33, A: 0.65, DWELL: 40, M: 15, H: 900 };
+// instante en que la cabeza sale de u: si para allí, al acabar la parada; si no, al pasar por él
+function sale(svc, u) {
+  let t = null; for (const p of svc.ph) if (p.k !== 'run' && Math.abs(p.u - u) < 0.01) t = p.t1;
+  return t ?? cuando(svc, u);
+}
+export function horarioRegional(nodes, P = REGP, tipos = null, phi0 = null) {
+  const m = nodes.length - 1, H = P.H, tp = tipos || nodes.map((_, i) => i === 0 || i === m ? 'fin' : 'st');
+  const dw = (i) => tp[i] === 'st' ? P.DWELL : 0;
+  const isStop = (i) => tp[i] !== 'ap';
+  // hacia Puebla: para en las estaciones y pasa sin parar por los apartaderos
+  const pIdx = nodes.map((_, i) => i).filter(isStop);
+  const plus = servicio({ u0: 0, stops: pIdx.map(i => ({ u: nodes[i] - nodes[0], dwell: dw(i), wait: 0 })), u1: nodes[m] - nodes[0], V: P.V, a: P.A, b: P.A });
+  plus.nodes = pIdx;
+  const busy = []; for (let i = 0; i < m; i++) busy[i] = [[sale(plus, nodes[i] - nodes[0]), cuando(plus, nodes[i + 1] - nodes[0])]]; // tramo i: del cruce i al i+1
+  const U = (j) => nodes[m] - nodes[j];
+  const mkMinus = (st) => { const idx = []; for (let j = m; j >= 0; j--) if (st.has(j)) idx.push(j);
+    const s = servicio({ u0: 0, stops: idx.map(j => ({ u: U(j), dwell: dw(j), wait: st.get(j) })), u1: U(0), V: P.V, a: P.A, b: P.A }); s.nodes = idx; return s; };
+  const plan = (phi) => { // de m a 0, tramo a tramo: si se encontraría con uno de frente, espera en el cruce de antes
+    const st = new Map(); for (let j = 0; j <= m; j++) if (isStop(j)) st.set(j, 0);
+    let svc = mkMinus(st), ok = false;
+    for (let pass = 0; pass < 6 && !ok; pass++) { ok = true; // (parar en un apartadero retrasa la llegada al tramo de antes: se repasa)
       for (let j = m; j > 0; j--) {
-        t += dw(j); const go = hueco(phi + t, R[j - 1], busy[j - 1], H, P.M) - phi;
-        waits[j] = go - t; tot += (j === m ? 0.2 : 1) * waits[j]; t = go + R[j - 1];
+        for (let it = 0; it < 4; it++) {
+          const s0 = sale(svc, U(j)), len = cuando(svc, U(j - 1)) - s0, go = hueco(phi + s0, len, busy[j - 1], H, P.M) - phi;
+          if (go <= s0 + 0.5) break;
+          ok = false;
+          if (!st.has(j)) { st.set(j, 0); svc = mkMinus(st); continue; } // para en el apartadero y vuelve a mirar
+          st.set(j, st.get(j) + (go - s0)); svc = mkMinus(st);
+        }
       }
-      return { tot, waits };
-    };
-    let best = null; for (let phi = 0; phi < H; phi += 30) { const r = plan(phi); if (!best || r.tot < best.tot - 1e-6) best = { phi, ...r }; }
-    best.tot += wp.reduce((x, w, i) => x + (i === 0 ? 0.2 : 1) * w, 0); best.plus = plus; return best;
+    }
+    if (!ok) return { tot: Infinity, st, svc };
+    let tot = 0; for (const [j, w] of st) tot += (j === m ? 0.2 : 1) * w + (tp[j] === 'ap' ? 60 : 0); // parar en un apartadero cuesta
+    return { tot, st, svc };
   };
-  const wp = new Array(m + 1).fill(0), best = evalP(wp); // (probado: dejar esperar también a los que suben no mejora)
-  const plus = best.plus;
-  const minus = servicio({ u0: 0, stops: nodes.map((_, k) => { const j = m - k; return { u: nodes[m] - nodes[j], dwell: dw(j), wait: best.waits[j] }; }), u1: nodes[m] - nodes[0], V: P.V, a: P.A, b: P.A });
-  return { H, phi: best.phi, plus, minus, waits: best.waits, waitsPlus: [...wp] };
+  let best = null; for (let phi = phi0 ?? 0; phi < (phi0 != null ? phi0 + 1 : H); phi += 30) { const r = plan(phi); if (!best || r.tot < best.tot - 1e-6) best = { phi, ...r }; }
+  const waits = new Array(m + 1).fill(0); for (const [j, w] of best.st) waits[j] = w;
+  return { H, phi: best.phi, plus, minus: best.svc, waits, tipos: tp };
+}
+
+// (3.3.96) apartaderos de cruce, puestos donde se cruzan los trenes. Para cada fase φ del que baja a Zamora se le hace
+// recorrer la línea: cuando se va a encontrar con uno de frente, se busca el primer sitio para cruzarse antes del
+// encuentro (una estación, o un apartadero nuevo en un sitio sin puente ni túnel y lejos de las estaciones) al que llegue
+// con tiempo, y allí espera a que pase el otro. Se queda la fase que antes llega. Sale lo mismo en todos los ordenadores:
+// solo depende de la vía. t: vía del regional (p, f, stations); devuelve t.cruces = { loops, nodes, tipos, h }
+export function horarioConCruces(t, P = REGP, half = 170) {
+  if (t.cruces) return t.cruces;
+  const Q = t.p, acc = [0]; for (let k = 1; k < Q.length; k++) acc.push(acc[k - 1] + Math.hypot(Q[k][0] - Q[k - 1][0], Q[k][1] - Q[k - 1][1]));
+  const len = acc[acc.length - 1], H = P.H, M = P.M, ST = t.stations.map(st => st.s), E0 = -600, E1 = len + 600;
+  const bad = []; for (let k = 0; k < Q.length; k++) if (t.f[k] !== 'n') bad.push(acc[k]);
+  const site = (s, loops) => s > half + 200 && s < len - half - 200 && !bad.some(x => x > s - half - 60 && x < s + half + 60)
+    && !ST.some(x => Math.abs(x - s) < half + 300) && !loops.some(x => Math.abs(x - s) < 2 * half + 300);
+  const V = { V: P.V, a: P.A, b: P.A };
+  const plus = servicio({ u0: 0, stops: [E0, ...ST, E1].map((s, i, A) => ({ u: s - E0, dwell: i > 0 && i < A.length - 1 ? P.DWELL : 0 })), u1: E1 - E0, ...V });
+  const Tp = (s) => cuando(plus, s - E0), o = {}, sP = (tau) => E0 + estado(plus, tau, o).u;
+  const walk = (phi) => {
+    const loops = []; let c = E1, tDep = phi, guard = 0;
+    while (c > 0 && guard++ < 60) {
+      // marcha libre desde el cruce c (parado), parando en las estaciones de más abajo
+      const below = ST.filter(x => x < c - 1).reverse(), U = (s) => c - s;
+      const sv = servicio({ u0: 0, stops: [{ u: 0, dwell: 0 }, ...below.map(x => ({ u: U(x), dwell: P.DWELL }))], u1: U(E0), ...V });
+      const sM = (tau) => c - estado(sv, tau, o).u;
+      // el primero de frente con el que se encuentra
+      let meet = null;
+      for (let k = Math.floor((tDep - plus.T) / H); k * H <= tDep + sv.T; k++) {
+        const lo = Math.max(0, k * H - tDep), hi = Math.min(sv.T, k * H - tDep + plus.T); if (hi <= lo) continue;
+        const d = (tau) => sP(tDep + tau - k * H) - sM(tau); if (d(lo) > 0 || d(hi) < 0) continue;
+        let a = lo, b = hi; for (let it = 0; it < 40; it++) { const x = (a + b) / 2; if (d(x) < 0) a = x; else b = x; }
+        if (!meet || b < meet.tau) meet = { tau: b, s: sM(b), k };
+      }
+      if (!meet || meet.s < 0) break;
+      // (a un apartadero llega frenando, que tarda algo más que pasar)
+      // el primer sitio de cruce, desde el encuentro hacia atrás, al que llega 2M antes de que el otro salga de allí
+      const arr = (s) => ST.includes(s) ? tDep + cuando(sv, U(s)) : tDep + cuando(servicio({ u0: 0, stops: [{ u: 0, dwell: 0 }, ...below.filter(y => y > s).map(y => ({ u: U(y), dwell: P.DWELL })), { u: U(s), dwell: 0 }], u1: U(s), ...V }), U(s)), pOut = (s) => meet.k * H + (ST.includes(s) ? Tp(s) + P.DWELL : Tp(s));
+      let x = null;
+      for (let s = Math.ceil(meet.s / 20) * 20; s < c - 1 && x == null; s += 20) {
+        const st = ST.find(y => y >= s && y < s + 20 && y < c - 1); if (st != null && arr(st) <= pOut(st) - 2 * M) { x = st; break; }
+        if (site(s, loops) && arr(s) <= pOut(s) - 2 * M) x = s;
+      }
+      if (x == null) { tDep = Math.max(tDep, meet.k * H + Tp(c) + 2 * M); continue; }
+      if (!ST.includes(x)) loops.push(x);
+      const dwell = ST.includes(x) ? P.DWELL : 0, pIn = meet.k * H + Tp(x);
+      tDep = Math.max(arr(x) + dwell, pIn + 2 * M); c = x;
+    }
+    return loops;
+  };
+  let best = null;
+  for (let phi = 0; phi < H; phi += 30) {
+    const loops = walk(phi).sort((a, b) => a - b), pts = [...ST.map(s => [s, 'st']), ...loops.map(s => [s, 'ap'])].sort((a, b) => a[0] - b[0]);
+    const nodes = [E0, ...pts.map(x => x[0]), E1], tipos = ['fin', ...pts.map(x => x[1]), 'fin'], h = horarioRegional(nodes, P, tipos, phi);
+    const tot = h.minus.T + 60 * loops.length;
+    if (!best || tot < best.tot) best = { tot, loops, nodes, tipos, h };
+  }
+  return (t.cruces = best);
 }

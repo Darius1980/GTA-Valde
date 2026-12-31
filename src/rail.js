@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { GeoBuilder, OUT_C, TUN_RECTS, TUN_P, TUN_D } from './world.js';
 import { textTex } from './models.js';
 import { SegGrid } from './spatial.js';
-import { servicio, estado, cuando, pisan, horarioRegional } from './horario.js';
+import { servicio, estado, cuando, pisan, horarioConCruces } from './horario.js';
 export const AVE_SANABRIA = [-28714, -9896]; // edificio de la estación Sanabria AV (OSM)
 
 const GAUGE = 1.435, SPEED = 75; // ancho internacional; ~270 km/h
@@ -16,6 +16,7 @@ const GAUGE = 1.435, SPEED = 75; // ancho internacional; ~270 km/h
 export const REG = { V: 33, A: 0.65, DWELL: 40, TURN: 90, N: 4, CAR: 25.1, LOOP: 4.3 };
 // (3.1.11) vía única: entre dos estaciones solo puede haber un tren (cantón); en cada estación hay vía de cruce
 // (los que van hacia Zamora entran por ella) y allí esperan al de sentido contrario
+const AP_HALF = 170; // (3.3.96) media longitud de un apartadero de cruce (horario.js usa la misma)
 const smooth = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 
 // pasos superiores: donde una carretera cruza por puente sobre la vía, se reparte lo que falta hasta 7,6 m de gálibo
@@ -286,7 +287,7 @@ export function applyRail(terrain, rail, mounds = []) {
         const segL = Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]); acc += segL;
         if (t.f[k] !== 'n' || t.f[k + 1] !== 'n') continue;
         const nearP = rail.portals.filter(p => Math.hypot(p.x - P[k][0], p.z - P[k][1]) < 260);
-        const core = core0 + (t.stations?.some(st => Math.abs(st.s - acc) < 140) ? 4.5 : 0), R = core + 30; // (3.1.11) en las estaciones, explanada para la vía de cruce y su andén
+        const core = core0 + (t.stations?.some(st => Math.abs(st.s - acc) < 140) || (t.stations && horarioConCruces(t).loops.some(x => Math.abs(x - acc) < AP_HALF + 25)) ? 4.5 : 0), R = core + 30; // (3.1.11) en las estaciones, explanada para la vía de cruce y su andén
         const [ax, az, ay] = P[k], [bx, bz, by] = P[k + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
         const i0 = Math.floor((Math.min(ax, bx) - R - G.ox) / G.cell), i1 = Math.ceil((Math.max(ax, bx) + R - G.ox) / G.cell);
         const j0 = Math.floor((Math.min(az, bz) - R - G.oz) / G.cell), j1 = Math.ceil((Math.max(az, bz) + R - G.oz) / G.cell);
@@ -495,20 +496,25 @@ export class Rail {
     E = B ? path([[A, A.len, sJ], [B, 0, B.len], [A, sBe, sA0], [Lk, Lk.len, 0]]) : path([[A, A.len, sA0], [Lk, Lk.len, 0]]);
     const [kS] = near(A, ...AVE_SANABRIA), cZ = 130, cS = Lk.len + A.acc[kS] - sA0 - 60, o = {};
     this.pose(W, cS, o); const [kSE] = near(E, o.x, o.z), cSE = E.acc[kSE], cZE = E.len - cZ;
-    const P = { V: 75, a: 0.7, b: 0.9 }, H = 900, M = 30, TURN = 240, LTR = 200;
+    const P = { V: 75, a: 0.7, b: 0.9 }, M = 30, TURN = 120, LTR = 200; // (3.3.96) 2 min en Zamora (antes 4) para que quepa uno cada 10 min
     const svcW = servicio({ u0: cZ + 100, stops: [{ u: cZ + 100, dwell: TURN }, { u: cS + 100, dwell: 60 }], u1: W.len + 260, v1: P.V, ...P });
     const mkE = (x) => servicio({ u0: -260, v0: P.V, stops: [{ u: cSE + 100, dwell: 60, wait: x }, { u: cZE + 100, dwell: 0 }], u1: cZE + 100, ...P });
     // tramo de vía única del final (de donde empieza B hasta la raya): el que va a Galicia lo pisa desde que llega a él
     // hasta que sale del mapa; el que vuelve, desde que aparece hasta que deja atrás el desvío. Se busca la espera en
     // Sanabria AV del que vuelve para que no coincidan.
     const uJW = Lk.len + sJ - sA0, w0 = cuando(svcW, uJW), w1 = svcW.T;
+    // (3.3.96, Darío: más trenes) y el tramo que comparten al salir de Zamora (el enlace y A hasta donde acaba B): el que
+    // llega (E) lo pisa desde el desvío hasta Zamora y, dado la vuelta, sale (W) hasta el desvío. Entre que sale uno y
+    // entra el siguiente tiene que haber margen: así se elige el periodo H más corto que cabe (10 min, si no 12, si no 15)
+    const wSh = B ? cuando(svcW, Lk.len + sBe - sA0) : 0, eSh = B ? mkE(0).T - cuando(mkE(0), A.len - sJ + B.len) : 0;
+    const H = [600, 720, 900].find(h => wSh + eSh + 2 * M <= h) || 900;
     let x = 0, svcE = mkE(0), phiE = 0;
     for (; x < H; x += 10) {
       svcE = mkE(x); phiE = ((-svcE.T) % H + H) % H;
       if (!B || !pisan(w0, w1, phiE, phiE + cuando(svcE, A.len - sJ + LTR), H, M)) break;
     }
     this.ave = { W, E, H, lines: [{ id: 'W', T: W, svc: svcW, phi: 0 }, { id: 'E', T: E, svc: svcE, phi: phiE }],
-      stops: { zW: cZ, sW: cS, sE: cSE, zE: cZE }, wait: x };
+      stops: { zW: cZ, sW: cS, sE: cSE, zE: cZE }, wait: x, shared: [wSh, eSh] };
     this.aveTrips = []; this.aveMap = new Map(); this.avePool = [];
   }
   // trenes del AVE en circulación en el instante t
@@ -738,6 +744,21 @@ export class Rail {
       }
       this.group.add(g); st.g = g;
     }
+    // (3.3.96) apartaderos de cruce entre estaciones (sin andén): una vía al lado por la que pasan los que van hacia Zamora
+    // y donde esperan, si hace falta, a que pase el de frente (horario.js horarioConCruces)
+    this.regC = horarioConCruces(T); this.loops = this.regC.loops.map(x => ({ s: x, side: 1 }));
+    for (const ap of this.loops) {
+      const at = (s, off, dy) => { this.pose(T, s, o); const n = nrm(o.h); return [o.x + n[0] * off, o.y + dy, o.z + n[1] * off]; };
+      const lo = -REG.LOOP, lat = (s) => lo * smooth((AP_HALF - Math.abs(s - ap.s)) / 50);
+      for (let s = ap.s - AP_HALF; s < ap.s + AP_HALF - 0.1; s += 5) {
+        const A = (off, dy) => at(s, lat(s) + off * -1, dy), B = (off, dy) => at(s + 5, lat(s + 5) + off * -1, dy), v0 = (s - ap.s) / 1.2, v1 = v0 + 5 / 1.2;
+        if (Math.abs(s - ap.s) < AP_HALF - 7) loopB.quad(A(1.7, -0.22), A(-1.7, -0.22), B(-1.7, -0.22), B(1.7, -0.22), [1, v0], [0, v0], [0, v1], [1, v1]);
+        for (const r of [GAUGE / 2, -GAUGE / 2]) {
+          loopS.quad(A(r + 0.036, 0), A(r - 0.036, 0), B(r - 0.036, 0), B(r + 0.036, 0), [0, 0], [1, 0], [1, 1], [0, 1]);
+          loopS.quad(A(r + 0.036, -0.17), A(r + 0.036, 0), B(r + 0.036, 0), B(r + 0.036, -0.17), [0, 0], [1, 0], [1, 1], [0, 1]);
+        }
+      }
+    }
     const pt = document.createElement('canvas'); pt.width = 64; pt.height = 64; const q = pt.getContext('2d'); q.fillStyle = '#b9b4ab'; q.fillRect(0, 0, 64, 64);
     for (let i = 0; i < 500; i++) { const v = 160 + Math.random() * 40 | 0; q.fillStyle = `rgb(${v},${v - 3},${v - 9})`; q.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); }
     q.fillStyle = '#8d887f'; q.fillRect(0, 0, 64, 1); const ptx = new THREE.CanvasTexture(pt); ptx.wrapS = ptx.wrapT = THREE.RepeatWrapping; ptx.colorSpace = THREE.SRGBColorSpace;
@@ -747,8 +768,10 @@ export class Rail {
     this.group.add(pm, lm, lb, ls);
     // (3.3.38) horario fijo, igual para todos los jugadores (horario.js): cada sentido sale cada H s de su extremo y en la
     // vía única los que van hacia Zamora esperan en la vía de cruce de una estación a que pase el que viene de frente
+    // (3.3.96) regNodes: solo las estaciones (y los extremos), como antes; el horario va por todos los cruces (regC.nodes)
     this.regNodes = [-600, ...this.stations.map(st => st.s), T.len + 600];
-    this.regH = horarioRegional(this.regNodes);
+    this.regH = this.regC.h; this.regFull = this.regC.nodes;
+    this.regFullToSt = this.regC.nodes.map((x, i) => this.regC.tipos[i] === 'ap' ? -1 : this.regNodes.findIndex(y => Math.abs(y - x) < 1));
     this.regTrains = []; this.regMap = new Map(); this.regPool = [];
   }
   // reloj común: segundos del servidor (main.js pone online.srvNow); sin conexión, el del aparato
@@ -763,10 +786,15 @@ export class Rail {
         want.add(key); let q = this.regMap.get(key);
         if (!q) { q = { k: key, dir, cars: null }; this.regMap.set(key, q); this.regTrains.push(q); }
         estado(svc, tau, o);
-        const toN = (i) => dir > 0 ? i : last - i;
-        q.s = dir > 0 ? N[0] + o.u : N[last] - o.u; q.v = o.v; q.mode = o.mode; q.timer = o.timer; q.wait = o.ready || 0;
-        if (o.mode === 'run') { q.node = toN(o.from); q.target = toN(o.to); q.blk = dir > 0 ? q.node : q.target; }
-        else { q.node = q.target = toN(o.stop); q.blk = -1; }
+        q.s = dir > 0 ? N[0] + o.u : N[last] - o.u; q.v = o.v; q.mode = o.mode; q.timer = o.timer; q.wait = o.ready || 0; q.cruce = 0;
+        const st = o.mode === 'run' ? -1 : this.regFullToSt[svc.nodes[o.stop]];
+        if (o.mode !== 'run' && st < 0) { q.mode = 'run'; q.cruce = o.timer; } // parado en un apartadero: para el resto, «de camino»
+        if (st >= 0) { q.node = q.target = st; q.blk = -1; }
+        else { // entre dos estaciones (o en un apartadero): la de antes y la siguiente, por dónde va
+          let k = 0; if (dir > 0) { while (k < last - 1 && N[k + 1] <= q.s + 0.5) k++; q.node = k; q.target = k + 1; }
+          else { k = last; while (k > 1 && N[k - 1] >= q.s - 0.5) k--; q.node = k; q.target = k - 1; }
+          q.blk = dir > 0 ? q.node : q.target;
+        }
         q.fin = tau >= svc.T - 0.01;
       }
     }
@@ -782,7 +810,7 @@ export class Rail {
     const H = this.regH, t = this.now(); let best = null;
     for (const [d, svc, phi] of [[1, H.plus, 0], [-1, H.minus, H.phi]]) {
       if (dir && d !== dir) continue;
-      const si = d > 0 ? i + 1 : this.regNodes.length - 1 - (i + 1), ph = svc.ph.filter(p => p.k !== 'run' && p.i === si); if (!ph.length) continue;
+      const fi = this.regFullToSt.indexOf(i + 1), si = svc.nodes.indexOf(fi), ph = svc.ph.filter(p => p.k !== 'run' && p.i === si); if (!ph.length) continue;
       const a = ph[0].t0, e = ph[ph.length - 1].t1, x = (((t - phi - a) % H.H) + H.H) % H.H, wait = x < e - a ? 0 : H.H - x;
       if (!best || wait < best.wait) best = { wait, dir: d };
     }
@@ -792,6 +820,7 @@ export class Rail {
   regLat(s, dir) {
     if (dir > 0) return 0;
     for (const st of this.stations) { const d = Math.abs(s - st.s); if (d < 115) return -st.side * REG.LOOP * smooth((115 - d) / 50); }
+    for (const ap of this.loops || []) { const d = Math.abs(s - ap.s); if (d < AP_HALF) return -ap.side * REG.LOOP * smooth((AP_HALF - d) / 50); }
     return 0;
   }
   makeRegional() {

@@ -2,6 +2,10 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.96', fecha: '31/12/2026', cambios: [
+    '🚆 (Darío) Más trenes y menos espera: el regional sale cada 15 minutos en cada sentido (antes cada hora). Para que quepan en la vía única hay apartaderos nuevos entre las estaciones lejanas, una segunda vía corta donde el que va hacia Zamora espera un minuto o dos a que pase el de frente. Nunca coinciden dos en el mismo tramo.',
+    '🚄 AVE: uno cada 10 minutos en cada sentido (antes cada 15). En Zamora da la vuelta en 2 minutos.',
+  ] },
   { v: '3.3.95', fecha: '31/12/2026', cambios: [
     '🛸 (Darío) Volando el dron ya no sale el botón de comprar parcela ni el aviso de finca en venta, aunque tu personaje esté quieto dentro de una parcela: solo aparece cuando vas a pie o en coche.',
     '✈️ (Darío) Lo mismo en la avioneta, el hidroavión y el helicóptero: mientras vas en ellos no sale ninguna acción del suelo (comprar parcela, local o casa, tiendas, bares, carreras…). Solo quedan los avisos del vuelo: bajarte en tierra, encargos, soltar agua de bombero.',

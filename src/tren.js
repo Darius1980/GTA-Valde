@@ -93,7 +93,7 @@ export class Tren {
     // (3.3.38) los trenes son los mismos para todos y van con horario: no se puede adelantar el tiempo para esperar
     let best = null; for (const d of this.dirsAt(h.i)) { const w = this.rail.regNext(h.i, d); if (w && (!best || w.wait < best.wait)) best = w; }
     if (!best) return false;
-    this.toast('🕐 Horario del regional', `El próximo, a ${DEST[best.dir]}, entra en ${st.name} en ${mins(best.wait)}. Salen cada hora en cada sentido, a la misma hora para todos los jugadores`);
+    this.toast('🕐 Horario del regional', `El próximo, a ${DEST[best.dir]}, entra en ${st.name} en ${mins(best.wait)}. Sale uno cada ${Math.round(this.rail.regH.H / 60)} minutos en cada sentido, a la misma hora para todos los jugadores`);
     return true;
   }
   board(tr, i, player) {
@@ -160,7 +160,7 @@ export class Tren {
     const nx = stop ? null : this.stations[tr.target - 1];
     const title = `🚆 Regional a ${DEST[tr.dir]} · ${Math.round(Math.abs(tr.v) * 3.6)} km/h`;
     const here = stop ? esc(this.stations[tr.node - 1]?.name || '') : '';
-    const line = tr.mode === 'dwell' ? `Parado en <b>${here}</b> · sale en ${Math.ceil(tr.timer)} s` : tr.mode === 'ready' ? `Parado en <b>${here}</b> · esperando el cruce con el de sentido contrario · sale en ${Math.ceil(tr.timer)} s` : nx ? `Próxima parada: <b>${esc(nx.name)}</b> · ${(Math.abs(nx.s - tr.s) / 1000).toFixed(1).replace('.', ',')} km` : '';
+    const line = tr.mode === 'dwell' ? `Parado en <b>${here}</b> · sale en ${Math.ceil(tr.timer)} s` : tr.mode === 'ready' ? `Parado en <b>${here}</b> · esperando el cruce con el de sentido contrario · sale en ${Math.ceil(tr.timer)} s` : nx ? `${tr.cruce > 0 ? `Parado en un apartadero · esperando el cruce con el de sentido contrario · sale en ${Math.ceil(tr.cruce)} s · ` : ''}Próxima parada: <b>${esc(nx.name)}</b> · ${(Math.abs(nx.s - tr.s) / 1000).toFixed(1).replace('.', ',')} km` : '';
     if (this.ov.dataset.t !== title + line) { this.ov.dataset.t = title + line; this.ov.querySelector('b').textContent = title; this.ov.querySelector('.nx').innerHTML = line; }
     this.ov.classList.toggle('stop', stop);
   }
