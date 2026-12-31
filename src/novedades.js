@@ -2,6 +2,11 @@
 // una entrada arriba (con un número de versión nuevo). version.json se genera al compilar (vite.config.js) para
 // que el juego sepa si en el servidor hay una versión más nueva que la que tiene guardada el navegador.
 export const NOVEDADES = [
+  { v: '3.3.95', fecha: '31/12/2026', cambios: [
+    '🛸 (Darío) Volando el dron ya no sale el botón de comprar parcela ni el aviso de finca en venta, aunque tu personaje esté quieto dentro de una parcela: solo aparece cuando vas a pie o en coche.',
+    '✈️ (Darío) Lo mismo en la avioneta, el hidroavión y el helicóptero: mientras vas en ellos no sale ninguna acción del suelo (comprar parcela, local o casa, tiendas, bares, carreras…). Solo quedan los avisos del vuelo: bajarte en tierra, encargos, soltar agua de bombero.',
+    '🛸 Con el dron en el aire, E ya no te sube sin querer al coche que tengas al lado.',
+  ] },
   { v: '3.3.94', fecha: '26/12/2026', cambios: [
     '🌧️ (Darío) El agua que levantan los coches con lluvia es más real: detrás de cada rueda trasera sale una neblina fina que se ensancha y se queda flotando en el aire tras el coche, más larga y espesa cuanto más deprisa va (despacio casi nada), con unas gotitas que salta la rueda. Solo con la carretera mojada: por caminos y campo no sale, y de noche no brilla sola.',
   ] },

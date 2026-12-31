@@ -691,6 +691,7 @@ export class Granja {
       return '';
     }
     this.route = null;
+    if (this.droneOn) return ''; // (3.3.95, Darío) volando el dron no se ofrece comprar parcelas ni fincas (ni nada de la granja a pie)
     // tiendas
     const near = (s) => s && Math.hypot(pos.x - s.spot[0], pos.z - s.spot[1]) < 7;
     if (near(this.shop)) { if (driving && Math.abs(driving.speed) > 1.5) return '🌱 Para en Agro Valde'; this.offer = { id: 'agro', text: this.#stockTotal() >= 1 ? '🌱 Agro Valde: semillas, maquinaria y vender' : '🌱 Agro Valde: semillas y maquinaria', go: () => this.showShop() }; return ''; }

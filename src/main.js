@@ -1148,7 +1148,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     else if (locales.placing && pressE) locales.drop(); // (1.81) dejar la pieza que estás colocando en tu negocio
     else if (curOffer && (offerUI.accept || pressE && !offerUI.declined && !interiors.hint)) { /* (2.9.8) en la barra o el mostrador el botón abre la carta; la oferta de arriba solo con «Sí» */ const o = curOffer; offerUI.declined = true; o.go(); }
     else if (curOffer && (offerUI.reject || input.wasPressed('KeyN', 'Escape'))) offerUI.declined = true;
-    else if (pressE) {
+    else if (pressE && !drone.active) { // (3.3.95) con el dron en el aire, E no hace nada de lo del suelo (subir a un coche…)
       if (flying) {
         if (bombero.release()) { /* (1.87) en vuelo con agua: E / 💧 / A abre la compuerta */ }
         else if (flying.canExit) { flying.engine = false; player.exitCar(flying); parkCraft(flying); flying = null; camState.yaw = player.heading + Math.PI; }
@@ -1478,7 +1478,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     jobs.update(dt, target, driving, flying); jobs.tick(dt);
     police.update(dt, target, driving, center, !!interiors.inside);
     speedTraps.update(dt, target, driving);
-    const depHint = deposito.update(dt, player, driving); const shopHint0 = shops.update(dt, driving, player) || depHint || casas.update(dt, driving, player) || taller.update(dt, driving) || retos.update(dt, driving, player); const farmHint = granja.update(dt, driving, player), shopHint = shopHint0 || farmHint; /* (3.3.47) siempre: el tractor con GPS y los árboles que caen */
+    const depHint = deposito.update(dt, player, driving); const shopHint0 = shops.update(dt, driving, player) || depHint || casas.update(dt, driving, player) || taller.update(dt, driving) || retos.update(dt, driving, player); const aire = drone.active || !!flying; /* (3.3.95, Darío) volando dron, avioneta o helicóptero no sale nada de lo del suelo */ granja.droneOn = aire; const farmHint = granja.update(dt, driving, player), shopHint = aire ? '' : shopHint0 || farmHint; /* (3.3.47) siempre: el tractor con GPS y los árboles que caen */
     plaza.update(dt, dayNight, target, toast);
     locales.update(dt, driving || flying, player, dayNight, input); hogar.update(dt, player, dayNight);
     { const f = needs.update(dt, { running: !driving && !flying && !!input.run }); player.tired = needs.tired;
@@ -1560,7 +1560,7 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     if (flying) engine.update(false, 0, 0, 1);
     else engine.update(!!driving, driving ? driving.speed : 0, driving ? input.axes().y : 0, driving ? driving.gear : 1, !!driving?.spec?.ev);
     // (1.47) varias ofertas a la vez (fumigar o prueba de vuelo): la que rechazas deja paso a la siguiente
-    const offers = [race.offer, deposito.offer, jobs.offer, bombero.offer, fumiga.offer, fly.offer, missions.offer, shops.offer, ...casas.offers, ...locales.offers, ...hogar.offers, taller.offer, ...granja.offers, granja.offer].filter(Boolean);
+    const offers = (aire ? [bombero.offer, fumiga.offer, fly.offer] /* (3.3.95) en el aire solo los encargos de vuelo */ : [race.offer, deposito.offer, jobs.offer, bombero.offer, fumiga.offer, fly.offer, missions.offer, shops.offer, ...casas.offers, ...locales.offers, ...hogar.offers, taller.offer, ...granja.offers, granja.offer]).filter(Boolean);
     for (const id of offerUI.no) if (!offers.some(o => o.id === id)) offerUI.no.delete(id);
     if (offerUI.declined && offerUI.id) offerUI.no.add(offerUI.id);
     const offer = offers.find(o => !offerUI.no.has(o.id)) || null;
@@ -1623,12 +1623,12 @@ waitForMap().then(async map => { await aptitud(); salida = await pickStart(map);
     const rideNear = !driving && !flying && !riding && (frameNo & 7) === 0 ? (rideCache = online.rideOffer(player.pos, rideGround)) : !driving && !flying && !riding ? rideCache : (rideCache = null);
     const near = !driving && (cars.some(c => !(c.police && Math.abs(c.speed) > 1.5) && !c.forSale && !c.burnt && c.pos.distanceTo(player.pos) < 4.5) || !!rideNear);
     // botón de acción: solo cuando hay algo que hacer, con el icono de lo que hace (🚪 vehículos, 🛒 comprar, 🍺 en el bar)
-    const act = tren?.riding ? (tren.canAlight ? '🚪' : '') : riding ? '🚪' : tren?.act ? tren.act : flying ? (flying.onGround && flying.canExit ? '🚪' : bombero.canDrop ? '💧' : '') : driving ? (Math.abs(driving.speed) < (driving.boat ? 2.5 : 2) ? '🚪' : '') : caza.acting ? '✋'
+    const act = tren?.riding ? (tren.canAlight ? '🚪' : '') : riding ? '🚪' : tren?.act ? tren.act : flying ? (flying.onGround && flying.canExit ? '🚪' : bombero.canDrop ? '💧' : '') : driving ? (Math.abs(driving.speed) < (driving.boat ? 2.5 : 2) ? '🚪' : '') : drone.active ? '' : caza.acting ? '✋'
       : interiors.hint ? (interiors.inside?.kind === 'bar' ? '🍺' : '🛒') : shopHint?.startsWith('Comprar') ? '🛒' : shopHint?.startsWith('🏠 Comprar') || shopHint?.startsWith('🏠 Sacar') ? '🏠' : near || nearPlane() || (!driving && nearBoat()) ? '🚪' : '';
     const hintTxt = police.bustT > 0.3 ? '🚓 ¡Te están deteniendo! Escapa'
-      : riding ? `${rideIco(riding.m)} De copiloto con ${riding.name}` : tren?.riding ? '' : (flying ? bombero.hint(input.touch) : '') || interiors.hint || caza.hint || shopHint || jobs.hint
+      : riding ? `${rideIco(riding.m)} De copiloto con ${riding.name}` : tren?.riding ? '' : (flying ? bombero.hint(input.touch) : '') || (aire ? '' : interiors.hint || caza.hint || shopHint || jobs.hint)
       || (driving && driving.fuel <= 0 ? 'Sin gasolina: bájate y busca otro vehículo' : '')
-      || (race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏆 ${race.nearName}` : '')
+      || (aire ? '' : race.nearOnFoot ? 'Necesitas un coche para la carrera' : race.nearName && !race.active ? `🏆 ${race.nearName}` : '')
       || (flying && !flying.heli && flying.canExit && !flying.atJob && !fly.active && !fumiga.active && !bombero.active && flying.f?.job && Math.hypot(flying.pos.x - flying.f.job.x, flying.pos.z - flying.f.job.z) < 250 ? '✈️ Encargos (aros, fumigar, incendios): rueda hasta el círculo amarillo «ENCARGOS» junto al hangar' : '')
       || (flying?.heli ? (flying.onGround ? (!flying.ready ? `Arrancando el rotor… ${Math.round(flying.rpm * 100)} %` : input.touch ? 'Mantén ▲ para despegar · 🚪 para bajar' : input.pad ? 'Gatillo derecho para despegar' : 'Shift para despegar · E para bajar') : '') : '')
       || (flying && !flying.heli ? (flying.onGround ? (flying.canExit ? (input.touch ? 'Pulsa 🚪 para bajar · ▲ da gas para despegar' : input.pad ? 'Gatillo derecho: gas para despegar' : 'E para bajar · Shift da gas para despegar') : 'Rodando…') : '') : '')
